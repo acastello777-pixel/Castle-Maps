@@ -97,7 +97,7 @@
       font-size: 24px;
       font-weight: 700;
       letter-spacing: 0.36em;
-      padding-left: 0.36em; /* visually centers tracked text */
+      padding-left: 0.36em;
       text-transform: uppercase;
       opacity: 0;
       transform: translateY(6px);
@@ -137,9 +137,7 @@
       opacity: 0;
       animation: splashFade 0.7s ease 0.7s forwards;
     }
-    @keyframes splashDraw {
-      to { stroke-dashoffset: 0; }
-    }
+    @keyframes splashDraw { to { stroke-dashoffset: 0; } }
     @keyframes splashNeedle {
       0% { opacity: 0; transform: rotate(-18deg) scale(0.85); }
       100% { opacity: 1; transform: rotate(0deg) scale(1); }
@@ -147,15 +145,9 @@
     @keyframes splashTitleIn {
       to { opacity: 1; transform: translateY(0); letter-spacing: 0.24em; padding-left: 0.24em; }
     }
-    @keyframes splashLine {
-      to { transform: scaleX(1); }
-    }
-    @keyframes splashPop {
-      to { transform: rotate(45deg) scale(1); }
-    }
-    @keyframes splashFade {
-      to { opacity: 0.78; }
-    }
+    @keyframes splashLine { to { transform: scaleX(1); } }
+    @keyframes splashPop { to { transform: rotate(45deg) scale(1); } }
+    @keyframes splashFade { to { opacity: 0.78; } }
 
     #map {
       position: fixed;
@@ -206,9 +198,7 @@
     .nav-chevron-path {
       fill: #8E352D; stroke: #F4F0E8; stroke-width: 2.2; stroke-linejoin: miter;
     }
-    body.night .nav-chevron-path {
-      fill: #E9A63B; stroke: #18130F;
-    }
+    body.night .nav-chevron-path { fill: #E9A63B; stroke: #18130F; }
 
     #fixedCenterDot {
       position: fixed; top: 65%; left: 50%;
@@ -338,13 +328,9 @@
       padding: 4px 6px; cursor: pointer; letter-spacing: 0.5px; flex-shrink: 0;
     }
     body.night .skip-stop-btn { border-color: rgba(182,125,53,0.55); }
-    .leg-progress-wrap {
-      width: 100%; height: 4px; background: rgba(46,41,36,0.16); overflow: hidden;
-    }
+    .leg-progress-wrap { width: 100%; height: 4px; background: rgba(46,41,36,0.16); overflow: hidden; }
     body.night .leg-progress-wrap { background: rgba(232,222,200,0.16); }
-    .leg-progress-fill {
-      height: 100%; width: 0%; background: #8E352D; transition: width 0.4s linear;
-    }
+    .leg-progress-fill { height: 100%; width: 0%; background: #8E352D; transition: width 0.4s linear; }
     body.night .leg-progress-fill { background: #E9A63B; }
 
     .controls { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; z-index: 4; }
@@ -365,9 +351,7 @@
       position: absolute; bottom: 2px;
       font-family: "Cinzel", Georgia, serif; font-size: 8px; font-weight: 700; letter-spacing: 0.4px; line-height: 1;
     }
-    .wake-dot {
-      position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: transparent;
-    }
+    .wake-dot { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: transparent; }
     .wake-dot.on { background: #4E7A45; }
     body.night .wake-dot.on { background: #E9A63B; }
     .wake-dot.err { background: #A23B31; }
@@ -489,9 +473,7 @@
     .sug-main { font-weight: 600; }
     .sug-sub { font-size: 12px; font-style: italic; opacity: 0.85; }
 
-    .history-section {
-      margin-top: 12px; padding-top: 8px; border-top: 1px solid rgba(46,41,36,0.18); display: none;
-    }
+    .history-section { margin-top: 12px; padding-top: 8px; border-top: 1px solid rgba(46,41,36,0.18); display: none; }
     body.night .history-section { border-top-color: rgba(182,125,53,0.25); }
     .history-header {
       display: flex; justify-content: space-between; align-items: center;
@@ -701,7 +683,7 @@
 
     var LAST_LOC_KEY = 'eink_last_coords_v1';
     var TRIP_STATE_KEY = 'eink_trip_state_v1';
-    var THEME_KEY = 'eink_theme_mode_v1'; // 'auto' | 'night' | 'day'
+    var THEME_KEY = 'eink_theme_mode_v1';
     var FS_KEY = 'eink_always_fs_v1';
 
     function isStandaloneApp() {
@@ -887,14 +869,10 @@
       showErr('Theme: ' + next.toUpperCase());
     }
 
-    // Apply initial theme immediately so splash screen matches day/night
     checkAutoNight();
 
     function niceRoundScale(meters, maxPx, metersPerPx) {
-      var steps = [
-        50, 100, 200, 500,
-        1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000
-      ];
+      var steps = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000];
       var chosen = steps[0];
       for (var i = 0; i < steps.length; i++) {
         if (steps[i] / metersPerPx <= maxPx) chosen = steps[i];
@@ -909,16 +887,8 @@
       var metersPerPx = (156543.03392 * Math.cos(latRad)) / Math.pow(2, map.getZoom());
       var maxWidth = Math.min(120, Math.max(64, Math.round(window.innerWidth * 0.22)));
 
-      var miStepsMeters = [
-        152.4, 304.8, 804.672,
-        1609.344, 3218.688, 8046.72, 16093.44, 32186.88,
-        80467.2, 160934.4, 321868.8, 804672
-      ];
-      var miLabels = [
-        '500 ft', '1000 ft', '0.5 mi',
-        '1 mi', '2 mi', '5 mi', '10 mi', '20 mi',
-        '50 mi', '100 mi', '200 mi', '500 mi'
-      ];
+      var miStepsMeters = [152.4, 304.8, 804.672, 1609.344, 3218.688, 8046.72, 16093.44, 32186.88, 80467.2, 160934.4, 321868.8, 804672];
+      var miLabels = ['500 ft', '1000 ft', '0.5 mi', '1 mi', '2 mi', '5 mi', '10 mi', '20 mi', '50 mi', '100 mi', '200 mi', '500 mi'];
       var miIdx = 0;
       for (var i = 0; i < miStepsMeters.length; i++) {
         if (miStepsMeters[i] / metersPerPx <= maxWidth) miIdx = i;
@@ -1011,25 +981,17 @@
             map.setPaintProperty(layer.id, 'fill-color', isNight ? '#171914' : '#E5E3D8');
             map.setPaintProperty(layer.id, 'fill-opacity', isNight ? 0.65 : 0.85);
           } else if (layer.type === 'line' && (id.indexOf('motorway') !== -1 || id.indexOf('trunk') !== -1)) {
-            if (id.indexOf('casing') !== -1) {
-              map.setPaintProperty(layer.id, 'line-color', isNight ? '#0D0A08' : '#D5CFC3');
-            } else {
-              map.setPaintProperty(layer.id, 'line-color', isNight ? '#9E6E36' : '#8E8478');
-            }
+            if (id.indexOf('casing') !== -1) map.setPaintProperty(layer.id, 'line-color', isNight ? '#0D0A08' : '#D5CFC3');
+            else map.setPaintProperty(layer.id, 'line-color', isNight ? '#9E6E36' : '#8E8478');
           } else if (layer.type === 'line' && (srcLayer === 'transportation' || id.indexOf('road') !== -1 || id.indexOf('highway') !== -1 || id.indexOf('street') !== -1 || id.indexOf('primary') !== -1 || id.indexOf('secondary') !== -1)) {
             var isMinor = id.indexOf('minor') !== -1 || id.indexOf('service') !== -1 || id.indexOf('path') !== -1 || id.indexOf('track') !== -1;
-            if (id.indexOf('casing') !== -1) {
-              map.setPaintProperty(layer.id, 'line-color', isNight ? '#120E0B' : '#DFDAD0');
-            } else {
-              map.setPaintProperty(layer.id, 'line-color', isNight ? (isMinor ? '#2A221B' : '#4A3C2F') : '#BDB6AA');
-            }
+            if (id.indexOf('casing') !== -1) map.setPaintProperty(layer.id, 'line-color', isNight ? '#120E0B' : '#DFDAD0');
+            else map.setPaintProperty(layer.id, 'line-color', isNight ? (isMinor ? '#2A221B' : '#4A3C2F') : '#BDB6AA');
           } else if (layer.type === 'symbol') {
             var hasIcon = !!(layer.layout && layer.layout['icon-image']);
             var hasText = !!(layer.layout && layer.layout['text-field']);
             var isShield = (hasIcon && !hasText) || id.indexOf('shield') !== -1 || id.indexOf('ref') !== -1;
-            if (isShield) {
-              map.setLayoutProperty(layer.id, 'visibility', zoom > 13.2 ? 'none' : 'visible');
-            }
+            if (isShield) map.setLayoutProperty(layer.id, 'visibility', zoom > 13.2 ? 'none' : 'visible');
             if (hasText) {
               map.setPaintProperty(layer.id, 'text-color', isNight ? '#CBB99B' : '#4A433B');
               map.setPaintProperty(layer.id, 'text-halo-color', isNight ? '#14110E' : '#F4F0E8');
@@ -1238,16 +1200,12 @@
     function followPadding() {
       return { top: Math.round(window.innerHeight * 0.30), bottom: 0, left: 0, right: 0 };
     }
-
     function speedAutoZoom(mph) {
       if (mph >= 60) return 13.2;
       if (mph >= 30) return 15.0;
       return 16.4;
     }
-
-    function speedAutoPitch(mph) {
-      return mph >= 10 ? 60 : 42;
-    }
+    function speedAutoPitch(mph) { return mph >= 10 ? 60 : 42; }
 
     function syncDotMode() {
       if (isFollowing) {
@@ -1943,6 +1901,13 @@
       var ll = getTouchLngLat(e); currentStroke.pts.push({ lng: ll.lng, lat: ll.lat }); renderStrokes();
     }, { passive: false });
     window.addEventListener('touchend', function(e) { if (e.touches.length === 0) { isDrawing = false; currentStroke = null; } });
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
   </script>
 </body>
 </html>
