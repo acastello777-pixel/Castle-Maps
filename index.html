@@ -516,6 +516,19 @@ body.night #splashScreen .splash-sub {color:inherit;}
     .stop-menu-item:active { background: var(--sheet-surface-active); }
     .stop-menu-item svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 1.5; fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0.72; flex-shrink: 0; }
 
+    .stop-leg {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+      margin-top: -6px; padding: 0 14px 8px 74px;
+      font-family: var(--font-ui); font-size: 12px; font-weight: 300;
+      line-height: 16px; letter-spacing: 0; font-variant-numeric: tabular-nums;
+      color: rgba(46, 41, 36, 0.76); pointer-events: none;
+    }
+    body.night .stop-leg { color: rgba(237, 228, 211, 0.76); }
+    .stop-leg[hidden] { display: none; }
+    .stop-leg .stop-leg-distance { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stop-leg .stop-leg-time { white-space: nowrap; flex-shrink: 0; color: var(--sheet-accent); font-weight: 300; }
+    .stop-leg.passed { opacity: 0.55; }
+
     .add-stop-row {
       display: flex; align-items: center; gap: 10px; width: 100%;
       min-height: 44px; padding: 0 14px;
@@ -5752,11 +5765,91 @@ CastleSplash.play();
       }
     }
 
+    var stopLegContext = null;
+    function renderStopLegs() {
+      var container = document.getElementById('stopsContainer');
+      if (!container) return;
+      var inputs = filledStopInputs();
+      var ctx = stopLegContext;
+      var legs = activeRoute && Array.isArray(activeRoute.legs) ? activeRoute.legs : [];
+      var valid = !!(activeRoute && ctx && ctx.route === activeRoute && legs.length > 0 && legs.length === inputs.length - 1);
+      if (valid) {
+        var stops = activeRoute.routeStops;
+        var labels = activeRoute.stopLabels || [];
+        for (var k = 0; k < inputs.length; k++) {
+          var input = inputs[k], value = input.value.trim();
+          var stop = stops && stops[k];
+          var label = stop ? stop.label : labels[k];
+          if (label === undefined || label === null) { valid = false; break; }
+          label = String(label).trim();
+          var current = isCurrentLocationLabel(value) && isCurrentLocationLabel(label);
+          if (!current && value !== label) { valid = false; break; }
+          if (!current && stop && input.dataset.lon && input.dataset.lat && stop.lon != null && stop.lat != null &&
+              (Math.abs(parseFloat(input.dataset.lon) - stop.lon) > 0.000001 ||
+               Math.abs(parseFloat(input.dataset.lat) - stop.lat) > 0.000001)) {
+            valid = false; break;
+          }
+        }
+      }
+      var cum = 0;
+      Array.from(container.children).forEach(function(w) {
+        var el = w.querySelector('.stop-leg');
+        var input = w.querySelector('.stop-input');
+        var idx = inputs.indexOf(input) - 1;
+        var leg = valid && idx >= 0 ? legs[idx] : null;
+        if (!leg || !etaValidNumber(leg.distance) || !etaValidNumber(leg.duration)) {
+          if (el) { el.hidden = true; }
+          return;
+        }
+        var live = ctx.live;
+        var miles = leg.distance / 1609.344;
+        var seconds = leg.duration;
+        var timeText = '', passed = false;
+        if (live && live.timeline && live.timeline.legEnds[idx]) {
+          var end = live.timeline.legEnds[idx];
+          var previous = idx > 0 ? live.timeline.legEnds[idx - 1] : { progress: 0, time: 0 };
+          seconds = Math.max(0, end.time - previous.time) * live.ratio;
+          if (live.progress > 0 && live.progress >= end.progress) {
+            passed = true;
+            miles = 0; seconds = 0;
+            timeText = idx === legs.length - 1 ? 'Arrived' : 'Passed';
+          } else {
+            timeText = 'Arrive ' + formatEtaCompact(new Date(ctx.depart.getTime() + Math.max(0, end.time - live.elapsed) * live.ratio * 1000), ctx.depart);
+            if (live.progress > previous.progress && end.progress > previous.progress) {
+              miles *= Math.max(0, Math.min(1, (end.progress - live.progress) / (end.progress - previous.progress)));
+              seconds = Math.max(0, end.time - live.elapsed) * live.ratio;
+            }
+          }
+        } else {
+          cum += leg.duration * ctx.ratio;
+          timeText = 'Arrive ' + formatEtaCompact(new Date(ctx.depart.getTime() + cum * 1000), ctx.depart);
+        }
+        if (!el) {
+          el = document.createElement('div');
+          el.className = 'stop-leg';
+          var distanceEl = document.createElement('span'); distanceEl.className = 'stop-leg-distance';
+          var timeEl = document.createElement('span'); timeEl.className = 'stop-leg-time';
+          el.appendChild(distanceEl); el.appendChild(timeEl);
+          var row = w.querySelector('.stop-row');
+          row.insertAdjacentElement('afterend', el);
+        }
+        var durationText = seconds > 0 && seconds < 30 ? '<1m' : formatDurationCompact(seconds);
+        var distanceText = passed ? '0 mi' : formatMilesCompact(miles) + ' · ' + durationText;
+        var d = el.querySelector('.stop-leg-distance'), t = el.querySelector('.stop-leg-time');
+        if (d.textContent !== distanceText) d.textContent = distanceText;
+        if (t.textContent !== timeText) t.textContent = timeText;
+        el.classList.toggle('passed', passed);
+        el.hidden = false;
+      });
+    }
+
     function updateTripSummary() {
       etaLastSummaryAt = Date.now();
       if (etaSummaryTimer) { clearTimeout(etaSummaryTimer); etaSummaryTimer = null; }
       var hintEl = document.getElementById('timingResultHint');
       if (!activeRoute) {
+        stopLegContext = null;
+        renderStopLegs();
         etaBox.style.display = 'none';
         if (tripSummary) tripSummary.innerHTML = '<span class="sum-title">Itinerary</span>';
         if (hintEl) hintEl.textContent = timingMode === 'now' ? '' : 'Start a route to estimate time';
@@ -5816,6 +5909,8 @@ CastleSplash.play();
         sumHtml += '<span class="sum-fuel">' + activeRoute.fuelStops + ' fuel</span>';
       }
       tripSummary.innerHTML = sumHtml; tripSummary.style.display = 'flex';
+      stopLegContext = { route: activeRoute, live: live, depart: depart, ratio: activeRoute.durationSec > 0 ? totalSec / activeRoute.durationSec : 1 };
+      renderStopLegs();
       syncRouteActionButton();
       var fullEtaText = 'ETA ' + liveEta;
       var compactEtaText = typeof formatEtaCompact === 'function' ? formatEtaCompact(liveEtaDate, depart) : liveEta;
@@ -5898,6 +5993,7 @@ CastleSplash.play();
     var stopsDirty = false;
     function markStopsDirty() {
       stopsDirty = true;
+      renderStopLegs();
       syncRouteActionButton();
     }
     function syncRouteActionButton() {
@@ -6378,6 +6474,7 @@ CastleSplash.play();
         routeCalcToken++; routeCalcPending = false; routeEditRetry = false;
         itineraryReroute = false; itineraryNavigating = false;
         activeRoute = null; routeCoordsLine = null; routeSteps = []; stepIndex = 0;
+        renderStopLegs();
         resetRouteTrim(false);
         routeMarkers.forEach(function(m) { m.remove(); }); routeMarkers = [];
         removeRouteLayers(); clearPoiMarkers();
@@ -6415,6 +6512,7 @@ CastleSplash.play();
           menuRm.classList.toggle('hidden', rows.length <= 2);
         }
       });
+      renderStopLegs();
     }
 
     if (!loadTripState()) { addStop('', true); addStop('', false); }
@@ -6545,6 +6643,7 @@ CastleSplash.play();
       routeCalcPending = true; routeEditRetry = false;
       saveTripState(); clearPoiMarkers(); closePinSheet(); document.getElementById('poiList').classList.remove('show');
       activeRoute = null; routeCoordsLine = null; routeSteps = []; stepIndex = 0; etaBox.style.display = 'none';
+      renderStopLegs();
       tripSummary.style.display = 'block'; tripSummary.textContent = 'Calculating...'; gmapsLink.style.display = 'none';
       routeMarkers.forEach(function(m) { m.remove(); }); routeMarkers = []; removeRouteLayers();
       routeAlternatives = []; activeAltIndex = 0; renderAltRoutePills();
