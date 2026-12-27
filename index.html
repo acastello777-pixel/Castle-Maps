@@ -1005,6 +1005,7 @@
       } catch (e) {
         try {
           var pRes = await fetch('https://photon.komoot.io/api/?q=' + encodeURIComponent(label) + '&limit=12&lat=' + lat + '&lon=' + lon);
+          if (!pRes.ok) throw new Error('Photon ' + pRes.status);
           var pData = await pRes.json();
           items = (pData.features || []).map(function(f) {
             var p = f.properties || {}, coords = f.geometry && f.geometry.coordinates;
