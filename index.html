@@ -1711,8 +1711,23 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
       width: 13px; height: 13px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round;
     }
 
-    /* Numbered on-map search pins (always above route lines, stay upright during rotation) */
+    /* Numbered on-map search pins (always above route lines, stay upright during rotation).
+       Root .ms-pin keeps MapLibre's position:absolute and inline transform untouched; visual styling/scaling lives on .ms-pin-inner. */
     .ms-pin {
+      width: 28px;
+      height: 33px;
+      padding: 0;
+      margin: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      z-index: 4;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: none;
+    }
+    .ms-pin.selected { z-index: 6; }
+    .ms-pin-inner {
       position: relative;
       width: 28px;
       height: 28px;
@@ -1727,46 +1742,44 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
       display: flex;
       align-items: center;
       justify-content: center;
-      cursor: pointer;
+      box-sizing: border-box;
       box-shadow: 0 2px 8px rgba(46, 41, 36, 0.36);
-      z-index: 4;
+      transform-origin: 50% 33px;
       transition: transform 150ms ease, background 150ms ease, color 150ms ease, border-color 150ms ease;
-      user-select: none;
     }
-    .ms-pin::after {
+    .ms-pin-inner::after {
       content: "";
       position: absolute;
       left: 50%;
-      bottom: -5px;
+      bottom: -7px;
       transform: translateX(-50%);
       width: 0; height: 0;
       border-left: 5px solid transparent;
       border-right: 5px solid transparent;
       border-top: 6px solid #A62B22;
     }
-    .ms-pin.selected {
+    .ms-pin.selected .ms-pin-inner {
       background: #2E2924;
       color: #FBF5E8;
       border-color: #FBF5E8;
       transform: scale(1.24);
-      z-index: 6;
       box-shadow: 0 4px 14px rgba(46, 41, 36, 0.48);
     }
-    .ms-pin.selected::after { border-top-color: #2E2924; }
-    body.night .ms-pin {
+    .ms-pin.selected .ms-pin-inner::after { border-top-color: #2E2924; }
+    body.night .ms-pin .ms-pin-inner {
       background: #FFC24A;
       color: #16110D;
       border-color: #16110D;
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
     }
-    body.night .ms-pin::after { border-top-color: #FFC24A; }
-    body.night .ms-pin.selected {
+    body.night .ms-pin .ms-pin-inner::after { border-top-color: #FFC24A; }
+    body.night .ms-pin.selected .ms-pin-inner {
       background: #FBF5E8;
       color: #16110D;
       border-color: #FFC24A;
       box-shadow: 0 0 12px rgba(255, 194, 74, 0.55), 0 4px 14px rgba(0, 0, 0, 0.65);
     }
-    body.night .ms-pin.selected::after { border-top-color: #FBF5E8; }
+    body.night .ms-pin.selected .ms-pin-inner::after { border-top-color: #FBF5E8; }
 
     /* Bottom horizontal swipeable result card strip */
     #mapSearchStripWrap {
@@ -1969,6 +1982,21 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
     .fav-pin {
       width: 24px;
       height: 24px;
+      padding: 0;
+      margin: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      z-index: 3;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: opacity 180ms ease;
+    }
+    .fav-pin:hover, .fav-pin.selected { z-index: 5; }
+    .fav-pin.low-zoom-hidden { opacity: 0; pointer-events: none; }
+    .fav-pin-inner {
+      width: 24px;
+      height: 24px;
       border-radius: 50%;
       background: rgba(251, 245, 232, 0.94);
       color: #A62B22;
@@ -1976,26 +2004,23 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
       display: flex;
       align-items: center;
       justify-content: center;
-      cursor: pointer;
+      box-sizing: border-box;
       box-shadow: 0 2px 7px rgba(46, 41, 36, 0.24);
-      z-index: 3;
-      padding: 0;
-      transition: transform 140ms ease, opacity 180ms ease, border-color 140ms ease;
+      transform-origin: center center;
+      transition: transform 140ms ease, border-color 140ms ease;
     }
-    .fav-pin svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
-    .fav-pin:hover, .fav-pin.selected {
+    .fav-pin-inner svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+    .fav-pin:hover .fav-pin-inner, .fav-pin.selected .fav-pin-inner {
       transform: scale(1.22);
       border-color: #A62B22;
-      z-index: 5;
     }
-    .fav-pin.low-zoom-hidden { opacity: 0; pointer-events: none; }
-    body.night .fav-pin {
+    body.night .fav-pin .fav-pin-inner {
       background: rgba(24, 18, 13, 0.92);
       color: #FFC24A;
       border-color: rgba(255, 194, 74, 0.58);
       box-shadow: 0 2px 9px rgba(0, 0, 0, 0.62);
     }
-    body.night .fav-pin.selected {
+    body.night .fav-pin.selected .fav-pin-inner {
       border-color: #FFC24A;
       box-shadow: 0 0 10px rgba(255, 194, 74, 0.45), 0 2px 10px rgba(0, 0, 0, 0.65);
     }
@@ -10761,13 +10786,22 @@ CastleSplash.play();
           var el = document.createElement('button');
           el.type = 'button';
           el.className = 'ms-pin';
-          el.textContent = String(i + 1);
           el.setAttribute('aria-label', (i + 1) + '. ' + place.name);
+          var inner = document.createElement('span');
+          inner.className = 'ms-pin-inner';
+          inner.textContent = String(i + 1);
+          el.appendChild(inner);
           el.addEventListener('click', function(e) {
             e.stopPropagation();
             msOpenPlaceCard(i, true);
           });
-          var marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
+          var marker = new maplibregl.Marker({
+            element: el,
+            anchor: 'bottom',
+            pitchAlignment: 'viewport',
+            rotationAlignment: 'viewport',
+            subpixelPositioning: true
+          })
             .setLngLat([place.lon, place.lat])
             .addTo(map);
           msMarkers.push(marker);
@@ -11288,14 +11322,20 @@ CastleSplash.play();
           el.className = 'fav-pin' + (fav.id === favActiveId ? ' selected' : '');
           el.setAttribute('aria-label', 'Favorite: ' + fav.name);
           el.setAttribute('data-fav-id', fav.id);
-          el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9L12 3z"/></svg>';
+          el.innerHTML = '<span class="fav-pin-inner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9L12 3z"/></svg></span>';
           el.addEventListener('click', function(e) {
             e.stopPropagation();
             if (window.CastleMapSearch && typeof window.CastleMapSearch.openFavorite === 'function') {
               window.CastleMapSearch.openFavorite(fav, true);
             }
           });
-          var marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+          var marker = new maplibregl.Marker({
+            element: el,
+            anchor: 'center',
+            pitchAlignment: 'viewport',
+            rotationAlignment: 'viewport',
+            subpixelPositioning: true
+          })
             .setLngLat([fav.lon, fav.lat])
             .addTo(map);
           favMarkers.push({ id: fav.id, el: el, marker: marker });
