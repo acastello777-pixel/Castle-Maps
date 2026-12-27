@@ -1258,6 +1258,7 @@
       } catch (e) {}
       applyRouteLayerTheme();
       apply3DBuildingTheme();
+      applyBaseFeatureTheme();
     }
     function addRouteLayers(geometry) {
       removeRouteLayers();
@@ -1286,12 +1287,62 @@
         map.setPaintProperty('route-line', 'line-opacity', 1);
       }
     }
+    // OpenFreeMap's airport and pier areas are flat, light-colored base layers.
+    // Keep their original paint so switching back to day restores the existing look.
+    var baseFeatureOriginals = Object.create(null);
+    function applyBaseFeatureTheme() {
+      if (!mapReady) return;
+      try {
+        var style = map.getStyle();
+        if (!style || !style.layers) return;
+        var isNight = document.body.classList.contains('night');
+        var isNav = document.body.classList.contains('navigating');
+        style.layers.forEach(function(layer) {
+          var type = layer.type, src = layer['source-layer'];
+          var isAirport = (type === 'fill' || type === 'line') && src === 'aeroway';
+          var isPier = type === 'fill' && (src === 'transportation' || (layer.id || '').toLowerCase().indexOf('pier') !== -1);
+          var isExtrusion = type === 'fill-extrusion';
+          if (!isAirport && !isPier && !isExtrusion) return;
+          if (layer.id === '3d-buildings') {
+            var buildingColor = isNight ? '#211C18' : '#DFD8CC';
+            var buildingOpacity = ['interpolate', ['linear'], ['zoom'], 14, 0, 15.2, isNav ? (isNight ? 0.22 : 0.26) : (isNight ? 0.30 : 0.85)];
+            var bp = layer.paint || {};
+            if (bp['fill-extrusion-color'] !== buildingColor) map.setPaintProperty(layer.id, 'fill-extrusion-color', buildingColor);
+            if (JSON.stringify(bp['fill-extrusion-opacity']) !== JSON.stringify(buildingOpacity)) map.setPaintProperty(layer.id, 'fill-extrusion-opacity', buildingOpacity);
+            return;
+          }
+          var paint = layer.paint || {};
+          var props = [type + '-color', type + '-opacity'];
+          var nightValues = isExtrusion
+            ? ['#211C18', isNav ? 0.22 : 0.30]
+            : [isAirport ? '#3A3027' : '#302820', 0.50];
+          var saved = baseFeatureOriginals[layer.id];
+          if (saved && saved.type !== type) saved = null;
+          props.forEach(function(prop, i) {
+            var current = paint[prop];
+            var isApplied = saved && saved.applied && JSON.stringify(current) === JSON.stringify(saved.night[i]);
+            if (isNight) {
+              if (!saved) saved = baseFeatureOriginals[layer.id] = { type: type, original: [], night: [], applied: false };
+              if (!isApplied) saved.original[i] = current;
+              saved.night[i] = nightValues[i];
+              if (JSON.stringify(current) !== JSON.stringify(nightValues[i])) map.setPaintProperty(layer.id, prop, nightValues[i]);
+            } else if (isApplied) {
+              map.setPaintProperty(layer.id, prop, saved.original[i]);
+            }
+          });
+          if (saved) {
+            if (isNight) saved.applied = true;
+            else delete baseFeatureOriginals[layer.id];
+          }
+        });
+      } catch (e) {}
+    }
     function apply3DBuildingTheme() {
       if (!map.getLayer('3d-buildings')) return;
       var isNight = document.body.classList.contains('night');
       var isNav = document.body.classList.contains('navigating');
       map.setPaintProperty('3d-buildings', 'fill-extrusion-color', isNight ? '#211C18' : '#DFD8CC');
-      map.setPaintProperty('3d-buildings', 'fill-extrusion-opacity', ['interpolate', ['linear'], ['zoom'], 14, 0, 15.2, isNav ? (isNight ? 0.22 : 0.26) : (isNight ? 0.68 : 0.85)]);
+      map.setPaintProperty('3d-buildings', 'fill-extrusion-opacity', ['interpolate', ['linear'], ['zoom'], 14, 0, 15.2, isNav ? (isNight ? 0.22 : 0.26) : (isNight ? 0.30 : 0.85)]);
     }
     function removeRouteLayers() {
       if (map.getLayer('route-line')) map.removeLayer('route-line');
@@ -3360,7 +3411,10 @@
       applyMapTheme();
     }
     map.on('style.load', handleStyleLoad);
-    map.on('styledata', hideRoadShields);
+    map.on('styledata', function() {
+      hideRoadShields();
+      applyBaseFeatureTheme();
+    });
     function getTouchLngLat(e) { var rect = canvas.getBoundingClientRect(), t = e.touches ? e.touches[0] : e; return map.unproject([t.clientX - rect.left, t.clientY - rect.top]); }
     function eraseNearLngLat(ll) {
       var thresholdDeg = 0.00065 * Math.pow(2, 15 - (mapReady ? map.getZoom() : 15));
