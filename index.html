@@ -1626,28 +1626,41 @@
     function toggleLead() { heavyLead = !heavyLead; document.getElementById('leadBtn').classList.toggle('active-tool', heavyLead); syncDrawIcons(); }
     function undoStroke() { strokes.pop(); saveInkCache(); renderStrokes(); }
     function clearCanvas() { strokes = []; saveInkCache(); ctx.clearRect(0, 0, canvas.width, canvas.height); }
-    function drawGraphiteSegment(x0, y0, x1, y1, isHeavy, isDashed) {
-      var dist = Math.hypot(x1 - x0, y1 - y0), steps = Math.max(1, Math.floor(dist * (isHeavy ? 1.8 : 1.3)));
-      var spread = isHeavy ? 6.5 : 3.2, dots = isHeavy ? 8 : 5;
+    function drawGraphiteSegment(x0, y0, x1, y1, isHeavy, isDashed, startDist) {
+      var dist = Math.hypot(x1 - x0, y1 - y0);
+      var steps = Math.max(1, Math.floor(dist * (isHeavy ? 1.8 : 1.3)));
+      var spread = isHeavy ? 5.0 : 2.4;
+      var dots = isHeavy ? 7 : 4;
       var rgb = document.body.classList.contains('night') ? '233, 166, 59' : '46, 41, 36';
+      var dashCycle = isHeavy ? 26 : 20;
+      var dashOn = isHeavy ? 10 : 7;
+      var totalDist = startDist || 0;
+
       for (var i = 0; i <= steps; i++) {
         var t = i / steps;
-        if (isDashed && (Math.floor(t * 14) % 2 === 1)) continue;
-        var x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+        var x = x0 + (x1 - x0) * t;
+        var y = y0 + (y1 - y0) * t;
+        var segPos = (totalDist + dist * t) % dashCycle;
+        if (isDashed && segPos > dashOn) continue;
+
         for (var g = 0; g < dots; g++) {
-          ctx.fillStyle = 'rgba(' + rgb + ', ' + (isHeavy ? 0.34 : 0.22) + ')';
-          ctx.fillRect(x + Math.sin(x * 12.9898 + y * 78.233 + g * 4.1) * 0.5 * spread, y + Math.cos(x * 39.3468 + y * 11.135 + g * 7.3) * 0.5 * spread, isHeavy ? 2.0 : 1.3, isHeavy ? 2.0 : 1.3);
+          var jx = Math.sin(x * 12.9898 + y * 78.233 + g * 4.1) * 0.5 * spread;
+          var jy = Math.cos(x * 39.3468 + y * 11.135 + g * 7.3) * 0.5 * spread;
+          ctx.fillStyle = 'rgba(' + rgb + ', ' + (isHeavy ? 0.36 : 0.24) + ')';
+          ctx.fillRect(x + jx, y + jy, isHeavy ? 2.0 : 1.3, isHeavy ? 2.0 : 1.3);
         }
       }
+      return totalDist + dist;
     }
     function renderStrokes() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (!mapReady || !strokes.length) return;
       for (var s = 0; s < strokes.length; s++) {
-        var st = strokes[s]; if (!st.pts.length) continue;
+        var st = strokes[s]; if (!st.pts || !st.pts.length) continue;
         var isHeavy = st.lead === '4B', isDashed = !!st.dashed, prev = map.project([st.pts[0].lng, st.pts[0].lat]);
-        if (st.pts.length === 1) { drawGraphiteSegment(prev.x, prev.y, prev.x, prev.y, isHeavy, isDashed); continue; }
-        for (var i = 1; i < st.pts.length; i++) { var curr = map.project([st.pts[i].lng, st.pts[i].lat]); drawGraphiteSegment(prev.x, prev.y, curr.x, curr.y, isHeavy, isDashed); prev = curr; }
+        var distSoFar = 0;
+        if (st.pts.length === 1) { drawGraphiteSegment(prev.x, prev.y, prev.x, prev.y, isHeavy, isDashed, 0); continue; }
+        for (var i = 1; i < st.pts.length; i++) { var curr = map.project([st.pts[i].lng, st.pts[i].lat]); distSoFar = drawGraphiteSegment(prev.x, prev.y, curr.x, curr.y, isHeavy, isDashed, distSoFar); prev = curr; }
       }
     }
     map.on('move', function() { renderStrokes(); updateChevronRotation(); updateScaleBar(); });
