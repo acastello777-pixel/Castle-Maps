@@ -216,15 +216,16 @@
     body.night .leg-progress-fill { background: #E9A63B; }
 
     .controls { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; z-index: 4; }
-    .draw-controls { position: fixed; left: max(14px, env(safe-area-inset-left)); bottom: max(28px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; z-index: 4; }
+    .draw-controls { position: fixed; left: max(14px, env(safe-area-inset-left)); bottom: max(28px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; z-index: 12; }
 
     button.icon-btn {
-      position: relative; width: 46px; height: 46px;
+      position: relative; width: 44px; height: 44px;
       background: #EFEBE2; color: #2E2924; border: 1px solid #2E2924;
       font-family: "Cinzel", Georgia, serif; font-size: 16px; font-weight: 600;
       cursor: pointer; border-radius: 0; display: flex; align-items: center; justify-content: center;
       box-shadow: 1px 1px 0 rgba(46,41,36,0.2);
     }
+    button.icon-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     button.icon-btn:active, button.icon-btn.active-tool { background: #2E2924; color: #EFEBE2; }
     body.night button.icon-btn { background: #1B1510; color: #DFD2BA; border-color: #8A6434; box-shadow: none; }
     body.night button.icon-btn.active-tool { background: #3B2B18; color: #F2B857; border-color: #E9A63B; }
@@ -468,7 +469,6 @@
     <div class="panel-actions">
       <button class="action-btn" onclick="addStop('')">+ Stop</button>
       <button class="action-btn" onclick="saveTripPreset()">Save Trip</button>
-      <button class="action-btn" onclick="exportRouteGeoJson()">GeoJSON</button>
       <button class="action-btn" onclick="clearRoute()">Clear</button>
       <button class="action-btn primary" onclick="calculateRoute()">Route</button>
     </div>
@@ -491,14 +491,30 @@
   </div>
 
   <div class="draw-controls">
-    <button id="exportInkBtn" class="icon-btn hidden" title="Export Framed PNG" onclick="exportInkPng()">↓</button>
-    <button id="inkVisBtn" class="icon-btn hidden" title="Toggle Ink Layer" onclick="toggleInkVisibility()">👁</button>
-    <button id="clearBtn" class="icon-btn hidden" title="Clear Ink" onclick="clearCanvas()">✕</button>
-    <button id="undoBtn" class="icon-btn hidden" title="Undo Stroke" onclick="undoStroke()">↩</button>
-    <button id="dashBtn" class="icon-btn hidden" title="Solid / Dashed Ink" onclick="toggleDash()">SLD</button>
-    <button id="eraserBtn" class="icon-btn hidden" title="Eraser Mode" onclick="toggleEraser()">ERS</button>
-    <button id="leadBtn" class="icon-btn hidden" title="Graphite Weight" onclick="toggleLead()">2H</button>
-    <button id="drawBtn" class="icon-btn" title="Drafting Ink" onclick="toggleDraw()">✎</button>
+    <button id="exportInkBtn" class="icon-btn hidden" title="Save Screenshot" onclick="exportInkPng()">
+      <svg viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>
+    </button>
+    <button id="inkVisBtn" class="icon-btn hidden" title="Show/Hide Drawings" onclick="toggleInkVisibility()">
+      <svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+    <button id="dashBtn" class="icon-btn hidden" title="Solid / Dashed Line" onclick="toggleDash()">
+      <svg id="dashIcon" viewBox="0 0 24 24"><line x1="3" y1="12" x2="21" y2="12"/></svg>
+    </button>
+    <button id="eraserBtn" class="icon-btn hidden" title="Eraser" onclick="toggleEraser()">
+      <svg viewBox="0 0 24 24"><path d="M18 13L11 6l-7 7 5 5h6l3-5z"/><path d="M9 18h11"/></svg>
+    </button>
+    <button id="leadBtn" class="icon-btn hidden" title="Thin / Thick Line" onclick="toggleLead()">
+      <svg id="leadIcon" viewBox="0 0 24 24"><line x1="4" y1="12" x2="20" y2="12" stroke-width="1.8"/></svg>
+    </button>
+    <button id="undoBtn" class="icon-btn hidden" title="Undo" onclick="undoStroke()">
+      <svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12h-2"/></svg>
+    </button>
+    <button id="clearBtn" class="icon-btn hidden" title="Clear All" onclick="clearCanvas()">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <button id="drawBtn" class="icon-btn" title="Draw" onclick="toggleDraw()">
+      <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+    </button>
   </div>
 
   <div id="scaleBox">
@@ -1172,6 +1188,11 @@
       attributionControl: false, preserveDrawingBuffer: true
     });
     map.on('dragstart', function() { if (isFollowing) { isFollowing = false; document.getElementById('followBtn').classList.remove('active-tool'); syncDotMode(); } });
+    map.on('click', function() {
+      closePinSheet();
+      if (document.getElementById('routePanel').classList.contains('open')) closeRoutePanel();
+      if (isDrawMode && !strokes.length) setDrawMode(false);
+    });
 
     function bindLongPress(eventName, getCoords) {
       var timer = null, startPt = null;
@@ -1474,38 +1495,6 @@
       } catch (e) { routeFitting = false; tripSummary.textContent = e.message; }
     }
 
-    function exportRouteGeoJson() {
-      var features = [];
-      if (routeCoordsLine && routeCoordsLine.length > 1) {
-        features.push({ type: 'Feature', properties: { name: 'Castle Maps Route' }, geometry: { type: 'LineString', coordinates: routeCoordsLine } });
-      }
-      strokes.forEach(function(st, i) {
-        if (st.pts && st.pts.length > 1) {
-          features.push({
-            type: 'Feature',
-            properties: { kind: 'ink', lead: st.lead || '2H', dashed: !!st.dashed, index: i },
-            geometry: { type: 'LineString', coordinates: st.pts.map(function(p) { return [p.lng, p.lat]; }) }
-          });
-        }
-      });
-      Array.from(stopsContainer.querySelectorAll('.stop-input')).forEach(function(el, i) {
-        if (el.dataset.lon && el.dataset.lat) {
-          features.push({
-            type: 'Feature',
-            properties: { kind: 'stop', order: i + 1, label: el.value.trim(), done: el.classList.contains('done') },
-            geometry: { type: 'Point', coordinates: [parseFloat(el.dataset.lon), parseFloat(el.dataset.lat)] }
-          });
-        }
-      });
-      var blob = new Blob([JSON.stringify({ type: 'FeatureCollection', features: features }, null, 2)], { type: 'application/geo+json' });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = 'castle-maps-route-' + Date.now() + '.geojson';
-      a.click();
-      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
-    }
-
     var canvas = document.getElementById('drawCanvas'), ctx = canvas.getContext('2d');
     var isDrawMode = false, isDrawing = false, heavyLead = false, dashedInk = false, isEraser = false, inkVisible = true, strokes = [], currentStroke = null;
     function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; if (mapReady) renderStrokes(); }
@@ -1514,12 +1503,24 @@
     function loadInkCache() { try { var raw = JSON.parse(localStorage.getItem(INK_CACHE_KEY) || '[]'); if (Array.isArray(raw)) strokes = raw; } catch (e) {} }
     loadInkCache();
 
+    function syncDrawIcons() {
+      var dashIcon = document.getElementById('dashIcon');
+      if (dashIcon) dashIcon.innerHTML = dashedInk
+        ? '<line x1="3" y1="12" x2="7.5" y2="12"/><line x1="10.2" y1="12" x2="13.8" y2="12"/><line x1="16.5" y1="12" x2="21" y2="12"/>'
+        : '<line x1="3" y1="12" x2="21" y2="12"/>';
+      var leadIcon = document.getElementById('leadIcon');
+      if (leadIcon) leadIcon.innerHTML = heavyLead
+        ? '<line x1="4" y1="12" x2="20" y2="12" stroke-width="5"/>'
+        : '<line x1="4" y1="12" x2="20" y2="12" stroke-width="1.8"/>';
+    }
+
     function setDrawMode(on) {
       isDrawMode = !!on;
       if (!isDrawMode) { isEraser = false; document.getElementById('eraserBtn').classList.remove('active-tool'); }
       canvas.classList.toggle('active', isDrawMode);
       document.getElementById('drawBtn').classList.toggle('active-tool', isDrawMode);
       ['clearBtn', 'undoBtn', 'dashBtn', 'eraserBtn', 'leadBtn', 'inkVisBtn', 'exportInkBtn'].forEach(function(id) { document.getElementById(id).classList.toggle('hidden', !isDrawMode); });
+      syncDrawIcons();
     }
     function toggleDraw() {
       var next = !isDrawMode;
@@ -1527,7 +1528,7 @@
       if (next) closeRoutePanel();
       setDrawMode(next);
     }
-    function toggleDash() { dashedInk = !dashedInk; var b = document.getElementById('dashBtn'); b.textContent = dashedInk ? 'DSH' : 'SLD'; b.classList.toggle('active-tool', dashedInk); }
+    function toggleDash() { dashedInk = !dashedInk; document.getElementById('dashBtn').classList.toggle('active-tool', dashedInk); syncDrawIcons(); }
     function toggleEraser() { isEraser = !isEraser; document.getElementById('eraserBtn').classList.toggle('active-tool', isEraser); }
     function toggleInkVisibility() { inkVisible = !inkVisible; canvas.classList.toggle('ink-hidden', !inkVisible); document.getElementById('inkVisBtn').classList.toggle('active-tool', !inkVisible); }
 
@@ -1622,7 +1623,7 @@
       a.href = out.toDataURL('image/png');
       a.click();
     }
-    function toggleLead() { heavyLead = !heavyLead; var b = document.getElementById('leadBtn'); b.textContent = heavyLead ? '4B' : '2H'; b.classList.toggle('active-tool', heavyLead); }
+    function toggleLead() { heavyLead = !heavyLead; document.getElementById('leadBtn').classList.toggle('active-tool', heavyLead); syncDrawIcons(); }
     function undoStroke() { strokes.pop(); saveInkCache(); renderStrokes(); }
     function clearCanvas() { strokes = []; saveInkCache(); ctx.clearRect(0, 0, canvas.width, canvas.height); }
     function drawGraphiteSegment(x0, y0, x1, y1, isHeavy, isDashed) {
