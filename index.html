@@ -1449,7 +1449,21 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
     .selected-place-name { font-family: var(--font-ui); font-size: 18px; font-weight: 300; letter-spacing: -0.02em; color: var(--sheet-ink); margin-bottom: 5px; }
     .selected-place .sug-sub { line-height: 1.5; }
     .selected-place-close { flex: 0 0 32px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--sheet-muted); font-size: 20px; font-weight: 300; cursor: pointer; }
-</style>
+    .north-compass { display: flex; width: 32px; height: 32px; transform-origin: center center; pointer-events: none; }
+    .north-compass svg { width: 32px; height: 32px; overflow: visible; }
+    .north-compass text { fill: currentColor; font-family: var(--font-ui); font-size: 13px; font-weight: 400; }
+    body.orientation-paused:not(.nav-following) #recenterBtn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: auto; height: 36px; padding: 0 12px; border-radius: 18px;
+      font-family: var(--font-ui); font-size: 12px; font-weight: 500;
+      background: rgba(46, 41, 36, 0.88); color: #F4F0E8;
+      border: 1px solid rgba(46, 41, 36, 0.14);
+    }
+    body.night.orientation-paused:not(.nav-following) #recenterBtn {
+      background: rgba(34, 25, 16, 0.90); color: #FFC24A;
+      border-color: rgba(233, 166, 59, 0.20);
+    }
+  </style>
 </head>
 <body>
   <div id="splashScreen" onclick="dismissSplash(true)">
@@ -2358,7 +2372,7 @@ CastleSplash.play();
 
   <div class="top-right">
     <div class="telemetry-row">
-      <button id="northBtn" class="north-btn" title="Reset North" onclick="resetNorth()">N</button>
+      <button id="northBtn" class="north-btn visible" type="button" title="Heading up. Switch to north up" aria-label="Heading up. Switch to north up" aria-pressed="true" onclick="resetNorth()"><span id="northCompass" class="north-compass" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M16 2.5 L18.4 6.5 H13.6 Z" fill="currentColor"/><text x="16" y="21.5" text-anchor="middle">N</text><path d="M16 25.5 V28.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".55"/></svg></span></button>
     </div>
     <div id="etaBox" class="eta-box">ETA --</div>
   </div>
@@ -2998,17 +3012,36 @@ CastleSplash.play();
     function syncNorthButton() {
       var btn = document.getElementById('northBtn');
       if (!btn || !mapReady) return;
-      var b = Math.abs(map.getBearing() % 360);
-      btn.classList.toggle('visible', b > 4 && b < 356);
+      var b = ((map.getBearing() % 360) + 360) % 360;
+      btn.classList.add('visible');
+      var icon = document.getElementById('northCompass');
+      if (icon) icon.style.transform = 'rotate(' + (-b).toFixed(2) + 'deg)';
+      var mode = typeof mapOrientation !== 'undefined' ? mapOrientation.mode : 'heading-up';
+      var heading = mode === 'heading-up';
+      var label = heading ? 'Heading up. Switch to north up' : 'North up. Switch to heading up';
+      if (btn.getAttribute('aria-label') !== label) {
+        btn.setAttribute('aria-label', label);
+        btn.title = label;
+        btn.setAttribute('aria-pressed', heading ? 'true' : 'false');
+        btn.dataset.orientation = mode;
+      }
+      var paused = !isFollowing && typeof wasFollowingBeforePan !== 'undefined' && !!wasFollowingBeforePan;
+      if (document.body.classList.contains('orientation-paused') !== paused) document.body.classList.toggle('orientation-paused', paused);
     }
-    function resetNorth() { if (mapReady) map.easeTo({ bearing: 0, duration: 300 }); }
+    function resetNorth() { toggleOrientation(); }
 
     function updateChevronRotation() {
       var bearing = mapReady ? map.getBearing() : 0;
       syncNorthButton();
       if (!freeDotSvg) return;
       var deg = 0;
-      if (isFollowing) {
+      var oriented = typeof mapOrientation !== 'undefined' ? orientationUserHeading() : null;
+      if (isFollowing && !routeFitting && typeof mapOrientation !== 'undefined' && mapOrientation.mode === 'heading-up') {
+        // In heading-up mode the arrow points up while the map turns beneath it.
+        deg = 0;
+      } else if (typeof oriented === 'number' && isFinite(oriented)) {
+        deg = shortestAngleDelta(bearing, oriented);
+      } else if (isFollowing) {
         var followHdg = (typeof navMotion !== 'undefined' && navMotion.dispBearing !== null) ? navMotion.dispBearing : getFollowBearing();
         deg = (followHdg !== null && isFinite(followHdg)) ? shortestAngleDelta(bearing, followHdg) : 0;
       } else {
@@ -5024,6 +5057,69 @@ CastleSplash.play();
         resetAutoRecenterCountdown();
       }
     });
+    (function bindOrientationControls() {
+      var container = map.getContainer();
+      function begin(e) {
+        if (e.target && e.target.closest && e.target.closest('.maplibregl-ctrl')) return;
+        mapOrientation.interacted = true;
+        if (!mapOrientation.pointerDown) mapOrientation.gestureBearing = map.getBearing();
+        mapOrientation.pointerDown = true;
+      }
+      function end() {
+        setTimeout(function() {
+          if (activeMapTouches === 0) {
+            mapOrientation.pointerDown = false;
+            mapOrientation.gestureBearing = null;
+            if (isFollowing && mapReady) {
+              var desired = orientationDesired();
+              if (orientFinite(desired) && Math.abs(shortestAngleDelta(map.getBearing(), desired)) >= ORIENT.deadband) {
+                mapOrientation.camera = orientNorm(map.getBearing());
+                mapOrientation.turning = true;
+              }
+              wakeOrientation();
+            }
+          }
+        }, 0);
+      }
+      container.addEventListener('pointerdown', begin, true);
+      window.addEventListener('pointerup', end, true);
+      window.addEventListener('pointercancel', end, true);
+
+      map.on('rotate', function(e) {
+        if (internalCameraMove || !isFollowing) return;
+        var manual = !!(e && e.originalEvent) || mapOrientation.pointerDown || activeMapTouches > 0;
+        if (!manual) return;
+        if (!orientFinite(mapOrientation.gestureBearing)) {
+          if (e && e.originalEvent && e.originalEvent.type && e.originalEvent.type.indexOf('key') === 0) {
+            suspendOrientationForUser();
+          }
+          return;
+        }
+        // Ignore tiny rotations that happen during an ordinary pinch zoom.
+        if (Math.abs(shortestAngleDelta(mapOrientation.gestureBearing, map.getBearing())) >= 5) {
+          suspendOrientationForUser();
+        }
+      });
+
+      document.addEventListener('click', function(e) {
+        if (mapOrientation.mode !== 'heading-up') return;
+        var btn = document.getElementById('northBtn');
+        if (btn && btn.contains(e.target)) return;
+        if (mapOrientation.permission === 'unknown') requestOrientationPermission();
+      }, true);
+
+      document.addEventListener('visibilitychange', function() {
+        syncOrientationSensors();
+        if (document.visibilityState === 'visible') wakeOrientation();
+      });
+      function screenChanged() { wakeOrientation(); }
+      if (window.screen && window.screen.orientation && window.screen.orientation.addEventListener) {
+        window.screen.orientation.addEventListener('change', screenChanged);
+      }
+      window.addEventListener('orientationchange', screenChanged);
+      map.on("load", syncOrientationSensors);
+    })();
+
     map.on('click', function() {
       if (Date.now() - lastLongPressOpenTime >= 500) closePinSheet();
       if (document.getElementById('routePanel').classList.contains('open')) closeRoutePanel();
@@ -5257,6 +5353,308 @@ CastleSplash.play();
       navMotion.rafId = requestAnimationFrame(stepMotion);
     }
 
+    /* Heading-up / north-up camera orientation */
+    var ORIENTATION_KEY = 'castle_maps_orientation_v1';
+    var ORIENT = {
+      moveMph: 4,
+      stopMph: 3,
+      deadband: 4,
+      inputTau: 0.16,
+      cameraTau: 0.22,
+      maxRate: 240,
+      minCourseMeters: 4,
+      gpsStaleMs: 10000,
+      compassStaleMs: 5000
+    };
+    var mapOrientation = {
+      mode: (function() {
+        try { return localStorage.getItem(ORIENTATION_KEY) === 'north-up' ? 'north-up' : 'heading-up'; }
+        catch (e) { return 'heading-up'; }
+      })(),
+      listening: false,
+      permission: 'unknown',
+      absoluteTime: 0,
+      compass: null, compassTime: 0,
+      moving: false, gpsHeading: null, gpsTime: 0, anchor: null, lastMph: 0,
+      filtered: null, target: null, camera: null, turning: false,
+      gestureBearing: null, pointerDown: false, interacted: false
+    };
+
+    function orientNorm(a) { return ((a % 360) + 360) % 360; }
+    function orientFinite(a) { return typeof a === 'number' && isFinite(a); }
+
+    function orientationScreenAngle() {
+      if (window.screen && window.screen.orientation && orientFinite(window.screen.orientation.angle)) return window.screen.orientation.angle;
+      if (orientFinite(window.orientation)) return window.orientation;
+      return 0;
+    }
+
+    function orientationFromAbsolute(e) {
+      var a = e.alpha, screenAngle = orientationScreenAngle();
+      var simple = orientNorm(360 - a + screenAngle);
+      if (!orientFinite(e.beta) || !orientFinite(e.gamma)) return simple;
+      // Combine the top of the screen with the direction behind the phone so
+      // the compass remains stable when the phone is upright in a car mount.
+      var rad = Math.PI / 180;
+      function toEarth(x, y, z) {
+        var al = a * rad, be = e.beta * rad, ga = e.gamma * rad, t;
+        t = Math.cos(ga) * x + Math.sin(ga) * z;
+        z = -Math.sin(ga) * x + Math.cos(ga) * z; x = t;
+        t = Math.cos(be) * y - Math.sin(be) * z;
+        z = Math.sin(be) * y + Math.cos(be) * z; y = t;
+        t = Math.cos(al) * x - Math.sin(al) * y;
+        y = Math.sin(al) * x + Math.cos(al) * y; x = t;
+        return [x, y];
+      }
+      var top = toEarth(Math.sin(screenAngle * rad), Math.cos(screenAngle * rad), 0);
+      var back = toEarth(0, 0, -1);
+      var x = top[0] + back[0], y = top[1] + back[1];
+      if (Math.hypot(x, y) < 0.25) return simple;
+      return orientNorm(Math.atan2(x, y) / rad);
+    }
+
+    function orientationUserHeading() {
+      var o = mapOrientation, now = performance.now();
+      if (o.moving && now - o.gpsTime <= ORIENT.gpsStaleMs && orientFinite(o.gpsHeading)) {
+        // Preserve the existing road-based jitter filtering while driving on a route.
+        if (typeof navMotion !== 'undefined' && navMotion.routeLine && navMotion.routeLine === routeCoordsLine &&
+            routeStartsNearUser && !navMotion.rawOffRoute && navMotion.toAlong !== null &&
+            orientFinite(navMotion.targetBearing)) return navMotion.targetBearing;
+        return o.gpsHeading;
+      }
+      if (orientFinite(o.compass)) return o.compass;
+      if (orientFinite(o.gpsHeading)) return o.gpsHeading;
+      var fallback = (typeof navMotion !== 'undefined' && orientFinite(navMotion.dispBearing)) ? navMotion.dispBearing : null;
+      return fallback;
+    }
+
+    function orientationDesired() {
+      if (mapOrientation.mode === 'north-up') return 0;
+      var h = orientationUserHeading();
+      if (orientFinite(h)) return h;
+      var b = stableMotionBearing();
+      return orientFinite(b) ? b : null;
+    }
+
+    function orientationCameraActive() {
+      return isFollowing && !routeFitting && !isUserZooming && !isUserGestureActive &&
+        !hadMultiTouchInGesture && activeMapTouches === 0;
+    }
+
+    function wakeOrientation() {
+      if (typeof mapReady !== 'undefined' && mapReady && userCoords && isFollowing &&
+          typeof navMotion !== 'undefined' && navMotion.toLon !== null) startMotionLoop();
+    }
+
+    function onOrientationGps(pos) {
+      var o = mapOrientation, c = pos.coords, now = performance.now();
+      var lon = c.longitude, lat = c.latitude;
+      var known = orientFinite(c.speed) && c.speed >= 0;
+      var mph = known ? c.speed * 2.23694 : null;
+      var derived = null;
+      if (!o.anchor) {
+        o.anchor = { lon: lon, lat: lat, time: now };
+      } else {
+        var d = haversineMeters(o.anchor.lon, o.anchor.lat, lon, lat);
+        var dt = Math.max(0, (now - o.anchor.time) / 1000);
+        if (d > 500) {
+          o.anchor = { lon: lon, lat: lat, time: now };
+        } else if (d >= ORIENT.minCourseMeters) {
+          derived = speedBearing([o.anchor.lon, o.anchor.lat], [lon, lat]);
+          if (!known) mph = dt > 0 ? (d / dt) * 2.23694 : 0;
+          o.anchor = { lon: lon, lat: lat, time: now };
+        } else if (!known) {
+          mph = dt >= 2 ? 0 : o.lastMph;
+        }
+      }
+      if (mph === null) mph = 0;
+      o.lastMph = mph;
+      if (o.moving) {
+        if (mph < ORIENT.stopMph) o.moving = false;
+      } else if (mph >= ORIENT.moveMph) {
+        o.moving = true;
+      }
+      if (o.moving) {
+        if (orientFinite(c.heading) && c.heading >= 0) o.gpsHeading = orientNorm(c.heading);
+        else if (orientFinite(derived)) o.gpsHeading = derived;
+        else if (!orientFinite(o.gpsHeading)) {
+          var routeHeading = getFollowBearing();
+          if (orientFinite(routeHeading)) o.gpsHeading = routeHeading;
+        }
+      } else if (known) {
+        o.anchor = { lon: lon, lat: lat, time: now };
+      }
+      o.gpsTime = now;
+      syncOrientationSensors();
+      wakeOrientation();
+    }
+
+    function receiveOrientation(e) {
+      var o = mapOrientation, now = performance.now(), h = null;
+      if (e.type === 'deviceorientationabsolute') {
+        if (!orientFinite(e.alpha)) return;
+        o.absoluteTime = now;
+        h = orientationFromAbsolute(e);
+      } else if (orientFinite(e.webkitCompassHeading) && e.webkitCompassHeading >= 0 &&
+                 !(orientFinite(e.webkitCompassAccuracy) && e.webkitCompassAccuracy < 0)) {
+        h = orientNorm(e.webkitCompassHeading + orientationScreenAngle());
+      } else if (e.absolute === true && orientFinite(e.alpha)) {
+        if (o.absoluteTime && now - o.absoluteTime < 1500) return;
+        h = orientationFromAbsolute(e);
+      }
+      if (!orientFinite(h)) return;
+      if (!orientFinite(o.compass) || now - o.compassTime > ORIENT.compassStaleMs) {
+        o.compass = h;
+      } else {
+        // Smooth sensor input; the camera loop continues toward the latest raw reading.
+        var dt = Math.min(1, Math.max(0.001, (now - o.compassTime) / 1000));
+        o.compass = lerpAngle(o.compass, h, 1 - Math.exp(-dt / ORIENT.inputTau));
+      }
+      o.compassRaw = h;
+      o.compassTime = now;
+      if (isFollowing) wakeOrientation();
+      else updateChevronRotation();
+    }
+
+    function syncOrientationSensors() {
+      var o = mapOrientation;
+      var want = o.mode === 'heading-up' && document.visibilityState !== 'hidden';
+      if (want && !o.listening) {
+        window.addEventListener('deviceorientationabsolute', receiveOrientation, true);
+        window.addEventListener('deviceorientation', receiveOrientation, true);
+        o.listening = true;
+      } else if (!want && o.listening) {
+        window.removeEventListener('deviceorientationabsolute', receiveOrientation, true);
+        window.removeEventListener('deviceorientation', receiveOrientation, true);
+        o.listening = false;
+      }
+    }
+
+    function requestOrientationPermission() {
+      var o = mapOrientation;
+      if (typeof window.DeviceOrientationEvent === 'undefined' ||
+          typeof window.DeviceOrientationEvent.requestPermission !== 'function') return;
+      if (o.permission === 'granted' || o.permission === 'pending') return;
+      try {
+        o.permission = 'pending';
+        var p = window.DeviceOrientationEvent.requestPermission();
+        Promise.resolve(p).then(function(result) {
+          o.permission = result === 'granted' ? 'granted' : 'denied';
+          syncOrientationSensors();
+        }).catch(function() { o.permission = 'denied'; });
+      } catch (e) {
+        o.permission = 'denied';
+      }
+    }
+
+    function orientationStep(dt) {
+      var o = mapOrientation;
+      // Finish filtering a compass reading even if the sensor only emitted once.
+      if (orientFinite(o.compassRaw) && orientFinite(o.compass)) {
+        var cd = shortestAngleDelta(o.compass, o.compassRaw);
+        o.compass = Math.abs(cd) < 0.05 ? o.compassRaw : lerpAngle(o.compass, o.compassRaw, 1 - Math.exp(-dt / ORIENT.inputTau));
+      }
+      if (!orientFinite(o.camera)) o.camera = orientNorm(map.getBearing());
+      var desired = orientationDesired();
+      if (!orientFinite(desired)) return o.camera;
+
+      if (!orientFinite(o.filtered)) o.filtered = desired;
+      else {
+        var fd = shortestAngleDelta(o.filtered, desired);
+        o.filtered = Math.abs(fd) < 0.05 ? desired : lerpAngle(o.filtered, desired, 1 - Math.exp(-dt / ORIENT.inputTau));
+      }
+
+      if (o.mode === 'north-up') {
+        o.filtered = 0;
+        o.target = 0;
+        if (Math.abs(shortestAngleDelta(o.camera, 0)) > 0.01) o.turning = true;
+      } else if (!orientFinite(o.target)) {
+        o.target = desired;
+        o.turning = true;
+      } else if (!o.turning && Math.abs(shortestAngleDelta(o.camera, o.filtered)) >= ORIENT.deadband) {
+        o.turning = true;
+      }
+
+      if (o.turning) {
+        o.target = o.mode === 'north-up' ? 0 : o.filtered;
+        var d = shortestAngleDelta(o.camera, o.target);
+        var remaining = Math.abs(shortestAngleDelta(o.camera, desired));
+        if (Math.abs(d) <= 0.3 && remaining <= 0.8) {
+          o.camera = orientNorm(desired);
+          o.turning = false;
+        } else if (o.mode !== 'north-up' && Math.abs(d) <= 0.6 && remaining < ORIENT.deadband &&
+                   Math.abs(shortestAngleDelta(o.filtered, desired)) < 1.5 && o.settleFrames++ > 20) {
+          o.turning = false;
+        } else {
+          var step = d * (1 - Math.exp(-dt / ORIENT.cameraTau));
+          var maxStep = ORIENT.maxRate * dt;
+          if (Math.abs(step) < 0.02 && Math.abs(d) > 0) step = d > 0 ? Math.min(d, 0.02) : Math.max(d, -0.02);
+          step = Math.max(-maxStep, Math.min(maxStep, step));
+          o.camera = orientNorm(o.camera + step);
+        }
+      }
+      if (!o.turning) o.settleFrames = 0;
+      return o.camera;
+    }
+    mapOrientation.settleFrames = 0;
+
+    function orientationNeedsFrames() {
+      var o = mapOrientation;
+      if (!orientationCameraActive()) return false;
+      if (o.turning) return true;
+      if (orientFinite(o.compass) && orientFinite(o.compassRaw) && Math.abs(shortestAngleDelta(o.compass, o.compassRaw)) > 0.1) return true;
+      var desired = orientationDesired();
+      return orientFinite(desired) && orientFinite(o.filtered) && Math.abs(shortestAngleDelta(o.filtered, desired)) > 0.1;
+    }
+
+    function orientationResume(immediate) {
+      var o = mapOrientation;
+      if (!mapReady) return;
+      o.camera = orientNorm(map.getBearing());
+      var desired = orientationDesired();
+      if (immediate && orientFinite(desired)) {
+        o.camera = orientNorm(desired);
+        o.filtered = o.camera;
+        o.target = o.camera;
+        o.turning = false;
+      } else if (orientFinite(desired)) {
+        o.filtered = orientFinite(o.filtered) ? o.filtered : desired;
+        o.target = desired;
+        o.turning = Math.abs(shortestAngleDelta(o.camera, desired)) > 0.3;
+      }
+      syncOrientationSensors();
+    }
+
+    function suspendOrientationForUser() {
+      if (!isFollowing) return;
+      isFollowing = false;
+      wasFollowingBeforePan = true;
+      navMotion.flyBack = null;
+      document.getElementById('followBtn').classList.remove('active-tool');
+      syncDotMode();
+      if (typeof syncHud === 'function') syncHud();
+      if (typeof startAutoRecenterCountdown === 'function') startAutoRecenterCountdown(true);
+    }
+
+    function toggleOrientation() {
+      if (!mapReady) return;
+      var o = mapOrientation;
+      o.mode = o.mode === 'heading-up' ? 'north-up' : 'heading-up';
+      try { localStorage.setItem(ORIENTATION_KEY, o.mode); } catch (e) {}
+      if (o.mode === 'heading-up') requestOrientationPermission();
+      syncOrientationSensors();
+
+      if (o.mode === 'heading-up' && !isFollowing && userCoords) {
+        resumeNavigation(500);
+      } else if (isFollowing && userCoords) {
+        orientationResume(false);
+        wakeOrientation();
+      } else if (o.mode === 'north-up') {
+        map.easeTo({ bearing: 0, duration: 400 });
+      }
+      updateChevronRotation();
+    }
+
     function stepMotion(now) {
       navMotion.rafId = null;
       if (document.visibilityState === 'hidden') { isFollowAnimating = false; return; }
@@ -5328,7 +5726,7 @@ CastleSplash.play();
         var targetZoom = getFollowZoom(currentMph);
         var targetPitch = speedAutoPitch(currentMph);
         var targetPadTop = followPadding().top;
-        var targetB = navMotion.dispBearing !== null ? navMotion.dispBearing : map.getBearing();
+        var targetB = orientationStep(dtSec);
 
         if (navMotion.flyBack) {
           var fb = navMotion.flyBack;
@@ -5338,7 +5736,7 @@ CastleSplash.play();
           var cLat = fb.fromCenter[1] + (navMotion.dispLat - fb.fromCenter[1]) * ease;
           var cZoom = fb.fromZoom + (targetZoom - fb.fromZoom) * ease;
           var cPitch = fb.fromPitch + (targetPitch - fb.fromPitch) * ease;
-          var cBear = lerpAngle(fb.fromBearing, targetB, ease);
+          var cBear = targetB;
           var cPad = Math.round(fb.fromPadTop + (targetPadTop - fb.fromPadTop) * ease);
           navMotion.dispZoom = cZoom;
           navMotion.dispPitch = cPitch;
@@ -5360,13 +5758,14 @@ CastleSplash.play();
           applyMarkerAndCameraFrame(navMotion.dispLon, navMotion.dispLat, navMotion.dispZoom, navMotion.dispPitch, targetB, targetPadTop);
         }
       } else {
+        if (mapReady) mapOrientation.camera = orientNorm(map.getBearing());
         if (freeDotMarker) freeDotMarker.setLngLat([navMotion.dispLon, navMotion.dispLat]);
         updateChevronRotation();
       }
 
       // 4. Keep rAF running only while needed (battery-sane)
       var recentFix = (now - navMotion.lastFixMs) <= 6000;
-      var needsMore = !!navMotion.flyBack || stillInterpolating || (canControlCamera && recentFix);
+      var needsMore = !!navMotion.flyBack || stillInterpolating || (canControlCamera && recentFix) || orientationNeedsFrames();
       if (needsMore) {
         navMotion.rafId = requestAnimationFrame(stepMotion);
       }
@@ -5438,11 +5837,13 @@ CastleSplash.play();
         navMotion.flyBack = null;
         navMotion.dispZoom = getFollowZoom(currentMph);
         navMotion.dispPitch = speedAutoPitch(currentMph);
-        var b = navMotion.dispBearing !== null ? navMotion.dispBearing : (mapReady ? map.getBearing() : 0);
+        orientationResume(true);
+        var b = mapReady && orientFinite(mapOrientation.camera) ? mapOrientation.camera : (navMotion.dispBearing !== null ? navMotion.dispBearing : (mapReady ? map.getBearing() : 0));
         applyMarkerAndCameraFrame(snapped[0], snapped[1], navMotion.dispZoom, navMotion.dispPitch, b, followPadding().top);
         return;
       }
       try { map.stop(); } catch (e) {}
+      orientationResume(false);
       var c = map.getCenter();
       var pad = map.getPadding ? map.getPadding() : { top: 0 };
       navMotion.flyBack = {
@@ -6562,6 +6963,7 @@ CastleSplash.play();
       routeTrimAccuracy = typeof pos.coords.accuracy === 'number' && isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null;
       currentMph = pos.coords.speed && pos.coords.speed > 0 ? Math.round(pos.coords.speed * 2.23694) : 0;
       updateFollowCourse(lon, lat, pos.coords.speed === null || pos.coords.speed === undefined);
+      onOrientationGps(pos);
       recordEtaSpeed(pos.coords.speed && pos.coords.speed > 0 ? pos.coords.speed * 2.23694 : 0);
       getEtaProgress();
       renderSpeedBox(pos.coords.heading);
@@ -6581,6 +6983,12 @@ CastleSplash.play();
         syncDotMode();
       }
       var wasFirstFix = !hasInitialFix;
+      if (wasFirstFix && !isFollowing && !routeFitting && !mapOrientation.interacted) {
+        isFollowing = true;
+        document.getElementById('followBtn').classList.add('active-tool');
+        syncDotMode();
+        if (typeof syncHud === 'function') syncHud();
+      }
       onGpsFixForMotion(lon, lat, pos.coords.speed, pos.coords.heading);
       if (wasFirstFix) {
         hasInitialFix = true;
@@ -6607,7 +7015,9 @@ CastleSplash.play();
       apply3DBuildingTheme();
     }
     map.on('load', function() {
-      mapReady = true; map.resize(); ensure3DBuildings(); checkAutoNight(); applyMapTheme(); updateScaleBar(); syncNorthButton();
+      mapReady = true; map.resize(); ensure3DBuildings(); checkAutoNight(); applyMapTheme(); updateScaleBar();
+      if (mapOrientation.mode === 'north-up') map.jumpTo({ bearing: 0 });
+      syncNorthButton();
       restoreCachedRoute(); renderStrokes();
       geolocate.trigger(); if (getWakeWanted()) requestScreenWake(false); dismissSplash(false);
     });
@@ -7537,8 +7947,32 @@ CastleSplash.play();
         scheduleGestureCommit(120);
       }
     });
+    function keepMapLabelsReadable() {
+      try {
+        var style = map.getStyle();
+        if (!style || !style.layers) return;
+        style.layers.forEach(function(layer) {
+          if (layer.type !== 'symbol') return;
+          var layout = layer.layout || {};
+          if (!layout['text-field']) return;
+          var placement = layout['symbol-placement'] || 'point';
+          if (placement === 'point') {
+            if (layout['text-rotation-alignment'] && layout['text-rotation-alignment'] !== 'viewport') {
+              map.setLayoutProperty(layer.id, 'text-rotation-alignment', 'viewport');
+            }
+            if (layout['text-pitch-alignment'] && layout['text-pitch-alignment'] !== 'viewport') {
+              map.setLayoutProperty(layer.id, 'text-pitch-alignment', 'viewport');
+            }
+          } else if (layout['text-keep-upright'] === false) {
+            map.setLayoutProperty(layer.id, 'text-keep-upright', true);
+          }
+        });
+      } catch (e) {}
+    }
+
     function handleStyleLoad() {
       hideRoadShields();
+      keepMapLabelsReadable();
       ensure3DBuildings();
       if (activeRoute && routeCoordsLine && routeCoordsLine.length > 1) {
         if (!map.getSource('route') || !map.getLayer('route-line')) {
@@ -7553,6 +7987,7 @@ CastleSplash.play();
       applyMapTheme();
     }
     map.on('style.load', handleStyleLoad);
+    map.on('styledata', keepMapLabelsReadable);
     map.on('styledata', function() {
       hideRoadShields();
       applyBaseFeatureTheme();
