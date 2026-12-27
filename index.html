@@ -70,7 +70,7 @@
  color:#2E2924;
 }
 body.night #splashScreen {
- --cm-line:#C9A97E;--cm-accent:#E9A63B;--cm-figure:#E8DEC8;--cm-bg:#17130F;--cm-gate:#2A2117;--cm-map:#211A13;--cm-fine:#AD8E64;
+ --cm-line:#E8DEC8;--cm-accent:#FFC24A;--cm-figure:#E8DEC8;--cm-bg:#17130F;--cm-gate:#2A2117;--cm-map:#211A13;--cm-fine:#B8AE9B;
  background:radial-gradient(circle at center,#1C1611 0%,#14110E 65%,#0C0907 100%);
  color:#E8DEC8;
 }
@@ -78,7 +78,7 @@ body.night #splashScreen {
 body.night #splashScreen .splash-frame {border-color:rgba(233,166,59,.28);outline-color:rgba(233,166,59,.16);}
 #splashScreen .splash-rule {background:#A62B22;}
 #splashScreen .splash-diamond {background:#A62B22;}
-body.night #splashScreen .splash-rule,body.night #splashScreen .splash-diamond {background:#E9A63B;}
+body.night #splashScreen .splash-rule,body.night #splashScreen .splash-diamond {background:#FFC24A;}
 #splashScreen .splash-sub {color:#A62B22;}
 body.night #splashScreen .splash-sub {color:inherit;}
 #splashScreen .splash-title,#splashScreen .splash-rule,#splashScreen .splash-diamond,#splashScreen .splash-sub {animation:none;}
@@ -1395,148 +1395,88 @@ body.night #splashScreen .splash-sub {color:inherit;}
  #splashScreen .splash-sub {font-size:clamp(13px,1.6vw,19px);}
 }
 #cm-emblem .cm-cloud-wide {display:none;}
+
+#splashScreen {--cm-ink:#2E2924;}
+body.night #splashScreen {--cm-ink:#E8DEC8;}
+#cm-rider [id^="cm-horse-leg"],#cm-horse-tail,#cm-horse-outline,#cm-horse-mane,#cm-coat {
+ fill:var(--cm-ink);stroke:var(--cm-ink);
+}
+#cm-rider [id^="cm-horse-leg"] {fill:var(--cm-ink);stroke-linecap:round;stroke-linejoin:round;}
+#cm-landscape .cm-main {stroke-width:1;}
+#cm-landscape .cm-fine {stroke-width:.75;}
 </style>
 </head>
 <body>
   <div id="splashScreen" onclick="dismissSplash(true)">
     <div class="splash-frame">
-      <svg id="cm-emblem" class="splash-castle" viewBox="0 -120 260 550" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A traveler leaving a castle with a map"><defs>
-<mask id="cm-route-mask" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="3260" height="3260">
-<path id="cm-route-reveal" d="M130 104 C130 151 113 164 113 199 C113 220 117 224 124 224 C158 226 190 198 218 153" pathLength="1" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="butt" stroke-dasharray="1 1" stroke-dashoffset="0"/>
-</mask>
-<mask id="cm-exit-mask" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="3260" height="3260">
-<path transform="translate(11 -26)" d="M106 130.5 V112 C106 104 112 98 119 93 C126 98 132 104 132 112 V130.5 Z" fill="white"/>
-<rect x="-1500" y="104" width="3260" height="1620" fill="white"/>
-</mask>
-<filter id="cm-pencil" filterUnits="userSpaceOnUse" x="-10" y="-130" width="280" height="590" color-interpolation-filters="sRGB">
-<feTurbulence type="fractalNoise" baseFrequency=".055" numOctaves="1" seed="8" result="warp"/>
-<feDisplacementMap in="SourceGraphic" in2="warp" scale="1.65" xChannelSelector="R" yChannelSelector="G"/>
-</filter>
-<filter id="cm-pencil-figure" filterUnits="userSpaceOnUse" x="-24" y="-44" width="64" height="54" color-interpolation-filters="sRGB">
-<feTurbulence type="fractalNoise" baseFrequency=".16" numOctaves="1" seed="5" result="warp"/>
-<feDisplacementMap in="SourceGraphic" in2="warp" scale=".48" xChannelSelector="R" yChannelSelector="G" result="rough"/>
-<feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="9" result="grain"/>
-<feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.1 0 0 0 .48" result="texture"/>
-<feComposite in="rough" in2="texture" operator="in"/>
-</filter>
-<mask id="cm-cloud-mask" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="3260" height="3260">
-<rect x="-1500" y="-1500" width="3260" height="3260" fill="white"/>
-<g transform="translate(11 -26)" fill="black" stroke="black" stroke-width="6" stroke-linejoin="round">
-<path d="M98 130 V56 H108 V43 L104 43 L119 16 L134 43 L130 43 V56 H140 V130 Z"/>
-<path d="M58 131 V76 H54 L70.5 40 L87 76 H83 V131 Z"/>
-<path d="M155 131 V87 H152 L168 54 L184 87 H181 V131 Z"/>
-</g>
-</mask>
-<filter id="cm-pencil-dog" filterUnits="userSpaceOnUse" x="-25" y="-36" width="51" height="42" color-interpolation-filters="sRGB">
-<feTurbulence type="fractalNoise" baseFrequency=".16" numOctaves="1" seed="6" result="warp"/>
-<feDisplacementMap in="SourceGraphic" in2="warp" scale=".55" xChannelSelector="R" yChannelSelector="G"/>
-</filter>
-<clipPath id="cm-circle-clip" clipPathUnits="userSpaceOnUse"><circle cx="130" cy="108" r="101.8"/></clipPath>
-</defs>
-<g fill="none" stroke="var(--cm-line)" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+      <svg id="cm-emblem" class="splash-castle" viewBox="0 -128 260 550" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A cowboy riding across Montana with two pitbulls">
+<g fill="none" stroke="var(--cm-line)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
 <g id="cm-sketch-art">
-<g mask="url(#cm-cloud-mask)"><g id="cm-clouds" style="stroke:var(--cm-fine)" stroke-width=".85">
+<g id="cm-clouds" style="stroke:var(--cm-fine)" stroke-width=".85">
 <g id="cm-cloud-long" transform="translate(23 -30)"><g transform="translate(42 -31)"><path class="cm-draw cm-cloud cm-cloud-outline" pathLength="1" data-order="clouds" d="M0 0 C6 0 9 -3 14 -3 C16 -7 22 -8 26 -6 C30 -11 38 -12 43 -8 C49 -10 54 -7 56 -4 C63 -4 67 -1 75 0 Z" style="fill:var(--cm-bg);stroke:var(--cm-line)" stroke-width=".95"/><path class="cm-draw cm-cloud cm-cloud-hatch" pathLength="1" data-order="clouds" d="M14 -3 Q20 -5 26 -2 M29 -5 Q36 -8 43 -4 M45 -3 Q52 -5 58 -2 M5.0 -.8 Q5.2 -0.4 5.8 -0.9 M9.5 -.8 Q9.7 -0.3 10.3 -0.7 M12.5 -.8 Q12.7 -1.0 13.3 -2.1 M16.6 -.8 Q16.8 -1.0 17.4 -2.0 M19.9 -.8 Q20.1 -0.9 20.7 -1.9 M23.8 -.8 Q24.0 -0.9 24.6 -1.8 M26.9 -.8 Q27.1 -0.8 27.7 -1.6 M30.4 -.8 Q30.6 -1.0 31.2 -2.0 M35.0 -.8 Q35.2 -1.2 35.8 -2.4 M38.8 -.8 Q39.0 -0.8 39.6 -1.6 M42.1 -.8 Q42.3 -0.5 42.9 -0.9 M44.9 -.8 Q45.1 -0.8 45.7 -1.6 M48.3 -.8 Q48.5 -0.7 49.1 -1.5 M52.7 -.8 Q52.9 -0.9 53.5 -1.7 M56.5 -.8 Q56.7 -0.6 57.3 -1.3 M59.4 -.8 Q59.6 -0.7 60.2 -1.4 M62.4 -.8 Q62.6 -0.8 63.2 -1.6 M67.0 -.8 Q67.2 -0.6 67.8 -1.2" style="fill:none;stroke:var(--cm-fine)" stroke-width=".5"/></g><path class="cm-draw cm-cloud cm-cloud-outline" pathLength="1" data-order="clouds" d="M0 0 C7 -1 10 -4 16 -5 C17 -10 24 -13 31 -10 C34 -17 43 -21 50 -17 C55 -25 67 -27 74 -20 C81 -23 89 -19 91 -13 C99 -16 107 -12 109 -8 C117 -10 124 -6 127 -4 C135 -4 140 -1 148 0 Z" style="fill:var(--cm-bg);stroke:var(--cm-line)" stroke-width=".95"/><path class="cm-draw cm-cloud cm-cloud-hatch" pathLength="1" data-order="clouds" d="M17 -5 C23 -7 28 -6 31 -3 M32 -10 C39 -13 46 -11 49 -7 M51 -16 C58 -19 67 -17 70 -12 C73 -9 76 -8 80 -9 M91 -12 C96 -11 99 -8 100 -5 M109 -7 C115 -7 119 -5 122 -3 M8 -2 H35 M43 -3 Q55 -5 67 -3 M83 -3 Q96 -5 108 -2 M116 -2 H139 M5.0 -.8 Q5.2 -0.3 5.8 -0.6 M9.3 -.8 Q9.5 -0.8 10.1 -1.5 M12.6 -.8 Q12.8 -0.8 13.4 -1.7 M16.2 -.8 Q16.4 -1.2 17.0 -2.4 M20.4 -.8 Q20.6 -0.8 21.2 -1.6 M23.3 -.8 Q23.5 -2.0 24.1 -4.1 M26.8 -.8 Q27.0 -2.2 27.6 -4.4 M29.6 -.8 Q29.8 -1.7 30.4 -3.3 M33.7 -.8 Q33.9 -1.3 34.5 -2.6 M38.2 -.8 Q38.4 -2.4 39.0 -4.9 M41.1 -.8 Q41.3 -1.0 41.9 -1.9 M44.9 -.8 Q45.1 -2.5 45.7 -5.0 M48.4 -.8 Q48.6 -1.3 49.2 -2.6 M51.9 -.8 Q52.1 -1.0 52.7 -1.9 M55.1 -.8 Q55.3 -1.7 55.9 -3.3 M58.8 -.8 Q59.0 -1.3 59.6 -2.6 M62.0 -.8 Q62.2 -1.3 62.8 -2.6 M65.7 -.8 Q65.9 -1.4 66.5 -2.8 M68.5 -.8 Q68.7 -2.3 69.3 -4.7 M72.3 -.8 Q72.5 -2.0 73.1 -4.0 M75.4 -.8 Q75.6 -2.6 76.2 -5.2 M79.8 -.8 Q80.0 -1.1 80.6 -2.2 M83.2 -.8 Q83.4 -2.1 84.0 -4.3 M87.3 -.8 Q87.5 -2.5 88.1 -5.0 M90.8 -.8 Q91.0 -2.3 91.6 -4.6 M94.8 -.8 Q95.0 -1.4 95.6 -2.8 M98.7 -.8 Q98.9 -2.4 99.5 -4.8 M103.0 -.8 Q103.2 -1.8 103.8 -3.5 M106.9 -.8 Q107.1 -1.0 107.7 -1.9 M110.1 -.8 Q110.3 -2.3 110.9 -4.5 M113.6 -.8 Q113.8 -1.2 114.4 -2.4 M117.4 -.8 Q117.6 -2.1 118.2 -4.2 M121.5 -.8 Q121.7 -1.5 122.3 -3.1 M125.0 -.8 Q125.2 -1.5 125.8 -3.0 M129.2 -.8 Q129.4 -1.3 130.0 -2.5 M132.8 -.8 Q133.0 -1.0 133.6 -2.0 M135.6 -.8 Q135.8 -0.5 136.4 -0.9 M139.7 -.8 Q139.9 -0.8 140.5 -1.6" style="fill:none;stroke:var(--cm-fine)" stroke-width=".5"/></g>
 <g id="cm-cloud-compact" transform="translate(139 -73)"><g transform="translate(15 -9)"><path class="cm-draw cm-cloud cm-cloud-outline" pathLength="1" data-order="clouds" d="M0 0 C3 -5 8 -8 14 -8 C14 -15 21 -20 28 -18 C31 -27 43 -31 51 -25 C57 -28 65 -24 67 -17 C75 -18 81 -12 81 -7 C88 -6 93 -2 97 0 Z" style="fill:var(--cm-bg);stroke:var(--cm-line)" stroke-width=".95"/><path class="cm-draw cm-cloud cm-cloud-hatch" pathLength="1" data-order="clouds" d="M15 -8 C20 -12 26 -12 30 -9 M30 -18 C35 -23 44 -23 49 -18 M53 -21 C60 -22 64 -18 65 -13 M68 -15 C74 -14 77 -10 77 -6 M5.0 -.8 Q5.2 -0.4 5.8 -0.7 M8.8 -.8 Q9.0 -0.7 9.6 -1.5 M12.7 -.8 Q12.9 -1.4 13.5 -2.7 M15.6 -.8 Q15.8 -0.8 16.4 -1.6 M19.9 -.8 Q20.1 -1.3 20.7 -2.6 M23.1 -.8 Q23.3 -2.5 23.9 -5.0 M26.8 -.8 Q27.0 -2.2 27.6 -4.5 M30.4 -.8 Q30.6 -1.9 31.2 -3.8 M33.5 -.8 Q33.7 -1.9 34.3 -3.8 M37.9 -.8 Q38.1 -1.7 38.7 -3.5 M42.0 -.8 Q42.2 -2.0 42.8 -3.9 M44.9 -.8 Q45.1 -2.1 45.7 -4.2 M48.8 -.8 Q49.0 -1.4 49.6 -2.7 M51.6 -.8 Q51.8 -2.3 52.4 -4.6 M55.3 -.8 Q55.5 -2.0 56.1 -4.1 M59.7 -.8 Q59.9 -2.0 60.5 -4.1 M64.1 -.8 Q64.3 -1.5 64.9 -3.0 M68.4 -.8 Q68.6 -1.6 69.2 -3.2 M72.8 -.8 Q73.0 -2.3 73.6 -4.6 M75.8 -.8 Q76.0 -1.1 76.6 -2.2 M79.0 -.8 Q79.2 -2.4 79.8 -4.9 M82.6 -.8 Q82.8 -1.6 83.4 -3.1 M85.9 -.8 Q86.1 -1.1 86.7 -2.2 M89.4 -.8 Q89.6 -0.6 90.2 -1.3" style="fill:none;stroke:var(--cm-fine)" stroke-width=".5"/></g><g transform="translate(39 0)"><path class="cm-draw cm-cloud cm-cloud-outline" pathLength="1" data-order="clouds" d="M0 0 C5 -2 7 -6 13 -6 C15 -12 22 -15 28 -12 C33 -19 43 -19 48 -13 C55 -15 61 -11 62 -6 C68 -6 72 -2 77 0 Z" style="fill:var(--cm-bg);stroke:var(--cm-line)" stroke-width=".95"/><path class="cm-draw cm-cloud cm-cloud-hatch" pathLength="1" data-order="clouds" d="M13 -6 Q20 -10 27 -6 M29 -11 Q38 -15 46 -9 M49 -10 Q57 -11 61 -5 M5.0 -.8 Q5.2 -0.4 5.8 -0.8 M8.0 -.8 Q8.2 -0.8 8.8 -1.6 M11.1 -.8 Q11.3 -0.7 11.9 -1.4 M14.6 -.8 Q14.8 -2.1 15.4 -4.3 M18.8 -.8 Q19.0 -1.9 19.6 -3.8 M22.0 -.8 Q22.2 -1.6 22.8 -3.1 M25.3 -.8 Q25.5 -1.0 26.1 -2.1 M28.3 -.8 Q28.5 -1.1 29.1 -2.2 M32.8 -.8 Q33.0 -2.0 33.6 -4.0 M37.0 -.8 Q37.2 -2.0 37.8 -3.9 M40.2 -.8 Q40.4 -1.2 41.0 -2.5 M44.1 -.8 Q44.3 -1.9 44.9 -3.7 M48.5 -.8 Q48.7 -2.1 49.3 -4.1 M51.4 -.8 Q51.6 -1.7 52.2 -3.3 M55.4 -.8 Q55.6 -1.5 56.2 -3.1 M58.5 -.8 Q58.7 -1.5 59.3 -3.0 M61.5 -.8 Q61.7 -2.2 62.3 -4.3 M65.9 -.8 Q66.1 -1.3 66.7 -2.6 M69.2 -.8 Q69.4 -1.2 70.0 -2.4" style="fill:none;stroke:var(--cm-fine)" stroke-width=".5"/></g><path class="cm-draw cm-cloud cm-cloud-outline" pathLength="1" data-order="clouds" d="M0 0 C6 -1 9 -5 15 -5 C17 -11 24 -14 31 -11 C35 -18 45 -20 51 -15 C57 -17 64 -14 66 -9 C74 -11 81 -7 83 -4 C90 -4 94 -1 100 0 Z" style="fill:var(--cm-bg);stroke:var(--cm-line)" stroke-width=".95"/><path class="cm-draw cm-cloud cm-cloud-hatch" pathLength="1" data-order="clouds" d="M15 -5 Q23 -9 30 -5 M32 -10 Q41 -15 49 -10 M52 -12 Q60 -13 64 -7 M67 -7 Q75 -8 81 -3 M7 -2 H29 M37 -3 Q49 -5 60 -2 M70 -2 H91 M5.0 -.8 Q5.2 -0.5 5.8 -1.0 M9.1 -.8 Q9.3 -1.1 9.9 -2.2 M13.6 -.8 Q13.8 -1.6 14.4 -3.1 M18.1 -.8 Q18.3 -0.9 18.9 -1.8 M21.7 -.8 Q21.9 -2.4 22.5 -4.8 M25.7 -.8 Q25.9 -2.3 26.5 -4.7 M28.7 -.8 Q28.9 -1.6 29.5 -3.3 M31.9 -.8 Q32.1 -1.8 32.7 -3.5 M35.8 -.8 Q36.0 -0.9 36.6 -1.8 M39.0 -.8 Q39.2 -1.3 39.8 -2.7 M43.4 -.8 Q43.6 -2.1 44.2 -4.2 M46.5 -.8 Q46.7 -2.2 47.3 -4.3 M49.6 -.8 Q49.8 -1.9 50.4 -3.8 M52.6 -.8 Q52.8 -0.9 53.4 -1.8 M57.0 -.8 Q57.2 -1.2 57.8 -2.4 M60.1 -.8 Q60.3 -2.5 60.9 -4.9 M64.5 -.8 Q64.7 -1.3 65.3 -2.7 M69.0 -.8 Q69.2 -1.8 69.8 -3.5 M73.1 -.8 Q73.3 -1.2 73.9 -2.4 M77.6 -.8 Q77.8 -2.0 78.4 -4.0 M82.1 -.8 Q82.3 -2.3 82.9 -4.6 M85.4 -.8 Q85.6 -1.2 86.2 -2.4 M88.5 -.8 Q88.7 -0.7 89.3 -1.4 M91.4 -.8 Q91.6 -0.6 92.2 -1.3" style="fill:none;stroke:var(--cm-fine)" stroke-width=".5"/></g>
-<g class="cm-cloud-wide" transform="translate(-185 20)"><path class="cm-draw cm-cloud cm-cloud-outline" pathLength="1" data-order="clouds" d="M0 0 C6 -1 9 -5 15 -5 C17 -11 24 -14 31 -11 C35 -18 45 -20 51 -15 C57 -17 64 -14 66 -9 C74 -11 81 -7 83 -4 C90 -4 94 -1 100 0 Z" style="fill:var(--cm-bg);stroke:var(--cm-line)" stroke-width=".95"/><path class="cm-draw cm-cloud cm-cloud-hatch" pathLength="1" data-order="clouds" d="M15 -5 Q23 -9 30 -5 M32 -10 Q41 -15 49 -10 M52 -12 Q60 -13 64 -7 M67 -7 Q75 -8 81 -3 M7 -2 H29 M37 -3 Q49 -5 60 -2 M70 -2 H91 M5.0 -.8 Q5.2 -0.5 5.8 -1.0 M9.1 -.8 Q9.3 -1.1 9.9 -2.2 M13.6 -.8 Q13.8 -1.6 14.4 -3.1 M18.1 -.8 Q18.3 -0.9 18.9 -1.8 M21.7 -.8 Q21.9 -2.4 22.5 -4.8 M25.7 -.8 Q25.9 -2.3 26.5 -4.7 M28.7 -.8 Q28.9 -1.6 29.5 -3.3 M31.9 -.8 Q32.1 -1.8 32.7 -3.5 M35.8 -.8 Q36.0 -0.9 36.6 -1.8 M39.0 -.8 Q39.2 -1.3 39.8 -2.7 M43.4 -.8 Q43.6 -2.1 44.2 -4.2 M46.5 -.8 Q46.7 -2.2 47.3 -4.3 M49.6 -.8 Q49.8 -1.9 50.4 -3.8 M52.6 -.8 Q52.8 -0.9 53.4 -1.8 M57.0 -.8 Q57.2 -1.2 57.8 -2.4 M60.1 -.8 Q60.3 -2.5 60.9 -4.9 M64.5 -.8 Q64.7 -1.3 65.3 -2.7 M69.0 -.8 Q69.2 -1.8 69.8 -3.5 M73.1 -.8 Q73.3 -1.2 73.9 -2.4 M77.6 -.8 Q77.8 -2.0 78.4 -4.0 M82.1 -.8 Q82.3 -2.3 82.9 -4.6 M85.4 -.8 Q85.6 -1.2 86.2 -2.4 M88.5 -.8 Q88.7 -0.7 89.3 -1.4 M91.4 -.8 Q91.6 -0.6 92.2 -1.3" style="fill:none;stroke:var(--cm-fine)" stroke-width=".5"/></g><g class="cm-cloud-wide" transform="translate(325 10)"><path class="cm-draw cm-cloud cm-cloud-outline" pathLength="1" data-order="clouds" d="M0 0 C7 -1 10 -4 16 -5 C17 -10 24 -13 31 -10 C34 -17 43 -21 50 -17 C55 -25 67 -27 74 -20 C81 -23 89 -19 91 -13 C99 -16 107 -12 109 -8 C117 -10 124 -6 127 -4 C135 -4 140 -1 148 0 Z" style="fill:var(--cm-bg);stroke:var(--cm-line)" stroke-width=".95"/><path class="cm-draw cm-cloud cm-cloud-hatch" pathLength="1" data-order="clouds" d="M17 -5 C23 -7 28 -6 31 -3 M32 -10 C39 -13 46 -11 49 -7 M51 -16 C58 -19 67 -17 70 -12 C73 -9 76 -8 80 -9 M91 -12 C96 -11 99 -8 100 -5 M109 -7 C115 -7 119 -5 122 -3 M8 -2 H35 M43 -3 Q55 -5 67 -3 M83 -3 Q96 -5 108 -2 M116 -2 H139 M5.0 -.8 Q5.2 -0.3 5.8 -0.6 M9.3 -.8 Q9.5 -0.8 10.1 -1.5 M12.6 -.8 Q12.8 -0.8 13.4 -1.7 M16.2 -.8 Q16.4 -1.2 17.0 -2.4 M20.4 -.8 Q20.6 -0.8 21.2 -1.6 M23.3 -.8 Q23.5 -2.0 24.1 -4.1 M26.8 -.8 Q27.0 -2.2 27.6 -4.4 M29.6 -.8 Q29.8 -1.7 30.4 -3.3 M33.7 -.8 Q33.9 -1.3 34.5 -2.6 M38.2 -.8 Q38.4 -2.4 39.0 -4.9 M41.1 -.8 Q41.3 -1.0 41.9 -1.9 M44.9 -.8 Q45.1 -2.5 45.7 -5.0 M48.4 -.8 Q48.6 -1.3 49.2 -2.6 M51.9 -.8 Q52.1 -1.0 52.7 -1.9 M55.1 -.8 Q55.3 -1.7 55.9 -3.3 M58.8 -.8 Q59.0 -1.3 59.6 -2.6 M62.0 -.8 Q62.2 -1.3 62.8 -2.6 M65.7 -.8 Q65.9 -1.4 66.5 -2.8 M68.5 -.8 Q68.7 -2.3 69.3 -4.7 M72.3 -.8 Q72.5 -2.0 73.1 -4.0 M75.4 -.8 Q75.6 -2.6 76.2 -5.2 M79.8 -.8 Q80.0 -1.1 80.6 -2.2 M83.2 -.8 Q83.4 -2.1 84.0 -4.3 M87.3 -.8 Q87.5 -2.5 88.1 -5.0 M90.8 -.8 Q91.0 -2.3 91.6 -4.6 M94.8 -.8 Q95.0 -1.4 95.6 -2.8 M98.7 -.8 Q98.9 -2.4 99.5 -4.8 M103.0 -.8 Q103.2 -1.8 103.8 -3.5 M106.9 -.8 Q107.1 -1.0 107.7 -1.9 M110.1 -.8 Q110.3 -2.3 110.9 -4.5 M113.6 -.8 Q113.8 -1.2 114.4 -2.4 M117.4 -.8 Q117.6 -2.1 118.2 -4.2 M121.5 -.8 Q121.7 -1.5 122.3 -3.1 M125.0 -.8 Q125.2 -1.5 125.8 -3.0 M129.2 -.8 Q129.4 -1.3 130.0 -2.5 M132.8 -.8 Q133.0 -1.0 133.6 -2.0 M135.6 -.8 Q135.8 -0.5 136.4 -0.9 M139.7 -.8 Q139.9 -0.8 140.5 -1.6" style="fill:none;stroke:var(--cm-fine)" stroke-width=".5"/></g>
-</g></g>
+
+</g>
 <g id="cm-landscape">
-<path class="cm-draw cm-fine" pathLength="1" data-order="terrain" d="M-1200 91 C-800 76 -500 98 -220 83 C-120 75 -65 67 -20 77 C20 86 45 91 69 101 M191 101 C213 88 235 76 265 80 C310 87 350 69 410 77 C650 94 900 77 1450 90"/>
-<path class="cm-draw cm-main" pathLength="1" data-order="terrain" d="M-1200 139 C-800 127 -450 141 -180 131 C-80 127 -25 132 15 124 C55 115 85 104 117 104 M143 104 C176 104 202 111 224 116 C270 128 330 122 430 126 C700 137 1000 123 1450 132"/>
-<path class="cm-draw cm-fine" pathLength="1" data-order="terrain" d="M-1200 174 C-700 162 -300 180 -70 166 C-15 160 25 145 65 133 M-1200 237 C-650 225 -250 243 -30 231 C10 228 35 232 65 231 M190 231 C230 228 270 222 320 227 C650 239 1000 222 1450 233 M235 132 C260 137 280 139 300 139 C650 135 1000 147 1450 137"/>
-<path class="cm-draw cm-fine" pathLength="1" data-order="terrain" d="M-1200 263 C-650 250 -250 268 0 253 C65 242 95 247 130 249 C190 252 230 242 290 247 C650 260 1000 245 1450 255 M-1200 385 C-600 369 -150 392 30 377 C100 369 175 381 260 373 C650 362 1000 383 1450 370"/>
-<path class="cm-draw cm-fine" pathLength="1" data-order="terrain" d="M28 128 l8 -3 M42 129 l12 -4 M51 124 l7 -2 M18 136 l10 -3 M207 120 l10 3 M222 123 l9 2 M235 129 l12 2 M12 215 l-2 -5 M12 215 l2 -6 M12 215 l5 -4 M241 207 l-2 -5 M241 207 l2 -6 M241 207 l5 -3 M35 241 l12 -2 M52 240 l7 -1 M211 239 l13 -1 M231 237 l8 0 M-80 139 l14 -3 M-62 137 l9 -2 M340 134 l14 1 M360 133 l10 -1"/>
-</g>
-<g id="cm-castle-clip"><g id="cm-castle" transform="translate(11 -26)">
-<path id="cm-gate-fill" d="M106 130 V112 C106 104 112 98 119 93 C126 98 132 104 132 112 V130 Z" style="fill:var(--cm-gate);stroke:none"/>
-<g class="cm-stone" data-course="base" data-start="0.020" data-rot="-6.95" data-cx="70.50" data-cy="124.50"><path class="cm-main" d="M58.23 119.33 L82.85 119.07 L82.46 129.69 L58.11 129.91 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="base" data-start="0.044" data-rot="6.96" data-cx="90.50" data-cy="124.50"><path class="cm-main" d="M83.36 119.30 L97.78 119.33 L97.54 129.72 L83.05 129.95 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="base" data-start="0.068" data-rot="3.94" data-cx="102.00" data-cy="124.50"><path class="cm-main" d="M97.99 119.41 L105.49 119.34 L105.65 129.70 L98.46 129.51 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="base" data-start="0.092" data-rot="7.67" data-cx="136.00" data-cy="124.50"><path class="cm-main" d="M131.99 119.46 L139.76 119.05 L140.04 129.97 L132.02 129.71 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="base" data-start="0.116" data-rot="6.11" data-cx="147.50" data-cy="124.50"><path class="cm-main" d="M140.03 119.16 L154.82 119.08 L154.87 129.53 L140.05 129.91 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="base" data-start="0.140" data-rot="-4.06" data-cx="168.00" data-cy="124.50"><path class="cm-main" d="M155.19 119.21 L180.81 119.24 L180.68 129.52 L155.39 129.98 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="0.420" data-rot="5.90" data-cx="70.50" data-cy="113.50"><path class="cm-main" d="M58.54 108.33 L82.66 108.18 L82.86 118.84 L58.02 118.62 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="0.440" data-rot="-5.03" data-cx="90.50" data-cy="108.00"><path class="cm-main" d="M83 119 V101 H86 V96 H90 V101 H94 V96 H98 V119 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="0.460" data-rot="3.41" data-cx="102.00" data-cy="113.50"><path class="cm-main" d="M98.17 108.26 L105.94 108.25 L105.47 118.91 L98.21 118.76 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="0.480" data-rot="3.71" data-cx="136.00" data-cy="113.50"><path class="cm-main" d="M132.08 108.21 L139.68 108.39 L139.51 118.77 L132.06 118.85 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="0.500" data-rot="-6.60" data-cx="147.50" data-cy="108.00"><path class="cm-main" d="M140 119 V101 H144 V96 H148 V101 H152 V96 H155 V119 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="0.520" data-rot="6.48" data-cx="168.00" data-cy="113.50"><path class="cm-main" d="M154.97 108.14 L180.66 108.32 L180.48 118.73 L155.08 118.64 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="0.610" data-rot="4.83" data-cx="70.50" data-cy="100.00"><path class="cm-main" d="M58.24 92.48 L82.74 92.48 L82.55 107.96 L58.17 107.59 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="0.640" data-rot="-4.05" data-cx="105.00" data-cy="96.00"><path class="cm-main" d="M98 108 V86 H119 V93 C112 98 107.5 103 106 108 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="0.670" data-rot="5.43" data-cx="133.00" data-cy="96.00"><path class="cm-main" d="M140 108 V86 H119 V93 C126 98 130.5 103 132 108 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="0.700" data-rot="-6.34" data-cx="168.00" data-cy="102.75"><path class="cm-main" d="M155.40 97.96 L180.45 97.63 L180.91 107.67 L155.09 107.50 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="0.790" data-rot="5.28" data-cx="70.50" data-cy="84.00"><path class="cm-main" d="M57.97 76.31 L83.04 76.50 L82.75 91.51 L58.14 91.89 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="0.820" data-rot="3.48" data-cx="108.50" data-cy="80.00"><path class="cm-main" d="M98.45 74.32 L118.59 74.26 L118.74 85.81 L98.11 85.97 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="0.850" data-rot="-3.04" data-cx="129.50" data-cy="80.00"><path class="cm-main" d="M119.49 74.08 L139.62 74.44 L139.62 85.97 L119.26 85.85 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="0.880" data-rot="4.83" data-cx="168.00" data-cy="92.25"><path class="cm-main" d="M155.37 87.11 L180.62 87.13 L180.86 97.35 L155.03 97.44 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="0.960" data-rot="-6.44" data-cx="112.00" data-cy="68.00"><path class="cm-main" d="M98.20 62.12 L125.71 62.49 L125.79 73.81 L98.50 73.98 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="1.010" data-rot="4.10" data-cx="133.00" data-cy="68.00"><path class="cm-main" d="M126.41 62.21 L139.80 62.45 L139.92 73.79 L126.16 73.68 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="1.120" data-rot="-5.51" data-cx="101.50" data-cy="59.00"><path class="cm-main" d="M95 62 V56 H100 V59 H105 V56 H108 V62 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="1.150" data-rot="3.81" data-cx="119.00" data-cy="52.50"><path class="cm-main" d="M108.39 43.28 L129.46 43.36 L129.99 61.90 L108.49 61.96 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="walls" data-start="1.180" data-rot="4.94" data-cx="136.50" data-cy="59.00"><path class="cm-main" d="M130 62 V56 H133 V59 H138 V56 H143 V62 Z" style="fill:var(--cm-bg)"/></g>
-<g class="cm-stone" data-course="roof" data-start="1.440" data-rot="-5.30" data-cx="70.50" data-cy="66.00"><path class="cm-main" d="M54 76 Q63 66 70.5 49 Q78 66 87 76 Z" style="fill:var(--cm-bg)"/><path class="cm-fine" d="M70.5 55 L70.5 73" opacity=".55"/></g>
-<g class="cm-stone" data-course="roof" data-start="1.470" data-rot="-7.16" data-cx="168.00" data-cy="78.00"><path class="cm-main" d="M152 87 Q160 77 168 63 Q176 77 184 87 Z" style="fill:var(--cm-bg)"/><path class="cm-fine" d="M168 69 L168 84" opacity=".55"/></g>
-<g class="cm-stone" data-course="roof" data-start="1.500" data-rot="-5.04" data-cx="119.00" data-cy="36.00"><path class="cm-main" d="M104 43 Q112 36 119 24 Q126 36 134 43 Z" style="fill:var(--cm-bg)"/><path class="cm-fine" d="M119 30 L119 40" opacity=".55"/></g>
-<g id="cm-castle-details" opacity="0">
-<path class="cm-fine" d="M70.5 85 V93 M168 96 V104 M119 49 V56 M119 67 V72"/>
-<path d="M119 24 V15 M70.5 49 V41 M168 63 V55"/>
-</g>
-<g id="cm-flags" opacity="0" style="fill:var(--cm-accent);stroke:var(--cm-accent)" stroke-width=".8">
-<path id="cm-flag-center" d="M119 15 L105 18.5 L119 22 Z"/>
-<path id="cm-flag-left" d="M70.5 41 L60 43.5 L70.5 46 Z"/>
-<path id="cm-flag-right" d="M168 55 L157.5 57.5 L168 60 Z"/>
-</g>
-</g></g>
-<mask id="cm-clear-traveler" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="3260" height="3260"><rect x="-1500" y="-1500" width="3260" height="3260" fill="white"/><g id="cm-clear-body"><ellipse id="cm-clear-ellipse" cx="0" cy="-18" rx="10" ry="20" fill="black"/><rect x="8" y="-37" width="19" height="23" rx="3" fill="black"/><g id="cm-clear-dog-left"><ellipse cx="0" cy="-14" rx="21" ry="17" fill="black"/></g>
-<g id="cm-clear-dog-right"><ellipse cx="0" cy="-14" rx="21" ry="17" fill="black"/></g>
-<path id="cm-clear-leg-back" fill="none" stroke="black" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path id="cm-clear-leg-front" fill="none" stroke="black" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></g></mask>
-<g mask="url(#cm-clear-traveler)"><path id="cm-route" d="M130 104 C130 151 113 164 113 199 C113 220 117 224 124 224 C158 226 190 198 218 153" style="stroke:var(--cm-accent)" stroke-width="2.05" stroke-dasharray=".1 5.2" mask="url(#cm-route-mask)"/></g>
-<g id="cm-pin" transform="translate(218 153)">
-<g id="cm-pin-inner">
-<path d="M0 0 C-2 -5 -7 -9 -7 -14 A7 7 0 1 1 7 -14 C7 -9 2 -5 0 0 Z" style="fill:var(--cm-bg);stroke:var(--cm-accent)" stroke-width="1.5"/>
-<circle cx="0" cy="-14" r="2.2" style="fill:var(--cm-accent);stroke:none"/>
-</g></g>
-</g>
-<g id="cm-wind" aria-hidden="true" style="stroke:var(--cm-fine)" stroke-width=".8" opacity="0">
-<path id="cm-wind-1" d="M57 151 C66 148 74 153 85 149"/>
-<path id="cm-wind-2" d="M174 137 C184 134 192 138 201 135"/>
-</g>
-<g id="cm-exit" mask="url(#cm-exit-mask)">
-<g id="cm-dog-left" class="cm-dog"></g>
-<g id="cm-dog-right" class="cm-dog"></g>
-<g id="cm-traveler">
-<g id="cm-traveler-body" filter="url(#cm-pencil-figure)" stroke-width="1.25" style="stroke:var(--cm-figure)">
-  <path id="cm-leg-back" stroke-width="1.45"/>
-  <path id="cm-leg-front" stroke-width="1.45"/>
-  <g id="cm-upper">
-    <path id="cm-scarf-tails" style="fill:var(--cm-gate);stroke:var(--cm-accent)" stroke-width="1.05"/>
-    <path id="cm-coat" style="fill:var(--cm-gate);stroke:var(--cm-figure)" stroke-width="1.3"/>
-    <path id="cm-coat-detail" style="stroke:var(--cm-accent)" stroke-width=".8"/>
-    <path id="cm-coat-echo" opacity=".38" stroke-width=".6"/>
-    <path id="cm-arm-front-outer" stroke-width="3.8"/>
-    <path id="cm-arm-front" style="stroke:var(--cm-gate)" stroke-width="1.65"/>
-    <path id="cm-head" style="fill:var(--cm-bg)" stroke-width="1.15"/>
-    <path id="cm-hair" style="fill:none;stroke:var(--cm-figure)" stroke-width=".85"/>
-    <path id="cm-collar" style="fill:var(--cm-bg);stroke:var(--cm-figure)" stroke-width="1.1"/>
-    <path id="cm-scarf" style="fill:var(--cm-accent);stroke:var(--cm-accent)" stroke-width=".8"/>
-    <path id="cm-arm-back-outer" stroke-width="4"/>
-    <path id="cm-arm-back" style="stroke:var(--cm-gate)" stroke-width="1.8"/>
-    <path id="cm-cuffs" style="stroke:var(--cm-figure)" stroke-width=".8"/>
-    <g id="cm-map">
-      <path id="cm-map-paper" style="fill:var(--cm-map);stroke:var(--cm-accent)" stroke-width="1.1"/>
-      <path id="cm-map-folds" style="stroke:var(--cm-accent)" stroke-width=".7"/>
-      <path id="cm-map-trail" style="stroke:var(--cm-figure)" stroke-width=".7" stroke-dasharray="1 1.5"/>
-    </g>
-  </g>
+<path class="cm-draw cm-fine" pathLength="1" data-order="terrain" d="M-1200 39 L-650 30 L-420 42 L-180 27 L-90 36 L-35 25 L-8 34 L18 17 L31 25 L48 12 L65 28 L83 21 L105 39 L126 30 L145 36 L166 18 L181 24 L202 10 L222 27 L242 20 L270 35 L310 24 L370 38 L600 22 L900 36 L1450 25"/>
+<path class="cm-draw cm-fine" pathLength="1" data-order="terrain" d="M48 12 L44 23 L51 21 L47 31 M202 10 L198 22 L207 19 L204 30 M18 17 L16 25 M166 18 L169 26"/>
+<path class="cm-draw cm-main" pathLength="1" data-order="terrain" style="fill:var(--cm-bg)" d="M-1200 65 C-800 57 -450 68 -160 57 L-70 54 L-48 52 L-39 34 L-12 34 L-5 51 L15 55 L25 53 L31 40 L49 40 L55 52 L89 49 L113 55 L151 52 L166 47 L174 29 L207 28 L213 33 L220 49 L241 53 L280 50 L330 55 C650 46 950 60 1450 50"/>
+<path class="cm-draw cm-fine" pathLength="1" data-order="terrain" d="M34 43 L33 51 M40 43 L41 50 M46 43 L48 50 M178 33 L176 47 M185 32 L184 45 M194 32 L196 43 M204 33 L209 48 M-34 38 L-37 49 M-25 38 L-25 50 M-16 38 L-12 49 M65 51 L73 50 M119 57 L132 56"/>
+<path class="cm-draw cm-main" pathLength="1" data-order="terrain" style="fill:var(--cm-bg)" d="M-1200 83 C-800 72 -450 88 -160 76 C-80 70 -40 77 -5 70 C30 62 55 70 88 67 C120 63 145 70 177 65 C210 60 235 69 270 66 C340 61 390 72 470 68 C750 60 1000 75 1450 65"/>
+<path class="cm-draw cm-fine" pathLength="1" data-order="terrain" d="M8 75 L13 65 L22 62 L29 69 L39 72 L43 77 Z M13 65 L20 70 L22 62 M20 70 L18 76 M20 70 L29 69 M222 70 L229 60 L240 58 L246 64 L255 66 L259 73 Z M229 60 L235 67 L240 58 M235 67 L234 72 M235 67 L246 64"/>
+<path class="cm-draw cm-fine" pathLength="1" data-order="terrain" d="M-1200 116 C-700 104 -300 123 -50 108 C0 102 35 94 78 99 C120 104 150 94 183 96 C220 98 250 106 300 100 C650 91 1000 108 1450 98 M-1200 174 C-650 151 -250 181 -20 163 C25 150 65 155 105 160 C150 166 190 151 230 153 C280 155 320 165 370 158 C650 147 1000 163 1450 153"/>
+<path class="cm-draw cm-fine" pathLength="1" data-order="terrain" d="M4 119 L10 108 L18 106 L24 113 L32 116 L35 122 Z M10 108 L16 115 L18 106 M16 115 L15 121 M232 119 L237 110 L246 108 L253 115 L260 120 Z M237 110 L243 116 L246 108"/>
+<path class="cm-draw cm-fine" pathLength="1" data-order="terrain" d="M-1200 246 C-650 233 -250 250 0 239 C65 232 95 237 130 238 C190 240 230 231 290 235 C650 247 1000 233 1450 242 M-1200 385 C-600 369 -150 392 30 377 C100 369 175 381 260 373 C650 362 1000 383 1450 370"/>
+<path id="cm-grass" class="cm-grass" style="stroke:var(--cm-fine)" stroke-width=".9"/>
 </g>
 </g>
+<path id="cm-shadow" style="stroke:var(--cm-fine)" stroke-width=".8" opacity=".6"/>
+<g id="cm-dog-left" class="cm-dog" style="stroke:var(--cm-ink)" stroke-width="1.3">
+<path data-dog="far" style="fill:var(--cm-ink);stroke:var(--cm-ink)" opacity=".7"/>
+<path data-dog="tail" style="fill:var(--cm-ink);stroke:var(--cm-ink)"/>
+<path data-dog="body" style="fill:var(--cm-ink);stroke:var(--cm-ink)"/>
+<path data-dog="near" style="fill:var(--cm-ink);stroke:var(--cm-ink)"/>
+<path data-dog="head" style="fill:var(--cm-ink);stroke:var(--cm-ink)"/>
+<path data-dog="detail" style="fill:none;stroke:var(--cm-bg)" stroke-width="1.2"/>
 </g>
-<g id="cm-pencil-tip" aria-hidden="true" opacity="0" pointer-events="none">
-<g transform="rotate(38)">
-<path d="M0 0 L-2.1 -5.2 L-2.1 -19 L2.1 -19 L2.1 -5.2 Z" style="fill:var(--cm-bg);stroke:var(--cm-accent)" stroke-width=".9"/>
-<path d="M-2.1 -5.2 H2.1 M-2.1 -16 H2.1" style="stroke:var(--cm-accent)" stroke-width=".7"/>
-<path d="M0 0 L-.9 -2.3 H.9 Z" style="fill:var(--cm-accent);stroke:none"/>
-</g></g>
+<g id="cm-rider" style="stroke:var(--cm-ink);fill:var(--cm-ink)" stroke-linecap="round" stroke-linejoin="round">
+ <g id="cm-horse-far" opacity=".68">
+  <path id="cm-horse-leg-fh"/>
+  <path id="cm-horse-leg-ff"/>
+ </g>
+ <g id="cm-horse-near">
+  <path id="cm-horse-leg-nh"/>
+  <path id="cm-horse-leg-nf"/>
+ </g>
+ <path id="cm-horse-tail"/>
+ <g id="cm-horse-body">
+  <path id="cm-horse-outline" stroke-width="1.6"/>
+  <path id="cm-horse-mane" stroke-width="1"/>
+  <path id="cm-horse-detail" style="fill:none;stroke:var(--cm-bg)" stroke-width="1.15"/>
+  <path id="cm-saddle" d="M-13 -42 Q-3 -44 12 -44 L17 -41 L16 -28 Q2 -24 -14 -27 Z" style="fill:var(--cm-bg);stroke:var(--cm-bg)" stroke-width=".8"/>
+  <path d="M-11 -41 Q-2 -42 11 -42 L14.5 -40 L13.8 -29.5 Q1 -26.5 -11.8 -28.7 Z" style="fill:var(--cm-ink);stroke:none"/>
+  <path d="M11 -39 L10.8 -30 M-9 -29 Q1 -28 11 -29.5" style="fill:none;stroke:var(--cm-accent)" stroke-width="1"/>
+ </g>
+ <g id="cm-cowboy">
+  <path id="cm-bandana-tail" style="fill:none;stroke:var(--cm-accent)" stroke-width="2.3"/>
+  <path id="cm-coat" stroke-width="1.5"/>
+  <path id="cm-coat-detail" style="fill:none;stroke:var(--cm-bg)" stroke-width="1.1"/>
+  <path id="cm-rider-leg" d="M-2 -43 L8 -39 L7 -26 L13 -26" style="fill:none;stroke:var(--cm-ink)" stroke-width="4.6"/>
+  <path id="cm-reins" d="M12 -49 Q27 -43 43 -49" style="fill:none;stroke:var(--cm-accent)" stroke-width="1.15"/>
+  <path id="cm-rider-arm" d="M1 -59 L4 -51 L12 -49" style="fill:none;stroke:var(--cm-ink)" stroke-width="4.2"/>
+  <circle id="cm-rider-head" cx="0.5" cy="-68.5" r="4.2" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".5"/>
+  <path id="cm-bandana" d="M-4 -64 L5 -64 L3 -60 L-1 -58 L-4 -61 Z" style="fill:var(--cm-accent);stroke:var(--cm-accent)" stroke-width=".8"/>
+  <path id="cm-hat" d="M-5.5 -73 L-4.5 -81 Q-2.5 -82.5 0 -80 Q3 -82.5 5 -81 L6.5 -73 Z M-15 -76 Q-13 -70 -5 -71 L8 -71 Q14 -72 16 -77 Q11 -74 7 -74 L-6 -74 Q-12 -73 -15 -76 Z" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width="1.2"/>
+ </g>
+</g>
+<g id="cm-dog-right" class="cm-dog" style="stroke:var(--cm-ink)" stroke-width="1.3">
+<path data-dog="far" style="fill:var(--cm-ink);stroke:var(--cm-ink)" opacity=".7"/>
+<path data-dog="tail" style="fill:var(--cm-ink);stroke:var(--cm-ink)"/>
+<path data-dog="body" style="fill:var(--cm-ink);stroke:var(--cm-ink)"/>
+<path data-dog="near" style="fill:var(--cm-ink);stroke:var(--cm-ink)"/>
+<path data-dog="head" style="fill:var(--cm-ink);stroke:var(--cm-ink)"/>
+<path data-dog="detail" style="fill:none;stroke:var(--cm-bg)" stroke-width="1.2"/>
+</g>
 </g></svg>
       <div class="splash-caption">
       <div class="splash-title">Castle Maps</div>
@@ -1551,484 +1491,296 @@ body.night #splashScreen .splash-sub {color:inherit;}
   </div>
   <script>
 (function () {
-  const svg = document.getElementById('cm-emblem');
-  if (!svg) return;
-  const $ = id => svg.querySelector('#' + id);
-  const route = $('cm-route');
-  const length = route.getTotalLength();
-  const draws = Array.from(svg.querySelectorAll('.cm-draw'));
-  const details = Array.from(svg.querySelectorAll('.cm-detail'));
-  const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const DURATION = 3700;
-  let raf = 0, start = 0, onDone = null;
+  const svg=document.getElementById('cm-emblem');
+  if(!svg)return;
+  const $=id=>svg.querySelector('#'+id);
+  const media=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const DURATION=3700;
+  let raf=0,start=0,onDone=null;
+  const clamp=x=>Math.max(0,Math.min(1,x));
+  const seg=(t,a,b)=>clamp((t-a)/(b-a));
+  const smooth=x=>x*x*(3-2*x);
+  const ease5=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
+  const mix=(a,b,x)=>a+(b-a)*x;
+  const fmt=n=>n.toFixed(2);
+  const P=p=>fmt(p[0])+' '+fmt(p[1]);
+  const set=(id,d)=>$(id).setAttribute('d',d);
 
-  const clamp = x => Math.max(0, Math.min(1, x));
-  const seg = (t, a, b) => clamp((t-a)/(b-a));
-  const ease = x => 1-Math.pow(1-x,3);
-  const smooth = x => x*x*(3-2*x);
-  const mix = (a,b,x) => a+(b-a)*x;
-  const fmt = n => n.toFixed(2);
+  const draws=Array.from(svg.querySelectorAll('.cm-draw'));
+  const terrain=draws.filter(e=>e.dataset.order==='terrain');
+  const clouds=draws.filter(e=>e.dataset.order==='clouds');
+  terrain.forEach((e,i)=>{e.dataset.delay=(i*.065).toFixed(3);e.dataset.dur='.65';});
+  clouds.forEach((e,i)=>{e.dataset.delay=(.08+i*.055).toFixed(3);e.dataset.dur='.65';});
 
-  let stop = .62, best = Infinity;
-  for (let i=150;i<=500;i++) {
-    const p=route.getPointAtLength(length*i/500);
-    const dist=Math.abs(p.x-124);
-    if(dist<best){best=dist;stop=i/500;}
+  function limb(pts,widths){
+    const left=[],right=[];
+    for(let i=0;i<pts.length;i++){
+      const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];
+      const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
+      const nx=-dy/len,ny=dx/len,w=widths[i]/2;
+      left.push([pts[i][0]+nx*w,pts[i][1]+ny*w]);
+      right.push([pts[i][0]-nx*w,pts[i][1]-ny*w]);
+    }
+    return 'M'+left.concat(right.reverse()).map(P).join(' L')+' Z';
   }
 
-  // Sequence every stroke as one pencil tracing the emblem.
-  const ns='http://www.w3.org/2000/svg';
-  const castle=$('cm-castle');
-  const ordered=stage=>Array.from(svg.querySelectorAll('[data-order="'+stage+'"]'));
-  const clouds=ordered('clouds');
-  const terrain=ordered('terrain');
-  const diamond=svg.querySelector('#cm-sketch-art > path.cm-detail');
-  const stones=Array.from(svg.querySelectorAll('.cm-stone'));
-
-  const sequence=[];
-  function schedule(elements,a,b,stage){
-    const dur=(b-a)/elements.length;
-    elements.forEach((el,i)=>{
-      el.dataset.delay=(a+i*dur).toFixed(4);
-      el.dataset.dur=dur.toFixed(4);
-      el.dataset.stage=stage;
-      sequence.push(el);
-    });
-  }
-  schedule(terrain,0,.48,'terrain');
-  clouds.forEach((el,i)=>{
-    const a=.12+(i/Math.max(1,clouds.length-1))*.65;
-    el.dataset.delay=a.toFixed(4);
-    el.dataset.dur='.48';
-    el.dataset.stage='clouds';
-    sequence.push(el);
-  });
-  if(diamond)schedule([diamond],.15,.30,'details');
-
-  // Slight pressure changes and a faint second pencil pass.
-  const echoes=new Map();
-  function addEcho(el,i){
-    const echo=el.cloneNode(false);
-    echo.removeAttribute('id');
-    echo.removeAttribute('class');
-    echo.removeAttribute('data-delay');
-    echo.removeAttribute('data-dur');
-    echo.removeAttribute('data-stage');
-    echo.setAttribute('class','cm-echo');
-    echo.setAttribute('aria-hidden','true');
-    echo.style.fill='none';
-    const width=parseFloat(getComputedStyle(el).strokeWidth)||1.2;
-    echo.style.strokeWidth=(width*(.48+(i%3)*.09)).toFixed(2);
-    const dx=(i%2?-.65:.7),dy=(i%3===0?-.55:.65);
-    const base=el.getAttribute('transform')||'';
-    echo.setAttribute('transform','translate('+dx+' '+dy+') '+base);
-    el.parentNode.insertBefore(echo,el);
-    echoes.set(el,echo);
-  }
-  sequence.forEach((el,i)=>{
-    const base=parseFloat(getComputedStyle(el).strokeWidth)||1.2;
-    el.style.strokeWidth=(base*[.92,1.12,1.0,1.18,.86,1.05][i%6]).toFixed(2);
-    if(el!==diamond && !el.classList.contains('cm-cloud') && !el.classList.contains('cm-fine'))addEcho(el,i);
-  });
-  const pinPath=$('cm-pin-inner').querySelector('path');
-  pinPath.setAttribute('pathLength','1');
-  addEcho(pinPath,2);
-
-  // Build the dogs once; their outlines are updated with the traveler.
-  for(const side of ['left','right']){
-    const dog=$('cm-dog-'+side);
-    dog.setAttribute('filter','url(#cm-pencil-dog)');
-    dog.style.stroke='var(--cm-figure)';
-    dog.setAttribute('stroke-width','1.45');
-    dog.innerHTML=
-      '<path data-dog="tail" stroke-width="1.4"/>'+
-      '<g data-dog="body">'+
-      '<path data-dog="fill" style="fill:var(--cm-bg);stroke:none"/>'+
-      '<path data-dog="outline"/>'+
-      '<path data-dog="legs" style="fill:var(--cm-bg)"/>'+
-      '<path data-dog="detail" style="stroke:var(--cm-accent)" stroke-width="1.15"/>'+
-      '<g data-dog="head"><path data-dog="headShape" style="fill:var(--cm-bg)"/>'+
-      '<path data-dog="face" stroke-width="1.05"/></g>'+
-      '</g>';
+  // Tapered segments with rounded ends overlap at each joint.
+  function jointSegment(a,b,wa,wb){
+    const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);
+    const points=[];
+    for(let i=0;i<=6;i++){
+      const q=angle-Math.PI/2+Math.PI*i/6;
+      points.push([b[0]+Math.cos(q)*wb/2,b[1]+Math.sin(q)*wb/2]);
+    }
+    for(let i=0;i<=6;i++){
+      const q=angle+Math.PI/2+Math.PI*i/6;
+      points.push([a[0]+Math.cos(q)*wa/2,a[1]+Math.sin(q)*wa/2]);
+    }
+    return 'M'+points.map(P).join(' L')+' Z';
   }
 
-  const trailEcho=route.cloneNode(false);
-  trailEcho.removeAttribute('id');
-  trailEcho.setAttribute('class','cm-echo');
-  trailEcho.setAttribute('aria-hidden','true');
-  trailEcho.setAttribute('transform','translate(.65 .7)');
-  trailEcho.style.strokeWidth='1.05';
-  trailEcho.setAttribute('stroke-dasharray','1.6 7.1 3.2 5.4');
-  route.parentNode.insertBefore(trailEcho,route);
+  function gait(cycle,amp,stride,height){
+    const u=((cycle%1)+1)%1;
+    if(u<.62){
+      const q=u/.62;
+      return {x:mix(stride,-stride,q)*amp,lift:0};
+    }
+    const q=(u-.62)/.38;
+    return {x:mix(-stride,stride,.5-.5*Math.cos(Math.PI*q))*amp,lift:Math.sin(Math.PI*q)*height*amp};
+  }
 
-  function render(ms) {
-    const realT=Math.max(0,Math.min(DURATION,ms))/1000;
-    let t=realT;
-    let active=null,activeProgress=0;
-    sequence.forEach(el=>{
-      const a=+el.dataset.delay,d=+el.dataset.dur;
-      const q=seg(t,a,a+d);
-      const p=mix(q,smooth(q),.35);
-      el.style.strokeDasharray='1 2';
-      el.style.strokeDashoffset=String(1-p);
-      el.style.opacity=p<=0?'0':(el.classList.contains('cm-cloud')?'.88':'1');
-      if(el.classList.contains('cm-cloud-outline'))el.style.fillOpacity=String(smooth(p));
-      const echo=echoes.get(el);
-      if(echo){
-        echo.style.strokeDasharray='1 2';
-        echo.style.strokeDashoffset=String(1-p);
-        echo.style.opacity=p<=0?'0':'.43';
-      }
-      if(t>=a && t<a+d && (!active || el.dataset.stage!=='clouds' || active.dataset.stage==='clouds')){active=el;activeProgress=p;}
-    });
-    $('cm-gate-fill').style.opacity=String(smooth(seg(t,.95,1.25)));
-    stones.forEach(el=>{
-      const start=+el.dataset.start;
-      const fall=.25;
-      const u=seg(t,start,start+fall);
-      let dy=0,rot=0;
-      if(u<1){
-        // A short, gentle release followed by an accelerating fall.
-        const drop=.18*u+.82*u*u;
-        dy=-125*(1-drop);
-        rot=+el.dataset.rot*(1-u)*(1-u);
-      }else{
-        const v=seg(t,start+fall,start+fall+.12);
-        dy=-1.6*Math.sin(Math.PI*v)*(1-v);
-      }
-      const cx=el.dataset.cx,cy=el.dataset.cy;
-      el.setAttribute('transform','translate(0 '+fmt(dy)+') rotate('+fmt(rot)+' '+cx+' '+cy+')');
-      el.style.opacity=String(smooth(seg(t,start,start+.055)));
-    });
-    $('cm-castle-details').style.opacity=String(smooth(seg(t,1.48,1.66)));
-    $('cm-flags').style.opacity=String(smooth(seg(t,1.76,1.92)));
+  const ns=svg.namespaceURI;
+  const halos=[];
+  function halo(el,width){
+    const h=el.cloneNode(false);
+    h.removeAttribute('id');
+    h.removeAttribute('data-dog');
+    h.setAttribute('aria-hidden','true');
+    el.parentNode.insertBefore(h,el);
+    halos.push({el,h,width});
+  }
 
-    // The main pose settles by 3.7 s; ambient motion continues until dismissal.
+  for(const id of ['cm-coat','cm-rider-leg','cm-rider-arm','cm-rider-head','cm-hat'])halo($(id),2.8);
+
+  function render(ms){
+    const t=Math.max(0,Math.min(DURATION,ms))/1000;
     const ambient=media.matches?2.9:Math.max(0,ms)/1000;
-    // Give the castle time to assemble before the traveler and dogs emerge.
-    t=realT<1.58 ? realT*(.94/1.58) : .94+(realT-1.58)*(3.10-.94)/(3.70-1.58);
-
-    $('cm-clouds').setAttribute('transform','translate('+fmt(6-ambient*4.0)+' 0)');
-    function flag(id,x,y,len,height,offset){
-      const wave=u=>Math.sin(ambient*7.2-u*4.8+offset);
-      const top=[],bottom=[];
-      for(let i=0;i<=6;i++){
-        const u=i/6;
-        const fx=x-len*u;
-        const fy=y+height*.5*u+wave(u)*1.65*u;
-        top.push([fx,fy]);
-        bottom.push([fx,y+height+(height*.5-height)*u+wave(u)*1.65*u]);
+    draws.forEach(e=>{
+      const q=seg(t,+e.dataset.delay,+e.dataset.delay + +e.dataset.dur);
+      const v=mix(q,smooth(q),.35);
+      e.style.strokeDasharray='1 2';
+      e.style.strokeDashoffset=String(1-v);
+      e.style.opacity=v<=0?'0':(e.classList.contains('cm-cloud')?'.88':'1');
+      if(e.classList.contains('cm-cloud-outline')||e.getAttribute('style')&&e.getAttribute('style').includes('fill:var(--cm-bg)')){
+        e.style.fillOpacity=String(smooth(v));
       }
-      const pts=top.concat(bottom.slice(0,-1).reverse());
-      $(id).setAttribute('d','M'+pts.map(q=>fmt(q[0])+' '+fmt(q[1])).join(' L')+' Z');
-    }
-    flag('cm-flag-center',119,15,15,7,0);
-    flag('cm-flag-left',70.5,41,11,5,1.1);
-    flag('cm-flag-right',168,55,11,5,2.0);
-    const ease5=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
-    const w=seg(t,.94,2.62);
-    // Smooth acceleration, a steady middle, and a smooth stop.
-    const walk=.5-.5*Math.cos(Math.PI*w);
-    // Descend smoothly into the foreground, then continue across with continuous speed.
-    function hermite(u,p0,p1,m0,m1){
-      const u2=u*u,u3=u2*u;
-      return (2*u3-3*u2+1)*p0+(u3-2*u2+u)*m0+(-2*u3+3*u2)*p1+(u3-u2)*m1;
-    }
-    const walkEased=w<.5
-      ? hermite(w/.5,0,.72,0,.5)
-      : hermite((w-.5)/.5,.72,1,.5,0);
-    const progress=stop*walkEased;
-    const p=route.getPointAtLength(length*progress);
-    const appear=ease5(seg(t,.94,1.16));
-    const scale=mix(.62,1.78,mix(w,smooth(w),.65));
-    const x=p.x,y=p.y;
-    const amp=ease5(seg(t,.94,1.16))*(1-ease5(seg(t,2.30,2.66)));
-    const phase=walkEased*Math.PI*2*3;
-    const settle=ease5(seg(t,2.43,2.98));
-    const bob=-.65*(.5-.5*Math.cos(phase*2))*amp;
+    });
+    $('cm-clouds').setAttribute('transform','translate('+fmt(6-ambient*4)+' 0)');
 
-    const tr='translate('+fmt(x)+' '+fmt(y)+') scale('+scale.toFixed(4)+')';
-    $('cm-traveler').setAttribute('transform',tr);
-    $('cm-traveler').style.opacity=String(appear);
-    $('cm-clear-body').setAttribute('transform',tr);
-    $('cm-clear-body').style.display=appear>0?'':'none';
-    $('cm-upper').setAttribute('transform','translate(0 '+fmt(bob)+')');
+    const w=seg(t,.18,3.35);
+    // A gentle start and a long, smooth deceleration into the foreground.
+    const travel=ease5(w);
+    const depth=mix(travel,1-Math.pow(1-w,2),.18);
+    const scale=mix(.24,1.20,depth);
+    const x=mix(137,128,depth);
+    const y=mix(77,220,depth);
+    const amp=1-ease5(seg(t,2.85,3.48));
+    // Integrate a slowing cadence so the legs settle without a jump.
+    const movingT=Math.min(t,3.48);
+    const stopQ=seg(movingT,2.85,3.48);
+    // Integral of a smoothstep slowdown keeps the cadence continuous.
+    const cadence=movingT-.63*(Math.pow(stopQ,3)-.5*Math.pow(stopQ,4));
+    const cycle=cadence*.98;
+    const wind=Math.sin(ambient*5.6)*.65+Math.sin(ambient*8.1+1)*.35;
+    const wind2=Math.sin(ambient*5.6-1.2)*.65+Math.sin(ambient*8.1-.2)*.35;
+    const wind3=Math.sin(ambient*5.6-2.3)*.65+Math.sin(ambient*8.1-1.3)*.35;
+    const bob=-.65*(.5-.5*Math.cos(cycle*Math.PI*4))*amp;
 
-    function leg(ph,side){
-      const cycle=((ph/(Math.PI*2))%1+1)%1;
-      // A smooth stance and swing, with zero vertical velocity at lift-off and landing.
-      let stride,lift=0;
-      if(cycle<.58){
-        const u=cycle/.58;
-        stride=mix(2.5,-2.5,.5-.5*Math.cos(Math.PI*u));
+    const rider=$('cm-rider');
+    rider.setAttribute('transform','translate('+fmt(x)+' '+fmt(y)+') scale('+scale.toFixed(4)+')');
+    rider.style.opacity=String(ease5(seg(t,.08,.48)));
+
+    // Lateral four-beat walk: near hind, near fore, far hind, far fore.
+    const legs=[
+      ['nh',false,-23,0],
+      ['nf',true,19,.25],
+      ['fh',false,-16,.5],
+      ['ff',true,13,.75]
+    ];
+    for(const [name,front,hx,offset] of legs){
+      const g=gait(cycle+offset,amp,6.2,4.5);
+      const fx=hx+g.x+(front?1:-1);
+      const fy=-g.lift;
+      let pts,widths;
+      if(front){
+        pts=[[hx,-31+bob],[hx+1+g.x*.35,-17+bob*.5-g.lift*.35],[fx-g.lift*.25,-5-g.lift*.8],[fx,fy-1]];
+        widths=[6.5,3.5,2.3,3.2];
       }else{
-        const u=(cycle-.58)/.42;
-        stride=mix(-2.5,2.5,.5-.5*Math.cos(Math.PI*u));
-        lift=Math.pow(Math.sin(Math.PI*u),2)*2.5;
+        pts=[[hx,-32+bob],[hx+5+g.x*.3,-20+bob*.5-g.lift*.3],[hx-4+g.x*.65,-12-g.lift*.7],[fx,fy-1]];
+        widths=[9,5,2.6,3.2];
       }
-      const hip=side*mix(1.5,2.2,settle);
-      const walkingFoot=side*3.5+stride*1.25*amp;
-      const foot=mix(walkingFoot,side<0?-5.8:6.2,settle);
-      const fy=-lift*amp*(1-settle);
-      const hy=-12+bob;
-      const bend=(.55+lift*.55)*(1-settle);
-      const kx=mix(hip,foot,.5)+bend;
-      const ky=mix(hy,fy,.5);
-      const toe=mix(side<0?2.0:2.4,2.7,settle);
-      return 'M'+fmt(hip)+' '+fmt(hy)+' L'+fmt(kx)+' '+fmt(ky)+' L'+fmt(foot)+' '+fmt(fy)+' L'+fmt(foot+toe)+' '+fmt(fy);
+      const leg=$('cm-horse-leg-'+name);
+      pts[3]=[fx,fy-2.2];
+      const segments=[];
+      for(let i=0;i<pts.length-1;i++)segments.push(jointSegment(pts[i],pts[i+1],widths[i]+.8,widths[i+1]+.8));
+      // Flat, slightly flared hoof, separated visually by the narrow pastern.
+      segments.push('M'+[
+        [fx-1.9,fy-3.2],[fx+1.7,fy-3.2],[fx+3.3,fy],[fx-2.2,fy]
+      ].map(P).join(' L')+' Z');
+      leg.setAttribute('d',segments.join(' '));
+      leg.setAttribute('stroke-width','.5');
+      leg.dataset.foot=P([fx,fy]);
     }
-    // Start the two legs half a cycle apart.
-    $('cm-leg-front').setAttribute('d',leg(phase,1));
-    $('cm-leg-back').setAttribute('d',leg(phase+Math.PI,-1));
 
-    const wind=Math.sin(ambient*5.4)*.65+Math.sin(ambient*8.3+1.1)*.35;
-    const wind2=Math.sin(ambient*5.4-1.25)*.65+Math.sin(ambient*8.3-.2)*.35;
-    const wind3=Math.sin(ambient*5.4-2.3)*.65+Math.sin(ambient*8.3-1.3)*.35;
-    const shoulder=mix(4.5,5.3,settle);
-    const P=(a,b)=>fmt(a)+' '+fmt(b);
-    const blow=1+wind*.18;
+    $('cm-horse-body').setAttribute('transform','translate(0 '+fmt(bob)+')');
+    $('cm-cowboy').setAttribute('transform','translate(0 '+fmt(bob)+')');
 
-    // Knee-length traveling overcoat, tailored at the waist with split tails.
-    const backHem=-13.8-wind*.9;
-    const backY=-7.8+wind2*1.05;
-    $('cm-coat').setAttribute('d',
-      'M'+P(-4.7,-25.3)+
-      ' Q'+P(.2,-26.7)+' '+P(4.7,-25.1)+
-      ' C'+P(6.2,-23.1)+' '+P(5.5,-19.1)+' '+P(4.1,-16.5)+
-      ' C'+P(4.8,-12.0)+' '+P(3.8,-8.2)+' '+P(2.8-wind2*.45,-5.0+wind*.3)+
-      ' C'+P(-2.0,-4.4+wind3*.4)+' '+P(-8.0,-5.5+wind2*.5)+' '+P(backHem,backY)+
-      ' C'+P(-11.0,-9.5)+' '+P(-9.5,-10.0)+' '+P(-8.4,-11.0)+
-      ' C'+P(-6.0,-12.8)+' '+P(-4.5,-14.5)+' '+P(-3.8,-16.5)+
-      ' C'+P(-4.7,-19.7)+' '+P(-5.8,-23.2)+' '+P(-4.7,-25.3)+' Z');
-    $('cm-coat-detail').setAttribute('d',
-      'M-4 -16.8 Q0 -16.1 4.3 -16.7 M-3.9 -15.5 Q0 -14.8 4.3 -15.5'+
-      ' M2.1 -22.3 Q2.7 -18 1.9 -15.2 Q1.7 -10 -.1 -5.5'+
-      ' M-2.3 -13.8 Q-4.3 -10.5 '+P(-8.8-wind*.5,-8.1+wind2*.6)+
-      ' M.1 -13.5 Q-.4 -10 '+P(-2.5-wind*.3,-7)+
-      ' M.5 -20 L.8 -20 M.4 -18 L.7 -18 M.2 -13 L.5 -13 M-.1 -10.5 L.2 -10.5');
-    $('cm-coat-echo').setAttribute('d',
-      'M-5.2 -23.8 Q-5.3 -19.5 -4.4 -16.5'+
-      ' M-11.8 '+fmt(backY+.5)+' Q-8 -8.8 -6 -10.5');
+    set('cm-horse-outline',
+      'M-29 -42'+
+      ' C-23 -47 -15 -44 -7 -43'+
+      ' C3 -42 10 -44 17 -47'+
+      ' C22 -53 25 -62 30 -67'+
+      ' L30 -75 L34 -69 L37 -74 L37 -66'+
+      ' C41 -62 44 -56 49 -51'+
+      ' Q51 -47 47 -45'+
+      ' L42 -46 C38 -47 35 -49 32 -48'+
+      ' C29 -42 29 -35 27 -29'+
+      ' C24 -23 17 -22 10 -22'+
+      ' C-2 -20 -12 -22 -20 -24'+
+      ' C-30 -25 -35 -34 -29 -42 Z');
 
-    // Three-quarter profile: the nose and chin point right, into the wind.
-    $('cm-head').setAttribute('d',
-      'M-1.5 -26.8 C-3.5 -27.4 -4 -29.8 -3.5 -32'+
-      ' C-3 -34.6 -.8 -35.5 1.2 -35'+
-      ' C3 -34.7 3.7 -33.5 3.8 -32'+
-      ' L4 -31.3 L5 -30.2 L3.9 -29.6'+
-      ' Q4 -28.5 3.2 -27.8 Q2 -26.8 .3 -26.8 Z');
-    $('cm-hair').setAttribute('d',
-      'M-3.3 -30.2 C-4.2 -32.4 -3.2 -34.7 -1.2 -35.3'+
-      ' Q1.8 -36.2 3.7 -33.4 Q1.3 -33.9 -.3 -32.7'+
-      ' L-1.8 -31.8 L-2.3 -29.8 Z'+
-      ' M2.3 -31.5 L2.8 -31.5');
+    set('cm-horse-mane',
+      'M31 -68'+
+      ' C25 -65 23 -57 16 -48'+
+      ' L'+fmt(7+wind2)+' '+fmt(-47+wind)+
+      ' L15 -52'+
+      ' L'+fmt(10+wind3)+' '+fmt(-54+wind2)+
+      ' L20 -57'+
+      ' L'+fmt(15+wind2)+' '+fmt(-60+wind3)+
+      ' L25 -62'+
+      ' L'+fmt(22+wind)+' '+fmt(-66+wind2)+
+      ' Z');
 
-    // Raised collar frames the jaw.
-    $('cm-collar').setAttribute('d',
-      'M-3.2 -24.6 L-4.3 -29.1 L-1.7 -27.7 L1.4 -23.4'+
-      ' L4.8 -28.1 L5.5 -24.5 L2.1 -21.1 Z');
+    set('cm-horse-tail',
+      'M-29 -42'+
+      ' C-37 -45 -42 '+fmt(-40+wind)+' '+fmt(-54+wind2)+' '+fmt(-34+wind3*1.5)+
+      ' Q'+fmt(-48+wind3)+' '+fmt(-31+wind2)+' '+fmt(-50+wind2)+' '+fmt(-28+wind2)+
+      ' C-41 -27 -34 -30 -28 -35 Z');
 
-    // Scarf ends stream backward, toward the left.
-    $('cm-scarf-tails').setAttribute('d',
-      'M-2.5 -26.2'+
-      ' C-6 -27.2 -8.5 '+fmt(-24.7+wind)+' -16.5 '+fmt(-26.7+wind3*1.5)+
-      ' L-14.8 '+fmt(-24.7+wind3*1.3)+
-      ' L-16.1 '+fmt(-23.5+wind3*1.2)+
-      ' C-9 '+fmt(-22.2+wind2)+' -6 -23.5 -2 -23.8 Z'+
-      ' M-2 -24.2'+
-      ' C-6 -23 -9 '+fmt(-21.5+wind2)+' -13.2 '+fmt(-21.1+wind3*1.3)+
-      ' L-11.5 '+fmt(-19.5+wind3)+
-      ' C-7 -20.5 -4 -22 -.5 -23 Z');
-    $('cm-scarf').setAttribute('d','M-3.1 -26.4 Q.5 -25.2 3.9 -26.2 L3.4 -24.5 Q-.2 -23.4 -3.3 -24.6 Z');
+    set('cm-horse-detail',
+      'M37.5 -62.5 h.6'+
+      ' M46.5 -48.5 h.5'+
+      ' M34 -65 L38.5 -49 L46 -48'+
+      ' M27 -61 Q23 -54 18 -47'+
+      ' M-25 -38 Q-19 -33 -23 -27');
 
-    // The rear hand settles on the hip; the forward hand holds the map.
-    const swing=Math.cos(phase)*amp;
-    const lerpPoint=(a,b)=>[mix(a[0],b[0],settle),mix(a[1],b[1],settle)];
-    const leftShoulder=[-4.1,-24.1];
-    const leftElbow=lerpPoint([-5.3-swing*2.2,-19.6],[-11.3,-19.5]);
-    const leftHand=lerpPoint([-5.5-swing*3,-15.2],[-4.8,-15.2]);
-    const rightShoulder=[4.1,-24.1];
-    const rightElbow=lerpPoint([9+swing*1.2,-19.5],[14.0,-21.5]);
-    const rightHand=lerpPoint([21+swing*1.2,-20.5],[24.5,-28.0]);
-    function arm(name,a,b,c){
-      const d='M'+P(...a)+' Q'+P((a[0]+b[0])/2,(a[1]+b[1])/2)+' '+P(...b)+' L'+P(...c);
-      $(name+'-outer').setAttribute('d',d);
-      $(name).setAttribute('d',d);
-    }
-    arm('cm-arm-back',leftShoulder,leftElbow,leftHand);
-    arm('cm-arm-front',rightShoulder,rightElbow,rightHand);
-    $('cm-cuffs').setAttribute('d',
-      'M'+P(leftHand[0]-2.3,leftHand[1]-1.8)+' L'+P(leftHand[0]-1.2,leftHand[1]+.9)+
-      ' M'+P(rightHand[0]-2.2,rightHand[1]+.2)+' L'+P(rightHand[0]-.5,rightHand[1]+2.0));
+    // Upright rider; the long duster streams behind him to the left.
+    set('cm-coat',
+      'M-5 -63 Q0 -65 4 -62'+
+      ' Q6 -54 5 -46'+
+      ' L3 -35 Q-2 -34 -7 -35'+
+      ' C-15 -35 -23 '+fmt(-35+wind2)+' '+fmt(-32+wind3)+' '+fmt(-39+wind3*1.5)+
+      ' L'+fmt(-26+wind2)+' '+fmt(-42+wind2)+
+      ' L'+fmt(-30+wind2)+' '+fmt(-46+wind3)+
+      ' C-20 -45 -13 -47 -8 -49'+
+      ' Q-7 -57 -5 -63 Z');
 
-    $('cm-map').setAttribute('transform','translate('+fmt(rightHand[0])+' '+fmt(rightHand[1])+') rotate('+fmt(mix(4,0,settle))+')');
-    const top=[0,wind*.65,wind2*1.35,wind3*1.9];
-    const bottom=[0,wind2*.65,wind3*1.35,wind*1.7+.3];
-    const xs=[0,-4.5,-9,-13.5];
-    const ty=[-5,-6.2,-5.2,-6.4];
-    const by=[5,4.2,5,3.8];
-    let paper='M'+P(xs[0],ty[0]+top[0]);
-    for(let i=1;i<4;i++){
-      paper+=' Q'+P((xs[i-1]+xs[i])/2,(ty[i-1]+top[i-1]+ty[i]+top[i])/2+wind2*.4)+' '+P(xs[i],ty[i]+top[i]);
-    }
-    paper+=' Q'+P(-14.2-wind2*.6,-1.2)+' '+P(xs[3]+wind*.4,by[3]+bottom[3]);
-    for(let i=2;i>=0;i--){
-      paper+=' Q'+P((xs[i+1]+xs[i])/2,(by[i+1]+bottom[i+1]+by[i]+bottom[i])/2-wind3*.4)+' '+P(xs[i],by[i]+bottom[i]);
-    }
-    paper+=' Z';
-    $('cm-map-paper').setAttribute('d',paper);
-    $('cm-map-folds').setAttribute('d',
-      'M'+P(-4.5,ty[1]+top[1])+' Q'+P(-4.5+wind*.7,0)+' '+P(-4.5,by[1]+bottom[1])+
-      ' M'+P(-9,ty[2]+top[2])+' Q'+P(-9+wind2*.9,0)+' '+P(-9,by[2]+bottom[2]));
-    $('cm-map-trail').setAttribute('d',
-      'M-2 1.5 Q-4.5 '+fmt(-2+wind*.5)+' -7.5 '+fmt(.2+wind2*.7)+' T-12 '+fmt(-2+wind3*1.2));
+    set('cm-coat-detail',
+      'M-5 -47 Q0 -46 5 -47'+
+      ' M1 -58 L1 -49 M-3 -58 L-3 -49'+
+      ' M-2 -44 Q-8 -39 '+fmt(-18+wind2)+' '+fmt(-38+wind3)+
+      ' M3 -45 L3 -40');
+    set('cm-bandana-tail',
+      'M-3 -63 C-8 -64 -11 '+fmt(-61+wind)+' '+fmt(-17+wind2)+' '+fmt(-63+wind3*1.2)+
+      ' M-3 -62 Q-9 -59 '+fmt(-14+wind3)+' '+fmt(-58+wind2));
 
-    // Two stocky pit bulls emerge with the traveler and settle on either side.
-    function curve(a,b,c,d,u){
-      const v=1-u;
-      return v*v*v*a+3*v*v*u*b+3*v*u*u*c+u*u*u*d;
-    }
     for(const side of [-1,1]){
       const dog=$(side<0?'cm-dog-left':'cm-dog-right');
-      const delay=side<0?.03:.06;
-      const dw=seg(t,.94+delay,2.66);
-      const du=dw<.5?hermite(dw/.5,0,.72,0,.5):hermite((dw-.5)/.5,.72,1,.5,0);
-      const endX=side<0?55:200;
-      const endY=216;
-      const dx=curve(130,130+side*38,endX+side*2,endX,du);
-      const dy=curve(104,143,endY,endY,du);
-      const ds=mix(.42,1.08,ease5(seg(t,.94+delay,2.66)));
-      const dop=ease5(seg(t,.96+delay,1.20+delay));
-      const sit=ease5(seg(t,2.48,2.98));
-      const moving=ease5(seg(t,.94+delay,1.15+delay))*(1-ease5(seg(t,2.35,2.70)));
-      const dp=du*Math.PI*2*3.5+(side<0?0:1.4);
-      const breathe=Math.sin(ambient*3.1+(side<0?0:1.7))*.35;
-      dog.setAttribute('transform','translate('+fmt(dx)+' '+fmt(dy)+') scale('+fmt(ds)+' '+fmt(ds)+')');
-      dog.style.opacity=String(dop);
+      const q=n=>dog.querySelector('[data-dog="'+n+'"]');
+      const dw=seg(t,.18+(side<0?0:.04),3.35+(side<0?0:.05));
+      const dd=mix(ease5(dw),1-Math.pow(1-dw,2),.18);
+      const ds=mix(.21,1.12,dd);
+      const dx=mix(137+side*15,side<0?40:216,dd);
+      const dy=mix(78,229,dd);
+      const moving=1-ease5(seg(t,2.9,3.48));
+      const sit=side<0?ease5(seg(t,3.12,3.68)):0;
+      const dc=cadence*1.5+(side<0?0:.35);
+      const db=-Math.abs(Math.sin(dc*Math.PI*2))*.65*moving;
+      dog.setAttribute('transform','translate('+fmt(dx)+' '+fmt(dy)+') scale('+ds.toFixed(4)+')');
+      dog.style.opacity=String(ease5(seg(t,.12,.52)));
 
-      const q=name=>dog.querySelector('[data-dog="'+name+'"]');
-      const wag=Math.sin(ambient*7.2+(side<0?0:2.1));
-      const liftL=Math.sin(dp)*2.3*moving;
-      const liftR=-liftL;
-      const bodyBob=-Math.abs(Math.sin(dp))*.65*moving+breathe;
-      q('body').setAttribute('transform','translate(0 '+fmt(bodyBob)+')');
-
-      // Side-view pit bull facing right: broad blocky head, deep chest and short tail.
-      const rearTop=mix(-15.5,-11.5,sit);
-      q('tail').setAttribute('d','M-13 '+fmt(rearTop+1.5)+
-        ' L'+P(-17.5+wag*.7,rearTop-1.5+wag*.7)+
-        ' L'+P(-18+wag*.7,rearTop+1+wag*.7)+
-        ' L-13 '+fmt(rearTop+5)+' Z');
-
-      const outline=
-        'M-12 '+fmt(rearTop+4)+
-        ' C-16 '+fmt(rearTop)+' -13 '+fmt(rearTop-1.5)+' -8 '+fmt(rearTop-1.5)+
-        ' Q-2 '+fmt(rearTop-1)+' 2 -20'+
-        ' L3 -26 L13 -25'+
-        ' C15 -21 19.5 -18.5 19 -13'+
-        ' C18.8 -9.5 16.5 -7.5 15 -6'+
-        ' L15.5 0 L10.3 0 L10 -6.5'+
-        ' L8.7 -6.5 L8.5 0 L3.8 0 L4 -5.5'+
-        ' Q-1 '+fmt(mix(-5.5,-2.5,sit))+' -4 '+fmt(mix(-5.5,-2,sit))+
-        ' L-2.5 0 L-13 0'+
-        ' C-15.5 -3 -15 '+fmt(rearTop+7)+' -12 '+fmt(rearTop+4)+' Z';
-      q('fill').setAttribute('d',outline);
-      q('outline').setAttribute('d',outline);
-      q('legs').setAttribute('d',
-        'M-10 -5.5 L'+P(-10+liftL,0)+' L'+P(-6+liftL,0)+
-        ' M12.5 -6 L'+P(12.5+liftR*.65,0)+' L'+P(15.8+liftR*.65,0));
-      q('head').setAttribute('transform','translate(0 '+fmt(mix(0,-.5,sit))+')');
-      q('headShape').setAttribute('d',
-        'M2.5 -22 L1 -27 L1.5 -31.5 L3 -31.5 L2.8 -33.5'+
-        ' L6.5 -31.8 L12 -31.8 L14.5 -33.3 L15 -30.5'+
-        ' L16 -28 L22 -27.8 Q23 -27.5 23 -25'+
-        ' L22.7 -21 L16 -20.2'+
-        ' C12 -17.5 5.5 -18.5 2.5 -22 Z');
-      q('face').setAttribute('d',
-        'M11.8 -28.5 L13 -28.5'+
-        ' M20.7 -27.3 L22.7 -27 L22.4 -25.3 L20.7 -25.5 Z'+
-        ' M14.5 -23.5 L22.5 -23.5'+
-        ' M14.5 -23.5 Q13.8 -21.8 15 -20.7'+
-        ' M3 -30.5 Q3 -28 5.5 -28.5 L6.5 -30.5');
+      const rear=mix(-17,-11,sit);
+      const dogLeg=(hx,offset,top)=>{
+        const g=gait(dc+offset,moving,3.6,2.8);
+        return limb([[hx,top+db],[hx+g.x*.45,-6-g.lift*.4],[hx+g.x,-1-g.lift],[hx+g.x+1.5,-1-g.lift]],[4.8,3.3,3.2,2.7]);
+      };
+      q('far').setAttribute('d',
+        dogLeg(-10,.5,rear+5)+' '+dogLeg(10,.25,-13));
+      const hg=gait(dc,moving,3.6,2.8);
+      const walkRear=[[-12,rear+5+db],[-12+hg.x*.45,-6-hg.lift*.4],[-12+hg.x,-1-hg.lift],[-10.5+hg.x,-1-hg.lift]];
+      const sitRear=[[-12,-7],[-5,-2],[1,-1],[2,-1]];
+      const rearPts=walkRear.map((pt,i)=>[mix(pt[0],sitRear[i][0],sit),mix(pt[1],sitRear[i][1],sit)]);
+      const rearWidths=[4.8,3.3,3.2,2.7].map((v,i)=>mix(v,[6,4.5,3.4,2.8][i],sit));
+      q('near').setAttribute('d',limb(rearPts,rearWidths)+' '+dogLeg(7,.75,-13));
+      q('tail').setAttribute('d',
+        'M-13 '+fmt(rear+2+db)+' L'+fmt(-19+wind*.5)+' '+fmt(rear-1+db)+
+        ' L-18 '+fmt(rear+2+db)+' L-12 '+fmt(rear+5+db)+' Z');
+      q('body').setAttribute('d',
+        'M-14 '+fmt(rear+3+db)+
+        ' C-16 '+fmt(rear-1+db)+' -10 '+fmt(rear-2+db)+' -5 '+fmt(rear-1+db)+
+        ' Q2 '+fmt(rear-1+db)+' 6 '+fmt(-21+db)+
+        ' L12 '+fmt(-21+db)+
+        ' C17 '+fmt(-17+db)+' 17 '+fmt(-10+db)+' 12 '+fmt(-8+db)+
+        ' Q2 '+fmt(-7+db)+' -5 '+fmt(mix(-8,-2,sit)+db)+
+        ' Q-14 '+fmt(mix(-7,0,sit)+db)+' -14 '+fmt(rear+3+db)+' Z');
+      q('head').setAttribute('d',
+        'M5 '+fmt(-19+db)+
+        ' L4 '+fmt(-26+db)+' L4.5 '+fmt(-30+db)+
+        ' L8 '+fmt(-28+db)+' L13 '+fmt(-28+db)+
+        ' L15.5 '+fmt(-30+db)+' L16 '+fmt(-25+db)+
+        ' L21 '+fmt(-24.5+db)+' L21 '+fmt(-19.5+db)+
+        ' L14 '+fmt(-18+db)+' Q8 '+fmt(-16+db)+' 5 '+fmt(-19+db)+' Z');
       q('detail').setAttribute('d',
-        'M3 -18.5 Q9 -16 16 -18.5'+
-        ' M12 -14.5 Q16 -12 13.5 -8.5'+
-        ' M-12 '+fmt(rearTop+4.5)+' Q-5 '+fmt(rearTop+3)+' -4 -2.5'+
-        ' M-8 -2.5 Q-5 -2.5 -2.5 -.5');
+        'M6 '+fmt(-18+db)+' Q10 '+fmt(-16+db)+' 14 '+fmt(-17.5+db)+
+        ' M13 '+fmt(-25+db)+' h.5'+
+        ' M15 '+fmt(-21+db)+' H21'+
+        ' M10 '+fmt(-14+db)+' Q13 '+fmt(-12+db)+' 11 '+fmt(-9+db));
     }
 
-    const windOpacity=ease5(seg(t,1.35,1.8))*.48;
-    $('cm-wind').setAttribute('opacity',windOpacity.toFixed(3));
-    for(let i=1;i<=2;i++){
-      const cycle=((ambient*.42+(i-1)*.48)%1+1)%1;
-      const wx=(i===1?88:207)-cycle*30;
-      const wy=i===1?157:151;
-      const el=$('cm-wind-'+i);
-      el.setAttribute('d','M'+P(wx,wy)+' C'+P(wx-8,wy-2)+' '+P(wx-15,wy+1)+' '+P(wx-23,wy-1));
-      el.setAttribute('opacity',Math.sin(Math.PI*cycle).toFixed(3));
+    for(const {el,h,width} of halos){
+      if(el.hasAttribute('d'))h.setAttribute('d',el.getAttribute('d'));
+      const sw=parseFloat(el.getAttribute('stroke-width'))||1;
+      h.setAttribute('style','fill:var(--cm-bg);stroke:var(--cm-bg);stroke-width:'+(sw+width)+';stroke-linejoin:round;stroke-linecap:round');
+      if(el.id&&el.id.startsWith('cm-horse-leg'))h.style.fill='none';
     }
 
-    // Leave the dotted trail behind the traveler.
-    const trail=Math.max(0,length*progress-2.5*scale);
-    let rp=trail/length;
-    if(t>=2.62){
-      const endTrail=Math.max(0,length*stop-2.5*1.78)/length;
-      rp=mix(endTrail,1,ease5(seg(t,2.62,2.91)));
-    }
-    if(appear<=0)rp=0;
-    for(const side of ['back','front']){
-      $('cm-clear-leg-'+side).setAttribute('d',$('cm-leg-'+side).getAttribute('d'));
-      $('cm-clear-leg-'+side).setAttribute('stroke-width','4.5');
-    }
-    const clear=$('cm-clear-ellipse');
-    clear.setAttribute('cy','-18');
-    clear.setAttribute('rx','12');
-    clear.setAttribute('ry','19');
-    for(const side of ['left','right']){
-      const dog=$('cm-dog-'+side),mask=$('cm-clear-dog-'+side);
-      mask.setAttribute('transform',dog.getAttribute('transform')||'');
-      mask.style.display=+dog.style.opacity>0?'':'none';
-    }
-    $('cm-route-reveal').style.strokeDashoffset=String(1-rp);
-    route.style.opacity=rp>.002?'1':'0';
+    set('cm-shadow','M'+fmt(x-36*scale)+' '+fmt(y+1)+' Q'+fmt(x)+' '+fmt(y+3)+' '+fmt(x+34*scale)+' '+fmt(y+1));
+    $('cm-shadow').style.opacity=String(.55*ease5(seg(t,.1,.5)));
 
-    const pin=seg(t,2.82,3.08);
-    pinPath.style.strokeDasharray='1 2';
-    pinPath.style.strokeDashoffset=String(1-pin);
-    $('cm-pin-inner').style.opacity=pin>0?'1':'0';
-    $('cm-pin-inner').setAttribute('transform','translate(0 0)');
-    const pinEcho=echoes.get(pinPath);
-    pinEcho.style.strokeDasharray='1 2';
-    pinEcho.style.strokeDashoffset=String(1-pin);
-    pinEcho.style.opacity=pin>0?'.43':'0';
-    pinPath.style.fillOpacity=String(smooth(pin));
-    $('cm-pin-inner').querySelector('circle').style.opacity=String(smooth(seg(t,2.98,3.10)));
-    trailEcho.style.opacity=rp>.002?'.4':'0';
-
-
-    if(!active && pin>0 && pin<1){active=pinPath;activeProgress=pin;}
-    const tip=$('cm-pencil-tip');
-    if(active){
-      const pt=active.getPointAtLength(active.getTotalLength()*activeProgress);
-      const q=new DOMPoint(pt.x,pt.y).matrixTransform(svg.getScreenCTM().inverse().multiply(active.getScreenCTM()));
-      tip.setAttribute('transform','translate('+fmt(q.x)+' '+fmt(q.y)+')');
-      const fade=active===pinPath ? Math.sin(Math.PI*pin) : smooth(seg(realT,0,.08))*(1-smooth(seg(realT,1.15,1.25)));
-      tip.setAttribute('opacity',(.9*fade).toFixed(3));
-    }else tip.setAttribute('opacity','0');
+    let grass='';
+    const tufts=[[12,91],[65,88],[190,86],[244,94],[25,139],[88,126],[177,124],[239,145],[15,184],[76,177],[184,180],[246,190],[12,231],[88,237],[177,238],[247,230],[-100,130],[-160,210],[350,125],[420,205]];
+    tufts.forEach((g,i)=>{
+      const a=wind*(.8+(i%3)*.25);
+      const [gx,gy]=g;
+      grass+='M'+gx+' '+gy+' q-1 -3 '+fmt(-4-a)+' -6'+
+        ' M'+gx+' '+gy+' q1 -4 '+fmt(-1-a)+' -8'+
+        ' M'+gx+' '+gy+' q3 -3 '+fmt(2-a)+' -5 ';
+    });
+    set('cm-grass',grass);
+    $('cm-grass').style.opacity=String(ease5(seg(t,.35,1.05)));
 
     const screen=document.getElementById('splashScreen');
     if(screen){
-      t=realT;
-      const titleEl=screen.querySelector('.splash-title');
-      titleEl.style.opacity=String(smooth(seg(t,.25,1.05)));
-      titleEl.style.transform='translateY('+fmt(6*(1-ease(seg(t,.25,1.05))))+'px)';
-      const ls=mix(.36,.24,ease(seg(t,.25,1.1)));
-      titleEl.style.letterSpacing=ls.toFixed(4)+'em';
-      titleEl.style.paddingLeft=ls.toFixed(4)+'em';
-      const line=ease(seg(t,.55,1.25));
-      screen.querySelectorAll('.splash-rule').forEach(el=>el.style.transform='scaleX('+line.toFixed(4)+')');
-      screen.querySelector('.splash-diamond').style.transform='rotate(45deg) scale('+ease(seg(t,.55,.95)).toFixed(4)+')';
-      screen.querySelector('.splash-sub').style.opacity=String(.78*smooth(seg(t,.7,1.4)));
+      const title=screen.querySelector('.splash-title');
+      title.style.opacity=String(smooth(seg(t,.35,1.15)));
+      title.style.transform='translateY('+fmt(6*(1-smooth(seg(t,.35,1.15))))+'px)';
+      const ls=mix(.36,.24,smooth(seg(t,.35,1.15)));
+      title.style.letterSpacing=ls.toFixed(4)+'em';
+      title.style.paddingLeft=ls.toFixed(4)+'em';
+      const line=smooth(seg(t,.65,1.35));
+      screen.querySelectorAll('.splash-rule').forEach(e=>e.style.transform='scaleX('+line.toFixed(4)+')');
+      screen.querySelector('.splash-diamond').style.transform='rotate(45deg) scale('+line.toFixed(4)+')';
+      screen.querySelector('.splash-sub').style.opacity=String(.78*smooth(seg(t,.8,1.5)));
     }
   }
 
@@ -2065,11 +1817,6 @@ body.night #splashScreen .splash-sub {color:inherit;}
       caption.style.top=Math.max(8,Math.min(desired,maxTop)).toFixed(1)+'px';
     }
     svg.setAttribute('viewBox',[x,y,w,h].map(v=>v.toFixed(2)).join(' '));
-    const filter=$('cm-pencil');
-    filter.setAttribute('x',(x-12).toFixed(2));
-    filter.setAttribute('y',(y-12).toFixed(2));
-    filter.setAttribute('width',(w+24).toFixed(2));
-    filter.setAttribute('height',(h+24).toFixed(2));
   }
   layoutScene();
   window.addEventListener('resize',layoutScene);
