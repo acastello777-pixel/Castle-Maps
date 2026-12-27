@@ -45,19 +45,6 @@
       outline: 1px solid rgba(46, 41, 36, 0.14); outline-offset: -5px;
     }
     body.night .splash-frame { border-color: rgba(233, 166, 59, 0.28); outline-color: rgba(233, 166, 59, 0.16); }
-    .splash-compass { width: 68px; height: 68px; margin-bottom: 14px; overflow: visible; }
-    .splash-ring {
-      fill: none; stroke: #2E2924; stroke-width: 1.2;
-      stroke-dasharray: 180; stroke-dashoffset: 180;
-      animation: splashDraw 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-    body.night .splash-ring { stroke: #C9A97E; }
-    .splash-needle-n { fill: #8E352D; opacity: 0; transform-origin: 32px 32px; animation: splashNeedle 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.25s forwards; }
-    body.night .splash-needle-n { fill: #E9A63B; }
-    .splash-needle-s { fill: #2E2924; opacity: 0; transform-origin: 32px 32px; animation: splashNeedle 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.25s forwards; }
-    body.night .splash-needle-s { fill: #7D6344; }
-    .splash-tick { stroke: #2E2924; stroke-width: 1.1; opacity: 0; animation: splashFade 0.5s ease 0.45s forwards; }
-    body.night .splash-tick { stroke: #C9A97E; }
     .splash-title {
       font-family: "Cinzel", Georgia, serif; font-size: 24px; font-weight: 700;
       letter-spacing: 0.36em; padding-left: 0.36em; text-transform: uppercase;
@@ -72,12 +59,47 @@
     .splash-diamond { width: 5px; height: 5px; background: #8E352D; transform: rotate(45deg) scale(0); animation: splashPop 0.4s ease 0.55s forwards; }
     body.night .splash-diamond { background: #E9A63B; }
     .splash-sub { font-family: "EB Garamond", Georgia, serif; font-style: italic; font-size: 13px; letter-spacing: 0.14em; opacity: 0; animation: splashFade 0.7s ease 0.7s forwards; }
-    @keyframes splashDraw { to { stroke-dashoffset: 0; } }
-    @keyframes splashNeedle { 0% { opacity: 0; transform: rotate(-18deg) scale(0.85); } 100% { opacity: 1; transform: rotate(0deg) scale(1); } }
     @keyframes splashTitleIn { to { opacity: 1; transform: translateY(0); letter-spacing: 0.24em; padding-left: 0.24em; } }
     @keyframes splashLine { to { transform: scaleX(1); } }
     @keyframes splashPop { to { transform: rotate(45deg) scale(1); } }
     @keyframes splashFade { to { opacity: 0.78; } }
+
+#splashScreen {
+ --cm-line:#A62B22;--cm-accent:#A62B22;--cm-figure:#2E2924;--cm-bg:#FBF5E8;--cm-gate:#F0DFC9;--cm-map:#FFF9ED;--cm-fine:#B65F51;
+ background:radial-gradient(circle at center,#FDF8EE 0%,#FBF5E8 65%,#F3EADA 100%);
+ color:#2E2924;
+}
+body.night #splashScreen {
+ --cm-line:#C9A97E;--cm-accent:#E9A63B;--cm-figure:#E8DEC8;--cm-bg:#17130F;--cm-gate:#2A2117;--cm-map:#211A13;--cm-fine:#AD8E64;
+ background:radial-gradient(circle at center,#1C1611 0%,#14110E 65%,#0C0907 100%);
+ color:#E8DEC8;
+}
+#splashScreen .splash-frame {border-color:rgba(166,43,34,.32);outline-color:rgba(166,43,34,.18);max-width:calc(100vw - 24px);}
+body.night #splashScreen .splash-frame {border-color:rgba(233,166,59,.28);outline-color:rgba(233,166,59,.16);}
+#splashScreen .splash-rule {background:#A62B22;}
+#splashScreen .splash-diamond {background:#A62B22;}
+body.night #splashScreen .splash-rule,body.night #splashScreen .splash-diamond {background:#E9A63B;}
+#splashScreen .splash-sub {color:#A62B22;}
+body.night #splashScreen .splash-sub {color:inherit;}
+#splashScreen .splash-title,#splashScreen .splash-rule,#splashScreen .splash-diamond,#splashScreen .splash-sub {animation:none;}
+#splashScreen {
+ opacity:1;visibility:visible;
+ transition:opacity .75s cubic-bezier(.42,0,.58,1),visibility 0s linear 0s;
+}
+#splashScreen.hide {
+ opacity:0;visibility:hidden;pointer-events:none;
+ transition:opacity .75s cubic-bezier(.42,0,.58,1),visibility 0s linear .75s;
+}
+@media(prefers-reduced-motion:reduce) {
+ #splashScreen,#splashScreen.hide {transition:none;}
+}
+
+#cm-emblem { display:block; width:232px; height:196px; max-width:100%; margin-bottom:10px; overflow:visible; }
+#cm-emblem .cm-ring { stroke-width:1.05; }
+#cm-emblem .cm-main { stroke-width:1.45; }
+#cm-emblem .cm-fine, #cm-emblem .cm-fine path { stroke:var(--cm-fine); stroke-width:.95; }
+
+@media(max-height:500px) {#cm-emblem {width:142px;height:120px;}}
 
     #map {
       position: fixed; inset: 0; width: 100%; height: 100dvh;
@@ -1345,15 +1367,107 @@
 <body>
   <div id="splashScreen" onclick="dismissSplash(true)">
     <div class="splash-frame">
-      <svg class="splash-compass" viewBox="0 0 64 64" aria-hidden="true">
-        <circle class="splash-ring" cx="32" cy="32" r="27"></circle>
-        <line class="splash-tick" x1="32" y1="2" x2="32" y2="9"></line>
-        <line class="splash-tick" x1="32" y1="55" x2="32" y2="62"></line>
-        <line class="splash-tick" x1="2" y1="32" x2="9" y2="32"></line>
-        <line class="splash-tick" x1="55" y1="32" x2="62" y2="32"></line>
-        <polygon class="splash-needle-n" points="32,10 38,32 32,29 26,32"></polygon>
-        <polygon class="splash-needle-s" points="32,54 38,32 32,35 26,32"></polygon>
-      </svg>
+      <svg id="cm-emblem" class="splash-castle" viewBox="0 -2 260 220" role="img" aria-label="A traveler leaving a castle with a map"><defs>
+<mask id="cm-route-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="260" height="220">
+<path id="cm-route-reveal" d="M130 120 C129 153 104 157 94 183 C90 195 112 194 134 193 C166 192 197 178 207 157" pathLength="1" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="butt" stroke-dasharray="1 1" stroke-dashoffset="0"/>
+</mask>
+<mask id="cm-exit-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="260" height="220">
+<path transform="translate(27.66 8.2) scale(0.86)" d="M106 130.5 V112 C106 104 112 98 119 93 C126 98 132 104 132 112 V130.5 Z" fill="white"/>
+<rect x="0" y="120" width="260" height="100" fill="white"/>
+</mask>
+<filter id="cm-pencil" filterUnits="userSpaceOnUse" x="-4" y="-6" width="268" height="232" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency=".055" numOctaves="2" seed="8" result="warp"/>
+<feDisplacementMap in="SourceGraphic" in2="warp" scale="1.65" xChannelSelector="R" yChannelSelector="G" result="rough"/>
+<feTurbulence type="fractalNoise" baseFrequency="1.05" numOctaves="2" seed="4" result="grain"/>
+<feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.65 0 0 0 .12" result="texture"/>
+<feComposite in="rough" in2="texture" operator="in"/>
+</filter>
+<filter id="cm-pencil-figure" filterUnits="userSpaceOnUse" x="-22" y="-44" width="62" height="54" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency=".16" numOctaves="1" seed="5" result="warp"/>
+<feDisplacementMap in="SourceGraphic" in2="warp" scale=".48" xChannelSelector="R" yChannelSelector="G" result="rough"/>
+<feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="9" result="grain"/>
+<feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.1 0 0 0 .48" result="texture"/>
+<feComposite in="rough" in2="texture" operator="in"/>
+</filter>
+<mask id="cm-cloud-mask" maskUnits="userSpaceOnUse" x="0" y="-2" width="260" height="222">
+<rect x="0" y="-2" width="260" height="222" fill="white"/>
+<g transform="translate(27.66 8.2) scale(.86)" fill="black" stroke="black" stroke-width="6" stroke-linejoin="round">
+<path d="M98 130 V56 H108 V43 L104 43 L119 16 L134 43 L130 43 V56 H140 V130 Z"/>
+<path d="M58 131 V76 H54 L70.5 40 L87 76 H83 V131 Z"/>
+<path d="M155 131 V87 H152 L168 54 L184 87 H181 V131 Z"/>
+</g>
+</mask>
+</defs>
+<g fill="none" stroke="var(--cm-line)" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+<g id="cm-sketch-art" filter="url(#cm-pencil)"><circle id="cm-ring" class="cm-draw cm-ring" cx="130" cy="108" r="103" pathLength="1" data-delay="0" data-dur=".85" transform="rotate(-90 130 108)"/>
+<path class="cm-detail" data-delay=".55" d="M130 1.5 L133.5 5 L130 8.5 L126.5 5 Z" style="fill:var(--cm-accent);stroke:var(--cm-bg)"/>
+<g id="cm-clouds" mask="url(#cm-cloud-mask)" style="stroke:var(--cm-fine)" stroke-width=".85">
+<path class="cm-draw cm-cloud" pathLength="1" data-order="clouds" d="M45 66 C55 63 66 64 77 62 C87 60 94 61 101 59"/>
+<path class="cm-draw cm-cloud" pathLength="1" data-order="clouds" d="M43 72 C53 70 62 70 72 69 M57 58 C66 56 75 56 83 55"/>
+<path class="cm-draw cm-cloud" pathLength="1" data-order="clouds" d="M153 49 C164 47 175 48 185 46 C191 45 196 45 201 44"/>
+<path class="cm-draw cm-cloud" pathLength="1" data-order="clouds" d="M160 54 C173 52 186 53 205 50 M169 41 C178 40 186 40 193 39"/>
+</g>
+<g id="cm-castle" transform="translate(27.66 8.2) scale(0.86)">
+<path class="cm-draw cm-main" pathLength="1" data-order="castle" d="M106 130 C87 130 69 130.5 55 133 C47 134.5 42 137 40 139" />
+<path class="cm-draw cm-main" pathLength="1" data-order="castle" d="M132 130 C151 130 169 130.5 183 133 C191 134.5 196 137 198 139" />
+<path class="cm-draw cm-main" pathLength="1" data-order="castle" d="M98 130 V62 H140 V130" />
+<path class="cm-draw cm-main" pathLength="1" data-order="castle" d="M95 62 V56 H100 V59 H105 V56 H108 V62 M130 62 V56 H133 V59 H138 V56 H143 V62" />
+<path class="cm-draw cm-main" pathLength="1" data-order="castle" d="M108 62 V43 H130 V62" />
+<path class="cm-draw cm-main" pathLength="1" data-order="castle" d="M104 43 Q112 36 119 24 Q126 36 134 43 Z" />
+<path class="cm-draw cm-main" pathLength="1" data-order="castle" d="M119 24 V16" />
+<path class="cm-draw cm-accent" pathLength="1" data-order="castle" d="M119 16 L132 19.5 L119 23 Z" style="fill:var(--cm-accent);stroke:var(--cm-accent)"/>
+<path class="cm-draw cm-main" pathLength="1" data-order="towers" d="M58 131 V76 H83 V130" />
+<path class="cm-draw cm-main" pathLength="1" data-order="towers" d="M54 76 Q63 66 70.5 49 Q78 66 87 76 Z" />
+<path class="cm-draw cm-fine" pathLength="1" data-order="towers" d="M70.5 49 V41 M70.5 41 L80 43.5 L70.5 46" />
+<path class="cm-draw cm-main" pathLength="1" data-order="towers" d="M155 130 V87 H181 V131" />
+<path class="cm-draw cm-main" pathLength="1" data-order="towers" d="M152 87 Q160 77 168 63 Q176 77 184 87 Z" />
+<path class="cm-draw cm-fine" pathLength="1" data-order="towers" d="M168 63 V55 M168 55 L177 57.5 L168 60" />
+<path class="cm-draw cm-main" pathLength="1" data-order="towers" d="M83 101 H86 V96 H90 V101 H94 V96 H98" />
+<path class="cm-draw cm-main" pathLength="1" data-order="towers" d="M140 105 V100 H144 V105 H148 V100 H152 V105 H155" />
+<path id="cm-gate-fill" class="cm-detail" data-delay=".75" d="M106 130 V112 C106 104 112 98 119 93 C126 98 132 104 132 112 V130 Z" style="fill:var(--cm-gate);stroke:none"/>
+<path class="cm-draw cm-main" pathLength="1" data-order="gate" d="M106 130 V112 C106 104 112 98 119 93 C126 98 132 104 132 112 V130 Z" />
+<path class="cm-draw cm-fine" pathLength="1" data-order="gate" d="M103 130 V112 C103 103 110 95 119 89 C128 95 135 103 135 112 V130" />
+<path class="cm-draw cm-fine" pathLength="1" data-order="details" d="M119 51 V56 M70.5 85 V93 M168 96 V104 M119 70 V79" />
+<path class="cm-draw cm-fine" pathLength="1" data-order="details" d="M57 81 H84 M154 92 H182 M98 65 H140" />
+<path class="cm-draw cm-fine" pathLength="1" data-order="details" d="M102 88 H107 M102 88 V84 M131 85 H136 M136 85 V89 M101 119 H104 M134 114 H137 M62 111 H67 M62 111 V107 M74 121 H79 M159 119 H164 M173 111 H177 M173 111 V115" />
+<path class="cm-draw cm-fine" pathLength="1" data-order="details" d="M49 140 Q58 136 72 136 M77 137 L84 136 M61 143 L65 140 M154 136 L161 137 M166 136 Q180 136 189 140 M173 140 L177 143" />
+</g>
+<mask id="cm-clear-traveler" maskUnits="userSpaceOnUse" x="0" y="0" width="260" height="220"><rect width="260" height="220" fill="white"/><g id="cm-clear-body"><ellipse id="cm-clear-ellipse" cx="0" cy="-18" rx="10" ry="20" fill="black"/><rect x="7" y="-30" width="23" height="19" rx="3" fill="black"/><path id="cm-clear-leg-back" fill="none" stroke="black" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path id="cm-clear-leg-front" fill="none" stroke="black" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></g></mask>
+<g mask="url(#cm-clear-traveler)"><path id="cm-route" d="M130 120 C129 153 104 157 94 183 C90 195 112 194 134 193 C166 192 197 178 207 157" style="stroke:var(--cm-accent)" stroke-width="2.05" stroke-dasharray=".1 5.2" mask="url(#cm-route-mask)"/></g>
+<g id="cm-pin" transform="translate(209 152)">
+<g id="cm-pin-inner">
+<path d="M0 0 C-2 -5 -7 -9 -7 -14 A7 7 0 1 1 7 -14 C7 -9 2 -5 0 0 Z" style="fill:var(--cm-bg);stroke:var(--cm-accent)" stroke-width="1.5"/>
+<circle cx="0" cy="-14" r="2.2" style="fill:var(--cm-accent);stroke:none"/>
+</g></g>
+</g>
+<g id="cm-exit" mask="url(#cm-exit-mask)"><g id="cm-traveler">
+<g id="cm-traveler-body" filter="url(#cm-pencil-figure)" stroke-width="1.35" style="stroke:var(--cm-figure)">
+  <path id="cm-leg-back" opacity=".68" d="M0 -13 L-4 -6 L-7 0"/>
+
+  <g id="cm-upper-back" opacity=".68"><path id="cm-arm-back" d="M0 -23 L-5 -18 L-7 -14"/></g>
+  <path id="cm-leg-front" d="M0 -13 L4 -6 L6 0"/>
+  <g id="cm-upper">
+  <path id="cm-torso" d="M1 -25 L0 -13"/>
+  <circle cx="1.5" cy="-30" r="3.7" style="fill:var(--cm-bg)"/>
+  <path id="cm-arm-front" d="M1 -23 L5 -18 L10 -19"/>
+  <g id="cm-map" transform="translate(9 -20)">
+    <g transform="scale(.82)">
+    <path d="M0 -5 L6 -7 L12 -4.5 L18 -6.5 V6 L12 8 L6 5.5 L0 7.5 Z" style="fill:var(--cm-map);stroke:var(--cm-accent)" stroke-width="1.15"/>
+    <path d="M6 -7 V5.5 M12 -4.5 V8" style="stroke:var(--cm-accent)" stroke-width=".75"/>
+    <path d="M2.5 3.5 Q4 0 8 1 T15 -2.5" style="stroke:var(--cm-figure)" stroke-width=".8" stroke-dasharray="1 1.6"/>
+    <circle cx="15.4" cy="-2.7" r=".85" style="fill:var(--cm-accent);stroke:none"/>
+    </g>
+  </g>
+</g>
+</g>
+</g></g>
+<g id="cm-pencil-tip" aria-hidden="true" opacity="0" pointer-events="none">
+<g transform="rotate(38)">
+<path d="M0 0 L-2.1 -5.2 L-2.1 -19 L2.1 -19 L2.1 -5.2 Z" style="fill:var(--cm-bg);stroke:var(--cm-accent)" stroke-width=".9"/>
+<path d="M-2.1 -5.2 H2.1 M-2.1 -16 H2.1" style="stroke:var(--cm-accent)" stroke-width=".7"/>
+<path d="M0 0 L-.9 -2.3 H.9 Z" style="fill:var(--cm-accent);stroke:none"/>
+</g></g>
+</g></svg>
       <div class="splash-title">Castle Maps</div>
       <div class="splash-rule-wrap">
         <div class="splash-rule left"></div>
@@ -1363,6 +1477,312 @@
       <div class="splash-sub">Cartography &amp; Navigation</div>
     </div>
   </div>
+  <script>
+(function () {
+  const svg = document.getElementById('cm-emblem');
+  if (!svg) return;
+  const $ = id => svg.querySelector('#' + id);
+  const route = $('cm-route');
+  const length = route.getTotalLength();
+  const draws = Array.from(svg.querySelectorAll('.cm-draw'));
+  const details = Array.from(svg.querySelectorAll('.cm-detail'));
+  const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const DURATION = 2800;
+  let raf = 0, start = 0, onDone = null;
+
+  const clamp = x => Math.max(0, Math.min(1, x));
+  const seg = (t, a, b) => clamp((t-a)/(b-a));
+  const ease = x => 1-Math.pow(1-x,3);
+  const smooth = x => x*x*(3-2*x);
+  const mix = (a,b,x) => a+(b-a)*x;
+  const fmt = n => n.toFixed(2);
+
+  let stop = .62, best = Infinity;
+  for (let i=150;i<=500;i++) {
+    const p=route.getPointAtLength(length*i/500);
+    const dist=Math.abs(p.x-134);
+    if(dist<best){best=dist;stop=i/500;}
+  }
+
+  // Sequence every stroke as one pencil tracing the emblem.
+  const ns='http://www.w3.org/2000/svg';
+  const castle=$('cm-castle');
+  const ordered=stage=>Array.from(svg.querySelectorAll('[data-order="'+stage+'"]'));
+  const clouds=ordered('clouds');
+  const outline=ordered('castle');
+  const towers=ordered('towers');
+  const gate=ordered('gate');
+  const remaining=ordered('details');
+  const diamond=svg.querySelector('#cm-sketch-art > path.cm-detail');
+  if(diamond)remaining.push(diamond);
+
+  const sequence=[];
+  function schedule(elements,a,b,stage){
+    const weights=elements.map(el=>Math.max(18,Math.sqrt(el.getTotalLength())*5));
+    const total=weights.reduce((x,y)=>x+y,0);
+    let cursor=a;
+    elements.forEach((el,i)=>{
+      const dur=(b-a)*weights[i]/total;
+      el.dataset.delay=cursor.toFixed(4);
+      el.dataset.dur=dur.toFixed(4);
+      el.dataset.stage=stage;
+      sequence.push(el);
+      cursor+=dur;
+    });
+  }
+  schedule([$('cm-ring')],0,.23,'circle');
+  schedule(clouds,.23,.32,'clouds');
+  schedule(outline,.32,.53,'castle');
+  schedule(towers,.53,.74,'towers');
+  schedule(gate,.74,.84,'gate');
+  schedule(remaining,.84,.96,'details');
+
+  // Slight pressure changes and a faint second pencil pass.
+  const echoes=new Map();
+  function addEcho(el,i){
+    const echo=el.cloneNode(false);
+    echo.removeAttribute('id');
+    echo.removeAttribute('class');
+    echo.removeAttribute('data-delay');
+    echo.removeAttribute('data-dur');
+    echo.removeAttribute('data-stage');
+    echo.setAttribute('class','cm-echo');
+    echo.setAttribute('aria-hidden','true');
+    echo.style.fill='none';
+    const width=parseFloat(getComputedStyle(el).strokeWidth)||1.2;
+    echo.style.strokeWidth=(width*(.48+(i%3)*.09)).toFixed(2);
+    const dx=(i%2?-.65:.7),dy=(i%3===0?-.55:.65);
+    const base=el.getAttribute('transform')||'';
+    echo.setAttribute('transform','translate('+dx+' '+dy+') '+base);
+    el.parentNode.insertBefore(echo,el);
+    echoes.set(el,echo);
+  }
+  sequence.forEach((el,i)=>{
+    const base=parseFloat(getComputedStyle(el).strokeWidth)||1.2;
+    el.style.strokeWidth=(base*[.92,1.12,1.0,1.18,.86,1.05][i%6]).toFixed(2);
+    if(el!==diamond && !el.classList.contains('cm-cloud') && !el.classList.contains('cm-fine'))addEcho(el,i);
+  });
+  const pinPath=$('cm-pin-inner').querySelector('path');
+  pinPath.setAttribute('pathLength','1');
+  addEcho(pinPath,2);
+
+  // A faint sketched echo behind the animated traveler keeps the limbs readable.
+  const figureEchoes=[];
+  for(const id of ['cm-leg-back','cm-leg-front','cm-arm-back','cm-arm-front','cm-torso']){
+    const el=$(id),echo=el.cloneNode(false);
+    echo.removeAttribute('id');
+    echo.setAttribute('class','cm-echo');
+    echo.setAttribute('aria-hidden','true');
+    echo.setAttribute('transform','translate(.38 .32)');
+    echo.style.strokeWidth='.55';
+    echo.style.opacity='.38';
+    el.parentNode.insertBefore(echo,el);
+    figureEchoes.push([el,echo]);
+  }
+  const head=$('cm-upper').querySelector('circle');
+  const headEcho=head.cloneNode(false);
+  headEcho.setAttribute('class','cm-echo');
+  headEcho.setAttribute('aria-hidden','true');
+  headEcho.setAttribute('transform','translate(.35 -.3)');
+  headEcho.style.fill='none';
+  headEcho.style.strokeWidth='.55';
+  headEcho.style.opacity='.4';
+  head.parentNode.insertBefore(headEcho,head);
+
+  const trailEcho=route.cloneNode(false);
+  trailEcho.removeAttribute('id');
+  trailEcho.setAttribute('class','cm-echo');
+  trailEcho.setAttribute('aria-hidden','true');
+  trailEcho.setAttribute('transform','translate(.65 .7)');
+  trailEcho.style.strokeWidth='1.05';
+  trailEcho.setAttribute('stroke-dasharray','1.6 7.1 3.2 5.4');
+  route.parentNode.insertBefore(trailEcho,route);
+
+  function render(ms) {
+    const t=Math.max(0,Math.min(DURATION,ms))/1000;
+    let active=null,activeProgress=0;
+    sequence.forEach(el=>{
+      const a=+el.dataset.delay,d=+el.dataset.dur;
+      const q=seg(t,a,a+d);
+      const p=mix(q,smooth(q),.35);
+      el.style.strokeDasharray='1 2';
+      el.style.strokeDashoffset=String(1-p);
+      el.style.opacity=p<=0?'0':(el.classList.contains('cm-cloud')?'.62':'1');
+      const echo=echoes.get(el);
+      if(echo){
+        echo.style.strokeDasharray='1 2';
+        echo.style.strokeDashoffset=String(1-p);
+        echo.style.opacity=p<=0?'0':'.43';
+      }
+      if(t>=a && t<a+d){active=el;activeProgress=p;}
+    });
+    $('cm-gate-fill').style.opacity=String(smooth(seg(t,.74,.84)));
+
+    const w=seg(t,.94,2.40);
+    const baseWalk=mix(w,smooth(w),.35);
+    // Step out of the gate promptly, then walk across the foreground.
+    const walk=1-Math.pow(1-baseWalk,1.65);
+    const progress=stop*walk;
+    const p=route.getPointAtLength(length*progress);
+    const appear=smooth(seg(t,.94,1.04));
+    // Begin small inside the doorway and grow as the traveler comes forward.
+    let scale=mix(.36,1.74,smooth(seg(progress/stop,.03,.55)));
+    // Keep the head below the castle base once the traveler has left the gate.
+    if(p.y>120){
+      const clearance=Math.max(.36,(p.y-124.5)/35.2);
+      scale=Math.min(scale,mix(.36,clearance,smooth(seg(p.y,120,127))));
+    }
+    const inside=1-smooth(seg(w,.05,.32));
+    const x=p.x-3.0*inside;
+    const y=p.y-3.0*(1-smooth(seg(w,0,.16)));
+
+    const amp=smooth(seg(t,.94,1.04))*(1-smooth(seg(t,2.18,2.42)));
+    // Three full strides, tied to distance so the feet do not skate.
+    const phase=walk*Math.PI*2*3.0;
+    const settle=smooth(seg(t,2.22,2.48));
+    const bob=-1.0*(.5-.5*Math.cos(phase*2))*amp;
+
+    const tr='translate('+fmt(x)+' '+fmt(y)+') scale('+scale.toFixed(3)+')';
+    $('cm-traveler').setAttribute('transform',tr);
+    $('cm-traveler').style.opacity=String(appear);
+    $('cm-clear-body').setAttribute('transform',tr);
+    $('cm-clear-body').style.display=appear>0?'':'none';
+    $('cm-upper').setAttribute('transform','translate(0 '+fmt(bob)+')');
+    $('cm-upper-back').setAttribute('transform','translate(0 '+fmt(bob)+')');
+
+    function leg(ph,finalFoot,side){
+      // Three-quarter view: legs alternate and lift in turn, each staying on its own side.
+      const hip=side*1.35;
+      const swing=Math.cos(ph);
+      const lift=Math.pow(Math.max(0,-Math.sin(ph)),1.25)*2.8;
+      const stride=side*3.5+2.35*swing;
+      const foot=mix(hip+(stride-hip)*amp,finalFoot,settle);
+      const fy=-lift*(1-settle);
+      const hy=-13+bob;
+      const kx=mix(hip,foot,.5)+.45+lift*.65;
+      const ky=mix(hy,fy,.5)-lift*.15;
+      return 'M'+fmt(hip)+' '+fmt(hy)+' L'+fmt(kx)+' '+fmt(ky)+' L'+fmt(foot)+' '+fmt(fy)+' L'+fmt(foot+(side<0?1.1:1.8))+' '+fmt(fy);
+    }
+    $('cm-leg-front').setAttribute('d',leg(phase,4.65,1));
+    $('cm-leg-back').setAttribute('d',leg(phase+Math.PI,-4.65,-1));
+
+    // Arms swing opposite their corresponding legs. The front hand keeps the map in front.
+    const swing=Math.cos(phase)*amp;
+    const backSwing=-swing;
+    const bex=mix(-2.0+backSwing*2.5,-3-.62*2,settle);
+    const bey=mix(-18.2-Math.abs(backSwing)*.5,-18,settle);
+    const bhx=mix(-3.0+backSwing*4.5,-5-.62*4,settle);
+    const bhy=mix(-14.0-Math.abs(backSwing)*1.5,-14-.62,settle);
+    $('cm-arm-back').setAttribute('d','M0 -23 L'+fmt(bex)+' '+fmt(bey)+' L'+fmt(bhx)+' '+fmt(bhy));
+
+    const frontSwing=swing*(1-settle);
+    const mx=1.8*frontSwing,my=-.7*Math.abs(frontSwing);
+    $('cm-arm-front').setAttribute('d','M1 -23 L'+fmt(5+mx*.5)+' '+fmt(-18+my*.5)+' L'+fmt(10+mx)+' '+fmt(-19+my));
+    const flutter=t>.7 && t<2.65 ? Math.sin((t-.7)*11)*2.0*Math.sin(Math.PI*seg(t,.7,2.65)) : 0;
+    $('cm-map').setAttribute('transform','translate('+fmt(9+mx)+' '+fmt(-20+my)+') rotate('+fmt(-5+flutter)+')');
+    $('cm-map').style.opacity='1';
+
+    // Leave the dotted trail just behind the traveler's feet.
+    const trail=Math.max(0,length*progress-2.5*scale);
+    let rp=trail/length;
+    if(t>=2.40){
+      const endTrail=Math.max(0,length*stop-2.5*1.74)/length;
+      rp=mix(endTrail,1,smooth(seg(t,2.40,2.62)));
+    }
+    if(appear<=0)rp=0;
+    for(const side of ['back','front']){
+      $('cm-clear-leg-'+side).setAttribute('d',$('cm-leg-'+side).getAttribute('d'));
+      $('cm-clear-leg-'+side).setAttribute('stroke-width',fmt(4.5*(1-settle)));
+    }
+    // Keep the clearing area above the feet while walking, restoring the final logo pose.
+    const clear=$('cm-clear-ellipse');
+    clear.setAttribute('cy',fmt(mix(-21,-18,settle)));
+    clear.setAttribute('rx',fmt(mix(5.5,10,settle)));
+    clear.setAttribute('ry',fmt(mix(16,20,settle)));
+    $('cm-route-reveal').style.strokeDashoffset=String(1-rp);
+    route.style.opacity=rp>.002?'1':'0';
+
+    const pin=seg(t,2.52,2.78);
+    pinPath.style.strokeDasharray='1 2';
+    pinPath.style.strokeDashoffset=String(1-pin);
+    $('cm-pin-inner').style.opacity=pin>0?'1':'0';
+    $('cm-pin-inner').setAttribute('transform','translate(0 0)');
+    const pinEcho=echoes.get(pinPath);
+    pinEcho.style.strokeDasharray='1 2';
+    pinEcho.style.strokeDashoffset=String(1-pin);
+    pinEcho.style.opacity=pin>0?'.43':'0';
+    pinPath.style.fillOpacity=String(smooth(pin));
+    $('cm-pin-inner').querySelector('circle').style.opacity=String(smooth(seg(t,2.68,2.80)));
+    trailEcho.style.opacity=rp>.002?'.4':'0';
+    figureEchoes.forEach(([el,echo])=>echo.setAttribute('d',el.getAttribute('d')));
+
+    if(!active && pin>0 && pin<1){active=pinPath;activeProgress=pin;}
+    const tip=$('cm-pencil-tip');
+    if(active){
+      const pt=active.getPointAtLength(active.getTotalLength()*activeProgress);
+      const q=new DOMPoint(pt.x,pt.y).matrixTransform(svg.getScreenCTM().inverse().multiply(active.getScreenCTM()));
+      tip.setAttribute('transform','translate('+fmt(q.x)+' '+fmt(q.y)+')');
+      const fade=active===pinPath ? Math.sin(Math.PI*pin) : smooth(seg(t,0,.08))*(1-smooth(seg(t,.91,.96)));
+      tip.setAttribute('opacity',(.9*fade).toFixed(3));
+    }else tip.setAttribute('opacity','0');
+
+    const screen=document.getElementById('splashScreen');
+    if(screen){
+      const titleEl=screen.querySelector('.splash-title');
+      titleEl.style.opacity=String(smooth(seg(t,.25,1.05)));
+      titleEl.style.transform='translateY('+fmt(6*(1-ease(seg(t,.25,1.05))))+'px)';
+      const ls=mix(.36,.24,ease(seg(t,.25,1.1)));
+      titleEl.style.letterSpacing=ls.toFixed(4)+'em';
+      titleEl.style.paddingLeft=ls.toFixed(4)+'em';
+      const line=ease(seg(t,.55,1.25));
+      screen.querySelectorAll('.splash-rule').forEach(el=>el.style.transform='scaleX('+line.toFixed(4)+')');
+      screen.querySelector('.splash-diamond').style.transform='rotate(45deg) scale('+ease(seg(t,.55,.95)).toFixed(4)+')';
+      screen.querySelector('.splash-sub').style.opacity=String(.78*smooth(seg(t,.7,1.4)));
+    }
+  }
+
+  function finish(){cancelAnimationFrame(raf);raf=0;render(DURATION);}
+  function stopAnimation(){cancelAnimationFrame(raf);raf=0;}
+  function play(callback){
+    cancelAnimationFrame(raf);
+    onDone=typeof callback==='function'?callback:null;
+    if(media.matches){finish();if(onDone){const cb=onDone;onDone=null;cb();}return;}
+    render(0);
+    start=performance.now();
+    function tick(now){
+      const elapsed=now-start;
+      render(elapsed);
+      if(elapsed<DURATION){raf=requestAnimationFrame(tick);}
+      else{raf=0;if(onDone){const cb=onDone;onDone=null;cb();}}
+    }
+    raf=requestAnimationFrame(tick);
+  }
+  function seek(ms){cancelAnimationFrame(raf);raf=0;render(ms);}
+  media.addEventListener('change',e=>{if(e.matches){finish();if(onDone){const cb=onDone;onDone=null;cb();}}});
+  function dismiss(){
+    const screen=document.getElementById('splashScreen');
+    if(!screen)return;
+    void screen.offsetWidth;
+    screen.classList.add('hide');
+  }
+  function reset(){
+    const screen=document.getElementById('splashScreen');
+    if(!screen)return;
+    screen.style.transition='none';
+    screen.classList.remove('hide');
+    screen.style.opacity='';
+    void screen.offsetWidth;
+    screen.style.transition='';
+  }
+  window.CastleSplash={play,seek,dismiss,reset,stop:stopAnimation,duration:DURATION,fadeDuration:750};
+  try{
+    const savedTheme=localStorage.getItem('eink_theme_mode_v1');
+    if(savedTheme==='night'||savedTheme==='day')document.body.classList.toggle('night',savedTheme==='night');
+  }catch(e){}
+  render(media.matches?DURATION:0);
+})();
+CastleSplash.play();
+  </script>
 
   <div id="map"></div>
   <div id="parchmentOverlay"></div>
@@ -1696,15 +2116,20 @@
       if (splashDismissed) return;
       var el = document.getElementById('splashScreen');
       if (!el) return;
-      var delay = immediate ? 0 : Math.max(0, 1750 - (Date.now() - splashStartMs));
+      var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var minimum = reducedMotion ? 1000 : 3000;
+      var delay = immediate ? 0 : Math.max(0, minimum - (Date.now() - splashStartMs));
       setTimeout(function() {
         if (splashDismissed) return;
         splashDismissed = true;
         el.classList.add('hide');
-        setTimeout(function() { if (el && el.parentNode) el.parentNode.removeChild(el); }, 800);
+        setTimeout(function() {
+          if (window.CastleSplash) window.CastleSplash.stop();
+          if (el && el.parentNode) el.parentNode.removeChild(el);
+        }, 800);
       }, delay);
     }
-    setTimeout(function() { dismissSplash(true); }, 4200);
+    setTimeout(function() { dismissSplash(true); }, 5000);
 
     var errTimer = null;
     function showErr(msg) {
@@ -6800,8 +7225,8 @@
         navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
         navigator.serviceWorker.ready.then(function () {
           return caches.keys().then(function (keys) {
-            if (keys.indexOf('castle-maps-v12') === -1) return;
-            return caches.open('castle-maps-v12').then(function (cache) {
+            if (keys.indexOf('castle-maps-v13') === -1) return;
+            return caches.open('castle-maps-v13').then(function (cache) {
               return Promise.all([
                 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js',
                 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'
