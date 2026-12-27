@@ -94,7 +94,7 @@ body.night #splashScreen .splash-sub {color:inherit;}
  #splashScreen,#splashScreen.hide {transition:none;}
 }
 
-#cm-emblem { display:block; width:232px; height:196px; max-width:100%; margin-bottom:10px; overflow:visible; }
+#cm-emblem { display:block; width:280px; height:236.92px; max-width:100%; margin-bottom:10px; overflow:visible; }
 #cm-emblem .cm-ring { stroke-width:1.05; }
 #cm-emblem .cm-main { stroke-width:1.45; }
 #cm-emblem .cm-fine, #cm-emblem .cm-fine path { stroke:var(--cm-fine); stroke-width:.95; }
@@ -1369,7 +1369,7 @@ body.night #splashScreen .splash-sub {color:inherit;}
     <div class="splash-frame">
       <svg id="cm-emblem" class="splash-castle" viewBox="0 -2 260 220" role="img" aria-label="A traveler leaving a castle with a map"><defs>
 <mask id="cm-route-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="260" height="220">
-<path id="cm-route-reveal" d="M130 120 C129 153 104 157 94 183 C90 195 112 194 134 193 C166 192 197 178 207 157" pathLength="1" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="butt" stroke-dasharray="1 1" stroke-dashoffset="0"/>
+<path id="cm-route-reveal" d="M130 120 C130 158 115 163 115 183 C115 192 120 193 126 193 C160 194 190 177 207 153" pathLength="1" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="butt" stroke-dasharray="1 1" stroke-dashoffset="0"/>
 </mask>
 <mask id="cm-exit-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="260" height="220">
 <path transform="translate(27.66 8.2) scale(0.86)" d="M106 130.5 V112 C106 104 112 98 119 93 C126 98 132 104 132 112 V130.5 Z" fill="white"/>
@@ -1382,7 +1382,7 @@ body.night #splashScreen .splash-sub {color:inherit;}
 <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.65 0 0 0 .12" result="texture"/>
 <feComposite in="rough" in2="texture" operator="in"/>
 </filter>
-<filter id="cm-pencil-figure" filterUnits="userSpaceOnUse" x="-22" y="-44" width="62" height="54" color-interpolation-filters="sRGB">
+<filter id="cm-pencil-figure" filterUnits="userSpaceOnUse" x="-24" y="-44" width="64" height="54" color-interpolation-filters="sRGB">
 <feTurbulence type="fractalNoise" baseFrequency=".16" numOctaves="1" seed="5" result="warp"/>
 <feDisplacementMap in="SourceGraphic" in2="warp" scale=".48" xChannelSelector="R" yChannelSelector="G" result="rough"/>
 <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="9" result="grain"/>
@@ -1397,6 +1397,10 @@ body.night #splashScreen .splash-sub {color:inherit;}
 <path d="M155 131 V87 H152 L168 54 L184 87 H181 V131 Z"/>
 </g>
 </mask>
+<filter id="cm-pencil-dog" filterUnits="userSpaceOnUse" x="-25" y="-36" width="51" height="42" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency=".16" numOctaves="1" seed="6" result="warp"/>
+<feDisplacementMap in="SourceGraphic" in2="warp" scale=".55" xChannelSelector="R" yChannelSelector="G"/>
+</filter>
 </defs>
 <g fill="none" stroke="var(--cm-line)" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
 <g id="cm-sketch-art" filter="url(#cm-pencil)"><circle id="cm-ring" class="cm-draw cm-ring" cx="130" cy="108" r="103" pathLength="1" data-delay="0" data-dur=".85" transform="rotate(-90 130 108)"/>
@@ -1432,35 +1436,44 @@ body.night #splashScreen .splash-sub {color:inherit;}
 <path class="cm-draw cm-fine" pathLength="1" data-order="details" d="M102 88 H107 M102 88 V84 M131 85 H136 M136 85 V89 M101 119 H104 M134 114 H137 M62 111 H67 M62 111 V107 M74 121 H79 M159 119 H164 M173 111 H177 M173 111 V115" />
 <path class="cm-draw cm-fine" pathLength="1" data-order="details" d="M49 140 Q58 136 72 136 M77 137 L84 136 M61 143 L65 140 M154 136 L161 137 M166 136 Q180 136 189 140 M173 140 L177 143" />
 </g>
-<mask id="cm-clear-traveler" maskUnits="userSpaceOnUse" x="0" y="0" width="260" height="220"><rect width="260" height="220" fill="white"/><g id="cm-clear-body"><ellipse id="cm-clear-ellipse" cx="0" cy="-18" rx="10" ry="20" fill="black"/><rect x="7" y="-30" width="23" height="19" rx="3" fill="black"/><path id="cm-clear-leg-back" fill="none" stroke="black" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path id="cm-clear-leg-front" fill="none" stroke="black" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></g></mask>
-<g mask="url(#cm-clear-traveler)"><path id="cm-route" d="M130 120 C129 153 104 157 94 183 C90 195 112 194 134 193 C166 192 197 178 207 157" style="stroke:var(--cm-accent)" stroke-width="2.05" stroke-dasharray=".1 5.2" mask="url(#cm-route-mask)"/></g>
-<g id="cm-pin" transform="translate(209 152)">
+<mask id="cm-clear-traveler" maskUnits="userSpaceOnUse" x="0" y="0" width="260" height="220"><rect width="260" height="220" fill="white"/><g id="cm-clear-body"><ellipse id="cm-clear-ellipse" cx="0" cy="-18" rx="10" ry="20" fill="black"/><rect x="7" y="-33" width="25" height="23" rx="3" fill="black"/><g id="cm-clear-dog-left"><ellipse cx="0" cy="-14" rx="21" ry="17" fill="black"/></g>
+<g id="cm-clear-dog-right"><ellipse cx="0" cy="-14" rx="21" ry="17" fill="black"/></g>
+<path id="cm-clear-leg-back" fill="none" stroke="black" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path id="cm-clear-leg-front" fill="none" stroke="black" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></g></mask>
+<g mask="url(#cm-clear-traveler)"><path id="cm-route" d="M130 120 C130 158 115 163 115 183 C115 192 120 193 126 193 C160 194 190 177 207 153" style="stroke:var(--cm-accent)" stroke-width="2.05" stroke-dasharray=".1 5.2" mask="url(#cm-route-mask)"/></g>
+<g id="cm-pin" transform="translate(209 148)">
 <g id="cm-pin-inner">
 <path d="M0 0 C-2 -5 -7 -9 -7 -14 A7 7 0 1 1 7 -14 C7 -9 2 -5 0 0 Z" style="fill:var(--cm-bg);stroke:var(--cm-accent)" stroke-width="1.5"/>
 <circle cx="0" cy="-14" r="2.2" style="fill:var(--cm-accent);stroke:none"/>
 </g></g>
 </g>
-<g id="cm-exit" mask="url(#cm-exit-mask)"><g id="cm-traveler">
-<g id="cm-traveler-body" filter="url(#cm-pencil-figure)" stroke-width="1.35" style="stroke:var(--cm-figure)">
-  <path id="cm-leg-back" opacity=".68" d="M0 -13 L-4 -6 L-7 0"/>
-
-  <g id="cm-upper-back" opacity=".68"><path id="cm-arm-back" d="M0 -23 L-5 -18 L-7 -14"/></g>
-  <path id="cm-leg-front" d="M0 -13 L4 -6 L6 0"/>
+<g id="cm-wind" aria-hidden="true" style="stroke:var(--cm-fine)" stroke-width=".8" opacity="0">
+<path id="cm-wind-1" d="M57 151 C66 148 74 153 85 149"/>
+<path id="cm-wind-2" d="M174 137 C184 134 192 138 201 135"/>
+</g>
+<g id="cm-exit" mask="url(#cm-exit-mask)">
+<g id="cm-dog-left" class="cm-dog"></g>
+<g id="cm-dog-right" class="cm-dog"></g>
+<g id="cm-traveler">
+<g id="cm-traveler-body" filter="url(#cm-pencil-figure)" stroke-width="1.25" style="stroke:var(--cm-figure)">
+  <path id="cm-leg-back" stroke-width="1.45"/>
+  <path id="cm-leg-front" stroke-width="1.45"/>
   <g id="cm-upper">
-  <path id="cm-torso" d="M1 -25 L0 -13"/>
-  <circle cx="1.5" cy="-30" r="3.7" style="fill:var(--cm-bg)"/>
-  <path id="cm-arm-front" d="M1 -23 L5 -18 L10 -19"/>
-  <g id="cm-map" transform="translate(9 -20)">
-    <g transform="scale(.82)">
-    <path d="M0 -5 L6 -7 L12 -4.5 L18 -6.5 V6 L12 8 L6 5.5 L0 7.5 Z" style="fill:var(--cm-map);stroke:var(--cm-accent)" stroke-width="1.15"/>
-    <path d="M6 -7 V5.5 M12 -4.5 V8" style="stroke:var(--cm-accent)" stroke-width=".75"/>
-    <path d="M2.5 3.5 Q4 0 8 1 T15 -2.5" style="stroke:var(--cm-figure)" stroke-width=".8" stroke-dasharray="1 1.6"/>
-    <circle cx="15.4" cy="-2.7" r=".85" style="fill:var(--cm-accent);stroke:none"/>
+    <path id="cm-coat" style="fill:var(--cm-gate);stroke:var(--cm-figure)" stroke-width="1.3"/>
+    <path id="cm-coat-detail" style="stroke:var(--cm-accent)" stroke-width=".85"/>
+    <path id="cm-coat-echo" opacity=".38" stroke-width=".6"/>
+    <path id="cm-collar" style="fill:var(--cm-bg);stroke:var(--cm-figure)" stroke-width="1.1"/>
+    <circle id="cm-head" cx="0" cy="-31" r="3.8" style="fill:var(--cm-bg)"/>
+    <path id="cm-arm-back" stroke-width="1.4"/>
+    <path id="cm-arm-front" stroke-width="1.4"/>
+    <g id="cm-map">
+      <path id="cm-map-paper" style="fill:var(--cm-map);stroke:var(--cm-accent)" stroke-width="1.1"/>
+      <path id="cm-map-folds" style="stroke:var(--cm-accent)" stroke-width=".7"/>
+      <path id="cm-map-trail" style="stroke:var(--cm-figure)" stroke-width=".7" stroke-dasharray="1 1.5"/>
     </g>
   </g>
 </g>
 </g>
-</g></g>
+</g>
 <g id="cm-pencil-tip" aria-hidden="true" opacity="0" pointer-events="none">
 <g transform="rotate(38)">
 <path d="M0 0 L-2.1 -5.2 L-2.1 -19 L2.1 -19 L2.1 -5.2 Z" style="fill:var(--cm-bg);stroke:var(--cm-accent)" stroke-width=".9"/>
@@ -1487,7 +1500,7 @@ body.night #splashScreen .splash-sub {color:inherit;}
   const draws = Array.from(svg.querySelectorAll('.cm-draw'));
   const details = Array.from(svg.querySelectorAll('.cm-detail'));
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const DURATION = 2800;
+  const DURATION = 3100;
   let raf = 0, start = 0, onDone = null;
 
   const clamp = x => Math.max(0, Math.min(1, x));
@@ -1500,7 +1513,7 @@ body.night #splashScreen .splash-sub {color:inherit;}
   let stop = .62, best = Infinity;
   for (let i=150;i<=500;i++) {
     const p=route.getPointAtLength(length*i/500);
-    const dist=Math.abs(p.x-134);
+    const dist=Math.abs(p.x-126);
     if(dist<best){best=dist;stop=i/500;}
   }
 
@@ -1566,28 +1579,23 @@ body.night #splashScreen .splash-sub {color:inherit;}
   pinPath.setAttribute('pathLength','1');
   addEcho(pinPath,2);
 
-  // A faint sketched echo behind the animated traveler keeps the limbs readable.
-  const figureEchoes=[];
-  for(const id of ['cm-leg-back','cm-leg-front','cm-arm-back','cm-arm-front','cm-torso']){
-    const el=$(id),echo=el.cloneNode(false);
-    echo.removeAttribute('id');
-    echo.setAttribute('class','cm-echo');
-    echo.setAttribute('aria-hidden','true');
-    echo.setAttribute('transform','translate(.38 .32)');
-    echo.style.strokeWidth='.55';
-    echo.style.opacity='.38';
-    el.parentNode.insertBefore(echo,el);
-    figureEchoes.push([el,echo]);
+  // Build the dogs once; their outlines are updated with the traveler.
+  for(const side of ['left','right']){
+    const dog=$('cm-dog-'+side);
+    dog.setAttribute('filter','url(#cm-pencil-dog)');
+    dog.style.stroke='var(--cm-figure)';
+    dog.setAttribute('stroke-width','1.45');
+    dog.innerHTML=
+      '<path data-dog="tail" stroke-width="1.4"/>'+
+      '<g data-dog="body">'+
+      '<path data-dog="fill" style="fill:var(--cm-bg);stroke:none"/>'+
+      '<path data-dog="outline"/>'+
+      '<path data-dog="legs" style="fill:var(--cm-bg)"/>'+
+      '<path data-dog="detail" style="stroke:var(--cm-accent)" stroke-width="1.15"/>'+
+      '<g data-dog="head"><path data-dog="headShape" style="fill:var(--cm-bg)"/>'+
+      '<path data-dog="face" stroke-width="1.05"/></g>'+
+      '</g>';
   }
-  const head=$('cm-upper').querySelector('circle');
-  const headEcho=head.cloneNode(false);
-  headEcho.setAttribute('class','cm-echo');
-  headEcho.setAttribute('aria-hidden','true');
-  headEcho.setAttribute('transform','translate(.35 -.3)');
-  headEcho.style.fill='none';
-  headEcho.style.strokeWidth='.55';
-  headEcho.style.opacity='.4';
-  head.parentNode.insertBefore(headEcho,head);
 
   const trailEcho=route.cloneNode(false);
   trailEcho.removeAttribute('id');
@@ -1618,91 +1626,226 @@ body.night #splashScreen .splash-sub {color:inherit;}
     });
     $('cm-gate-fill').style.opacity=String(smooth(seg(t,.74,.84)));
 
-    const w=seg(t,.94,2.40);
-    const baseWalk=mix(w,smooth(w),.35);
-    // Step out of the gate promptly, then walk across the foreground.
-    const walk=1-Math.pow(1-baseWalk,1.65);
-    const progress=stop*walk;
-    const p=route.getPointAtLength(length*progress);
-    const appear=smooth(seg(t,.94,1.04));
-    // Begin small inside the doorway and grow as the traveler comes forward.
-    let scale=mix(.36,1.74,smooth(seg(progress/stop,.03,.55)));
-    // Keep the head below the castle base once the traveler has left the gate.
-    if(p.y>120){
-      const clearance=Math.max(.36,(p.y-124.5)/35.2);
-      scale=Math.min(scale,mix(.36,clearance,smooth(seg(p.y,120,127))));
+
+    // The main pose settles by 3.1 s; ambient motion continues until dismissal.
+    const ambient=media.matches?2.9:Math.max(0,ms)/1000;
+    const ease5=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
+    const w=seg(t,.94,2.62);
+    // Smooth acceleration, a steady middle, and a smooth stop.
+    const walk=.5-.5*Math.cos(Math.PI*w);
+    // Descend smoothly into the foreground, then continue across with continuous speed.
+    function hermite(u,p0,p1,m0,m1){
+      const u2=u*u,u3=u2*u;
+      return (2*u3-3*u2+1)*p0+(u3-2*u2+u)*m0+(-2*u3+3*u2)*p1+(u3-u2)*m1;
     }
-    const inside=1-smooth(seg(w,.05,.32));
-    const x=p.x-3.0*inside;
-    const y=p.y-3.0*(1-smooth(seg(w,0,.16)));
+    const walkEased=w<.5
+      ? hermite(w/.5,0,.72,0,.5)
+      : hermite((w-.5)/.5,.72,1,.5,0);
+    const progress=stop*walkEased;
+    const p=route.getPointAtLength(length*progress);
+    const appear=ease5(seg(t,.94,1.16));
+    const scale=mix(.58,1.60,mix(w,smooth(w),.65));
+    const x=p.x,y=p.y;
+    const amp=ease5(seg(t,.94,1.16))*(1-ease5(seg(t,2.30,2.66)));
+    const phase=walkEased*Math.PI*2*3;
+    const settle=ease5(seg(t,2.43,2.98));
+    const bob=-.65*(.5-.5*Math.cos(phase*2))*amp;
 
-    const amp=smooth(seg(t,.94,1.04))*(1-smooth(seg(t,2.18,2.42)));
-    // Three full strides, tied to distance so the feet do not skate.
-    const phase=walk*Math.PI*2*3.0;
-    const settle=smooth(seg(t,2.22,2.48));
-    const bob=-1.0*(.5-.5*Math.cos(phase*2))*amp;
-
-    const tr='translate('+fmt(x)+' '+fmt(y)+') scale('+scale.toFixed(3)+')';
+    const tr='translate('+fmt(x)+' '+fmt(y)+') scale('+scale.toFixed(4)+')';
     $('cm-traveler').setAttribute('transform',tr);
     $('cm-traveler').style.opacity=String(appear);
     $('cm-clear-body').setAttribute('transform',tr);
     $('cm-clear-body').style.display=appear>0?'':'none';
     $('cm-upper').setAttribute('transform','translate(0 '+fmt(bob)+')');
-    $('cm-upper-back').setAttribute('transform','translate(0 '+fmt(bob)+')');
 
-    function leg(ph,finalFoot,side){
-      // Three-quarter view: legs alternate and lift in turn, each staying on its own side.
-      const hip=side*1.35;
-      const swing=Math.cos(ph);
-      const lift=Math.pow(Math.max(0,-Math.sin(ph)),1.25)*2.8;
-      const stride=side*3.5+2.35*swing;
-      const foot=mix(hip+(stride-hip)*amp,finalFoot,settle);
-      const fy=-lift*(1-settle);
-      const hy=-13+bob;
-      const kx=mix(hip,foot,.5)+.45+lift*.65;
-      const ky=mix(hy,fy,.5)-lift*.15;
-      return 'M'+fmt(hip)+' '+fmt(hy)+' L'+fmt(kx)+' '+fmt(ky)+' L'+fmt(foot)+' '+fmt(fy)+' L'+fmt(foot+(side<0?1.1:1.8))+' '+fmt(fy);
+    function leg(ph,side){
+      const cycle=((ph/(Math.PI*2))%1+1)%1;
+      // A smooth stance and swing, with zero vertical velocity at lift-off and landing.
+      let stride,lift=0;
+      if(cycle<.58){
+        const u=cycle/.58;
+        stride=mix(2.5,-2.5,.5-.5*Math.cos(Math.PI*u));
+      }else{
+        const u=(cycle-.58)/.42;
+        stride=mix(-2.5,2.5,.5-.5*Math.cos(Math.PI*u));
+        lift=Math.pow(Math.sin(Math.PI*u),2)*2.5;
+      }
+      const hip=side*mix(1.5,2.7,settle);
+      const walkingFoot=side*3.5+stride*1.25*amp;
+      const foot=mix(walkingFoot,side*7.4,settle);
+      const fy=-lift*amp*(1-settle);
+      const hy=-12+bob;
+      const bend=(.55+lift*.55)*(1-settle);
+      const kx=mix(hip,foot,.5)+bend;
+      const ky=mix(hy,fy,.5);
+      const toe=mix(side<0?1.1:1.6,side*2.3,settle);
+      return 'M'+fmt(hip)+' '+fmt(hy)+' L'+fmt(kx)+' '+fmt(ky)+' L'+fmt(foot)+' '+fmt(fy)+' L'+fmt(foot+toe)+' '+fmt(fy);
     }
-    $('cm-leg-front').setAttribute('d',leg(phase,4.65,1));
-    $('cm-leg-back').setAttribute('d',leg(phase+Math.PI,-4.65,-1));
+    // Start the two legs half a cycle apart.
+    $('cm-leg-front').setAttribute('d',leg(phase,1));
+    $('cm-leg-back').setAttribute('d',leg(phase+Math.PI,-1));
 
-    // Arms swing opposite their corresponding legs. The front hand keeps the map in front.
+    const wind=Math.sin(ambient*5.4)*.65+Math.sin(ambient*8.3+1.1)*.35;
+    const wind2=Math.sin(ambient*5.4-1.25)*.65+Math.sin(ambient*8.3-.2)*.35;
+    const wind3=Math.sin(ambient*5.4-2.3)*.65+Math.sin(ambient*8.3-1.3)*.35;
+    const shoulder=mix(3.5,6.1,settle);
+    const waist=mix(3.4,4.3,settle);
+    const hem=mix(5.5,6.8,settle);
+    const drift=1.1+wind*1.15;
+    const P=(a,b)=>fmt(a)+' '+fmt(b);
+
+    // Winter coat: broad shoulders, a belted waist and a flared, moving hem.
+    $('cm-coat').setAttribute('d',
+      'M'+P(-shoulder,-24.6)+
+      ' Q'+P(0,-26.2)+' '+P(shoulder,-24.6)+
+      ' Q'+P(shoulder+.2,-20)+' '+P(waist,-16.2)+
+      ' Q'+P(hem-.4+wind2*.5,-12)+' '+P(hem+drift,-9.1+wind2*.65)+
+      ' Q'+P(2+drift,-8.1+wind3*.9)+' '+P(-.5+drift*.6,-9.4-wind*.45)+
+      ' Q'+P(-4+drift*.5,-8.4+wind2*.7)+' '+P(-hem+drift*.65,-9.3+wind*.7)+
+      ' Q'+P(-hem+.5,-12.5)+' '+P(-waist,-16.2)+
+      ' Q'+P(-shoulder,-20)+' '+P(-shoulder,-24.6)+' Z');
+    $('cm-coat-detail').setAttribute('d',
+      'M'+P(-waist,-16.2)+' Q'+P(0,-15.6)+' '+P(waist,-16.2)+
+      ' M'+P(.3,-21.5)+' Q'+P(.5,-15)+' '+P(.8+drift*.7,-9.2+wind3*.4)+
+      ' M'+P(-3.1,-14.5)+' L'+P(-3.8+drift*.5,-11.5)+
+      ' M'+P(3.1,-14.5)+' L'+P(3.8+drift*.5,-11.5)+
+      ' M'+P(-shoulder+1,-20.5)+' L'+P(-1.2,-20)+
+      ' M'+P(1.7,-20)+' L'+P(shoulder-1,-20.5));
+    $('cm-coat-echo').setAttribute('d',
+      'M'+P(-shoulder-.5,-23.8)+' Q'+P(-waist-1,-19)+' '+P(-waist-.6,-16)+
+      ' M'+P(-hem+.2,-11)+' Q'+P(-1,-9.8)+' '+P(hem-1+drift,-10+wind2*.5));
+    $('cm-collar').setAttribute('d',
+      'M'+P(-2.5,-26.5)+
+      ' L'+P(-4.6+wind2*.35,-24.8+wind*.35)+
+      ' L'+P(-2.7,-22.1)+
+      ' L'+P(0,-20.8)+
+      ' L'+P(3.3,-22.3)+
+      ' L'+P(4.7+wind*.65,-25.1+wind2*.65)+
+      ' L'+P(2.5,-26.5)+
+      ' M'+P(3.5,-25.5)+
+      ' Q'+P(6.5,-26+wind2)+' '+P(8.2+wind*.8,-25.2+wind3*1.2));
+
+    // Left hand moves to the hip; the right hand continues to hold the map.
     const swing=Math.cos(phase)*amp;
-    const backSwing=-swing;
-    const bex=mix(-2.0+backSwing*2.5,-3-.62*2,settle);
-    const bey=mix(-18.2-Math.abs(backSwing)*.5,-18,settle);
-    const bhx=mix(-3.0+backSwing*4.5,-5-.62*4,settle);
-    const bhy=mix(-14.0-Math.abs(backSwing)*1.5,-14-.62,settle);
-    $('cm-arm-back').setAttribute('d','M0 -23 L'+fmt(bex)+' '+fmt(bey)+' L'+fmt(bhx)+' '+fmt(bhy));
+    const lerpPoint=(a,b)=>[mix(a[0],b[0],settle),mix(a[1],b[1],settle)];
+    const leftElbow=lerpPoint([-3.6-swing*2.4,-19.5],[-12.1,-19.1]);
+    const leftHand=lerpPoint([-4.2-swing*3.5,-14.5-Math.abs(swing)*.5],[-4.8,-15.1]);
+    $('cm-arm-back').setAttribute('d','M'+P(-shoulder+.5,-24)+' L'+P(...leftElbow)+' L'+P(...leftHand));
 
-    const frontSwing=swing*(1-settle);
-    const mx=1.8*frontSwing,my=-.7*Math.abs(frontSwing);
-    $('cm-arm-front').setAttribute('d','M1 -23 L'+fmt(5+mx*.5)+' '+fmt(-18+my*.5)+' L'+fmt(10+mx)+' '+fmt(-19+my));
-    const flutter=t>.7 && t<2.65 ? Math.sin((t-.7)*11)*2.0*Math.sin(Math.PI*seg(t,.7,2.65)) : 0;
-    $('cm-map').setAttribute('transform','translate('+fmt(9+mx)+' '+fmt(-20+my)+') rotate('+fmt(-5+flutter)+')');
-    $('cm-map').style.opacity='1';
+    const rightElbow=lerpPoint([5.2+swing*.8,-19.4],[11.0,-21.0]);
+    const rightHand=lerpPoint([9+swing*1.2,-19.2],[11.5,-28.5]);
+    $('cm-arm-front').setAttribute('d','M'+P(shoulder-.5,-24)+' L'+P(...rightElbow)+' L'+P(...rightHand));
 
-    // Leave the dotted trail just behind the traveler's feet.
+    $('cm-map').setAttribute('transform','translate('+fmt(rightHand[0])+' '+fmt(rightHand[1])+') rotate('+fmt(mix(-4,-8,settle))+')');
+    const top=[0,wind*.65,wind2*1.45,wind3*2.25];
+    const bottom=[0,wind2*.75,wind3*1.55,wind*1.9+.5];
+    const xs=[0,5,10,15];
+    const ty=[-5,-6.5,-4.8,-6.2];
+    const by=[6,4.5,6.3,4.8];
+    let paper='M'+P(xs[0],ty[0]+top[0]);
+    for(let i=1;i<4;i++){
+      paper+=' Q'+P((xs[i-1]+xs[i])/2,(ty[i-1]+top[i-1]+ty[i]+top[i])/2+wind2*.45)+' '+P(xs[i],ty[i]+top[i]);
+    }
+    paper+=' Q'+P(15+1.0+wind2*.9,0)+' '+P(xs[3]+wind*.5,by[3]+bottom[3]);
+    for(let i=2;i>=0;i--){
+      paper+=' Q'+P((xs[i+1]+xs[i])/2,(by[i+1]+bottom[i+1]+by[i]+bottom[i])/2-wind3*.55)+' '+P(xs[i],by[i]+bottom[i]);
+    }
+    paper+=' Z';
+    $('cm-map-paper').setAttribute('d',paper);
+    $('cm-map-folds').setAttribute('d',
+      'M'+P(5,ty[1]+top[1])+' Q'+P(5+wind*.8,0)+' '+P(5,by[1]+bottom[1])+
+      ' M'+P(10,ty[2]+top[2])+' Q'+P(10+wind2*1.1,0)+' '+P(10,by[2]+bottom[2]));
+    $('cm-map-trail').setAttribute('d',
+      'M2 3 Q5 '+fmt(-1+wind*.6)+' 8 '+fmt(.7+wind2*.8)+' T13 '+fmt(-2+wind3*1.5));
+
+    // Two stocky pit bulls emerge with the traveler and settle on either side.
+    function curve(a,b,c,d,u){
+      const v=1-u;
+      return v*v*v*a+3*v*v*u*b+3*v*u*u*c+u*u*u*d;
+    }
+    for(const side of [-1,1]){
+      const dog=$(side<0?'cm-dog-left':'cm-dog-right');
+      const delay=side<0?.03:.06;
+      const dw=seg(t,.94+delay,2.66);
+      const du=dw<.5?hermite(dw/.5,0,.72,0,.5):hermite((dw-.5)/.5,.72,1,.5,0);
+      const endX=side<0?82:179;
+      const endY=187;
+      const dx=curve(130,130+side*38,endX+side*2,endX,du);
+      const dy=curve(120,143,endY,endY,du);
+      const ds=mix(.40,.91,ease5(seg(t,.94+delay,2.66)));
+      const dop=ease5(seg(t,.96+delay,1.20+delay));
+      const sit=ease5(seg(t,2.48,2.98));
+      const moving=ease5(seg(t,.94+delay,1.15+delay))*(1-ease5(seg(t,2.35,2.70)));
+      const dp=du*Math.PI*2*3.5+(side<0?0:1.4);
+      const breathe=Math.sin(ambient*3.1+(side<0?0:1.7))*.35;
+      dog.setAttribute('transform','translate('+fmt(dx)+' '+fmt(dy)+') scale('+fmt(ds*(side<0?1:-1))+' '+fmt(ds)+')');
+      dog.style.opacity=String(dop);
+
+      const q=name=>dog.querySelector('[data-dog="'+name+'"]');
+      const wag=Math.sin(ambient*7.2+(side<0?0:2.1));
+      const liftL=Math.sin(dp)*2.3*moving;
+      const liftR=-liftL;
+      const bodyBob=-Math.abs(Math.sin(dp))*.65*moving+breathe;
+      q('body').setAttribute('transform','translate(0 '+fmt(bodyBob)+')');
+
+      // Side-view pit bull facing inward: broad muzzle, short ears and a heavy chest.
+      const rearTop=mix(-16,-12,sit);
+      q('tail').setAttribute('d','M-12 '+fmt(rearTop+2)+' Q-18 '+fmt(rearTop)+' '+P(-18+wag*1.5,rearTop-7+wag*1.3));
+
+      const outline=
+        'M-12 '+fmt(rearTop+5)+
+        ' C-15 '+fmt(rearTop)+' -11 '+fmt(rearTop-1)+' -6 '+fmt(rearTop-1)+
+        ' Q0 '+fmt(rearTop-2)+' 4 -20'+
+        ' L4.5 -25 L4 -29.5 L8 -27'+
+        ' L12.5 -27 L14.5 -29.5 L15 -25'+
+        ' L20 -24 Q22 -22 19.5 -19.5'+
+        ' L13.5 -18.5'+
+        ' C15 -13 13 -8 11 -6'+
+        ' L11 0 L6.5 0 L5.5 -7'+
+        ' Q-1 -6 -5 '+fmt(mix(-7,-3,sit))+
+        ' L-5 0 L-12 0 Z';
+      q('fill').setAttribute('d',outline);
+      q('outline').setAttribute('d',outline);
+      q('legs').setAttribute('d',
+        'M-9 -7 L'+P(-9+liftL,0)+' L'+P(-6.5+liftL,0)+
+        ' M8 -8 L'+P(8+liftR,0)+' L'+P(10.5+liftR,0));
+      q('head').setAttribute('transform','');
+      q('headShape').setAttribute('d','');
+      q('face').setAttribute('d','M12 -24 L12.8 -24 M18.8 -23.5 L19.8 -23 M14 -20.5 L19 -20.5');
+      q('detail').setAttribute('d','M4 -18.5 Q8.5 -16 13.5 -17.8'+
+        ' M-11 '+fmt(rearTop+5)+' Q-5 '+fmt(rearTop+4)+' -4 -3');
+    }
+
+    const windOpacity=ease5(seg(t,1.35,1.8))*.48;
+    $('cm-wind').setAttribute('opacity',windOpacity.toFixed(3));
+    $('cm-wind-1').setAttribute('d','M'+P(51+Math.sin(ambient*2)*2,145)+' C62 141 71 146 84 142');
+    $('cm-wind-2').setAttribute('d','M'+P(169+Math.sin(ambient*2+1)*2,132)+' C179 130 188 133 197 130');
+
+    // Leave the dotted trail behind the traveler.
     const trail=Math.max(0,length*progress-2.5*scale);
     let rp=trail/length;
-    if(t>=2.40){
-      const endTrail=Math.max(0,length*stop-2.5*1.74)/length;
-      rp=mix(endTrail,1,smooth(seg(t,2.40,2.62)));
+    if(t>=2.62){
+      const endTrail=Math.max(0,length*stop-2.5*1.60)/length;
+      rp=mix(endTrail,1,ease5(seg(t,2.62,2.91)));
     }
     if(appear<=0)rp=0;
     for(const side of ['back','front']){
       $('cm-clear-leg-'+side).setAttribute('d',$('cm-leg-'+side).getAttribute('d'));
-      $('cm-clear-leg-'+side).setAttribute('stroke-width',fmt(4.5*(1-settle)));
+      $('cm-clear-leg-'+side).setAttribute('stroke-width','4.5');
     }
-    // Keep the clearing area above the feet while walking, restoring the final logo pose.
     const clear=$('cm-clear-ellipse');
-    clear.setAttribute('cy',fmt(mix(-21,-18,settle)));
-    clear.setAttribute('rx',fmt(mix(5.5,10,settle)));
-    clear.setAttribute('ry',fmt(mix(16,20,settle)));
+    clear.setAttribute('cy','-18');
+    clear.setAttribute('rx','12');
+    clear.setAttribute('ry','19');
+    for(const side of ['left','right']){
+      const dog=$('cm-dog-'+side),mask=$('cm-clear-dog-'+side);
+      mask.setAttribute('transform',dog.getAttribute('transform')||'');
+      mask.style.display=+dog.style.opacity>0?'':'none';
+    }
     $('cm-route-reveal').style.strokeDashoffset=String(1-rp);
     route.style.opacity=rp>.002?'1':'0';
 
-    const pin=seg(t,2.52,2.78);
+    const pin=seg(t,2.82,3.08);
     pinPath.style.strokeDasharray='1 2';
     pinPath.style.strokeDashoffset=String(1-pin);
     $('cm-pin-inner').style.opacity=pin>0?'1':'0';
@@ -1712,9 +1855,9 @@ body.night #splashScreen .splash-sub {color:inherit;}
     pinEcho.style.strokeDashoffset=String(1-pin);
     pinEcho.style.opacity=pin>0?'.43':'0';
     pinPath.style.fillOpacity=String(smooth(pin));
-    $('cm-pin-inner').querySelector('circle').style.opacity=String(smooth(seg(t,2.68,2.80)));
+    $('cm-pin-inner').querySelector('circle').style.opacity=String(smooth(seg(t,2.98,3.10)));
     trailEcho.style.opacity=rp>.002?'.4':'0';
-    figureEchoes.forEach(([el,echo])=>echo.setAttribute('d',el.getAttribute('d')));
+
 
     if(!active && pin>0 && pin<1){active=pinPath;activeProgress=pin;}
     const tip=$('cm-pencil-tip');
@@ -1753,7 +1896,12 @@ body.night #splashScreen .splash-sub {color:inherit;}
       const elapsed=now-start;
       render(elapsed);
       if(elapsed<DURATION){raf=requestAnimationFrame(tick);}
-      else{raf=0;if(onDone){const cb=onDone;onDone=null;cb();}}
+      else{
+        if(onDone){const cb=onDone;onDone=null;cb();}
+        const screen=document.getElementById('splashScreen');
+        if(screen&&screen.isConnected&&!media.matches){raf=requestAnimationFrame(tick);}
+        else{raf=0;}
+      }
     }
     raf=requestAnimationFrame(tick);
   }
@@ -2117,7 +2265,7 @@ CastleSplash.play();
       var el = document.getElementById('splashScreen');
       if (!el) return;
       var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      var minimum = reducedMotion ? 1000 : 3000;
+      var minimum = reducedMotion ? 1000 : 3500;
       var delay = immediate ? 0 : Math.max(0, minimum - (Date.now() - splashStartMs));
       setTimeout(function() {
         if (splashDismissed) return;
@@ -7225,8 +7373,8 @@ CastleSplash.play();
         navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
         navigator.serviceWorker.ready.then(function () {
           return caches.keys().then(function (keys) {
-            if (keys.indexOf('castle-maps-v13') === -1) return;
-            return caches.open('castle-maps-v13').then(function (cache) {
+            if (keys.indexOf('castle-maps-v14') === -1) return;
+            return caches.open('castle-maps-v14').then(function (cache) {
               return Promise.all([
                 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js',
                 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'
