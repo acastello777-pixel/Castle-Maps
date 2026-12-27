@@ -1,4 +1,4 @@
-var CACHE_VERSION = 'castle-maps-v4';
+var CACHE_VERSION = 'castle-maps-v5';
 var APP_SCOPE = self.registration.scope;
 
 function appUrl(path) {
@@ -12,6 +12,11 @@ var APP_SHELL = [
   appUrl('./icon-192.png'),
   appUrl('./icon-512.png'),
   appUrl('./icon-maskable-512.png')
+];
+
+var FONT_ORIGINS = [
+  'https://fonts.googleapis.com',
+  'https://fonts.gstatic.com'
 ];
 
 self.addEventListener('install', function(event) {
@@ -43,11 +48,36 @@ function cacheable(response) {
   return response && response.ok && response.type === 'basic';
 }
 
+function cacheableFont(response) {
+  return response && (response.ok || response.type === 'opaque');
+}
+
 self.addEventListener('fetch', function(event) {
   var request = event.request;
   if (request.method !== 'GET') return;
 
   var url = new URL(request.url);
+
+  // Cache Google Fonts stylesheets and woff2 files so Inter stays available offline.
+  if (FONT_ORIGINS.indexOf(url.origin) !== -1) {
+    event.respondWith(
+      caches.open(CACHE_VERSION).then(function(cache) {
+        return cache.match(request).then(function(cached) {
+          var fetched = fetch(request).then(function(response) {
+            if (cacheableFont(response)) {
+              cache.put(request, response.clone()).catch(function() {});
+            }
+            return response;
+          }).catch(function() {
+            return cached || Response.error();
+          });
+          return cached || fetched;
+        });
+      })
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
   if (url.href.indexOf(APP_SCOPE) !== 0) return;
 
