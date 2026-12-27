@@ -1,15 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-  <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#F4F0E8" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="manifest" href="manifest.json" />
   <title>Castle Maps</title>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
@@ -398,7 +395,7 @@
   <div id="err"></div>
 
   <div class="top-left">
-    <button id="routeToggleBtn" class="icon-btn" aria-label="Itinerary" title="Itinerary" onclick="toggleRoutePanel()">☰</button>
+    <button id="routeToggleBtn" class="icon-btn" onclick="toggleRoutePanel()">☰</button>
     <button id="nightBtn" class="icon-btn" title="Theme: Auto / Night / Day" onclick="toggleNight()">◐<span id="nightTag" class="btn-tag"></span></button>
     <button id="wakeBtn" class="icon-btn" title="Keep Screen Awake" onclick="toggleWakeLock()">
       <span id="wakeDot" class="wake-dot"></span>☀<span id="wakeTag" class="btn-tag"></span>
@@ -437,7 +434,7 @@
     <span id="pinSheetLabel" class="pin-sheet-label">Dropped Pin</span>
     <button class="action-btn primary" onclick="applyLongPressPin('route')">Route Here</button>
     <button class="action-btn" onclick="applyLongPressPin('add')">+ Stop</button>
-    <button class="stop-mini-btn" aria-label="Close pin" onclick="closePinSheet()">×</button>
+    <button class="stop-mini-btn" onclick="closePinSheet()">×</button>
   </div>
 
   <div id="routePanel">
@@ -466,8 +463,8 @@
       <label class="fuel-field"><span>Arrive by</span><input id="arriveByInput" class="fuel-input" type="datetime-local" onchange="saveTripState(); updateTripSummary();" /></label>
     </div>
     <div class="fuel-row">
-      <label class="fuel-field"><span>MPG</span><input id="mpgInput" class="fuel-input" type="number" step="0.1" min="0.1" value="13.4" onchange="updateFuelSettings();" /></label>
-      <label class="fuel-field"><span>Tank Range (mi)</span><input id="rangeInput" class="fuel-input" type="number" step="5" min="1" value="250" onchange="updateFuelSettings();" /></label>
+      <label class="fuel-field"><span>MPG</span><input id="mpgInput" class="fuel-input" type="number" step="0.1" value="13.4" onchange="saveTripState(); updateTripSummary();" /></label>
+      <label class="fuel-field"><span>Tank Range (mi)</span><input id="rangeInput" class="fuel-input" type="number" step="5" value="250" onchange="saveTripState(); updateTripSummary();" /></label>
     </div>
     <div class="panel-actions">
       <button class="action-btn" onclick="addStop('')">+ Stop</button>
@@ -554,23 +551,6 @@
       el.style.display = 'block'; el.textContent = msg;
       clearTimeout(errTimer);
       errTimer = setTimeout(function() { el.style.display = 'none'; }, 3600);
-    }
-    function escapeHtml(v) {
-      return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) {
-        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
-      });
-    }
-    async function fetchJson(url) {
-      var ctrl = new AbortController();
-      var timer = setTimeout(function() { ctrl.abort(); }, 20000);
-      try {
-        var res = await fetch(url, { signal: ctrl.signal });
-        if (!res.ok) throw new Error(res.status === 429 ? 'Service busy (429) — try again shortly' : 'Service error (' + res.status + ')');
-        return await res.json();
-      } catch (e) {
-        if (e.name === 'AbortError') throw new Error('Request timed out — try again');
-        throw e;
-      } finally { clearTimeout(timer); }
     }
     window.onerror = function(m, s, l) { showErr('Error line ' + l + ': ' + m); };
 
@@ -757,7 +737,7 @@
     }
     function updateScaleBar() {
       if (!mapReady) return;
-      var center = map.getCenter(), metersPerPx = (156543.03392 / 2 * Math.cos(center.lat * Math.PI / 180)) / Math.pow(2, map.getZoom());
+      var center = map.getCenter(), metersPerPx = (156543.03392 * Math.cos(center.lat * Math.PI / 180)) / Math.pow(2, map.getZoom());
       var maxWidth = Math.min(110, Math.max(60, Math.round(window.innerWidth * 0.2)));
       var miMeters = [152.4, 304.8, 804.672, 1609.344, 3218.688, 8046.72, 16093.44, 32186.88, 80467.2, 160934.4];
       var miLabels = ['500 ft', '1000 ft', '0.5 mi', '1 mi', '2 mi', '5 mi', '10 mi', '20 mi', '50 mi', '100 mi'];
@@ -968,28 +948,6 @@
       clearPoiMarkers(); document.getElementById('poiList').classList.remove('show');
     }
 
-    function sampleCorridorRoute(line) {
-      var cum = [0], i;
-      for (i = 0; i < line.length - 1; i++) {
-        cum.push(cum[i] + haversineMeters(line[i][0], line[i][1], line[i + 1][0], line[i + 1][1]));
-      }
-      var total = cum[cum.length - 1];
-      if (!(total > 0)) return { points: [line[0]], radius: 6500 };
-      var intervals = Math.min(19, Math.max(1, Math.ceil(total / 10000)));
-      var spacing = total / intervals, points = [], seg = 0;
-      for (i = 0; i <= intervals; i++) {
-        var target = i === intervals ? total : spacing * i;
-        while (seg < line.length - 2 && cum[seg + 1] < target) seg++;
-        var len = cum[seg + 1] - cum[seg];
-        var t = len > 0 ? Math.max(0, Math.min(1, (target - cum[seg]) / len)) : 0;
-        points.push([
-          line[seg][0] + (line[seg + 1][0] - line[seg][0]) * t,
-          line[seg][1] + (line[seg + 1][1] - line[seg][1]) * t
-        ]);
-      }
-      return { points: points, radius: Math.max(6500, Math.min(50000, Math.ceil(spacing / 2 + 1000))) };
-    }
-
     async function searchNearbyPoi(category, label, inputEl) {
       var listEl = document.getElementById('poiList');
       var mapCenter = map.getCenter();
@@ -1009,12 +967,12 @@
 
       var radiusMeters = corridorMode ? 6500 : 3200;
       var clauses = [];
-      if (corridorMode && routeCoordsLine && routeCoordsLine.length >= 2) {
-        var samples = sampleCorridorRoute(routeCoordsLine);
-        radiusMeters = samples.radius;
-        samples.points.forEach(function(pt) {
+      if (corridorMode && routeCoordsLine && routeCoordsLine.length > 2) {
+        var step = Math.max(1, Math.floor(routeCoordsLine.length / 5));
+        for (var i = 0; i < routeCoordsLine.length; i += step) {
+          var pt = routeCoordsLine[i];
           clauses.push('nwr' + selector + '(around:' + radiusMeters + ',' + pt[1] + ',' + pt[0] + ');');
-        });
+        }
       } else {
         clauses.push('nwr' + selector + '(around:' + radiusMeters + ',' + lat + ',' + lon + ');');
       }
@@ -1029,7 +987,7 @@
         });
         if (!res.ok) throw new Error('Overpass ' + res.status);
         var data = await res.json();
-        if (data.remark && /error|timed out|runtime/i.test(data.remark)) throw new Error(data.remark);
+
         items = (data.elements || []).map(function(el) {
           var pLon = el.lon !== undefined ? el.lon : (el.center && el.center.lon);
           var pLat = el.lat !== undefined ? el.lat : (el.center && el.center.lat);
@@ -1087,7 +1045,7 @@
         var card = document.createElement('div');
         card.className = 'poi-card';
         card.innerHTML =
-          '<div class="poi-left"><span class="poi-idx-pill">' + (idx + 1) + '</span><span class="poi-name">' + escapeHtml(poi.name) + (poi.onRoute ? ' · Route' : '') + '</span></div>' +
+          '<div class="poi-left"><span class="poi-idx-pill">' + (idx + 1) + '</span><span class="poi-name">' + poi.name + (poi.onRoute ? ' · Route' : '') + '</span></div>' +
           '<span class="poi-dist">' + poi.distMi.toFixed(1) + ' mi</span>';
         card.onclick = function() {
           if (selectedPoiIdx === idx) selectPoiOption(poi, inputEl);
@@ -1129,19 +1087,14 @@
       }
       return best;
     }
-    function projectOntoRouteSegment(lon, lat, a, b) {
-      var scale = Math.cos(lat * Math.PI / 180);
-      var dx = (b[0] - a[0]) * scale, dy = b[1] - a[1], lenSq = dx * dx + dy * dy;
-      var t = lenSq > 0 ? Math.max(0, Math.min(1, (((lon - a[0]) * scale) * dx + (lat - a[1]) * dy) / lenSq)) : 0;
-      var px = a[0] + t * (b[0] - a[0]), py = a[1] + t * dy;
-      return { t: t, lon: px, lat: py, dist: haversineMeters(lon, lat, px, py) };
-    }
     function snapToRouteIfClose(lon, lat) {
       if (!routeStartsNearUser || !routeCoordsLine || routeCoordsLine.length < 2) return [lon, lat];
       var best = Infinity, pt = [lon, lat];
       for (var i = 0; i < routeCoordsLine.length - 1; i++) {
-        var p = projectOntoRouteSegment(lon, lat, routeCoordsLine[i], routeCoordsLine[i + 1]);
-        if (p.dist < best) { best = p.dist; pt = [p.lon, p.lat]; }
+        var a = routeCoordsLine[i], b = routeCoordsLine[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], lenSq = dx * dx + dy * dy;
+        var t = lenSq > 0 ? Math.max(0, Math.min(1, ((lon - a[0]) * dx + (lat - a[1]) * dy) / lenSq)) : 0;
+        var px = a[0] + t * dx, py = a[1] + t * dy, d = haversineMeters(lon, lat, px, py);
+        if (d < best) { best = d; pt = [px, py]; }
       }
       return best <= 18 ? pt : [lon, lat];
     }
@@ -1211,229 +1164,29 @@
       var over = currentSpeedLimitMph && currentMph > currentSpeedLimitMph + 5;
       box.classList.toggle('over-limit', !!over);
     }
-    var lastSpeedLimitPos = null, speedLimitInFlight = false;
     async function pollNearbySpeedLimit(lon, lat) {
       var now = Date.now();
-      if (speedLimitInFlight) return;
-      if (lastSpeedLimitPos) {
-        if (haversineMeters(lastSpeedLimitPos.lon, lastSpeedLimitPos.lat, lon, lat) < 150) return;
-        var waitMs = currentMph < 3 ? 60000 : 25000;
-        if (now - lastSpeedLimitQuery < waitMs) return;
-      }
+      if (now - lastSpeedLimitQuery < 25000) return;
       lastSpeedLimitQuery = now;
-      lastSpeedLimitPos = { lon: lon, lat: lat };
-      speedLimitInFlight = true;
       try {
         var q = '[out:json][timeout:6];way(around:60,' + lat + ',' + lon + ')["maxspeed"];out tags 1;';
         var res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q) });
-        if (!res.ok) throw new Error('Overpass ' + res.status);
         var data = await res.json();
         var raw = data.elements && data.elements[0] && data.elements[0].tags && data.elements[0].tags.maxspeed;
         if (!raw) return;
         var num = parseFloat(raw);
         if (!isNaN(num)) {
-          currentSpeedLimitMph = /mph/i.test(raw) ? Math.round(num) : Math.round(num * 0.621371);
+          currentSpeedLimitMph = /km\/h/i.test(raw) ? Math.round(num * 0.621371) : Math.round(num);
           updateSpeedLimitTint();
         }
-      } catch (e) {
-      } finally {
-        speedLimitInFlight = false;
-      }
+      } catch (e) {}
     }
-
-    var navGeometry = null, pendingRouteStops = null, lastRerouteAt = 0;
-    var REROUTE_COOLDOWN_MS = 20000, REROUTE_REQUIRED_FIXES = 3;
-
-    function navValidDistance(n) { return typeof n === 'number' && isFinite(n) && n >= 0; }
-
-    function locateNavPoint(lon, lat, line, cum, minAlong) {
-      var best = Infinity, bestAlong = minAlong;
-      for (var i = 0; i < line.length - 1; i++) {
-        if (cum[i + 1] < minAlong - 0.01) continue;
-        var p = projectOntoRouteSegment(lon, lat, line[i], line[i + 1]);
-        var along = cum[i] + (cum[i + 1] - cum[i]) * p.t;
-        if (along < minAlong) {
-          var segLen = cum[i + 1] - cum[i];
-          var t = segLen > 0 ? (minAlong - cum[i]) / segLen : 0;
-          along = minAlong;
-          p.dist = haversineMeters(lon, lat, line[i][0] + (line[i + 1][0] - line[i][0]) * t, line[i][1] + (line[i + 1][1] - line[i][1]) * t);
-        }
-        if (p.dist < best) { best = p.dist; bestAlong = along; }
-        if (best <= 1) break;
-      }
-      return bestAlong;
-    }
-
-    function getNavGeometry() {
-      if (!activeRoute || !routeCoordsLine || routeCoordsLine.length < 2) return null;
-      if (navGeometry && navGeometry.route === activeRoute && navGeometry.line === routeCoordsLine && navGeometry.steps === routeSteps) return navGeometry;
-      var line = routeCoordsLine, cum = [0], i, j;
-      if (typeof etaTrack !== 'undefined' && etaTrack && etaTrack.route === activeRoute && etaTrack.line === line) cum = etaTrack.cum;
-      else {
-        for (i = 0; i < line.length - 1; i++) cum.push(cum[i] + haversineMeters(line[i][0], line[i][1], line[i + 1][0], line[i + 1][1]));
-      }
-      var total = cum[cum.length - 1], legs = activeRoute.legs || [];
-      var positions = [], valid = legs.length > 0, distance = 0;
-      for (i = 0; i < legs.length && valid; i++) {
-        var steps = legs[i].steps || [];
-        if (!steps.length) { valid = false; break; }
-        for (j = 0; j < steps.length; j++) {
-          var s = steps[j];
-          if (!s || !navValidDistance(s.distance)) { valid = false; break; }
-          var loc = s.maneuver && s.maneuver.location;
-          if (loc && loc.length >= 2 && s.maneuver.type !== 'depart') positions.push(distance);
-          distance += s.distance;
-        }
-      }
-      if (valid && distance > 0 && positions.length === routeSteps.length) {
-        positions = positions.map(function(d) { return total * d / distance; });
-      } else {
-        positions = [];
-        var previous = 0;
-        for (i = 0; i < routeSteps.length; i++) {
-          previous = locateNavPoint(routeSteps[i].lon, routeSteps[i].lat, line, cum, previous);
-          positions.push(previous);
-        }
-      }
-      navGeometry = { route: activeRoute, line: line, steps: routeSteps, cum: cum, total: total, positions: positions, stopPositions: null };
-      return navGeometry;
-    }
-
-    function filledStopInputs() {
-      return Array.from(stopsContainer.querySelectorAll('.stop-input')).filter(function(el) { return el.value.trim().length > 0; });
-    }
-
-    function ensureRouteStops() {
-      if (!activeRoute) return [];
-      if (!activeRoute.routeStops) {
-        activeRoute.routeStops = filledStopInputs().map(function(input) {
-          return {
-            label: input.value.trim(),
-            lon: input.dataset.lon ? parseFloat(input.dataset.lon) : null,
-            lat: input.dataset.lat ? parseFloat(input.dataset.lat) : null,
-            reached: input.classList.contains('done')
-          };
-        });
-      }
-      return activeRoute.routeStops;
-    }
-
-    function getNavStopEntries() {
-      var inputs = filledStopInputs(), entries = [];
-      var stops = activeRoute ? ensureRouteStops() : [];
-      var cursor = 1;
-      for (var i = 1; i < inputs.length - 1; i++) {
-        var input = inputs[i], found = -1;
-        for (var j = cursor; j < stops.length - 1; j++) {
-          var stop = stops[j];
-          var sameCoords = input.dataset.lon && input.dataset.lat && stop.lon !== null && stop.lat !== null &&
-            Math.abs(parseFloat(input.dataset.lon) - stop.lon) < 0.000001 &&
-            Math.abs(parseFloat(input.dataset.lat) - stop.lat) < 0.000001;
-          if (sameCoords || (!input.dataset.lon && input.value.trim() === stop.label)) {
-            found = j; cursor = j + 1; break;
-          }
-        }
-        entries.push({ input: input, index: found, stop: found >= 0 ? stops[found] : null });
-      }
-      return entries;
-    }
-
-    function getNavStopPositions(g) {
-      if (g.stopPositions) return g.stopPositions;
-      var stops = ensureRouteStops(), legs = activeRoute.legs || [], out = [0], totalD = 0, valid = legs.length === stops.length - 1 && legs.length > 0, i;
-      for (i = 0; i < legs.length; i++) {
-        if (!legs[i] || !navValidDistance(legs[i].distance)) { valid = false; break; }
-        totalD += legs[i].distance;
-      }
-      if (valid && totalD > 0) {
-        var d = 0;
-        for (i = 0; i < legs.length; i++) { d += legs[i].distance; out.push(g.total * d / totalD); }
-      } else {
-        var previous = 0;
-        for (i = 1; i < stops.length; i++) {
-          if (stops[i].lon !== null && stops[i].lat !== null && isFinite(stops[i].lon) && isFinite(stops[i].lat)) {
-            previous = locateNavPoint(stops[i].lon, stops[i].lat, g.line, g.cum, previous);
-            out.push(previous);
-          } else out.push(null);
-        }
-      }
-      g.stopPositions = out;
-      return out;
-    }
-
-    function updateReachedStops(progress) {
-      if (!activeRoute || !routeStartsNearUser || !userCoords) return;
-      var g = getNavGeometry();
-      if (!g || !(g.total > 0)) return;
-      var stops = ensureRouteStops(), positions = getNavStopPositions(g), changed = false;
-      for (var i = 1; i < stops.length - 1; i++) {
-        var stop = stops[i];
-        if (stop.reached) continue;
-        var reached = false, at = positions[i];
-        if (progress && at !== null && at !== undefined) {
-          if (progress.along >= at - 5 && progress.along > 5) reached = true;
-          else if (stop.lon !== null && stop.lat !== null && Math.abs(progress.along - at) <= 100 &&
-                   haversineMeters(userCoords.lon, userCoords.lat, stop.lon, stop.lat) < 35) reached = true;
-        } else if (!progress && stop.lon !== null && stop.lat !== null) {
-          reached = haversineMeters(userCoords.lon, userCoords.lat, stop.lon, stop.lat) < 35;
-        }
-        if (!reached) break;
-        stop.reached = true; changed = true;
-      }
-      if (changed) saveRouteCache({ type: 'LineString', coordinates: routeCoordsLine }, activeRoute, routeSteps);
-    }
-
-    function isNavStopDone(entry) {
-      return entry.input.classList.contains('done') || !!(entry.stop && entry.stop.reached);
-    }
-
-    function removeReachedStops() {
-      if (!routeStartsNearUser) return;
-      getNavStopEntries().forEach(function(entry) {
-        if (isNavStopDone(entry)) entry.input.closest('.stop-wrapper').remove();
-      });
-      renumberStops();
-    }
-
-    function setRouteStartToUser() {
-      var first = stopsContainer.querySelector('.stop-input');
-      if (first && userCoords) {
-        first.value = 'My Current Location';
-        first.dataset.lon = userCoords.lon; first.dataset.lat = userCoords.lat;
-        first.classList.remove('done');
-      }
-    }
-
-    function maybeReroute(lon, lat) {
-      if (!activeRoute || !routeStartsNearUser || !routeCoordsLine || routeCoordsLine.length < 2 || isRerouting) return;
-      if (distanceToPolylineMeters(lon, lat, routeCoordsLine) <= 75) { offRouteTicks = 0; return; }
-      offRouteTicks++;
-      var now = Date.now();
-      if (offRouteTicks < REROUTE_REQUIRED_FIXES) return;
-      if (lastRerouteAt && now - lastRerouteAt < REROUTE_COOLDOWN_MS) return;
-      offRouteTicks = 0; isRerouting = true; lastRerouteAt = now;
-      updateReachedStops(getEtaProgress());
-      removeReachedStops();
-      setRouteStartToUser();
-      calculateRoute().finally(function() {
-        isRerouting = false;
-        lastRerouteAt = Date.now();
-        offRouteTicks = 0;
-      });
-    }
-
     function updateTurnBanner() {
       var banner = document.getElementById('turnBanner');
       if (!routeSteps.length || !userCoords || !routeStartsNearUser) { banner.classList.remove('active'); return; }
-      var navProgress = getEtaProgress(), navG = getNavGeometry();
-      updateReachedStops(navProgress);
       while (stepIndex < routeSteps.length - 1) {
         var cur = routeSteps[stepIndex];
-        var maneuverAt = navG ? navG.positions[stepIndex] : null;
-        var passed = !!(navProgress && maneuverAt !== null && maneuverAt !== undefined && navProgress.along >= maneuverAt);
-        var nearby = haversineMeters(userCoords.lon, userCoords.lat, cur.lon, cur.lat) < 35;
-        if (nearby && navProgress && maneuverAt !== null && maneuverAt !== undefined && maneuverAt - navProgress.along > 100) nearby = false;
-        if (passed || nearby) stepIndex++; else break;
+        if (haversineMeters(userCoords.lon, userCoords.lat, cur.lon, cur.lat) < 35) stepIndex++; else break;
       }
       var step = routeSteps[stepIndex], distMeters = haversineMeters(userCoords.lon, userCoords.lat, step.lon, step.lat);
       document.getElementById('turnArrow').textContent = step.arrow;
@@ -1441,7 +1194,7 @@
       document.getElementById('turnRoad').textContent = step.label;
       document.getElementById('turnNext').textContent = routeSteps[stepIndex + 1] ? ('Then: ' + routeSteps[stepIndex + 1].label) : '';
       renderLaneStrip(step.lanes);
-      document.getElementById('skipStopBtn').classList.toggle('hidden', !getNavStopEntries().some(function(entry) { return !isNavStopDone(entry); }));
+      document.getElementById('skipStopBtn').classList.toggle('hidden', stopsContainer.querySelectorAll('.stop-input').length < 3);
       var rangeMi = parseFloat(document.getElementById('rangeInput').value) || 250;
       var gasText = '';
       if (activeRoute && activeRoute.miles > 0) {
@@ -1455,21 +1208,9 @@
       if (distMeters < 450 && step.type !== 'arrive') speakStep(step, false);
     }
     function skipNextStop() {
-      var progress = getEtaProgress();
-      updateReachedStops(progress);
-      var entries = getNavStopEntries(), next = null;
-      for (var i = 0; i < entries.length; i++) {
-        if (!isNavStopDone(entries[i])) { next = entries[i]; break; }
-      }
-      if (!next) return;
-      var underway = !!(activeRoute && routeStartsNearUser && userCoords &&
-        ((progress && progress.along > 50) || entries.some(isNavStopDone) || currentMph >= 5));
-      next.input.closest('.stop-wrapper').remove();
-      if (underway) {
-        removeReachedStops();
-        setRouteStartToUser();
-      }
-      renumberStops(); saveTripState(); calculateRoute();
+      var wrappers = Array.from(stopsContainer.querySelectorAll('.stop-wrapper'));
+      if (wrappers.length < 3) return;
+      wrappers[1].remove(); renumberStops(); saveTripState(); calculateRoute();
     }
 
     var wakeLock = null, WAKE_KEY = 'eink_wake_wanted_v1';
@@ -1507,7 +1248,7 @@
     var map = new maplibregl.Map({
       container: 'map', style: 'https://tiles.openfreemap.org/styles/positron',
       center: [initialCenter.lon, initialCenter.lat], zoom: 14, pitch: 60, bearing: -15,
-      attributionControl: { compact: true }, preserveDrawingBuffer: true
+      attributionControl: false, preserveDrawingBuffer: true
     });
     map.on('dragstart', function() { if (isFollowing) { isFollowing = false; document.getElementById('followBtn').classList.remove('active-tool'); syncDotMode(); } });
     map.on('click', function() {
@@ -1551,229 +1292,20 @@
     function formatDuration(s) { var m = Math.round(s / 60), h = Math.floor(m / 60); return h > 0 ? h + ' hr ' + (m % 60) + ' min' : m + ' min'; }
     function shortStopLabel(l, i) { return (i + 1) + '. ' + ((l || '').split(',')[0].trim() || 'Stop ' + (i + 1)); }
 
-    function updateFuelSettings() {
-      saveTripState();
-      if (activeRoute) {
-        var mpg = parseFloat(document.getElementById('mpgInput').value);
-        var range = parseFloat(document.getElementById('rangeInput').value);
-        if (!(mpg > 0)) mpg = 13.4;
-        if (!(range > 0)) range = 250;
-        activeRoute.gallons = (activeRoute.miles / mpg).toFixed(1);
-        activeRoute.fuelStops = Math.max(0, Math.ceil(activeRoute.miles / range) - 1);
-        if (routeCoordsLine) saveRouteCache({ type: 'LineString', coordinates: routeCoordsLine }, activeRoute, routeSteps);
-      }
-      updateTripSummary();
-      updateTurnBanner();
-    }
-    var etaSpeed = null, etaTrack = null, etaSummaryTimer = null, etaLastSummaryAt = 0;
-
-    function etaValidNumber(n) { return typeof n === 'number' && isFinite(n) && n >= 0; }
-
-    function recordEtaSpeed(mph) {
-      var now = Date.now();
-      if (!etaValidNumber(mph)) mph = 0;
-      if (!etaSpeed || now < etaSpeed.time || now - etaSpeed.time > 120000) {
-        etaSpeed = { mph: mph, time: now, deviation: 0, movingSec: 0 };
-        return;
-      }
-      var dt = (now - etaSpeed.time) / 1000;
-      if (dt <= 0) return;
-      // Time constant of 20 seconds: about a minute of driving dominates the average.
-      var alpha = 1 - Math.exp(-dt / 20);
-      var diff = Math.abs(mph - etaSpeed.mph);
-      etaSpeed.deviation += alpha * (diff - etaSpeed.deviation);
-      etaSpeed.mph += alpha * (mph - etaSpeed.mph);
-      if (mph >= 5) etaSpeed.movingSec = Math.min(60, etaSpeed.movingSec + dt);
-      else etaSpeed.movingSec = Math.max(0, etaSpeed.movingSec - dt);
-      etaSpeed.time = now;
-    }
-
-    function getEtaProgress() {
-      if (!activeRoute || !routeStartsNearUser || !userCoords || !routeCoordsLine || routeCoordsLine.length < 2) return null;
-      var line = routeCoordsLine, i;
-      if (!etaTrack || etaTrack.route !== activeRoute || etaTrack.line !== line || etaTrack.count !== line.length) {
-        var cum = [0];
-        for (i = 0; i < line.length - 1; i++) {
-          cum.push(cum[i] + haversineMeters(line[i][0], line[i][1], line[i + 1][0], line[i + 1][1]));
-        }
-        etaTrack = { route: activeRoute, line: line, count: line.length, cum: cum, total: cum[cum.length - 1], along: null, time: 0, started: false, timeline: null };
-      }
-      var track = etaTrack;
-      if (!(track.total > 0)) return null;
-      var lon = userCoords.lon, lat = userCoords.lat, now = Date.now();
-      var best = Infinity, bestAlong = 0, localBest = Infinity, localAlong = 0;
-      var forwardLimit = 1000;
-      if (track.along !== null) forwardLimit += Math.max(0, (now - track.time) / 1000) * 60;
-      for (i = 0; i < line.length - 1; i++) {
-        var p = projectOntoRouteSegment(lon, lat, line[i], line[i + 1]);
-        var along = track.cum[i] + (track.cum[i + 1] - track.cum[i]) * p.t;
-        if (p.dist < best) { best = p.dist; bestAlong = along; }
-        var inWindow = track.along !== null
-          ? (along >= track.along - 200 && along <= track.along + forwardLimit)
-          : (along <= 500);
-        if (inWindow && p.dist < localBest) { localBest = p.dist; localAlong = along; }
-      }
-      if (best > 150) return null;
-      // Prefer continuous progress when a route doubles back or loops.
-      if (localBest <= 150 && localBest <= best + (track.along === null ? 5 : 25)) {
-        best = localBest; bestAlong = localAlong;
-      }
-      track.along = bestAlong; track.time = now;
-      if (currentMph >= 5) {
-        if (!track.holdPlan || track.planAlong === null || Math.abs(bestAlong - track.planAlong) > 50) {
-          track.started = true;
-          track.holdPlan = false;
-        }
-      }
-      return { fraction: Math.max(0, Math.min(1, 1 - bestAlong / track.total)), progress: Math.max(0, Math.min(1, bestAlong / track.total)), along: bestAlong, offRoute: best };
-    }
-
-    function getEtaTimeline() {
-      if (etaTrack && etaTrack.timeline) return etaTrack.timeline;
-      var legs = activeRoute.legs || [], pieces = [], legEnds = [];
-      var totalD = 0, totalT = 0, valid = legs.length > 0, i, j;
-      for (i = 0; i < legs.length; i++) {
-        if (!legs[i] || !etaValidNumber(legs[i].distance) || !etaValidNumber(legs[i].duration)) { valid = false; break; }
-        totalD += legs[i].distance; totalT += legs[i].duration;
-      }
-      var d = 0, t = 0;
-      if (valid && totalD > 0 && totalT > 0) {
-        for (i = 0; i < legs.length; i++) {
-          var leg = legs[i], steps = leg.steps || [], sd = 0, st = 0, useSteps = steps.length > 0;
-          for (j = 0; j < steps.length; j++) {
-            if (!steps[j] || !etaValidNumber(steps[j].distance) || !etaValidNumber(steps[j].duration)) { useSteps = false; break; }
-            sd += steps[j].distance; st += steps[j].duration;
-          }
-          if (useSteps && sd > 0 && st > 0 && leg.distance > 0 && leg.duration > 0) {
-            for (j = 0; j < steps.length; j++) {
-              var pd = steps[j].distance / sd * leg.distance / totalD;
-              var pt = steps[j].duration / st * leg.duration / totalT * activeRoute.durationSec;
-              pieces.push({ start: d, end: d + pd, timeStart: t, timeEnd: t + pt });
-              d += pd; t += pt;
-            }
-          } else {
-            var ld = leg.distance / totalD, lt = leg.duration / totalT * activeRoute.durationSec;
-            pieces.push({ start: d, end: d + ld, timeStart: t, timeEnd: t + lt });
-            d += ld; t += lt;
-          }
-          legEnds.push({ progress: i === legs.length - 1 ? 1 : d, time: i === legs.length - 1 ? activeRoute.durationSec : t });
-        }
-      } else {
-        pieces.push({ start: 0, end: 1, timeStart: 0, timeEnd: activeRoute.durationSec });
-        for (i = 0; i < legs.length; i++) {
-          t += etaValidNumber(legs[i] && legs[i].duration) ? legs[i].duration : 0;
-          var f = activeRoute.durationSec > 0 ? Math.min(1, t / activeRoute.durationSec) : (i + 1) / legs.length;
-          legEnds.push({ progress: f, time: f * activeRoute.durationSec });
-        }
-      }
-      var timeline = { pieces: pieces, legEnds: legEnds };
-      if (etaTrack) etaTrack.timeline = timeline;
-      return timeline;
-    }
-
-    function etaTimeAtProgress(timeline, progress) {
-      if (progress <= 0) return 0;
-      if (progress >= 1) return activeRoute.durationSec;
-      var pieces = timeline.pieces;
-      for (var i = 0; i < pieces.length; i++) {
-        var p = pieces[i];
-        if (p.end > p.start && progress <= p.end) {
-          var f = Math.max(0, (progress - p.start) / (p.end - p.start));
-          return p.timeStart + (p.timeEnd - p.timeStart) * f;
-        }
-      }
-      return activeRoute.durationSec;
-    }
-
-    var etaScheduleKey = null;
-    function getLiveTripEstimate(planning) {
-      var progress = getEtaProgress();
-      if (!progress) return null;
-      if (!etaTrack.started && progress.along > 100 && !planning) etaTrack.started = true;
-      if (planning && !etaTrack.started) return null;
-      var timeline = getEtaTimeline();
-      var elapsed = etaTimeAtProgress(timeline, progress.progress);
-      var baseline = Math.max(0, activeRoute.durationSec - elapsed);
-      var remainingMiles = activeRoute.miles * progress.fraction;
-      var ratio = 1, now = Date.now();
-      var smoothed = 0, weight = 0.35;
-      if (etaSpeed) {
-        if (now - etaSpeed.time <= 120000) {
-          smoothed = etaSpeed.mph;
-          var stability = 1 - Math.min(1, etaSpeed.deviation / Math.max(10, smoothed * 0.5));
-          weight = 0.35 + 0.35 * stability * Math.min(1, etaSpeed.movingSec / 60);
-        }
-      } else if (currentMph >= 5) {
-        smoothed = currentMph;
-      }
-      if (smoothed >= 5 && baseline > 0 && remainingMiles > 0) {
-        var speedSec = remainingMiles / smoothed * 3600;
-        var speedRatio = Math.max(0.5, Math.min(1.5, speedSec / baseline));
-        ratio = Math.max(0.5, Math.min(1.5, (1 - weight) + weight * speedRatio));
-      }
-      return { seconds: baseline * ratio, miles: remainingMiles, ratio: ratio, progress: progress.progress, elapsed: elapsed, timeline: timeline };
-    }
-
-    function scheduleEtaSummary() {
-      var now = Date.now(), elapsed = now - etaLastSummaryAt;
-      if (elapsed >= 3000 || elapsed < 0) { updateTripSummary(); return; }
-      if (!etaSummaryTimer) {
-        etaSummaryTimer = setTimeout(function() {
-          etaSummaryTimer = null;
-          if (activeRoute) updateTripSummary();
-        }, 3000 - elapsed);
-      }
-    }
-
     function updateTripSummary() {
-      etaLastSummaryAt = Date.now();
-      if (etaSummaryTimer) { clearTimeout(etaSummaryTimer); etaSummaryTimer = null; }
       if (!activeRoute) { etaBox.style.display = 'none'; return; }
-      var totalSec = activeRoute.durationSec;
+      var useLive = currentMph >= 5 && routeStartsNearUser;
+      var totalSec = useLive ? (activeRoute.miles / currentMph) * 3600 : activeRoute.durationSec;
       var leaveVal = document.getElementById('leaveAtInput').value, arriveVal = document.getElementById('arriveByInput').value, depart = new Date();
-      var hasLeave = !!(leaveVal && !isNaN(new Date(leaveVal).getTime()));
-      var hasArrive = !!(arriveVal && !isNaN(new Date(arriveVal).getTime()));
-      var planning = hasLeave ? new Date(leaveVal).getTime() > depart.getTime() : hasArrive;
-      var scheduleKey = leaveVal + '|' + arriveVal;
-      if (etaScheduleKey !== null && scheduleKey !== etaScheduleKey && planning) {
-        // A newly entered plan takes precedence until the user moves along the route.
-        var planProgress = getEtaProgress();
-        if (etaTrack) {
-          etaTrack.started = false;
-          etaTrack.planAlong = planProgress ? planProgress.along : etaTrack.along;
-          etaTrack.holdPlan = true;
-        }
-      }
-      etaScheduleKey = scheduleKey;
-      var live = getLiveTripEstimate(planning);
-      if (live) {
-        totalSec = live.seconds;
-      } else if (hasLeave) depart = new Date(leaveVal);
-      else if (hasArrive) depart = new Date(new Date(arriveVal).getTime() - totalSec * 1000);
+      if (leaveVal && !isNaN(new Date(leaveVal).getTime())) depart = new Date(leaveVal);
+      else if (arriveVal && !isNaN(new Date(arriveVal).getTime())) depart = new Date(new Date(arriveVal).getTime() - totalSec * 1000);
       var liveEta = formatClockTimeDate(new Date(depart.getTime() + totalSec * 1000));
-      var html = (live ? formatDuration(totalSec) + ' left (Arrive ' + liveEta + ') · ' + live.miles.toFixed(1) + ' mi left' : formatDuration(totalSec) + ' (Arrive ' + liveEta + ') · ' + activeRoute.miles.toFixed(1) + ' mi') + ' · ~' + activeRoute.gallons + ' gal (' + activeRoute.fuelStops + ' gas stop' + (activeRoute.fuelStops === 1 ? '' : 's') + ')';
+      var html = formatDuration(totalSec) + ' (Arrive ' + liveEta + ') · ' + activeRoute.miles.toFixed(1) + ' mi · ~' + activeRoute.gallons + ' gal (' + activeRoute.fuelStops + ' gas stop' + (activeRoute.fuelStops === 1 ? '' : 's') + ')';
       if (activeRoute.legs && activeRoute.legs.length) {
         var cum = 0, ratio = activeRoute.durationSec > 0 ? totalSec / activeRoute.durationSec : 1;
         html += '<div class="stop-etas">' + activeRoute.legs.map(function(leg, i) {
-          var timeText, legMiles = leg.distance / 1609.344;
-          if (live) {
-            var end = live.timeline.legEnds[i];
-            if (live.progress > 0 && live.progress >= end.progress) {
-              timeText = i === activeRoute.legs.length - 1 ? 'Arrived' : 'Passed';
-              legMiles = 0;
-            } else {
-              var stopSec = Math.max(0, end.time - live.elapsed) * live.ratio;
-              timeText = formatClockTimeDate(new Date(depart.getTime() + stopSec * 1000));
-              var legStart = i > 0 ? live.timeline.legEnds[i - 1].progress : 0;
-              if (live.progress > legStart && end.progress > legStart) {
-                legMiles *= Math.max(0, Math.min(1, (end.progress - live.progress) / (end.progress - legStart)));
-              }
-            }
-          } else {
-            cum += leg.duration * ratio;
-            timeText = formatClockTimeDate(new Date(depart.getTime() + cum * 1000));
-          }
-          return '<div class="stop-eta-row"><span class="stop-eta-label">' + escapeHtml(shortStopLabel(activeRoute.stopLabels[i + 1], i + 1)) + ' (' + legMiles.toFixed(0) + ' mi)</span><span class="stop-eta-time">' + timeText + '</span></div>';
+          cum += leg.duration * ratio;
+          return '<div class="stop-eta-row"><span class="stop-eta-label">' + shortStopLabel(activeRoute.stopLabels[i + 1], i + 1) + ' (' + (leg.distance / 1609.344).toFixed(0) + ' mi)</span><span class="stop-eta-time">' + formatClockTimeDate(new Date(depart.getTime() + cum * 1000)) + '</span></div>';
         }).join('') + '</div>';
       }
       tripSummary.innerHTML = html; tripSummary.style.display = 'block';
@@ -1785,14 +1317,21 @@
       userCoords = { lon: lon, lat: lat }; saveLastCoords(lon, lat); updateSunBox(lon, lat);
       currentHeading = pos.coords.heading;
       currentMph = pos.coords.speed && pos.coords.speed > 0 ? Math.round(pos.coords.speed * 2.23694) : 0;
-      recordEtaSpeed(pos.coords.speed && pos.coords.speed > 0 ? pos.coords.speed * 2.23694 : 0);
-      getEtaProgress();
       var limText = currentSpeedLimitMph ? (' / ' + currentSpeedLimitMph) : '';
       document.getElementById('speedBox').textContent = currentMph + limText + ' MPH · ' + bearingToCompass(pos.coords.heading);
       updateSpeedLimitTint();
       pollNearbySpeedLimit(lon, lat);
-      maybeReroute(lon, lat);
-      if (activeRoute) scheduleEtaSummary();
+      if (routeStartsNearUser && routeCoordsLine && routeCoordsLine.length > 1 && !isRerouting) {
+        if (distanceToPolylineMeters(lon, lat, routeCoordsLine) > 75) {
+          if (++offRouteTicks >= 2) {
+            offRouteTicks = 0; isRerouting = true;
+            var first = stopsContainer.querySelector('.stop-input');
+            if (first) { first.value = 'My Current Location'; first.dataset.lon = lon; first.dataset.lat = lat; }
+            calculateRoute().finally(function() { isRerouting = false; });
+          }
+        } else offRouteTicks = 0;
+      }
+      if (activeRoute) updateTripSummary();
       updateTurnBanner();
       var snapped = snapToRouteIfClose(lon, lat);
       if (!freeDotMarker) {
@@ -1874,14 +1413,13 @@
         '<div class="stop-row">' +
           '<div class="stop-num"></div>' +
           '<button type="button" class="stop-done-btn" title="Mark Done" onclick="toggleStopDone(this)">○</button>' +
-          '<input class="stop-input" type="text" placeholder="Place, address, gas, coffee, food..." aria-label="Stop" autocomplete="off" />' +
+          '<input class="stop-input" type="text" placeholder="Place, address, gas, coffee, food..." value="' + (value || '') + '" autocomplete="off" />' +
           '<button type="button" class="stop-mini-btn" title="Move Up" onclick="moveStop(this,-1)">↑</button>' +
           '<button type="button" class="stop-mini-btn" title="Move Down" onclick="moveStop(this,1)">↓</button>' +
-          (showGpsBtn ? '<button type="button" class="stop-mini-btn" aria-label="Use my location" title="Use my location" onclick="useMyLocation(this)">◎</button>' : '') +
-          '<button type="button" class="stop-mini-btn" aria-label="Remove stop" title="Remove stop" onclick="removeStop(this)">×</button>' +
+          (showGpsBtn ? '<button type="button" class="stop-mini-btn" onclick="useMyLocation(this)">◎</button>' : '') +
+          '<button type="button" class="stop-mini-btn" onclick="removeStop(this)">×</button>' +
         '</div><div class="suggestions"></div>';
       var input = wrapper.querySelector('.stop-input'), sugBox = wrapper.querySelector('.suggestions'), timer;
-      input.value = value || '';
       input.addEventListener('input', function() {
         delete input.dataset.lon; delete input.dataset.lat; clearTimeout(timer); saveTripState();
         var q = input.value.trim();
@@ -1918,8 +1456,7 @@
       if (cat) { sugBox.classList.remove('show'); searchNearbyPoi(cat.category, cat.label, input); return; }
       try {
         var c = userCoords || map.getCenter(), lon = c.lon !== undefined ? c.lon : c.lng;
-        var data = await fetchJson('https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=4&lat=' + c.lat + '&lon=' + lon);
-      if (!input.isConnected || input.value.trim() !== query) return;
+        var data = await (await fetch('https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=4&lat=' + c.lat + '&lon=' + lon)).json();
         sugBox.innerHTML = '';
         if (!data.features || !data.features.length) { sugBox.classList.remove('show'); return; }
         data.features.forEach(function(feat) {
@@ -1927,7 +1464,7 @@
           var sub = [p.housenumber, p.street, p.city, p.state, p.postcode].filter(Boolean).join(', ');
           var full = sub && sub !== name ? name + ', ' + sub : name;
           var item = document.createElement('div'); item.className = 'suggestion-item';
-          item.innerHTML = '<div class="sug-main">' + escapeHtml(name) + '</div>' + (sub ? '<div class="sug-sub">' + escapeHtml(sub) + '</div>' : '');
+          item.innerHTML = '<div class="sug-main">' + name + '</div>' + (sub ? '<div class="sug-sub">' + sub + '</div>' : '');
           item.onclick = function() { input.value = full; input.dataset.lon = coords[0]; input.dataset.lat = coords[1]; sugBox.classList.remove('show'); saveToHistory(full, coords[0], coords[1]); saveTripState(); };
           sugBox.appendChild(item);
         });
@@ -1953,17 +1490,10 @@
     async function resolveStop(input) {
       if (input.dataset.lon && input.dataset.lat) { var pt = { lon: parseFloat(input.dataset.lon), lat: parseFloat(input.dataset.lat) }; saveToHistory(input.value.trim(), pt.lon, pt.lat); return pt; }
       var q = input.value.trim(), c = userCoords || map.getCenter(), lon = c.lon !== undefined ? c.lon : c.lng;
-      var pData = await fetchJson('https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=1&lat=' + c.lat + '&lon=' + lon);
-      var found = null;
-      if (pData.features && pData.features.length) found = { lon: pData.features[0].geometry.coordinates[0], lat: pData.features[0].geometry.coordinates[1] };
-      if (!found) {
-      var nData = await fetchJson('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q));
-      if (nData && nData.length) found = { lon: parseFloat(nData[0].lon), lat: parseFloat(nData[0].lat) };
-      }
-      if (found) {
-        if (input.value.trim() === q) { input.dataset.lon = found.lon; input.dataset.lat = found.lat; saveTripState(); }
-        return found;
-      }
+      var pData = await (await fetch('https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=1&lat=' + c.lat + '&lon=' + lon)).json();
+      if (pData.features && pData.features.length) return { lon: pData.features[0].geometry.coordinates[0], lat: pData.features[0].geometry.coordinates[1] };
+      var nData = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q))).json();
+      if (nData && nData.length) return { lon: parseFloat(nData[0].lon), lat: parseFloat(nData[0].lat) };
       throw new Error('Not found: ' + q);
     }
     function buildGoogleMapsUrl(coords) {
@@ -1988,13 +1518,7 @@
         routeFitting = true; map.fitBounds(bounds, { padding: 75, pitch: 60 }); map.once('moveend', function() { routeFitting = false; });
       }
       var stopLabels = labels || (activeRoute && activeRoute.stopLabels) || [];
-      var previousRouteStops = pendingRouteStops || (activeRoute && activeRoute.routeStops) || null;
       activeRoute = { miles: miles, durationSec: route.duration, gallons: (miles / mpg).toFixed(1), fuelStops: Math.max(0, Math.ceil(miles / range) - 1), legs: route.legs || [], stopLabels: stopLabels };
-      if (previousRouteStops) {
-        activeRoute.routeStops = previousRouteStops.map(function(stop) {
-          return { label: stop.label, lon: stop.lon, lat: stop.lat, reached: !!stop.reached };
-        });
-      }
       routeSteps = parseRouteSteps(route.legs); stepIndex = 0; lastSpokenKey = '';
       saveRouteCache(route.geometry, activeRoute, routeSteps);
       updateTripSummary(); updateTurnBanner(); renderAltRoutePills();
@@ -2025,15 +1549,11 @@
           routeMarkers.push(new maplibregl.Marker({ element: el }).setLngLat([pt.lon, pt.lat]).addTo(map));
         });
         if (coords.length === 1) { map.flyTo({ center: [coords[0].lon, coords[0].lat], zoom: 14, pitch: 60 }); tripSummary.textContent = '1 stop pinned'; return; }
-        var rData = await fetchJson('https://router.project-osrm.org/route/v1/driving/' + coords.map(function(c) { return c.lon + ',' + c.lat; }).join(';') + '?overview=full&steps=true&alternatives=true&geometries=geojson');
+        var rData = await (await fetch('https://router.project-osrm.org/route/v1/driving/' + coords.map(function(c) { return c.lon + ',' + c.lat; }).join(';') + '?overview=full&steps=true&alternatives=true&geometries=geojson')).json();
         if (!rData.routes || !rData.routes.length) throw new Error('No driving route found');
         routeAlternatives = rData.routes;
         routeStartsNearUser = !userCoords || haversineMeters(userCoords.lon, userCoords.lat, coords[0].lon, coords[0].lat) <= 500;
-        pendingRouteStops = inputs.map(function(input, idx) {
-          return { label: input.value.trim(), lon: coords[idx].lon, lat: coords[idx].lat, reached: false };
-        });
-        try { applyRouteAlternative(0, labels, true); }
-        finally { pendingRouteStops = null; }
+        applyRouteAlternative(0, labels, true);
         gmapsLink.href = buildGoogleMapsUrl(coords); gmapsLink.style.display = 'block';
       } catch (e) { routeFitting = false; tripSummary.textContent = e.message; }
     }
@@ -2235,7 +1755,7 @@
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
       });
     }
   </script>
