@@ -1125,7 +1125,17 @@
     }
     #pinSheet { bottom: max(90px, calc(env(safe-area-inset-bottom) + 64px)); }
     body.navigating #pinSheet { bottom: calc(var(--bottom-height, 160px) + 8px); }
-    #err { top: var(--panel-top, 148px); left: var(--hud-left); right: var(--hud-right); }
+    #err {
+      top: var(--panel-top, 148px); left: 50%; right: auto; transform: translateX(-50%);
+      width: max-content; max-width: calc(100% - 28px); box-sizing: border-box;
+      padding: 8px 14px; border-radius: 20px; text-align: center;
+      background: var(--cx-bg, rgba(247, 243, 234, 0.94)); color: var(--cx-ink, #2E2924);
+      border: 1px solid var(--cx-line, rgba(46, 41, 36, 0.14));
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 2px 10px rgba(0,0,0,.08);
+      font-family: var(--font-ui); font-size: 12px; font-weight: 300; letter-spacing: .01em;
+      pointer-events: none;
+    }
 
     body.navigating .maplibregl-ctrl-bottom-right { bottom: var(--trip-height, 64px); }
     body.navigating .maplibregl-ctrl-bottom-left { bottom: var(--trip-height, 64px); }
@@ -1348,7 +1358,7 @@
   <div id="parchmentOverlay"></div>
   <div id="fixedCenterDot" class="nav-chevron-wrap"></div>
   <canvas id="drawCanvas"></canvas>
-  <div id="err"></div>
+  <div id="err" role="status" aria-live="polite"></div>
 
   <div id="topHud">
   <div id="turnBanner">
@@ -1710,7 +1720,7 @@
         throw e;
       } finally { clearTimeout(timer); }
     }
-    window.onerror = function(m, s, l) { showErr('Error line ' + l + ': ' + m); };
+    window.onerror = function(m, s, l) { console.error('Error line ' + l + ': ' + m); };
 
     var LAST_LOC_KEY = 'eink_last_coords_v1';
     var TRIP_STATE_KEY = 'eink_trip_state_v1';
@@ -1973,7 +1983,7 @@
     }
     function toggleNight() {
       var cur = getThemeMode(), next = cur === 'auto' ? 'night' : (cur === 'night' ? 'day' : 'auto');
-      setThemeMode(next); checkAutoNight(); showErr('Theme: ' + next.toUpperCase());
+      setThemeMode(next); checkAutoNight(); showErr('Theme: ' + next.charAt(0).toUpperCase() + next.slice(1));
     }
     checkAutoNight();
 
@@ -2030,7 +2040,8 @@
         var followHdg = (typeof navMotion !== 'undefined' && navMotion.dispBearing !== null) ? navMotion.dispBearing : getFollowBearing();
         deg = (followHdg !== null && isFinite(followHdg)) ? shortestAngleDelta(bearing, followHdg) : 0;
       } else {
-        var hdg = (currentHeading !== null && !isNaN(currentHeading) && currentMph >= 5) ? currentHeading : (validFollowHeading(followCourse) ? followCourse : null);
+        var hdg = (typeof navMotion !== 'undefined' && navMotion.dispBearing !== null) ? navMotion.dispBearing :
+          ((currentHeading !== null && !isNaN(currentHeading) && currentMph >= 5) ? currentHeading : (validFollowHeading(followCourse) ? followCourse : null));
         deg = hdg !== null ? shortestAngleDelta(bearing, hdg) : 0;
       }
       freeDotSvg.style.transform = 'rotate(' + deg.toFixed(2) + 'deg)';
@@ -2463,13 +2474,13 @@
       }
     }
 
-    var poiMarkers = [], poiCards = [], selectedPoiIdx = -1, activeStopInput = null;
+    var poiMarkers = [], poiCards = [], selectedPoiIdx = -1, activeStopInput = null, poiSearchToken = 0;
     document.addEventListener('focusin', function(e) { if (e.target && e.target.classList && e.target.classList.contains('stop-input')) activeStopInput = e.target; });
 
     function toggleCorridorMode() {
       corridorMode = !corridorMode;
       document.getElementById('corridorBtn').classList.toggle('active', corridorMode);
-      showErr(corridorMode ? 'POI search: Along Route' : 'POI search: Map View');
+      document.getElementById('corridorBtn').setAttribute('aria-pressed', corridorMode ? 'true' : 'false');
     }
     function setSheetMode(on, labelText) {
       var panel = document.getElementById('routePanel'), btn = document.getElementById('sheetToggleBtn'), tag = document.getElementById('activePoiLabel');
@@ -2478,7 +2489,7 @@
       btn.classList.toggle('hidden', !poiMarkers.length);
     }
     function toggleSheetMode() { setSheetMode(!document.getElementById('routePanel').classList.contains('sheet-mode')); }
-    function clearPoiMarkers() { poiMarkers.forEach(function(m) { m.remove(); }); poiMarkers = []; poiCards = []; selectedPoiIdx = -1; setSheetMode(false, ''); }
+    function clearPoiMarkers() { poiSearchToken++; poiMarkers.forEach(function(m) { m.remove(); }); poiMarkers = []; poiCards = []; selectedPoiIdx = -1; setSheetMode(false, ''); }
     function highlightPoi(idx) {
       selectedPoiIdx = idx;
       poiMarkers.forEach(function(m, i) { m.getElement().classList.toggle('selected', i === idx); });
@@ -2494,7 +2505,8 @@
     }
     function selectPoiOption(poi, inputEl) {
       var inputs = Array.from(stopsContainer.querySelectorAll('.stop-input'));
-      var target = inputEl || activeStopInput || inputs.find(function(el) { return !el.value.trim(); }) || inputs[inputs.length - 1];
+      var chosen = inputEl && inputEl.isConnected ? inputEl : (activeStopInput && activeStopInput.isConnected ? activeStopInput : null);
+      var target = chosen || inputs.find(function(el) { return !el.value.trim(); }) || inputs[inputs.length - 1];
       if (!target) return;
       target.value = poi.name; target.dataset.lon = poi.lon; target.dataset.lat = poi.lat;
       markStopsDirty();
@@ -2532,6 +2544,7 @@
       var refLat = userCoords ? userCoords.lat : lat;
 
       clearPoiMarkers();
+      var searchToken = poiSearchToken;
       listEl.classList.add('show');
       listEl.innerHTML = '<div class="poi-card"><span class="poi-name">Searching ' + label + (corridorMode && routeCoordsLine ? ' along route...' : ' in this area...') + '</span></div>';
 
@@ -2579,6 +2592,7 @@
           return { name: name, lon: pLon, lat: pLat, distMi: distMi, onRoute: routeDistM < 1200 };
         }).filter(Boolean);
       } catch (e) {
+        if (searchToken !== poiSearchToken) return;
         try {
           var pRes = await fetch('https://photon.komoot.io/api/?q=' + encodeURIComponent(label) + '&limit=12&lat=' + lat + '&lon=' + lon);
           if (!pRes.ok) throw new Error('Photon ' + pRes.status);
@@ -2592,11 +2606,13 @@
             return { name: name, lon: coords[0], lat: coords[1], distMi: distMi, onRoute: false };
           }).filter(Boolean);
         } catch (e2) {
+          if (searchToken !== poiSearchToken) return;
           listEl.innerHTML = '<div class="poi-card"><span class="poi-name">Lookup busy — try again in a few seconds</span></div>';
           return;
         }
       }
 
+      if (searchToken !== poiSearchToken) return;
       items.sort(function(a, b) {
         if (corridorMode && a.onRoute !== b.onRoute) return a.onRoute ? -1 : 1;
         return a.distMi - b.distMi;
@@ -3368,7 +3384,7 @@
       if (!('wakeLock' in navigator)) { setWakeUi('err'); return false; }
       try {
         wakeLock = await navigator.wakeLock.request('screen'); setWakeUi('on');
-        if (showToast) showErr('Screen wake lock active');
+
         wakeLock.addEventListener('release', function() { wakeLock = null; setWakeUi('off'); });
         return true;
       } catch (e) { wakeLock = null; setWakeUi('err'); return false; }
@@ -3735,6 +3751,120 @@
       flyBack: null
     };
 
+    // Display-only tracking: keep the arrow on a continuous stretch of road
+    // and avoid switching between snapped and raw GPS positions because of noise.
+    var motionTrack = { line: null, cum: null, along: null, snapped: false, offFixes: 0 };
+    var motionHeading = null;
+
+    function motionEnsureTrack() {
+      if (!routeStartsNearUser || !routeCoordsLine || routeCoordsLine.length < 2) {
+        motionTrack.line = null; motionTrack.cum = null; motionTrack.along = null; motionTrack.snapped = false;
+        return false;
+      }
+      if (motionTrack.line !== routeCoordsLine) {
+        var cum = [0];
+        for (var i = 1; i < routeCoordsLine.length; i++) {
+          var a = routeCoordsLine[i - 1], b = routeCoordsLine[i];
+          cum.push(cum[i - 1] + haversineMeters(a[0], a[1], b[0], b[1]));
+        }
+        motionTrack = { line: routeCoordsLine, cum: cum, along: null, snapped: false, offFixes: 0 };
+      }
+      return true;
+    }
+
+    function motionPointAt(along) {
+      var line = motionTrack.line, cum = motionTrack.cum;
+      along = Math.max(0, Math.min(cum[cum.length - 1], along));
+      var i = routeTrimIndex(cum, along), len = cum[i + 1] - cum[i];
+      var t = len > 0 ? (along - cum[i]) / len : 0;
+      return [line[i][0] + (line[i + 1][0] - line[i][0]) * t,
+              line[i][1] + (line[i + 1][1] - line[i][1]) * t];
+    }
+
+    function motionMatchFix(lon, lat, speedMps, dtMs) {
+      if (!motionEnsureTrack()) return { point: [lon, lat], along: null };
+      var line = motionTrack.line, cum = motionTrack.cum;
+      // A route can be created after the first GPS fix. Start tracking from the
+      // position already displayed or matched on that route.
+      if (motionTrack.along === null && !motionTrack.snapped && motionTrack.offFixes === 0 &&
+          routeTrim && routeTrim.line === routeCoordsLine && routeTrim.initialized &&
+          navMotion.dispLon !== null && navMotion.dispLat !== null) {
+        var initialPoint = motionPointAt(routeTrim.along);
+        if (haversineMeters(initialPoint[0], initialPoint[1], navMotion.dispLon, navMotion.dispLat) <= 25) {
+          motionTrack.along = routeTrim.along;
+          motionTrack.snapped = true;
+        }
+      }
+      var ref = motionTrack.along;
+      var global = null, local = null;
+      var accuracy = typeof routeTrimAccuracy === 'number' && isFinite(routeTrimAccuracy) ? routeTrimAccuracy : 8;
+      var limit = motionTrack.snapped ? Math.max(40, Math.min(55, 25 + accuracy * 1.5)) : 25;
+      var forward = Math.max(250, (speedMps || 0) * Math.max(1, dtMs / 1000) * 2 + 100);
+      for (var i = 0; i < line.length - 1; i++) {
+        if (cum[i + 1] <= cum[i]) continue;
+        var pr = projectOntoRouteSegment(lon, lat, line[i], line[i + 1]);
+        var along = cum[i] + (cum[i + 1] - cum[i]) * pr.t;
+        if (!global || pr.dist < global.dist) global = { point: [pr.lon, pr.lat], along: along, dist: pr.dist };
+        if (ref !== null && along >= ref - 60 && along <= ref + forward) {
+          var score = pr.dist + Math.max(0, ref - along) * 0.15;
+          if (!local || score < local.score) local = { point: [pr.lon, pr.lat], along: along, dist: pr.dist, score: score };
+        }
+      }
+      var match = local && local.dist <= limit ? local : global;
+      if (match && match.dist <= limit) {
+        // A wider release threshold keeps moderately noisy fixes on the same road.
+        if (motionTrack.snapped && ref !== null && match.along < ref && ref - match.along < 60) {
+          match = { point: motionPointAt(ref), along: ref, dist: match.dist };
+        }
+        motionTrack.snapped = true;
+        motionTrack.offFixes = 0;
+        motionTrack.along = match.along;
+        return { point: match.point, along: match.along };
+      }
+      motionTrack.offFixes++;
+      motionTrack.snapped = false;
+      return { point: [lon, lat], along: null };
+    }
+
+    function motionRouteBearing(along) {
+      if (!motionTrack.line || along === null) return null;
+      var total = motionTrack.cum[motionTrack.cum.length - 1];
+      var a = motionPointAt(Math.max(0, along - 10));
+      var b = motionPointAt(Math.min(total, along + 20));
+      if (a[0] === b[0] && a[1] === b[1]) return null;
+      return (speedBearing(a, b) + 360) % 360;
+    }
+
+    function filterMotionHeading(raw, speedMps, along) {
+      var candidate = raw;
+      var road = along !== null ? motionRouteBearing(along) : null;
+      if (road !== null) {
+        // On the route, the road direction is steadier than the phone's GPS heading.
+        if (!validFollowHeading(raw) || Math.abs(shortestAngleDelta(raw, road)) <= 100) candidate = road;
+      }
+      if (!validFollowHeading(candidate)) return motionHeading;
+      candidate = (candidate + 360) % 360;
+      if (motionHeading === null) {
+        motionHeading = candidate;
+      } else if (speedMps >= 1.5 || road !== null) {
+        var delta = shortestAngleDelta(motionHeading, candidate), amount = Math.abs(delta);
+        var deadband = road !== null ? 2 : (speedMps < 5 ? 8 : 4);
+        if (amount >= deadband) {
+          var alpha = amount >= 60 ? 0.85 : amount >= 25 ? 0.65 : 0.4;
+          motionHeading = lerpAngle(motionHeading, candidate, alpha);
+        }
+      }
+      return motionHeading;
+    }
+
+    function stableMotionBearing() {
+      if (motionHeading !== null) {
+        // If the route was cleared or changed, discard a heading only when there is a new fix.
+        return motionHeading;
+      }
+      return getFollowBearing();
+    }
+
     function applyMarkerAndCameraFrame(lon, lat, zoom, pitch, bearing, padTop) {
       var padding = { top: padTop, bottom: 0, left: 0, right: 0 };
       if (freeDotMarker) freeDotMarker.setLngLat([lon, lat]);
@@ -3790,12 +3920,37 @@
           }
         }
       }
-      var matched = snapToRouteIfClose(lon, lat);
+      var matched;
+      if (navMotion.routeLine && navMotion.routeLine === routeCoordsLine && routeStartsNearUser &&
+          motionTrack.line === navMotion.routeLine && navMotion.toAlong !== null) {
+        var displayAlong = navMotion.toAlong;
+        if (navMotion.fromAlong !== null && navMotion.segDurationMs > 0) {
+          if (elapsed < navMotion.segDurationMs) {
+            var routeT = Math.max(0, elapsed / navMotion.segDurationMs);
+            displayAlong = navMotion.fromAlong + (navMotion.toAlong - navMotion.fromAlong) * routeT;
+          } else if (navMotion.speedMps >= 1.5) {
+            var routeExtra = (elapsed - navMotion.segDurationMs) / 1000;
+            if (routeExtra > 0 && routeExtra <= 1.5) displayAlong += navMotion.speedMps * routeExtra;
+          }
+        }
+        displayAlong = Math.max(0, Math.min(motionTrack.cum[motionTrack.cum.length - 1], displayAlong));
+        navMotion.dispAlong = displayAlong;
+        matched = motionPointAt(displayAlong);
+        if (navMotion.fromAlong === null && navMotion.segDurationMs > 0 && elapsed < navMotion.segDurationMs) {
+          matched = [lon, lat];
+          navMotion.dispAlong = null;
+        }
+      } else {
+        matched = snapToRouteIfClose(lon, lat);
+        // Preserve an off-route fix until the next fix confirms that the driver returned.
+        if (navMotion.rawOffRoute) matched = [lon, lat];
+        navMotion.dispAlong = null;
+      }
       navMotion.dispLon = matched[0];
       navMotion.dispLat = matched[1];
 
       // 2. Smooth heading / bearing with shortest-angle interpolation
-      var tBear = getFollowBearing();
+      var tBear = stableMotionBearing();
       if (tBear !== null) navMotion.targetBearing = tBear;
       var bearAlpha = 1 - Math.exp(-dtSec * 6.5);
       if (navMotion.targetBearing !== null) {
@@ -3855,11 +4010,27 @@
 
     function onGpsFixForMotion(lon, lat, speedMps, headingDeg) {
       var now = performance.now();
-      var snapped = snapToRouteIfClose(lon, lat);
-      navMotion.speedMps = (typeof speedMps === 'number' && isFinite(speedMps) && speedMps > 0) ? speedMps : 0;
-      var hdg = (validFollowHeading(headingDeg) && navMotion.speedMps >= 1.5) ? ((headingDeg + 360) % 360) : getFollowBearing();
-      if (validFollowHeading(hdg)) navMotion.headingDeg = hdg;
-      var tBear = getFollowBearing();
+      var speed = (typeof speedMps === 'number' && isFinite(speedMps) && speedMps > 0) ? speedMps : 0;
+      var dt = navMotion.lastFixMs ? (now - navMotion.lastFixMs) : 1000;
+      var previousLine = navMotion.routeLine;
+      var previousAlong = navMotion.dispAlong;
+      var match = motionMatchFix(lon, lat, speed, dt);
+      var snapped = match.point;
+      var sameLine = motionTrack.line !== null && previousLine === motionTrack.line;
+      var targetAlong = match.along;
+
+      // Don't pull the displayed arrow backward when dead reckoning ran slightly ahead.
+      if (sameLine && targetAlong !== null && previousAlong !== null && previousAlong !== undefined &&
+          targetAlong < previousAlong && previousAlong - targetAlong < 60) {
+        targetAlong = previousAlong;
+        snapped = motionPointAt(targetAlong);
+        motionTrack.along = targetAlong;
+      }
+
+      navMotion.speedMps = speed;
+      var hdg = (validFollowHeading(headingDeg) && speed >= 1.5) ? ((headingDeg + 360) % 360) : getFollowBearing();
+      var tBear = filterMotionHeading(hdg, speed, targetAlong);
+      if (validFollowHeading(tBear)) navMotion.headingDeg = tBear;
       if (tBear !== null) navMotion.targetBearing = tBear;
 
       if (navMotion.dispLon === null || navMotion.dispLat === null || !hasInitialFix) {
@@ -3867,17 +4038,21 @@
         navMotion.fromLat = navMotion.toLat = navMotion.dispLat = snapped[1];
         navMotion.segStartMs = now;
         navMotion.segDurationMs = 0;
+        navMotion.fromAlong = navMotion.dispAlong = targetAlong;
         if (tBear !== null) navMotion.dispBearing = tBear;
       } else {
         var jumpDist = haversineMeters(navMotion.dispLon, navMotion.dispLat, snapped[0], snapped[1]);
-        var dt = navMotion.lastFixMs ? (now - navMotion.lastFixMs) : 1000;
         navMotion.fromLon = navMotion.dispLon;
         navMotion.fromLat = navMotion.dispLat;
         navMotion.toLon = snapped[0];
         navMotion.toLat = snapped[1];
         navMotion.segStartMs = now;
         navMotion.segDurationMs = jumpDist > 500 ? 0 : Math.max(350, Math.min(1150, (dt >= 250 && dt <= 2500) ? dt * 0.98 : 950));
+        navMotion.fromAlong = sameLine && previousAlong !== undefined ? previousAlong : null;
       }
+      navMotion.toAlong = targetAlong;
+      navMotion.routeLine = motionTrack.line;
+      navMotion.rawOffRoute = targetAlong === null && motionTrack.line !== null;
       navMotion.lastFixMs = now;
       startMotionLoop();
     }
@@ -3890,7 +4065,7 @@
         navMotion.fromLat = navMotion.toLat = navMotion.dispLat = snapped[1];
         navMotion.lastFixMs = performance.now();
       }
-      var bearing = getFollowBearing();
+      var bearing = stableMotionBearing();
       if (bearing !== null) {
         navMotion.targetBearing = bearing;
         if (navMotion.dispBearing === null) navMotion.dispBearing = bearing;
@@ -4330,7 +4505,7 @@
       if (!freeDotMarker) {
         var el = document.createElement('div'); el.className = 'nav-chevron-wrap';
         freeDotSvg = createChevronSvg(); el.appendChild(freeDotSvg);
-        freeDotMarker = new maplibregl.Marker({ element: el, anchor: 'center', pitchAlignment: 'viewport', rotationAlignment: 'viewport' }).setLngLat(snapped).addTo(map);
+        freeDotMarker = new maplibregl.Marker({ element: el, anchor: 'center', pitchAlignment: 'viewport', rotationAlignment: 'viewport', subpixelPositioning: true }).setLngLat(snapped).addTo(map);
         syncDotMode();
       }
       var wasFirstFix = !hasInitialFix;
@@ -4341,7 +4516,12 @@
         else { freeDotMarker.setLngLat(snapped); map.jumpTo({ center: snapped, zoom: 14, pitch: 60 }); updateChevronRotation(); }
         return;
       }
-      if (!isFollowing) { freeDotMarker.setLngLat(snapped); updateChevronRotation(); }
+      if (!isFollowing) {
+        // Keep the interpolated position; replacing it with each GPS fix makes the arrow jump.
+        var display = navMotion.dispLon !== null && navMotion.dispLat !== null ? [navMotion.dispLon, navMotion.dispLat] : snapped;
+        freeDotMarker.setLngLat(display);
+        updateChevronRotation();
+      }
     });
     map.addControl(geolocate);
 
@@ -4377,7 +4557,10 @@
     function syncRouteActionButton() {
       var btn = document.getElementById('routeActionBtn');
       if (!btn) return;
-      if (!activeRoute) {
+      if (typeof routeEditRetry !== 'undefined' && routeEditRetry) {
+        btn.textContent = 'Update route';
+        btn.classList.remove('hidden');
+      } else if (!activeRoute) {
         btn.textContent = 'Start route';
         btn.classList.remove('hidden');
       } else if (stopsDirty) {
@@ -4520,7 +4703,7 @@
     var stopDragState = null;
     function startStopDrag(wrapper, pointerId, startY) {
       closeAllStopMenus();
-      stopDragState = { wrapper: wrapper, pointerId: pointerId, startY: startY, moved: false };
+      stopDragState = { wrapper: wrapper, pointerId: pointerId, startY: startY, moved: false, originalFirst: stopsContainer.firstElementChild };
       wrapper.classList.add('dragging');
       document.body.style.userSelect = 'none';
     }
@@ -4551,11 +4734,11 @@
     }, { capture: true });
     function endStopDrag(e) {
       if (!stopDragState || (e && e.pointerId !== stopDragState.pointerId)) return;
-      var moved = stopDragState.moved;
+      var moved = stopDragState.moved, originalFirst = stopDragState.originalFirst;
       stopDragState.wrapper.classList.remove('dragging');
       stopDragState = null;
       document.body.style.userSelect = '';
-      if (moved) { markStopsDirty(); saveTripState(); }
+      if (moved) applyItineraryEdit(originalFirst);
     }
     document.addEventListener('pointerup', endStopDrag, { capture: true });
     document.addEventListener('pointercancel', endStopDrag, { capture: true });
@@ -4612,6 +4795,10 @@
             '<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>' +
             '<span>Move up</span>' +
           '</button>' +
+          '<button type="button" class="stop-menu-item stop-menu-remove" role="menuitem" onclick="removeStop(this); closeAllStopMenus();">' +
+            '<svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
+            '<span>Remove stop</span>' +
+          '</button>' +
           '<button type="button" class="stop-menu-item" role="menuitem" onclick="moveStop(this,1); closeAllStopMenus();">' +
             '<svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>' +
             '<span>Move down</span>' +
@@ -4659,9 +4846,10 @@
     function moveStop(btn, delta) {
       var wrap = btn.closest('.stop-wrapper'), target = delta < 0 ? wrap.previousElementSibling : wrap.nextElementSibling;
       if (!target) return;
+      var originalFirst = stopsContainer.firstElementChild;
       if (delta < 0) stopsContainer.insertBefore(wrap, target);
       else stopsContainer.insertBefore(target, wrap);
-      renumberStops(); markStopsDirty(); saveTripState();
+      applyItineraryEdit(originalFirst);
     }
     function swapRouteStops() {
       var wrappers = Array.from(stopsContainer.querySelectorAll('.stop-wrapper'));
@@ -4701,17 +4889,96 @@
       if (userCoords) { i.value = 'My Current Location'; i.dataset.lon = userCoords.lon; i.dataset.lat = userCoords.lat; markStopsDirty(); saveTripState(); }
       else geolocate.trigger();
     }
+    var routeCalcToken = 0, routeCalcPending = false, routeEditRetry = false;
+    var itineraryReroute = false, itineraryNavigating = false;
+
     function removeStop(btn) {
       if (stopsContainer.children.length <= 2) return;
-      btn.closest('.stop-wrapper').remove();
-      renumberStops(); markStopsDirty(); saveTripState();
+      var wrap = btn.closest('.stop-wrapper');
+      if (!wrap) return;
+      var input = wrap.querySelector('.stop-input');
+      var originalFirst = stopsContainer.firstElementChild;
+      var wasFilled = !!(input && input.value.trim());
+      // Record visited stops before changing the itinerary.
+      if (activeRoute && routeStartsNearUser) {
+        try { updateReachedStops(getEtaProgress()); } catch (e) { console.error(e); }
+      }
+      if (activeStopInput && wrap.contains(activeStopInput)) activeStopInput = null;
+      if (stopDragState && stopDragState.wrapper === wrap) {
+        stopDragState = null;
+        document.body.style.userSelect = '';
+      }
+      wrap.remove();
+      closeAllStopMenus();
+      if (!wasFilled) {
+        renumberStops(); saveTripState();
+        return;
+      }
+      applyItineraryEdit(originalFirst);
     }
+
+    function applyItineraryEdit(originalFirst) {
+      var hasRoute = !!(activeRoute || routeCalcPending || routeEditRetry || routeMarkers.length);
+      renumberStops(); markStopsDirty(); saveTripState();
+      if (!hasRoute) return;
+
+      var progress = getEtaProgress();
+      var navigating = !!(userCoords && ((activeRoute && routeStartsNearUser) || itineraryNavigating));
+      var underway = navigating && ((progress && progress.along > 50) || currentMph >= 5 || itineraryNavigating);
+      if (underway) {
+        if (activeRoute) {
+          updateReachedStops(progress);
+          removeReachedStops();
+        }
+        // Keep a deliberately chosen new starting point; otherwise continue from here.
+        if (stopsContainer.firstElementChild === originalFirst) setRouteStartToUser();
+        else {
+          var first = stopsContainer.querySelector('.stop-input');
+          if (first && first.value === 'My Current Location') setRouteStartToUser();
+        }
+      }
+      renumberStops(); saveTripState();
+      try { localStorage.removeItem(ROUTE_CACHE_KEY); } catch (e) {}
+      routeAlternatives = []; activeAltIndex = 0; renderAltRoutePills();
+      if (typeof cxClosePanels === 'function') cxClosePanels();
+
+      if (filledStopInputs().length < 2) {
+        routeCalcToken++; routeCalcPending = false; routeEditRetry = false;
+        itineraryReroute = false; itineraryNavigating = false;
+        activeRoute = null; routeCoordsLine = null; routeSteps = []; stepIndex = 0;
+        resetRouteTrim(false);
+        routeMarkers.forEach(function(m) { m.remove(); }); routeMarkers = [];
+        removeRouteLayers(); clearPoiMarkers();
+        document.getElementById('turnBanner').classList.remove('active');
+        etaBox.style.display = 'none'; gmapsLink.style.display = 'none';
+        tripSummary.innerHTML = '<span class="sum-title">Itinerary</span>';
+        if (typeof cxRouteCleared === 'function') cxRouteCleared();
+        syncRouteActionButton(); syncHud();
+        return;
+      }
+
+      itineraryNavigating = !!underway;
+      itineraryReroute = !!document.body.classList.contains('navigating');
+      var request = calculateRoute(), token = routeCalcToken;
+      Promise.resolve(request).finally(function() {
+        if (token !== routeCalcToken) return;
+        itineraryReroute = false;
+        if (activeRoute) itineraryNavigating = false;
+        syncHud();
+      });
+    }
+
     function renumberStops() {
       var rows = Array.from(stopsContainer.children);
       rows.forEach(function(w, i) {
         var n = w.querySelector('.stop-num'); if (n) n.textContent = i + 1;
         var rm = w.querySelector('.stop-remove-btn');
         if (rm) rm.classList.toggle('disabled', rows.length <= 2);
+        var menuRm = w.querySelector('.stop-menu-remove');
+        if (menuRm) {
+          menuRm.disabled = rows.length <= 2;
+          menuRm.classList.toggle('hidden', rows.length <= 2);
+        }
       });
     }
 
@@ -4719,6 +4986,11 @@
     renderHistory(); renderPresets(); syncRouteActionButton();
 
     function clearRoute() {
+      routeCalcToken++; routeCalcPending = false; routeEditRetry = false;
+      itineraryReroute = false; itineraryNavigating = false;
+      activeStopInput = null;
+      if (stopDragState) { stopDragState = null; document.body.style.userSelect = ''; }
+      pendingRouteStops = null; offRouteTicks = 0;
       if (typeof cancelAutoRecenterCountdown === 'function') cancelAutoRecenterCountdown(true);
       activeRoute = null; routeCoordsLine = null; routeStartsNearUser = true; routeSteps = []; stepIndex = 0; lastSpokenKey = '';
       stopsDirty = false;
@@ -4821,19 +5093,27 @@
     async function calculateRoute() {
       var inputs = Array.from(stopsContainer.querySelectorAll('.stop-input')).filter(function(el) { return el.value.trim().length > 0; });
       if (!inputs.length) return;
+      var token = ++routeCalcToken;
+      routeCalcPending = true; routeEditRetry = false;
       saveTripState(); clearPoiMarkers(); closePinSheet(); document.getElementById('poiList').classList.remove('show');
       activeRoute = null; routeCoordsLine = null; routeSteps = []; stepIndex = 0; etaBox.style.display = 'none';
       tripSummary.style.display = 'block'; tripSummary.textContent = 'Calculating...'; gmapsLink.style.display = 'none';
       routeMarkers.forEach(function(m) { m.remove(); }); routeMarkers = []; removeRouteLayers();
+      routeAlternatives = []; activeAltIndex = 0; renderAltRoutePills();
       try {
         var coords = [], labels = inputs.map(function(el) { return el.value.trim(); });
-        for (var i = 0; i < inputs.length; i++) coords.push(await resolveStop(inputs[i]));
+        for (var i = 0; i < inputs.length; i++) {
+          var resolved = await resolveStop(inputs[i]);
+          if (token !== routeCalcToken) return;
+          coords.push(resolved);
+        }
         coords.forEach(function(pt, idx) {
           var el = document.createElement('div'); el.className = 'eink-pin'; el.textContent = idx + 1;
           routeMarkers.push(new maplibregl.Marker({ element: el }).setLngLat([pt.lon, pt.lat]).addTo(map));
         });
         if (coords.length === 1) { map.flyTo({ center: [coords[0].lon, coords[0].lat], zoom: 14, pitch: 60 }); tripSummary.textContent = '1 stop pinned'; return; }
         var rData = await fetchJson('https://router.project-osrm.org/route/v1/driving/' + coords.map(function(c) { return c.lon + ',' + c.lat; }).join(';') + '?overview=full&steps=true&alternatives=true&geometries=geojson');
+        if (token !== routeCalcToken) return;
         if (!rData.routes || !rData.routes.length) throw new Error('No driving route found');
         routeAlternatives = rData.routes;
         routeStartsNearUser = !userCoords || haversineMeters(userCoords.lon, userCoords.lat, coords[0].lon, coords[0].lat) <= 500;
@@ -4843,7 +5123,16 @@
         try { applyRouteAlternative(0, labels, true); }
         finally { pendingRouteStops = null; }
         gmapsLink.href = buildGoogleMapsUrl(coords); gmapsLink.style.display = 'inline-flex';
-      } catch (e) { routeFitting = false; tripSummary.textContent = e.message; }
+      } catch (e) {
+        if (token !== routeCalcToken) return;
+        routeFitting = false; tripSummary.textContent = e.message;
+        if (itineraryReroute || itineraryNavigating) {
+          routeEditRetry = true;
+          showErr('Could not update route — try again');
+        }
+      } finally {
+        if (token === routeCalcToken) routeCalcPending = false;
+      }
     }
 
     var canvas = document.getElementById('drawCanvas'), ctx = canvas.getContext('2d');
@@ -5015,6 +5304,27 @@
       }
     }
     map.on('move', function() { renderStrokes(); updateChevronRotation(); updateScaleBar(); });
+    map.on('render', function() {
+      if (!freeDotMarker || !mapReady) return;
+      var el = freeDotMarker.getElement();
+      var point;
+      if (isFollowing && !routeFitting && !navMotion.flyBack && !isUserZooming && !isUserGestureActive &&
+          !hadMultiTouchInGesture && activeMapTouches === 0 && navMotion.dispLon !== null) {
+        var markerPos = freeDotMarker.getLngLat();
+        var center = map.getCenter();
+        // Use the camera's exact screen anchor only when the camera is centered on this arrow.
+        if (haversineMeters(markerPos.lng, markerPos.lat, center.lng, center.lat) < 0.05) {
+          var container = map.getContainer(), pad = map.getPadding();
+          point = {
+            x: (container.clientWidth + (pad.left || 0) - (pad.right || 0)) / 2,
+            y: (container.clientHeight + (pad.top || 0) - (pad.bottom || 0)) / 2
+          };
+        }
+      }
+      if (!point) point = map.project(freeDotMarker.getLngLat());
+      var transform = 'translate(-50%, -50%) translate(' + point.x + 'px, ' + point.y + 'px) rotateX(0deg) rotateZ(0deg)';
+      if (el.style.transform !== transform) el.style.transform = transform;
+    });
     map.on('zoomend', function() {
       if (activeMapTouches === 0 && (isUserZooming || isUserGestureActive)) {
         if (isUserZooming && isFollowing) saveFollowZoomOffset(map.getZoom() - speedAutoZoom(currentMph));
@@ -5159,7 +5469,7 @@
     function syncHud() {
       var navigating = hudBanner.classList.contains('active');
       // Keep the same layout while an automatic reroute is being calculated.
-      if (!navigating && hudNavigating && isRerouting) navigating = true;
+      if (!navigating && hudNavigating && (isRerouting || itineraryReroute)) navigating = true;
       var changed = navigating !== hudNavigating;
       if (changed) {
         hudNavigating = navigating;
@@ -6374,8 +6684,8 @@
         navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
         navigator.serviceWorker.ready.then(function () {
           return caches.keys().then(function (keys) {
-            if (keys.indexOf('castle-maps-v10') === -1) return;
-            return caches.open('castle-maps-v10').then(function (cache) {
+            if (keys.indexOf('castle-maps-v11') === -1) return;
+            return caches.open('castle-maps-v11').then(function (cache) {
               return Promise.all([
                 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js',
                 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'
