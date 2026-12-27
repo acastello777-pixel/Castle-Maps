@@ -1,4 +1,4 @@
-var CACHE_VERSION = 'castle-maps-v8';
+var CACHE_VERSION = 'castle-maps-v9';
 var APP_SCOPE = self.registration.scope;
 
 function appUrl(path) {
