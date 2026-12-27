@@ -1,79 +1,97 @@
-const SHELL_CACHE = 'castle-maps-shell-v6';
-const TILE_CACHE = 'castle-maps-tiles-v1';
-const SHELL_ASSETS = [
-  './',
-  './index.html',
-  './manifest.json'
-];
+    async function searchNearbyPoi(category, label, inputEl) {
+      var listEl = document.getElementById('poiList');
+      var mapCenter = map.getCenter();
+      var lon = mapCenter.lng, lat = mapCenter.lat;
+      var refLon = userCoords ? userCoords.lon : lon;
+      var refLat = userCoords ? userCoords.lat : lat;
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL_ASSETS)).catch(() => {})
-  );
-  self.skipWaiting();
-});
+      clearPoiMarkers();
+      listEl.classList.add('show');
+      listEl.innerHTML = '<div class="poi-card"><span class="poi-name">Searching ' + label + (corridorMode && routeCoordsLine ? ' along route...' : ' in this area...') + '</span></div>';
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((k) => k !== SHELL_CACHE && k !== TILE_CACHE)
-          .map((k) => caches.delete(k))
-      )
-    ).then(() => self.clients.claim())
-  );
-});
+      var selector =
+        category === 'fuel' ? '["amenity"="fuel"]' :
+        category === 'cafe' ? '["amenity"~"cafe"]' :
+        category === 'food' ? '["amenity"~"restaurant|fast_food|pub|bar"]' :
+        '["tourism"~"hotel|motel|guest_house|hostel"]';
 
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  if (req.method !== 'GET') return;
+      var radiusMeters = corridorMode ? 8000 : 8047;
+      var clauses = [];
+      if (corridorMode && routeCoordsLine && routeCoordsLine.length > 2) {
+        var step = Math.max(1, Math.floor(routeCoordsLine.length / 5));
+        for (var i = 0; i < routeCoordsLine.length; i += step) {
+          var pt = routeCoordsLine[i];
+          clauses.push('nwr' + selector + '(around:' + radiusMeters + ',' + pt[1] + ',' + pt[0] + ');');
+        }
+      } else {
+        clauses.push('nwr' + selector + '(around:' + radiusMeters + ',' + lat + ',' + lon + ');');
+      }
 
-  const url = new URL(req.url);
-  const isApi =
-    url.hostname.includes('project-osrm.org') ||
-    url.hostname.includes('overpass-api.de') ||
-    url.hostname.includes('photon.komoot.io') ||
-    url.hostname.includes('nominatim.openstreetmap.org');
+      try {
+        var res = await fetch('https://overpass-api.de/api/interpreter', {
+          method: 'POST',
+          body: 'data=' + encodeURIComponent('[out:json][timeout:12];(' + clauses.join('') + ');out center 80;')
+        });
+        var data = await res.json();
+        var seen = {};
+        var items = (data.elements || []).map(function(el) {
+          var pLon = el.lon !== undefined ? el.lon : (el.center && el.center.lon);
+          var pLat = el.lat !== undefined ? el.lat : (el.center && el.center.lat);
+          if (pLon === undefined || pLat === undefined) return null;
+          var tags = el.tags || {};
+          var name = tags.name || tags.brand || '';
+          if (!name) return null;
+          var key = name.toLowerCase() + '|' + pLat.toFixed(3) + '|' + pLon.toFixed(3);
+          if (seen[key]) return null;
+          seen[key] = true;
+          var distMi = haversineMeters(refLon, refLat, pLon, pLat) / 1609.344;
+          var routeDistM = (routeCoordsLine && routeCoordsLine.length > 1) ? distanceToPolylineMeters(pLon, pLat, routeCoordsLine) : 999999;
+          return { name: name, lon: pLon, lat: pLat, distMi: distMi, onRoute: routeDistM < 1200 };
+        }).filter(Boolean);
 
-  if (isApi) {
-    event.respondWith(
-      fetch(req).catch(() => caches.match(req))
-    );
-    return;
-  }
+        items.sort(function(a, b) {
+          if (corridorMode && a.onRoute !== b.onRoute) return a.onRoute ? -1 : 1;
+          return a.distMi - b.distMi;
+        });
+        items = items.slice(0, 8);
 
-  const isTile =
-    url.hostname.includes('openfreemap.org') ||
-    url.pathname.endsWith('.pbf') ||
-    url.pathname.endsWith('.png') ||
-    url.pathname.endsWith('.mvt');
+        if (!items.length) {
+          listEl.innerHTML = '<div class="poi-card"><span class="poi-name">No ' + label.toLowerCase() + ' found</span></div>';
+          return;
+        }
 
-  if (isTile) {
-    event.respondWith(
-      caches.open(TILE_CACHE).then(async (cache) => {
-        const cached = await cache.match(req);
-        const networkFetch = fetch(req).then((res) => {
-          if (res && res.ok) cache.put(req, res.clone());
-          return res;
-        }).catch(() => cached);
-        return cached || networkFetch;
-      })
-    );
-    return;
-  }
+        var bounds = new maplibregl.LngLatBounds([[lon, lat], [lon, lat]]);
+        listEl.innerHTML = '';
+        items.forEach(function(poi, idx) {
+          bounds.extend([poi.lon, poi.lat]);
+          var pin = document.createElement('div');
+          pin.className = 'poi-pin';
+          pin.textContent = idx + 1;
+          pin.onclick = function() { selectPoiOption(poi, inputEl); };
+          poiMarkers.push(new maplibregl.Marker({ element: pin }).setLngLat([poi.lon, poi.lat]).addTo(map));
 
-  if (req.mode === 'navigate' || url.origin === self.location.origin) {
-    event.respondWith(
-      caches.match(req).then((cached) => {
-        const networkFetch = fetch(req).then((res) => {
-          if (res && res.ok) {
-            caches.open(SHELL_CACHE).then((cache) => cache.put(req, res.clone()));
-          }
-          return res;
-        }).catch(() => cached);
-        return cached || networkFetch;
-      })
-    );
-  }
-});
+          var card = document.createElement('div');
+          card.className = 'poi-card';
+          card.innerHTML =
+            '<div class="poi-left"><span class="poi-idx-pill">' + (idx + 1) + '</span><span class="poi-name">' + poi.name + (poi.onRoute ? ' · Route' : '') + '</span></div>' +
+            '<span class="poi-dist">' + poi.distMi.toFixed(1) + ' mi</span>';
+          card.onclick = function() {
+            if (selectedPoiIdx === idx) selectPoiOption(poi, inputEl);
+            else { highlightPoi(idx); map.easeTo({ center: [poi.lon, poi.lat], duration: 350 }); }
+          };
+          poiCards.push(card);
+          listEl.appendChild(card);
+        });
+
+        if (corridorMode && routeCoordsLine) {
+          map.fitBounds(bounds, {
+            padding: { top: 130, bottom: Math.round(window.innerHeight * 0.42), left: 45, right: 45 },
+            pitch: 60,
+            maxZoom: 14
+          });
+        }
+        setSheetMode(true, label);
+      } catch (e) {
+        listEl.innerHTML = '<div class="poi-card"><span class="poi-name">POI lookup failed</span></div>';
+      }
+    }
