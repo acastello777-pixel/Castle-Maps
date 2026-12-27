@@ -82,6 +82,7 @@
     #map {
       position: fixed; inset: 0; width: 100%; height: 100dvh;
       filter: sepia(12%) saturate(0.75) contrast(1.02) brightness(1.0);
+      -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
     }
     body.night #map { filter: none; }
 
@@ -1785,16 +1786,16 @@
     var followZoomOffset = (function() {
       try {
         var v = parseFloat(localStorage.getItem(FOLLOW_ZOOM_OFFSET_KEY));
-        return isFinite(v) ? Math.max(-4, Math.min(4, v)) : 0;
+        return isFinite(v) ? Math.max(-7, Math.min(5, v)) : 0;
       } catch (e) { return 0; }
     })();
     function saveFollowZoomOffset(offset) {
-      followZoomOffset = Math.max(-4, Math.min(4, Math.round(offset * 100) / 100));
+      followZoomOffset = Math.max(-7, Math.min(5, Math.round(offset * 100) / 100));
       try { localStorage.setItem(FOLLOW_ZOOM_OFFSET_KEY, String(followZoomOffset)); } catch (e) {}
     }
     function followPadding() { return { top: Math.round(window.innerHeight * 0.30), bottom: 0, left: 0, right: 0 }; }
     function speedAutoZoom(mph) { return mph >= 60 ? 14.1 : (mph >= 30 ? 15.8 : 17.2); }
-    function getFollowZoom(mph) { return Math.max(10, Math.min(20, speedAutoZoom(mph) + followZoomOffset)); }
+    function getFollowZoom(mph) { return Math.max(8, Math.min(20, speedAutoZoom(mph) + followZoomOffset)); }
     function speedAutoPitch(mph) { return mph >= 10 ? 60 : 42; }
     function syncDotMode() {
       fixedCenterDot.style.display = isFollowing ? 'flex' : 'none';
@@ -2528,71 +2529,240 @@
       center: [initialCenter.lon, initialCenter.lat], zoom: 14, pitch: 60, bearing: -15,
       attributionControl: { compact: true }, preserveDrawingBuffer: true
     });
-    var internalCameraMove = false, isUserZooming = false, activeMapTouches = 0, userZoomCommitTimer = null;
-    (function bindMapTouchTracking() {
+    var internalCameraMove = false, isFollowAnimating = false;
+    var isUserZooming = false, isUserGestureActive = false, hadMultiTouchInGesture = false;
+    var activeMapTouches = 0, userZoomCommitTimer = null, gestureCommitDeadline = 0;
+    var lastGestureEndTime = 0, lastLongPressOpenTime = 0, lastTouchTime = 0;
+    var LONG_PRESS_MS = 600, LONG_PRESS_MOVE_PX = 10, GESTURE_COOLDOWN_MS = 400;
+    var longPressTimer = null, longPressStartClient = null, longPressLngLat = null, longPressPointerType = null;
+
+    function cancelLongPress() {
+      if (longPressTimer !== null) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+      longPressStartClient = null;
+      longPressLngLat = null;
+      longPressPointerType = null;
+    }
+
+    function isLongPressBlocked() {
+      return isDrawMode || activeMapTouches >= 2 || isUserGestureActive || isUserZooming || hadMultiTouchInGesture || (Date.now() - lastGestureEndTime < GESTURE_COOLDOWN_MS);
+    }
+
+    function stopFollowAnimationForUser() {
+      if (isFollowAnimating) {
+        isFollowAnimating = false;
+        try { map.stop(); } catch (e) {}
+      }
+    }
+
+    function beginMultiTouchGesture() {
+      cancelLongPress();
+      hadMultiTouchInGesture = true;
+      isUserGestureActive = true;
+      isUserZooming = true;
+      clearTimeout(userZoomCommitTimer);
+      userZoomCommitTimer = null;
+      gestureCommitDeadline = 0;
+      stopFollowAnimationForUser();
+    }
+
+    function finishUserGesture() {
+      clearTimeout(userZoomCommitTimer);
+      userZoomCommitTimer = null;
+      gestureCommitDeadline = 0;
+      if (activeMapTouches > 0) return;
+      var wasZooming = isUserZooming;
+      var wasGesture = isUserZooming || isUserGestureActive || hadMultiTouchInGesture;
+      if (wasZooming && isFollowing) {
+        saveFollowZoomOffset(map.getZoom() - speedAutoZoom(currentMph));
+      }
+      if (wasGesture) lastGestureEndTime = Date.now();
+      isUserZooming = false;
+      isUserGestureActive = false;
+      hadMultiTouchInGesture = false;
+      if (isFollowing && userCoords && !routeFitting) followCamera(250);
+    }
+
+    function scheduleGestureCommit(delayMs) {
+      clearTimeout(userZoomCommitTimer);
+      if (!gestureCommitDeadline) gestureCommitDeadline = Date.now() + 650;
+      userZoomCommitTimer = setTimeout(function() {
+        userZoomCommitTimer = null;
+        if (activeMapTouches > 0) return;
+        if ((map.isZooming() || map.isRotating() || map.isMoving()) && Date.now() < gestureCommitDeadline) {
+          scheduleGestureCommit(120);
+          return;
+        }
+        finishUserGesture();
+      }, delayMs);
+    }
+
+    function resetAllGestureState() {
+      cancelLongPress();
+      clearTimeout(userZoomCommitTimer);
+      userZoomCommitTimer = null;
+      gestureCommitDeadline = 0;
+      var wasZooming = isUserZooming;
+      var wasGesture = isUserZooming || isUserGestureActive || hadMultiTouchInGesture;
+      if (wasZooming && isFollowing) {
+        saveFollowZoomOffset(map.getZoom() - speedAutoZoom(currentMph));
+      }
+      if (wasGesture) lastGestureEndTime = Date.now();
+      activeMapTouches = 0;
+      isUserZooming = false;
+      isUserGestureActive = false;
+      hadMultiTouchInGesture = false;
+      if (isFollowing && userCoords && !routeFitting) followCamera(250);
+    }
+
+    (function bindMapTouchAndLongPress() {
       var mc = map.getCanvas();
       if (!mc) return;
+
       mc.addEventListener('touchstart', function(e) {
+        lastTouchTime = Date.now();
+        cancelLongPress();
         activeMapTouches = e.touches ? e.touches.length : 0;
-        if (activeMapTouches >= 2 && isFollowing) {
-          isUserZooming = true;
-          clearTimeout(userZoomCommitTimer);
+        if (activeMapTouches >= 2) {
+          beginMultiTouchGesture();
+          return;
+        }
+        if (activeMapTouches === 1) {
+          stopFollowAnimationForUser();
+          if (isLongPressBlocked()) return;
+          var t = e.touches[0];
+          if (!t) return;
+          var rect = mc.getBoundingClientRect();
+          longPressStartClient = { x: t.clientX, y: t.clientY };
+          longPressLngLat = map.unproject([t.clientX - rect.left, t.clientY - rect.top]);
+          longPressPointerType = 'touch';
+          longPressTimer = setTimeout(function() {
+            var ll = longPressLngLat;
+            cancelLongPress();
+            if (!ll || isLongPressBlocked() || activeMapTouches !== 1 || map.isZooming() || map.isRotating()) return;
+            lastLongPressOpenTime = Date.now();
+            openPinSheet(ll.lng, ll.lat);
+          }, LONG_PRESS_MS);
+        }
+      }, { capture: true, passive: true });
+
+      window.addEventListener('touchmove', function(e) {
+        var n = e.touches ? e.touches.length : 0;
+        if (n >= 2) {
+          activeMapTouches = n;
+          beginMultiTouchGesture();
+          return;
+        }
+        if (longPressTimer !== null && longPressPointerType === 'touch' && longPressStartClient && e.touches && e.touches[0]) {
+          var t = e.touches[0];
+          if (Math.hypot(t.clientX - longPressStartClient.x, t.clientY - longPressStartClient.y) > LONG_PRESS_MOVE_PX) {
+            cancelLongPress();
+          }
+        }
+      }, { capture: true, passive: true });
+
+      window.addEventListener('touchend', function(e) {
+        cancelLongPress();
+        activeMapTouches = e.touches ? e.touches.length : 0;
+        if (activeMapTouches === 0 && (isUserZooming || isUserGestureActive || hadMultiTouchInGesture)) {
+          lastGestureEndTime = Date.now();
+          gestureCommitDeadline = Date.now() + 650;
+          scheduleGestureCommit(140);
+        }
+      }, { capture: true, passive: true });
+
+      window.addEventListener('touchcancel', function(e) {
+        cancelLongPress();
+        activeMapTouches = e.touches ? e.touches.length : 0;
+        if (activeMapTouches === 0) resetAllGestureState();
+      }, { capture: true, passive: true });
+
+      mc.addEventListener('contextmenu', function(e) {
+        e.preventDefault();
+      });
+
+      mc.addEventListener('mousedown', function(e) {
+        if (e.button !== 0 || Date.now() - lastTouchTime < 800) return;
+        cancelLongPress();
+        if (isLongPressBlocked()) return;
+        var rect = mc.getBoundingClientRect();
+        longPressStartClient = { x: e.clientX, y: e.clientY };
+        longPressLngLat = map.unproject([e.clientX - rect.left, e.clientY - rect.top]);
+        longPressPointerType = 'mouse';
+        longPressTimer = setTimeout(function() {
+          var ll = longPressLngLat;
+          cancelLongPress();
+          if (!ll || isLongPressBlocked() || map.isZooming() || map.isRotating()) return;
+          lastLongPressOpenTime = Date.now();
+          openPinSheet(ll.lng, ll.lat);
+        }, LONG_PRESS_MS);
+      }, { passive: true });
+
+      window.addEventListener('mousemove', function(e) {
+        if (longPressTimer !== null && longPressPointerType === 'mouse' && longPressStartClient) {
+          if (Math.hypot(e.clientX - longPressStartClient.x, e.clientY - longPressStartClient.y) > LONG_PRESS_MOVE_PX) {
+            cancelLongPress();
+          }
         }
       }, { passive: true });
-      var onTouchRelease = function(e) {
-        activeMapTouches = e.touches ? e.touches.length : 0;
-        if (activeMapTouches === 0 && isUserZooming && isFollowing) {
-          clearTimeout(userZoomCommitTimer);
-          userZoomCommitTimer = setTimeout(function() {
-            if (isFollowing) saveFollowZoomOffset(map.getZoom() - speedAutoZoom(currentMph));
-            isUserZooming = false;
-            if (isFollowing && userCoords && !routeFitting) followCamera(250);
-          }, 180);
-        }
-      };
-      mc.addEventListener('touchend', onTouchRelease, { passive: true });
-      mc.addEventListener('touchcancel', onTouchRelease, { passive: true });
+
+      window.addEventListener('mouseup', function() {
+        if (longPressPointerType === 'mouse') cancelLongPress();
+      }, { passive: true });
+
+      window.addEventListener('blur', resetAllGestureState);
     })();
+
+    map.on('contextmenu', function(e) {
+      if (e && e.originalEvent && e.originalEvent.preventDefault) e.originalEvent.preventDefault();
+      cancelLongPress();
+    });
     map.on('zoomstart', function(e) {
-      if (e && e.originalEvent && isFollowing) {
+      if (e && e.originalEvent) {
+        cancelLongPress();
+        isUserGestureActive = true;
         isUserZooming = true;
         clearTimeout(userZoomCommitTimer);
+        userZoomCommitTimer = null;
+        gestureCommitDeadline = 0;
       }
     });
+    map.on('rotatestart', function(e) {
+      if (e && e.originalEvent) {
+        cancelLongPress();
+        isUserGestureActive = true;
+        clearTimeout(userZoomCommitTimer);
+        userZoomCommitTimer = null;
+        gestureCommitDeadline = 0;
+      }
+    });
+    map.on('pitchstart', function(e) {
+      if (e && e.originalEvent) {
+        cancelLongPress();
+        isUserGestureActive = true;
+        clearTimeout(userZoomCommitTimer);
+        userZoomCommitTimer = null;
+        gestureCommitDeadline = 0;
+      }
+    });
+    map.on('movestart', function(e) {
+      if (e && e.originalEvent) cancelLongPress();
+    });
     map.on('dragstart', function(e) {
+      cancelLongPress();
       var oe = e && e.originalEvent;
-      var multiTouch = activeMapTouches >= 2 || (oe && oe.touches && oe.touches.length >= 2);
-      if (isUserZooming || multiTouch) return;
+      var multiTouch = activeMapTouches >= 2 || (oe && oe.touches && oe.touches.length >= 2) || hadMultiTouchInGesture || isUserZooming || isUserGestureActive;
+      if (multiTouch) return;
       if (isFollowing) { isFollowing = false; document.getElementById('followBtn').classList.remove('active-tool'); syncDotMode(); if (typeof syncHud === 'function') syncHud(); }
     });
     map.on('click', function() {
-      closePinSheet();
+      if (Date.now() - lastLongPressOpenTime >= 500) closePinSheet();
       if (document.getElementById('routePanel').classList.contains('open')) closeRoutePanel();
       if (isDrawMode && !strokes.length) setDrawMode(false);
       if (typeof showHudSun === 'function') showHudSun();
     });
-
-    function bindLongPress(eventName, getCoords) {
-      var timer = null, startPt = null;
-      map.on(eventName, function(e) {
-        if (isDrawMode) return;
-        startPt = e.point;
-        timer = setTimeout(function() {
-          var ll = getCoords(e);
-          openPinSheet(ll.lng, ll.lat);
-        }, 950);
-      });
-      ['mousemove', 'touchmove', 'dragstart', 'mouseup', 'touchend'].forEach(function(ev) {
-        map.on(ev, function(e) {
-          if (!timer) return;
-          if (ev === 'mousemove' || ev === 'touchmove') {
-            if (startPt && Math.hypot(e.point.x - startPt.x, e.point.y - startPt.y) > 6) { clearTimeout(timer); timer = null; }
-          } else { clearTimeout(timer); timer = null; }
-        });
-      });
-    }
-    bindLongPress('mousedown', function(e) { return e.lngLat; });
-    bindLongPress('touchstart', function(e) { return e.lngLat; });
 
     var geolocate = new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true, showUserHeading: false, showAccuracyCircle: false });
     var followCourseAnchor = null, followCourse = null, routeFitToken = 0;
@@ -2650,12 +2820,13 @@
     }
 
     function followCamera(duration) {
-      if (!isFollowing || !userCoords || isUserZooming || activeMapTouches >= 2) return;
+      if (!isFollowing || !userCoords || isUserZooming || isUserGestureActive || hadMultiTouchInGesture || activeMapTouches > 0) return;
       var opts = { center: snapToRouteIfClose(userCoords.lon, userCoords.lat), zoom: getFollowZoom(currentMph), pitch: speedAutoPitch(currentMph), padding: followPadding(), duration: duration };
       if (duration >= 950) opts.easing = function(t) { return t; };
       var bearing = getFollowBearing();
       if (bearing !== null) opts.bearing = bearing;
       internalCameraMove = true;
+      isFollowAnimating = duration > 0;
       try { map.easeTo(opts); } finally { internalCameraMove = false; }
     }
 
@@ -3383,17 +3554,27 @@
     }
     map.on('move', function() { renderStrokes(); updateChevronRotation(); updateScaleBar(); });
     map.on('zoomend', function() {
-      if (isUserZooming && isFollowing) {
-        saveFollowZoomOffset(map.getZoom() - speedAutoZoom(currentMph));
-        clearTimeout(userZoomCommitTimer);
-        userZoomCommitTimer = setTimeout(function() {
-          isUserZooming = false;
-          if (isFollowing && userCoords && !routeFitting) followCamera(250);
-        }, 120);
-      } else if (!isFollowing) {
+      if (activeMapTouches === 0 && (isUserZooming || isUserGestureActive)) {
+        if (isUserZooming && isFollowing) saveFollowZoomOffset(map.getZoom() - speedAutoZoom(currentMph));
+        scheduleGestureCommit(120);
+      } else if (!isFollowing && activeMapTouches === 0) {
         isUserZooming = false;
+        isUserGestureActive = false;
+        hadMultiTouchInGesture = false;
       }
       applyMapTheme(); updateScaleBar();
+    });
+    map.on('rotateend', function() {
+      if (activeMapTouches === 0 && isUserGestureActive) scheduleGestureCommit(120);
+    });
+    map.on('pitchend', function() {
+      if (activeMapTouches === 0 && isUserGestureActive) scheduleGestureCommit(120);
+    });
+    map.on('moveend', function() {
+      isFollowAnimating = false;
+      if (activeMapTouches === 0 && (isUserGestureActive || isUserZooming || hadMultiTouchInGesture)) {
+        scheduleGestureCommit(120);
+      }
     });
     function handleStyleLoad() {
       hideRoadShields();
@@ -3561,6 +3742,7 @@
     }, { capture: true });
     document.addEventListener('visibilitychange', function() {
       if (document.visibilityState === 'hidden') {
+        resetAllGestureState();
         if (routeTrim && routeTrim.along > 0) saveRouteTrim(routeTrim, true);
       } else if (document.visibilityState === 'visible') { showHudSun(); wakeHudControls(); }
     });
