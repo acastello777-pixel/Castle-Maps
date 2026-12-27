@@ -1,97 +1,100 @@
-    async function searchNearbyPoi(category, label, inputEl) {
-      var listEl = document.getElementById('poiList');
-      var mapCenter = map.getCenter();
-      var lon = mapCenter.lng, lat = mapCenter.lat;
-      var refLon = userCoords ? userCoords.lon : lon;
-      var refLat = userCoords ? userCoords.lat : lat;
+var CACHE_VERSION = 'castle-maps-v3';
+var APP_SCOPE = self.registration.scope;
 
-      clearPoiMarkers();
-      listEl.classList.add('show');
-      listEl.innerHTML = '<div class="poi-card"><span class="poi-name">Searching ' + label + (corridorMode && routeCoordsLine ? ' along route...' : ' in this area...') + '</span></div>';
+function appUrl(path) {
+  return new URL(path, APP_SCOPE).href;
+}
 
-      var selector =
-        category === 'fuel' ? '["amenity"="fuel"]' :
-        category === 'cafe' ? '["amenity"~"cafe"]' :
-        category === 'food' ? '["amenity"~"restaurant|fast_food|pub|bar"]' :
-        '["tourism"~"hotel|motel|guest_house|hostel"]';
+var APP_SHELL = [
+  appUrl('./'),
+  appUrl('./index.html'),
+  appUrl('./manifest.json'),
+  appUrl('./icon-192.png'),
+  appUrl('./icon-512.png'),
+  appUrl('./icon-maskable-512.png')
+];
 
-      var radiusMeters = corridorMode ? 8000 : 8047;
-      var clauses = [];
-      if (corridorMode && routeCoordsLine && routeCoordsLine.length > 2) {
-        var step = Math.max(1, Math.floor(routeCoordsLine.length / 5));
-        for (var i = 0; i < routeCoordsLine.length; i += step) {
-          var pt = routeCoordsLine[i];
-          clauses.push('nwr' + selector + '(around:' + radiusMeters + ',' + pt[1] + ',' + pt[0] + ');');
-        }
-      } else {
-        clauses.push('nwr' + selector + '(around:' + radiusMeters + ',' + lat + ',' + lon + ');');
-      }
+self.addEventListener('install', function(event) {
+  event.waitUntil(
+    caches.open(CACHE_VERSION).then(function(cache) {
+      return cache.addAll(APP_SHELL.map(function(url) {
+        return new Request(url, { cache: 'reload' });
+      }));
+    }).then(function() {
+      return self.skipWaiting();
+    })
+  );
+});
 
-      try {
-        var res = await fetch('https://overpass-api.de/api/interpreter', {
-          method: 'POST',
-          body: 'data=' + encodeURIComponent('[out:json][timeout:12];(' + clauses.join('') + ');out center 80;')
-        });
-        var data = await res.json();
-        var seen = {};
-        var items = (data.elements || []).map(function(el) {
-          var pLon = el.lon !== undefined ? el.lon : (el.center && el.center.lon);
-          var pLat = el.lat !== undefined ? el.lat : (el.center && el.center.lat);
-          if (pLon === undefined || pLat === undefined) return null;
-          var tags = el.tags || {};
-          var name = tags.name || tags.brand || '';
-          if (!name) return null;
-          var key = name.toLowerCase() + '|' + pLat.toFixed(3) + '|' + pLon.toFixed(3);
-          if (seen[key]) return null;
-          seen[key] = true;
-          var distMi = haversineMeters(refLon, refLat, pLon, pLat) / 1609.344;
-          var routeDistM = (routeCoordsLine && routeCoordsLine.length > 1) ? distanceToPolylineMeters(pLon, pLat, routeCoordsLine) : 999999;
-          return { name: name, lon: pLon, lat: pLat, distMi: distMi, onRoute: routeDistM < 1200 };
-        }).filter(Boolean);
+self.addEventListener('activate', function(event) {
+  event.waitUntil(
+    caches.keys().then(function(keys) {
+      return Promise.all(keys.map(function(key) {
+        if (key.indexOf('castle-maps-') === 0 && key !== CACHE_VERSION) return caches.delete(key);
+        return Promise.resolve(false);
+      }));
+    }).then(function() {
+      return self.clients.claim();
+    })
+  );
+});
 
-        items.sort(function(a, b) {
-          if (corridorMode && a.onRoute !== b.onRoute) return a.onRoute ? -1 : 1;
-          return a.distMi - b.distMi;
-        });
-        items = items.slice(0, 8);
+function cacheable(response) {
+  return response && response.ok && response.type === 'basic';
+}
 
-        if (!items.length) {
-          listEl.innerHTML = '<div class="poi-card"><span class="poi-name">No ' + label.toLowerCase() + ' found</span></div>';
-          return;
-        }
+self.addEventListener('fetch', function(event) {
+  var request = event.request;
+  if (request.method !== 'GET') return;
 
-        var bounds = new maplibregl.LngLatBounds([[lon, lat], [lon, lat]]);
-        listEl.innerHTML = '';
-        items.forEach(function(poi, idx) {
-          bounds.extend([poi.lon, poi.lat]);
-          var pin = document.createElement('div');
-          pin.className = 'poi-pin';
-          pin.textContent = idx + 1;
-          pin.onclick = function() { selectPoiOption(poi, inputEl); };
-          poiMarkers.push(new maplibregl.Marker({ element: pin }).setLngLat([poi.lon, poi.lat]).addTo(map));
+  var url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.href.indexOf(APP_SCOPE) !== 0) return;
 
-          var card = document.createElement('div');
-          card.className = 'poi-card';
-          card.innerHTML =
-            '<div class="poi-left"><span class="poi-idx-pill">' + (idx + 1) + '</span><span class="poi-name">' + poi.name + (poi.onRoute ? ' · Route' : '') + '</span></div>' +
-            '<span class="poi-dist">' + poi.distMi.toFixed(1) + ' mi</span>';
-          card.onclick = function() {
-            if (selectedPoiIdx === idx) selectPoiOption(poi, inputEl);
-            else { highlightPoi(idx); map.easeTo({ center: [poi.lon, poi.lat], duration: 350 }); }
-          };
-          poiCards.push(card);
-          listEl.appendChild(card);
-        });
+  var cleanUrl = url.origin + url.pathname;
+  var isIndex = cleanUrl === appUrl('./') || cleanUrl === appUrl('./index.html');
 
-        if (corridorMode && routeCoordsLine) {
-          map.fitBounds(bounds, {
-            padding: { top: 130, bottom: Math.round(window.innerHeight * 0.42), left: 45, right: 45 },
-            pitch: 60,
-            maxZoom: 14
+  if (request.mode === 'navigate' || isIndex) {
+    if (!isIndex) return;
+    var network = fetch(request);
+    var handled = caches.open(CACHE_VERSION).then(function(cache) {
+      return network.then(function(response) {
+        if (cacheable(response)) {
+          return cache.put(appUrl('./index.html'), response.clone()).catch(function() {}).then(function() {
+            return response;
           });
         }
-        setSheetMode(true, label);
-      } catch (e) {
-        listEl.innerHTML = '<div class="poi-card"><span class="poi-name">POI lookup failed</span></div>';
-      }
-    }
+        if (response.status >= 500) {
+          return cache.match(appUrl('./index.html')).then(function(cached) {
+            return cached || response;
+          });
+        }
+        return response;
+      }).catch(function() {
+        return cache.match(appUrl('./index.html')).then(function(cached) {
+          return cached || cache.match(appUrl('./'));
+        }).then(function(cached) {
+          return cached || Response.error();
+        });
+      });
+    });
+    event.respondWith(handled);
+    return;
+  }
+
+  if (APP_SHELL.indexOf(cleanUrl) === -1) return;
+
+  event.respondWith(
+    caches.open(CACHE_VERSION).then(function(cache) {
+      return cache.match(cleanUrl).then(function(cached) {
+        if (cached) return cached;
+        return fetch(request).then(function(response) {
+          if (!cacheable(response)) return response;
+          return cache.put(cleanUrl, response.clone()).catch(function() {}).then(function() {
+            return response;
+          });
+        });
+      });
+    })
+  );
+});
