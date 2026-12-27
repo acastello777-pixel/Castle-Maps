@@ -1431,15 +1431,56 @@ body.night #splashScreen {--cm-ink:#E8DEC8;}
 </g>
 </g>
 <path id="cm-shadow" style="stroke:var(--cm-fine)" stroke-width=".8" opacity=".6"/>
-<g id="cm-dog-left" class="cm-dog" style="stroke:var(--cm-ink)" stroke-width="1.3">
+<g id="cm-dog-left" class="cm-dog" style="stroke:var(--cm-ink)" stroke-width="1.3"><g id="cm-dog-left-front" class="cm-front" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-linecap="round" stroke-linejoin="round">
+ <path data-front="tail" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".7"/>
+ <path data-front="hind" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".6" opacity=".62"/>
+ <g data-front="upper">
+  <path  d="M-8 -23 C-15 -23 -16 -17 -14.5 -11 C-13 -6 -7 -6 0 -6 C7 -6 13 -6 14.5 -11 C16 -17 15 -23 8 -23 Z" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width="1" />
+  <path data-front="left" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".5"/>
+  <path data-front="right" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".5"/>
+  <path  d="M-9 -12 Q-8.5 -9 -8.5 -7 M9 -12 Q8.5 -9 8.5 -7" style="fill:none;stroke:var(--cm-bg)" stroke-width="1"/>
+  <path  d="M-8 -29.5 L-12.5 -30 Q-14 -27 -12 -23.5 L-11 -18 Q-10 -15 -6 -14.5 L6 -14.5 Q10 -15 11 -18 L12 -23.5 Q14 -27 12.5 -30 L8 -29.5 Q0 -30.5 -8 -29.5 Z" style="fill:var(--cm-bg);stroke:var(--cm-bg)" stroke-width="3.4" aria-hidden="true"/><path  d="M-8 -29.5 L-12.5 -30 Q-14 -27 -12 -23.5 L-11 -18 Q-10 -15 -6 -14.5 L6 -14.5 Q10 -15 11 -18 L12 -23.5 Q14 -27 12.5 -30 L8 -29.5 Q0 -30.5 -8 -29.5 Z" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width="1" />
+  <path  d="M-11.5 -27.5 L-9 -25 M11.5 -27.5 L9 -25 M-6.5 -24.5 h1.4 M5.1 -24.5 h1.4 M-3.5 -20.5 Q0 -21.3 3.5 -20.5 L2 -18.8 L-2 -18.8 Z M0 -18.8 L0 -17 M-5 -17 Q0 -15.5 5 -17" style="fill:none;stroke:var(--cm-bg)" stroke-width="1.05"/>
+ </g>
+</g><g id="cm-dog-left-profile">
 <path data-dog="far" style="fill:var(--cm-ink);stroke:var(--cm-ink)" opacity=".7"/>
 <path data-dog="tail" style="fill:var(--cm-ink);stroke:var(--cm-ink)"/>
 <path data-dog="body" style="fill:var(--cm-ink);stroke:var(--cm-ink)"/>
 <path data-dog="near" style="fill:var(--cm-ink);stroke:var(--cm-ink)"/>
 <path data-dog="head" style="fill:var(--cm-ink);stroke:var(--cm-ink)"/>
 <path data-dog="detail" style="fill:none;stroke:var(--cm-bg)" stroke-width="1.2"/>
-</g>
+</g></g>
 <g id="cm-rider" style="stroke:var(--cm-ink);fill:var(--cm-ink)" stroke-linecap="round" stroke-linejoin="round">
+<g id="cm-rider-front" class="cm-front" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-linecap="round" stroke-linejoin="round">
+ <path id="cm-front-tail" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".8"/>
+ <g opacity=".62">
+  <path id="cm-front-leg-lh" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".5"/>
+  <path id="cm-front-leg-rh" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".5"/>
+ </g>
+ <path id="cm-front-leg-lf" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".5"/>
+ <path id="cm-front-leg-rf" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".5"/>
+ <g id="cm-front-upper">
+  <path  d="M-8 -49 C-15 -47 -21 -44 -22 -36 C-24 -28 -20 -21 -13 -20 Q0 -16 13 -20 C20 -21 24 -28 22 -36 C21 -44 15 -47 8 -49 Z" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width="1.2" />
+  <path  d="M-20 -44 Q-24 -43 -24 -35 Q-23 -30 -18 -30 L-16 -43 Z M20 -44 Q24 -43 24 -35 Q23 -30 18 -30 L16 -43 Z" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width="1" />
+  <path data-halo-for="cm-front-coat" d="M-6 -65 Q0 -67 6 -65 Q10 -64 10 -59 L9 -46 Q12 -40 12 -36 L-9 -36 C-17 -35 -23 -36 -30 -39 L-25 -42 L-29 -46 C-21 -44 -15 -45 -10 -47 L-10 -59 Q-10 -64 -6 -65 Z" style="fill:var(--cm-bg);stroke:var(--cm-bg)" stroke-width="3.8" aria-hidden="true"/><path id="cm-front-coat" d="M-6 -65 Q0 -67 6 -65 Q10 -64 10 -59 L9 -46 Q12 -40 12 -36 L-9 -36 C-17 -35 -23 -36 -30 -39 L-25 -42 L-29 -46 C-21 -44 -15 -45 -10 -47 L-10 -59 Q-10 -64 -6 -65 Z" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width="1.2" />
+  <path  d="M-3 -63 L0 -59 L3 -63 M0 -56 L0 -47 M-6 -47 Q0 -45 6 -47" style="fill:none;stroke:var(--cm-bg)" stroke-width="1.1"/>
+  <path  d="M-6 -44 L-17 -39 L-18 -27 L-22 -26" style="fill:none;stroke:var(--cm-bg)" stroke-width="7.7" aria-hidden="true"/><path  d="M-6 -44 L-17 -39 L-18 -27 L-22 -26" style="fill:none;stroke:var(--cm-ink)" stroke-width="5.2"/>
+  <path  d="M6 -44 L17 -39 L18 -27 L22 -26" style="fill:none;stroke:var(--cm-bg)" stroke-width="7.7" aria-hidden="true"/><path  d="M6 -44 L17 -39 L18 -27 L22 -26" style="fill:none;stroke:var(--cm-ink)" stroke-width="5.2"/>
+ <path d="M-8 -61 Q-14 -57 -14 -51 Q-13 -47 -9 -46" style="fill:none;stroke:var(--cm-bg)" stroke-width="6.8" aria-hidden="true"/><path d="M-8 -61 Q-14 -57 -14 -51 Q-13 -47 -9 -46" style="fill:none;stroke:var(--cm-ink)" stroke-width="4.4"/><path d="M8 -61 Q14 -57 14 -51 Q13 -47 9 -46" style="fill:none;stroke:var(--cm-bg)" stroke-width="6.8" aria-hidden="true"/><path d="M8 -61 Q14 -57 14 -51 Q13 -47 9 -46" style="fill:none;stroke:var(--cm-ink)" stroke-width="4.4"/>
+ <path id="cm-front-mane" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".8"/>
+  <path  d="M-6.5 -51 L-8 -59 Q-7.8 -60.5 -6.3 -59 L-2.8 -54 Q0 -55 2.8 -54 L6.3 -59 Q7.8 -60.5 8 -59 L6.5 -51 C9 -47 8 -42 5.8 -37 L6 -29.5 C6 -24.5 -6 -24.5 -6 -29.5 L-5.8 -37 C-8 -42 -9 -47 -6.5 -51 Z" style="fill:var(--cm-bg);stroke:var(--cm-bg)" stroke-width="4.0" aria-hidden="true"/><path  d="M-6.5 -51 L-8 -59 Q-7.8 -60.5 -6.3 -59 L-2.8 -54 Q0 -55 2.8 -54 L6.3 -59 Q7.8 -60.5 8 -59 L6.5 -51 C9 -47 8 -42 5.8 -37 L6 -29.5 C6 -24.5 -6 -24.5 -6 -29.5 L-5.8 -37 C-8 -42 -9 -47 -6.5 -51 Z" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width="1.2" />
+  <path  d="M-5.6 -47 Q-4.5 -46 -3.5 -46.5 M5.6 -47 Q4.5 -46 3.5 -46.5 M-3 -30 h.3 M3 -30 h.3 M-5.8 -36 Q0 -34.5 5.8 -36" style="fill:none;stroke:var(--cm-bg)" stroke-width="1.25"/>
+  <path d="M0 -53 L1.6 -46 L1.2 -38 Q0 -37 -1.2 -38 L-1.6 -46 Z" style="fill:var(--cm-bg);stroke:none" opacity=".85"/>
+  <path  d="M-10 -46 Q-10 -38 -5.8 -35 M10 -46 Q10 -38 5.8 -35" style="fill:none;stroke:var(--cm-accent)" stroke-width="1.1"/>
+
+
+  <path id="cm-front-bandana" style="fill:none;stroke:var(--cm-accent)" stroke-width="2.3"/>
+  <circle cx="0" cy="-68.5" r="4.8" style="fill:var(--cm-ink);stroke:var(--cm-bg)" stroke-width="1"/>
+  <path d="M-4.5 -64.5 Q0 -63 4.5 -64.5 L3 -61 L0 -59 L-3 -61 Z" style="fill:var(--cm-accent);stroke:var(--cm-accent)" stroke-width=".6"/>
+  <path  d="M-5.8 -73 L-5 -80.5 Q-4.5 -83 -2.5 -82 Q0 -80.5 2.5 -82 Q4.5 -83 5 -80.5 L5.8 -73 Z M-18 -77.5 Q-16 -72 -8 -72.5 L8 -72.5 Q16 -72 18 -77.5 Q18.5 -70 10 -69.5 Q0 -68.5 -10 -69.5 Q-18.5 -70 -18 -77.5 Z" style="fill:var(--cm-bg);stroke:var(--cm-bg)" stroke-width="3" aria-hidden="true"/><path  d="M-5.8 -73 L-5 -80.5 Q-4.5 -83 -2.5 -82 Q0 -80.5 2.5 -82 Q4.5 -83 5 -80.5 L5.8 -73 Z M-18 -77.5 Q-16 -72 -8 -72.5 L8 -72.5 Q16 -72 18 -77.5 Q18.5 -70 10 -69.5 Q0 -68.5 -10 -69.5 Q-18.5 -70 -18 -77.5 Z" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width="1" />
+ </g>
+</g>
+<g id="cm-rider-profile">
  <g id="cm-horse-far" opacity=".68">
   <path id="cm-horse-leg-fh"/>
   <path id="cm-horse-leg-ff"/>
@@ -1453,30 +1494,42 @@ body.night #splashScreen {--cm-ink:#E8DEC8;}
   <path id="cm-horse-outline" stroke-width="1.6"/>
   <path id="cm-horse-mane" stroke-width="1"/>
   <path id="cm-horse-detail" style="fill:none;stroke:var(--cm-bg)" stroke-width="1.15"/>
-  <path id="cm-saddle" d="M-13 -42 Q-3 -44 12 -44 L17 -41 L16 -28 Q2 -24 -14 -27 Z" style="fill:var(--cm-bg);stroke:var(--cm-bg)" stroke-width=".8"/>
-  <path d="M-11 -41 Q-2 -42 11 -42 L14.5 -40 L13.8 -29.5 Q1 -26.5 -11.8 -28.7 Z" style="fill:var(--cm-ink);stroke:none"/>
-  <path d="M11 -39 L10.8 -30 M-9 -29 Q1 -28 11 -29.5" style="fill:none;stroke:var(--cm-accent)" stroke-width="1"/>
+  <path id="cm-saddle" d="M-15 -43 C-20 -39 -19 -29 -12 -26 C-6 -23 1 -25 4 -27 L16 -28 L17 -42 Z" style="fill:var(--cm-bg);stroke:var(--cm-bg)" stroke-width=".8"/>
+  <path d="M-14 -41 C-17 -37 -16 -30 -11 -28 C-6 -26 -1 -27 3 -29 L14 -30 L15 -41 Z" style="fill:var(--cm-ink);stroke:none"/>
+  <circle cx="-12.5" cy="-34" r="2.8" style="fill:var(--cm-bg);stroke:none"/><path d="M11 -39 L10.8 -30" style="fill:none;stroke:var(--cm-accent)" stroke-width="1"/>
  </g>
  <g id="cm-cowboy">
   <path id="cm-bandana-tail" style="fill:none;stroke:var(--cm-accent)" stroke-width="2.3"/>
   <path id="cm-coat" stroke-width="1.5"/>
   <path id="cm-coat-detail" style="fill:none;stroke:var(--cm-bg)" stroke-width="1.1"/>
-  <path id="cm-rider-leg" d="M-2 -43 L8 -39 L7 -26 L13 -26" style="fill:none;stroke:var(--cm-ink)" stroke-width="4.6"/>
+  <path id="cm-rider-leg" d="M-2 -43 L8 -39 L7 -26 L13 -26" style="fill:none;stroke:var(--cm-ink)" stroke-width="5.4"/>
   <path id="cm-reins" d="M12 -49 Q27 -43 43 -49" style="fill:none;stroke:var(--cm-accent)" stroke-width="1.15"/>
-  <path id="cm-rider-arm" d="M1 -59 L4 -51 L12 -49" style="fill:none;stroke:var(--cm-ink)" stroke-width="4.2"/>
-  <circle id="cm-rider-head" cx="0.5" cy="-68.5" r="4.2" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".5"/>
+  <path id="cm-rider-arm" d="M1 -59 L4 -51 L12 -49" style="fill:none;stroke:var(--cm-ink)" stroke-width="4.8"/>
+  <circle id="cm-rider-head" cx="0.5" cy="-68.5" r="4.8" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".5"/>
   <path id="cm-bandana" d="M-4 -64 L5 -64 L3 -60 L-1 -58 L-4 -61 Z" style="fill:var(--cm-accent);stroke:var(--cm-accent)" stroke-width=".8"/>
   <path id="cm-hat" d="M-5.5 -73 L-4.5 -81 Q-2.5 -82.5 0 -80 Q3 -82.5 5 -81 L6.5 -73 Z M-15 -76 Q-13 -70 -5 -71 L8 -71 Q14 -72 16 -77 Q11 -74 7 -74 L-6 -74 Q-12 -73 -15 -76 Z" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width="1.2"/>
  </g>
 </g>
-<g id="cm-dog-right" class="cm-dog" style="stroke:var(--cm-ink)" stroke-width="1.3">
+</g>
+<g id="cm-dog-right" class="cm-dog" style="stroke:var(--cm-ink)" stroke-width="1.3"><g id="cm-dog-right-front" class="cm-front" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-linecap="round" stroke-linejoin="round">
+ <path data-front="tail" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".7"/>
+ <path data-front="hind" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".6" opacity=".62"/>
+ <g data-front="upper">
+  <path  d="M-8 -23 C-15 -23 -16 -17 -14.5 -11 C-13 -6 -7 -6 0 -6 C7 -6 13 -6 14.5 -11 C16 -17 15 -23 8 -23 Z" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width="1" />
+  <path data-front="left" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".5"/>
+  <path data-front="right" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".5"/>
+  <path  d="M-9 -12 Q-8.5 -9 -8.5 -7 M9 -12 Q8.5 -9 8.5 -7" style="fill:none;stroke:var(--cm-bg)" stroke-width="1"/>
+  <path  d="M-8 -29.5 L-12.5 -30 Q-14 -27 -12 -23.5 L-11 -18 Q-10 -15 -6 -14.5 L6 -14.5 Q10 -15 11 -18 L12 -23.5 Q14 -27 12.5 -30 L8 -29.5 Q0 -30.5 -8 -29.5 Z" style="fill:var(--cm-bg);stroke:var(--cm-bg)" stroke-width="3.4" aria-hidden="true"/><path  d="M-8 -29.5 L-12.5 -30 Q-14 -27 -12 -23.5 L-11 -18 Q-10 -15 -6 -14.5 L6 -14.5 Q10 -15 11 -18 L12 -23.5 Q14 -27 12.5 -30 L8 -29.5 Q0 -30.5 -8 -29.5 Z" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width="1" />
+  <path  d="M-11.5 -27.5 L-9 -25 M11.5 -27.5 L9 -25 M-6.5 -24.5 h1.4 M5.1 -24.5 h1.4 M-3.5 -20.5 Q0 -21.3 3.5 -20.5 L2 -18.8 L-2 -18.8 Z M0 -18.8 L0 -17 M-5 -17 Q0 -15.5 5 -17" style="fill:none;stroke:var(--cm-bg)" stroke-width="1.05"/>
+ </g>
+</g><g id="cm-dog-right-profile">
 <path data-dog="far" style="fill:var(--cm-ink);stroke:var(--cm-ink)" opacity=".7"/>
 <path data-dog="tail" style="fill:var(--cm-ink);stroke:var(--cm-ink)"/>
 <path data-dog="body" style="fill:var(--cm-ink);stroke:var(--cm-ink)"/>
 <path data-dog="near" style="fill:var(--cm-ink);stroke:var(--cm-ink)"/>
 <path data-dog="head" style="fill:var(--cm-ink);stroke:var(--cm-ink)"/>
 <path data-dog="detail" style="fill:none;stroke:var(--cm-bg)" stroke-width="1.2"/>
-</g>
+</g></g>
 </g></svg>
       <div class="splash-caption">
       <div class="splash-title">Castle Maps</div>
@@ -1582,7 +1635,8 @@ body.night #splashScreen {--cm-ink:#E8DEC8;}
     const travel=ease5(w);
     const depth=mix(travel,1-Math.pow(1-w,2),.18);
     const scale=mix(.24,1.20,depth);
-    const x=mix(137,128,depth);
+    const pathX=d=>mix(140,128,d)-7*Math.sin(Math.PI*d);
+    const x=pathX(depth);
     const y=mix(77,220,depth);
     const amp=1-ease5(seg(t,2.85,3.48));
     // Integrate a slowing cadence so the legs settle without a jump.
@@ -1614,10 +1668,10 @@ body.night #splashScreen {--cm-ink:#E8DEC8;}
       let pts,widths;
       if(front){
         pts=[[hx,-31+bob],[hx+1+g.x*.35,-17+bob*.5-g.lift*.35],[fx-g.lift*.25,-5-g.lift*.8],[fx,fy-1]];
-        widths=[6.5,3.5,2.3,3.2];
+        widths=[7.5,4.5,3.2,3.5];
       }else{
         pts=[[hx,-32+bob],[hx+5+g.x*.3,-20+bob*.5-g.lift*.3],[hx-4+g.x*.65,-12-g.lift*.7],[fx,fy-1]];
-        widths=[9,5,2.6,3.2];
+        widths=[10,6,3.4,3.6];
       }
       const leg=$('cm-horse-leg-'+name);
       pts[3]=[fx,fy-2.2];
@@ -1700,7 +1754,7 @@ body.night #splashScreen {--cm-ink:#E8DEC8;}
       const dw=seg(t,.18+(side<0?0:.04),3.35+(side<0?0:.05));
       const dd=mix(ease5(dw),1-Math.pow(1-dw,2),.18);
       const ds=mix(.21,1.12,dd);
-      const dx=mix(137+side*15,side<0?40:216,dd);
+      const dx=pathX(dd)+side*mix(15,side<0?88:88,dd);
       const dy=mix(78,229,dd);
       const moving=1-ease5(seg(t,2.9,3.48));
       const sit=side<0?ease5(seg(t,3.12,3.68)):0;
@@ -1754,7 +1808,117 @@ body.night #splashScreen {--cm-ink:#E8DEC8;}
       if(el.id&&el.id.startsWith('cm-horse-leg'))h.style.fill='none';
     }
 
-    set('cm-shadow','M'+fmt(x-36*scale)+' '+fmt(y+1)+' Q'+fmt(x)+' '+fmt(y+3)+' '+fmt(x+34*scale)+' '+fmt(y+1));
+
+    // Front-on approach, followed by a continuous turn into the right-facing profile.
+    function turnPose(front,profile,delay){
+      const q=ease5(seg(t,2.8+delay,3.3));
+      const arc=Math.sin(Math.PI*q);
+      // Keep the combined silhouette opaque while the two drawings crossfade.
+      const blend=seg(q,.28,.72);
+      const fo=blend<.5?1:1-smooth((blend-.5)/.5);
+      const po=blend<.5?smooth(blend/.5):1;
+      front.style.opacity=String(fo);
+      profile.style.opacity=String(po);
+      front.style.display=q>=1?'none':'';
+      profile.style.display=q<=0?'none':'';
+      front.setAttribute('transform','translate(0 -40) rotate('+fmt(-3*arc)+') scale('+mix(1,.48,q).toFixed(4)+' 1) translate(0 40)');
+      profile.setAttribute('transform','translate(0 -40) rotate('+fmt(3*arc)+') scale('+mix(.48,1,q).toFixed(4)+' 1) translate(0 40)');
+      return q;
+    }
+
+    function frontLeg(hx,top,side,lift,spread,widths,baseY=0){
+      const fy=baseY-lift;
+      const knee=[hx+side*(spread*.45+lift*.16),mix(top,fy,.48)-lift*.18];
+      const ankle=[hx+side*spread,fy-2.2];
+      const pts=[[hx,top],knee,ankle];
+      const parts=[
+        jointSegment(pts[0],pts[1],widths[0],widths[1]),
+        jointSegment(pts[1],pts[2],widths[1],widths[2])
+      ];
+      parts.push('M'+[
+        [ankle[0]-widths[2]*.55,fy-2.8],
+        [ankle[0]+widths[2]*.55,fy-2.8],
+        [ankle[0]+widths[2]*.72,fy],
+        [ankle[0]-widths[2]*.72,fy]
+      ].map(P).join(' L')+' Z');
+      return {d:parts.join(' '),foot:[ankle[0],fy]};
+    }
+    function frontLift(c,a,h){
+      const u=((c%1)+1)%1;
+      return u<.5?Math.sin(Math.PI*u/.5)*h*a:0;
+    }
+
+    const turn=turnPose($('cm-rider-front'),$('cm-rider-profile'),0);
+
+    rider.dataset.pose=turn<=0?'front':turn>=1?'profile':'turning';
+
+    // Four-beat front walk: left hind, left fore, right hind, right fore.
+    const frontLegs=[
+      ['lh',-15,-29,-1,.75,3.5,[6,4,3.5],-3],
+      ['lf',-8,-27,-1,.25,6.5,[7.5,4.8,4],0],
+      ['rh',15,-29,1,.25,3.5,[6,4,3.5],-3],
+      ['rf',8,-27,1,.75,6.5,[7.5,4.8,4],0]
+    ];
+    // Use distinct quarter-cycle offsets for the four beats.
+    const offsets={lh:0,lf:.25,rh:.5,rf:.75};
+    for(const [name,hx,top,side,unused,height,widths,baseY] of frontLegs){
+      const lift=frontLift(cycle+offsets[name],amp,height);
+      const leg=frontLeg(hx,top+bob,side,lift,1.2,widths,baseY);
+      const el=$('cm-front-leg-'+name);
+      el.setAttribute('d',leg.d);
+      el.dataset.foot=P(leg.foot);
+    }
+    $('cm-front-upper').setAttribute('transform','translate(0 '+fmt(bob*1.35)+')');
+    set('cm-front-coat',
+      'M-6 -65 Q0 -67 6 -65 Q10 -64 10 -59 L9 -46 Q12 -40 12 -36 L-9 -36'+
+      ' C-17 -37 -24 '+fmt(-39+wind2)+' '+fmt(-31+wind3)+' '+fmt(-44+wind3*1.5)+
+      ' L'+fmt(-25+wind2)+' '+fmt(-46+wind2)+
+      ' L'+fmt(-29+wind2)+' '+fmt(-50+wind3)+
+      ' C-21 -47 -15 -48 -10 -50 L-10 -59 Q-10 -64 -6 -65 Z');
+    set('cm-front-tail',
+      'M-16 -41 C-23 -43 -26 '+fmt(-39+wind)+' '+fmt(-34+wind2)+' '+fmt(-35+wind3)+
+      ' Q'+fmt(-29+wind3)+' -31 '+fmt(-30+wind2)+' -29'+
+      ' C-24 -29 -19 -31 -16 -34 Z');
+    set('cm-front-mane',
+      'M-2 -56 C-8 -57 -11 '+fmt(-53+wind)+' '+fmt(-17+wind2)+' '+fmt(-51+wind3)+
+      ' L-12 -49 L'+fmt(-16+wind3)+' -46 L-8 -46 L-5 -43 Z');
+    set('cm-front-bandana',
+      'M-3 -63 C-8 -64 -12 '+fmt(-61+wind)+' '+fmt(-19+wind2)+' '+fmt(-63+wind3)+
+      ' M-3 -62 Q-9 -59 '+fmt(-15+wind3)+' '+fmt(-58+wind2));
+    for(const h of $('cm-rider-front').querySelectorAll('[data-halo-for]')){
+      h.setAttribute('d',$(h.getAttribute('data-halo-for')).getAttribute('d'));
+    }
+
+    for(const side of [-1,1]){
+      const name=side<0?'left':'right';
+      const dog=$('cm-dog-'+name);
+      const f=$('cm-dog-'+name+'-front');
+      const p=$('cm-dog-'+name+'-profile');
+      const dq=turnPose(f,p,side<0?.025:.05);
+      dog.dataset.pose=dq<=0?'front':dq>=1?'profile':'turning';
+      const moving=1-ease5(seg(t,2.9,3.48));
+      const dc=cadence*1.5+(side<0?0:.35);
+      const l=frontLift(dc,moving,3.8);
+      const r=frontLift(dc+.5,moving,3.8);
+      const db=-Math.abs(Math.sin(dc*Math.PI*2))*.65*moving;
+      const q=n=>f.querySelector('[data-front="'+n+'"]');
+      q('upper').setAttribute('transform','translate(0 '+fmt(db)+')');
+      const left=frontLeg(-5.8,-13+db,-1,l,.8,[5.2,3.8,3.6]);
+      const right=frontLeg(5.8,-13+db,1,r,.8,[5.2,3.8,3.6]);
+      q('left').setAttribute('d',left.d);
+      q('right').setAttribute('d',right.d);
+      q('left').setAttribute('data-foot',P(left.foot));
+      q('right').setAttribute('data-foot',P(right.foot));
+      q('hind').setAttribute('d',
+        frontLeg(-11,-14+db,-1,r*.7,1.5,[4.8,3.5,3.2],-2).d+' '+
+        frontLeg(11,-14+db,1,l*.7,1.5,[4.8,3.5,3.2],-2).d);
+      q('tail').setAttribute('d',
+        'M-10 -19 Q-15 -20 '+fmt(-18+wind*.5)+' '+fmt(-24+wind*.5)+
+        ' Q-18 -17 -11 -14 Z');
+    }
+
+    const shadowW=mix(23,36,turn);
+    set('cm-shadow','M'+fmt(x-shadowW*scale)+' '+fmt(y+1)+' Q'+fmt(x)+' '+fmt(y+3)+' '+fmt(x+shadowW*scale)+' '+fmt(y+1));
     $('cm-shadow').style.opacity=String(.55*ease5(seg(t,.1,.5)));
 
     let grass='';
