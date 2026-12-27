@@ -367,6 +367,213 @@
     #gmapsLink { display: none; margin-top: 8px; width: 100%; }
     .hidden { display: none !important; }
     #err { position: fixed; top: 148px; left: 14px; right: 14px; background: #2E2924; color: #EFEBE2; padding: 8px; font-family: monospace; font-size: 12px; z-index: 99; display: none; }
+
+    /* Stacked navigation layout, shared by day and night themes. */
+    :root {
+      --hud-top: max(10px, env(safe-area-inset-top));
+      --hud-left: max(10px, env(safe-area-inset-left));
+      --hud-right: max(10px, env(safe-area-inset-right));
+      --hud-bottom: max(24px, env(safe-area-inset-bottom));
+    }
+    #topHud {
+      position: fixed; top: var(--hud-top); left: var(--hud-left); right: var(--hud-right);
+      display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+      z-index: 10; pointer-events: none;
+    }
+    #topHud > *, #bottomHud .draw-controls, #bottomHud .controls, #tripStrip, #bottomHud .speed-box { pointer-events: auto; }
+    #topHud #hudToolbar { pointer-events: none; }
+    #hudToolbar {
+      display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
+      gap: 6px 8px; width: 100%; order: 0;
+    }
+    #topHud .top-left { position: static; flex: 0 0 auto; gap: 0; }
+    #topHud .top-left button + button { margin-left: -1px; }
+    #topHud .top-right {
+      position: static; max-width: 100%; margin-left: auto; flex: 0 1 auto;
+      flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px;
+      min-height: 44px;
+    }
+    #topHud .telemetry-row { gap: 6px; }
+    .north-btn.visible { width: 44px; height: 44px; padding: 0; align-items: center; justify-content: center; }
+    #topHud #turnBanner { order: -1; }
+    #topHud #sunBox { align-self: flex-end; order: 2; max-width: 100%; padding: 4px 9px; font-size: 10px; transition: opacity .6s ease, visibility .6s ease; }
+    body.navigating #sunBox.sun-faded { opacity: 0; visibility: hidden; pointer-events: none; }
+    body.navigating #sunBox.sun-collapsed { display: none; }
+
+    #turnBanner {
+      position: relative; top: auto; left: auto; right: auto; width: 100%; max-width: 560px;
+      margin: 0 auto; padding: 12px 14px 18px; gap: 4px; overflow: hidden;
+      box-shadow: 0 3px 12px rgba(46,41,36,.18);
+    }
+    body.night #turnBanner { box-shadow: 0 3px 12px rgba(0,0,0,.35); }
+    .turn-top-row { gap: 12px; }
+    .turn-arrow { font-size: 44px; line-height: 1; width: 52px; }
+    .turn-dist { font-size: 25px; line-height: 1.15; letter-spacing: .4px; }
+    .turn-dist-row { justify-content: flex-start; flex-wrap: wrap; gap: 4px 10px; }
+    .turn-road { font-size: 20px; line-height: 1.2; margin-top: 3px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+    .turn-next { font-size: 14px; line-height: 1.2; margin-top: 4px; }
+    .turn-next:empty, .lane-strip:empty { display: none; }
+    .banner-gas-btn, .skip-stop-btn { flex-shrink: 0; min-height: 36px; padding: 6px 8px; }
+    .leg-progress-wrap { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 7px; background: #D8D0C1; z-index: 2; }
+    body.night .leg-progress-wrap { background: #493827; }
+
+    #bottomHud {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 11;
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end;
+      gap: 8px; padding: 0 var(--hud-right) var(--hud-bottom) var(--hud-left);
+      pointer-events: none;
+    }
+    #bottomLeft, #bottomRight { display: flex; flex-direction: column; gap: 8px; min-width: 0; pointer-events: none; }
+    #bottomLeft { align-items: flex-start; }
+    #bottomRight { align-items: flex-end; }
+    #bottomHud .controls, #bottomHud .draw-controls, #bottomHud #scaleBox { position: static; }
+    #bottomHud .controls { align-items: flex-end; }
+    #bottomHud #scaleBox { pointer-events: none; }
+    body.navigating #bottomHud { padding-bottom: 0; }
+
+    .speed-box {
+      display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+      min-width: 0; letter-spacing: .3px;
+    }
+    .speed-current { display: flex; flex-direction: column; align-items: center; min-width: 48px; line-height: 1; }
+    .speed-current b { font-size: 27px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .speed-current span { font-size: 9px; margin-top: 4px; white-space: nowrap; }
+    .speed-limit {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-width: 38px; height: 43px; padding: 2px 4px; border: 1.5px solid #2E2924;
+      border-radius: 3px; background: #F7F4EE; color: #2E2924; line-height: 1;
+    }
+    .speed-limit span { font-size: 7px; letter-spacing: .3px; }
+    .speed-limit b { font-size: 19px; margin-top: 2px; }
+    body.night .speed-limit { background: #E8DEC8; color: #1A140F; border-color: #C9A97E; }
+
+    #tripStrip {
+      display: none; grid-column: 1 / -1; margin: 0 calc(-1 * var(--hud-right)) 0 calc(-1 * var(--hud-left));
+      padding: 10px var(--hud-right) max(12px, env(safe-area-inset-bottom)) var(--hud-left);
+      align-items: center; justify-content: space-between; gap: 4px;
+      background: #EFEBE2; color: #2E2924; border-top: 1px solid #2E2924;
+      box-shadow: 0 -3px 12px rgba(46,41,36,.15);
+    }
+    body.night #tripStrip { background: #1A140F; color: #E8DEC8; border-top-color: #A87A3E; box-shadow: 0 -3px 12px rgba(0,0,0,.35); }
+    body.navigating #tripStrip { display: flex; }
+    #tripMenuSlot { flex: 0 0 auto; }
+    .trip-stat, #tripEtaSlot { display: flex; flex: 1 1 auto; flex-direction: column; align-items: center; justify-content: center; min-width: 0; text-align: center; }
+    .trip-stat b { font-size: 21px; line-height: 1.1; font-weight: 600; white-space: nowrap; }
+    .trip-stat span { font-family: "Cinzel", Georgia, serif; font-size: 9px; letter-spacing: .3px; margin-top: 3px; }
+    #tripStrip #etaBox {
+      display: block; background: transparent; border: 0; padding: 4px 0; cursor: pointer;
+      font-family: "EB Garamond", Georgia, "Times New Roman", serif; font-size: 21px; font-weight: 600;
+      letter-spacing: 0; line-height: 1.1; color: #8E352D; text-align: center;
+    }
+    body.night #tripStrip #etaBox { background: transparent; color: #E9A63B; }
+    #tripStrip #etaBox::after {
+      content: "arrival · ☀"; display: block; font-family: "Cinzel", Georgia, serif;
+      font-size: 9px; font-weight: 600; letter-spacing: .3px; margin-top: 3px; color: inherit;
+    }
+    #endNavBtn {
+      flex: 0 0 auto; min-width: 44px; height: 44px; padding: 0 8px; cursor: pointer;
+      background: #8E352D; color: #F7F4EE; border: 1px solid #8E352D;
+      font-family: "Cinzel", Georgia, serif; font-size: 11px; font-weight: 700;
+    }
+    body.night #endNavBtn { background: #3A2119; color: #F0C9A8; border-color: #A87A3E; }
+
+    /* During navigation, secondary controls sit above the speed badge. */
+    body.navigating #bottomLeft > .top-left { display: flex; gap: 0; pointer-events: auto; }
+    body.navigating #bottomLeft > .top-left button + button { margin-left: -1px; }
+    #recenterBtn { display: none; }
+    body.navigating:not(.nav-following) #recenterBtn {
+      display: flex; width: auto; padding: 0 12px; gap: 6px;
+      font-size: 12px; background: #2E2924; color: #F4F0E8; border-color: #2E2924;
+    }
+    body.night.navigating:not(.nav-following) #recenterBtn { background: #3B2B18; color: #F2B857; border-color: #E9A63B; }
+    body.navigating #gpsBtn,
+    body.navigating:not(.nav-following) #followBtn,
+    body.navigating.nav-following #followBtn { display: none; }
+    body.navigating #bottomRight #northBtn.visible { display: inline-flex; }
+
+    #nightBtn, #wakeBtn, #fsBtn, #drawBtn, #scaleBox, #northBtn, #gpsBtn {
+      transition: opacity .45s ease, visibility .45s ease;
+    }
+    body.nav-idle #nightBtn, body.nav-idle #wakeBtn, body.nav-idle #fsBtn,
+    body.nav-idle #drawBtn, body.nav-idle #scaleBox, body.nav-idle #gpsBtn {
+      opacity: 0; visibility: hidden; pointer-events: none;
+    }
+    body.nav-idle #northBtn { opacity: .65; }
+
+    #routePanel {
+      top: var(--panel-top, 90px); left: var(--hud-left); right: var(--hud-right);
+      z-index: 14;
+      max-height: calc(100dvh - var(--panel-top, 90px) - max(12px, env(safe-area-inset-bottom)));
+    }
+    #routePanel.sheet-mode {
+      top: auto; bottom: max(14px, env(safe-area-inset-bottom));
+      left: var(--hud-left); right: var(--hud-right); max-height: 36vh;
+    }
+    body.navigating #routePanel.sheet-mode { bottom: calc(var(--trip-height, 68px) + 8px); }
+    #pinSheet { bottom: max(90px, calc(env(safe-area-inset-bottom) + 64px)); }
+    body.navigating #pinSheet { bottom: calc(var(--bottom-height, 180px) + 8px); }
+    #err { top: var(--panel-top, 148px); left: var(--hud-left); right: var(--hud-right); }
+    #panelGpsBtn { display: none; }
+    body.navigating #panelGpsBtn { display: inline-block; }
+    body.navigating .maplibregl-ctrl-bottom-right { bottom: var(--trip-height, 68px); }
+    body.navigating .maplibregl-ctrl-bottom-left { bottom: var(--trip-height, 68px); }
+
+    @media (max-width: 380px) {
+      #turnBanner { padding: 10px 12px 17px; }
+      .turn-arrow { width: 42px; font-size: 38px; }
+      .turn-top-row { gap: 8px; }
+      .turn-dist { font-size: 23px; }
+      .turn-road { font-size: 18px; }
+      .trip-stat b, #tripStrip #etaBox { font-size: 18px; }
+    }
+    @media (max-height: 500px) {
+      #turnBanner { padding-top: 6px; padding-bottom: 12px; }
+      .turn-arrow { font-size: 32px; }
+      .turn-dist { font-size: 19px; }
+      .turn-road { font-size: 16px; -webkit-line-clamp: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #topHud #sunBox, #nightBtn, #wakeBtn, #fsBtn, #drawBtn, #scaleBox { transition: none; }
+    }
+    #panelFollowBtn { display: none; }
+    body.navigating #panelFollowBtn { display: inline-block; }
+
+    body.navigating #bottomLeft > .top-left { position: static; }
+    body.navigating #hudToolbar { display: none; }
+    .turn-arrow { font-family: Arial, "Segoe UI Symbol", sans-serif; font-size: 48px; }
+    @media (max-width: 380px) { .turn-arrow { font-size: 42px; } }
+    @media (max-height: 500px) { .turn-arrow { font-size: 32px; } }
+
+    #bottomHud #hudAttribution {
+      position: absolute; left: 50%; transform: translateX(-50%);
+      bottom: calc(var(--hud-bottom) + 4px); pointer-events: auto;
+    }
+    body.navigating #bottomHud #hudAttribution { bottom: calc(var(--trip-height, 68px) + 12px); }
+    #hudAttribution .maplibregl-ctrl { float: none; clear: none; margin: 0; }
+    #hudAttribution .maplibregl-ctrl-attrib.maplibregl-compact {
+      background: rgba(239,235,226,.92); color: #2E2924; width: 24px; min-width: 24px;
+      box-sizing: border-box; padding: 0; height: 24px; min-height: 24px;
+    }
+    #hudAttribution .maplibregl-ctrl-attrib.maplibregl-compact-show {
+      width: min(250px, calc(100vw - 40px)); height: auto; padding: 2px 8px 2px 28px;
+    }
+    body.night #hudAttribution .maplibregl-ctrl-attrib { background: rgba(26,20,15,.92); color: #C9A97E; }
+    body.night #hudAttribution .maplibregl-ctrl-attrib a { color: #C9A97E; }
+
+    /* Keep the drawing button beside the secondary controls during navigation. */
+    body.navigating #bottomLeft {
+      display: grid; grid-template-columns: auto auto; justify-content: start;
+      align-items: end; gap: 8px;
+    }
+    body.navigating #bottomLeft > .top-left { grid-column: 1; grid-row: 2; }
+    body.navigating #bottomLeft > .draw-controls { grid-column: 2; grid-row: 2; }
+    body.navigating #bottomLeft > .speed-box { grid-column: 1 / -1; grid-row: 3; }
+
+    #bottomHud .speed-box { justify-self: start; width: max-content; max-width: 100%; }
+    .panel-title-btns { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+    body.navigating #routePanel:not(.sheet-mode) {
+      max-height: calc(100dvh - var(--panel-top, 90px) - var(--trip-height, 68px) - 8px);
+    }
   </style>
 </head>
 <body>
@@ -397,24 +604,7 @@
   <canvas id="drawCanvas"></canvas>
   <div id="err"></div>
 
-  <div class="top-left">
-    <button id="routeToggleBtn" class="icon-btn" aria-label="Itinerary" title="Itinerary" onclick="toggleRoutePanel()">☰</button>
-    <button id="nightBtn" class="icon-btn" title="Theme: Auto / Night / Day" onclick="toggleNight()">◐<span id="nightTag" class="btn-tag"></span></button>
-    <button id="wakeBtn" class="icon-btn" title="Keep Screen Awake" onclick="toggleWakeLock()">
-      <span id="wakeDot" class="wake-dot"></span>☀<span id="wakeTag" class="btn-tag"></span>
-    </button>
-    <button id="fsBtn" class="icon-btn" title="Always Full Screen" onclick="toggleFullScreen()">⛶<span id="fsTag" class="btn-tag"></span></button>
-  </div>
-
-  <div class="top-right">
-    <div class="telemetry-row">
-      <button id="northBtn" class="north-btn" title="Reset North" onclick="resetNorth()">N</button>
-      <div id="speedBox" class="speed-box">0 MPH · --</div>
-    </div>
-    <div id="etaBox" class="eta-box">ETA --</div>
-    <div id="sunBox" class="sun-box">☀ --:-- · ☾ --:--</div>
-  </div>
-
+  <div id="topHud">
   <div id="turnBanner">
     <div class="turn-top-row">
       <div id="turnArrow" class="turn-arrow">↑</div>
@@ -430,7 +620,28 @@
       <button id="bannerGasBtn" class="banner-gas-btn hidden" onclick="findCorridorGas()">Gas</button>
       <button id="skipStopBtn" class="skip-stop-btn hidden" onclick="skipNextStop()">Skip</button>
     </div>
-    <div class="leg-progress-wrap"><div id="legProgressFill" class="leg-progress-fill"></div></div>
+    <div class="leg-progress-wrap" role="progressbar" aria-label="Trip progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="legProgressFill" class="leg-progress-fill"></div></div>
+  </div>
+
+    <div id="hudToolbar">
+  <div class="top-left">
+    <button id="routeToggleBtn" class="icon-btn" aria-label="Itinerary" title="Itinerary" onclick="toggleRoutePanel()">☰</button>
+    <button id="nightBtn" class="icon-btn" title="Theme: Auto / Night / Day" onclick="toggleNight()">◐<span id="nightTag" class="btn-tag"></span></button>
+    <button id="wakeBtn" class="icon-btn" title="Keep Screen Awake" onclick="toggleWakeLock()">
+      <span id="wakeDot" class="wake-dot"></span>☀<span id="wakeTag" class="btn-tag"></span>
+    </button>
+    <button id="fsBtn" class="icon-btn" title="Always Full Screen" onclick="toggleFullScreen()">⛶<span id="fsTag" class="btn-tag"></span></button>
+  </div>
+
+  <div class="top-right">
+    <div class="telemetry-row">
+      <button id="northBtn" class="north-btn" title="Reset North" onclick="resetNorth()">N</button>
+    </div>
+    <div id="etaBox" class="eta-box">ETA --</div>
+  </div>
+
+    </div>
+    <div id="sunBox" class="sun-box">☀ --:-- · ☾ --:--</div>
   </div>
 
   <div id="pinSheet">
@@ -470,6 +681,8 @@
       <label class="fuel-field"><span>Tank Range (mi)</span><input id="rangeInput" class="fuel-input" type="number" step="5" min="1" value="250" onchange="updateFuelSettings();" /></label>
     </div>
     <div class="panel-actions">
+      <button id="panelGpsBtn" class="action-btn" onclick="geolocate.trigger()">Locate GPS</button>
+      <button id="panelFollowBtn" class="action-btn" onclick="toggleFollow()">Toggle Follow</button>
       <button class="action-btn" onclick="addStop('')">+ Stop</button>
       <button class="action-btn" onclick="saveTripPreset()">Save Trip</button>
       <button class="action-btn" onclick="clearRoute()">Clear</button>
@@ -493,6 +706,8 @@
     </div>
   </div>
 
+  <div id="bottomHud">
+    <div id="bottomLeft">
   <div class="draw-controls">
     <button id="exportInkBtn" class="icon-btn hidden" title="Save Screenshot" onclick="exportInkPng()">
       <svg viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>
@@ -520,6 +735,15 @@
     </button>
   </div>
 
+      <div id="speedBox" class="speed-box">0 MPH · --</div>
+    </div>
+    <div id="bottomRight">
+  <div class="controls">
+    <button id="followBtn" class="icon-btn" title="Follow Mode" onclick="toggleFollow()">➤</button>
+    <button id="gpsBtn" class="icon-btn" title="Recenter GPS" onclick="geolocate.trigger()">◎</button>
+    <button id="recenterBtn" class="icon-btn" title="Recenter on route" aria-label="Recenter on route" onclick="resumeNavigation()">➤ <span>Recenter</span></button>
+  </div>
+
   <div id="scaleBox">
     <div class="scale-bar-mi" id="scaleBarMi"></div>
     <div class="scale-row"><span id="scaleLabelMi">1 mi</span></div>
@@ -527,9 +751,14 @@
     <div class="scale-row"><span id="scaleLabelKm">1 km</span></div>
   </div>
 
-  <div class="controls">
-    <button id="followBtn" class="icon-btn" title="Follow Mode" onclick="toggleFollow()">➤</button>
-    <button class="icon-btn" title="Recenter GPS" onclick="geolocate.trigger()">◎</button>
+    </div>
+    <div id="tripStrip" aria-label="Trip summary">
+      <div id="tripMenuSlot"></div>
+      <div class="trip-stat"><b id="tripTime">--</b><span>remaining</span></div>
+      <div class="trip-stat"><b id="tripMiles">--</b><span>distance</span></div>
+      <div id="tripEtaSlot"></div>
+      <button id="endNavBtn" type="button" onclick="clearRoute()" title="End navigation" aria-label="End navigation">End</button>
+    </div>
   </div>
 
   <script>
@@ -1383,7 +1612,7 @@
           var road = (s.ref && s.name && s.name.indexOf(s.ref) === -1) ? (s.ref + ' · ' + s.name) : (s.ref || s.name || '');
           var meta = maneuverMeta(s.maneuver, road);
           var lanes = (s.intersections && s.intersections[0] && s.intersections[0].lanes) || [];
-          out.push({ lon: loc[0], lat: loc[1], arrow: meta.arrow, label: meta.action, spoken: meta.spoken, type: s.maneuver.type, lanes: lanes });
+          out.push({ road: road, lon: loc[0], lat: loc[1], arrow: meta.arrow, label: meta.action, spoken: meta.spoken, type: s.maneuver.type, lanes: lanes });
         });
       });
       return out;
@@ -1569,12 +1798,15 @@
       return best;
     }
 
-    function renderSpeedLimit() {
+    function renderSpeedBox(heading) {
       var box = document.getElementById('speedBox');
-      if (box) {
-        var limText = currentSpeedLimitMph ? (' / ' + currentSpeedLimitMph) : '';
-        box.textContent = currentMph + limText + ' MPH · ' + bearingToCompass(currentHeading);
-      }
+      if (!box) return;
+      var html = '<div class="speed-current"><b>' + currentMph + '</b><span>MPH · ' + bearingToCompass(heading) + '</span></div>';
+      if (currentSpeedLimitMph) html += '<div class="speed-limit" aria-label="Speed limit"><span>LIMIT</span><b>' + escapeHtml(currentSpeedLimitMph) + '</b></div>';
+      if (box.innerHTML !== html) box.innerHTML = html;
+    }
+    function renderSpeedLimit() {
+      renderSpeedBox(currentHeading);
       updateSpeedLimitTint();
     }
 
@@ -1847,7 +2079,18 @@
         isRerouting = false;
         lastRerouteAt = Date.now();
         offRouteTicks = 0;
+        if (typeof syncHud === 'function') syncHud();
       });
+    }
+
+    function stepRoadName(step) {
+      if (!step || step.type === 'arrive') return '';
+      var road = step.road;
+      if (typeof road !== 'string') {
+        var match = /^(?:Continue on|Turn left onto|Turn right onto|Head on) (.+)$/i.exec(step.label || '');
+        road = match ? match[1] : '';
+      }
+      return road.trim().replace(/\s+/g, ' ').toLowerCase();
     }
 
     function updateTurnBanner() {
@@ -1885,7 +2128,10 @@
       document.getElementById('turnArrow').textContent = step.arrow;
       document.getElementById('turnDist').textContent = step.type === 'arrive' ? 'ARRIVAL' : 'IN ' + formatDistShort(distMeters);
       document.getElementById('turnRoad').textContent = step.label;
-      document.getElementById('turnNext').textContent = routeSteps[stepIndex + 1] ? ('Then: ' + routeSteps[stepIndex + 1].label) : '';
+      var nextStep = routeSteps[stepIndex + 1];
+      var currentRoad = stepRoadName(step), nextRoad = stepRoadName(nextStep);
+      var redundantNext = !!(nextStep && nextStep.type !== 'arrive' && currentRoad && currentRoad === nextRoad);
+      document.getElementById('turnNext').textContent = nextStep && !redundantNext ? ('Then: ' + nextStep.label) : '';
       renderLaneStrip(step.lanes);
       banner.classList.add('active');
       try {
@@ -1895,7 +2141,11 @@
       var gasText = '';
       if (activeRoute && activeRoute.miles > 0) {
         var pct = Math.min(100, Math.max(0, (stepIndex / Math.max(1, routeSteps.length - 1)) * 100));
+        if (navProgress) pct = navProgress.progress * 100;
+        else if (routeTrim && routeTrim.route === activeRoute && routeTrim.total > 0) pct = routeTrim.along / routeTrim.total * 100;
+        pct = Math.min(100, Math.max(0, pct));
         document.getElementById('legProgressFill').style.width = pct.toFixed(1) + '%';
+        document.querySelector('.leg-progress-wrap').setAttribute('aria-valuenow', String(Math.round(pct)));
         if (activeRoute.miles * (1 - pct / 100) > rangeMi) gasText = 'GAS ~' + Math.round(rangeMi) + ' MI';
       }
       document.getElementById('turnGas').textContent = gasText;
@@ -2293,6 +2543,7 @@
       }
       tripSummary.innerHTML = html; tripSummary.style.display = 'block';
       etaBox.textContent = 'ETA ' + liveEta; etaBox.style.display = 'block';
+      if (typeof renderTripStrip === 'function') renderTripStrip(totalSec, live ? live.miles : activeRoute.miles);
     }
 
     geolocate.on('geolocate', function(pos) {
@@ -2304,8 +2555,7 @@
       updateFollowCourse(lon, lat, pos.coords.speed === null || pos.coords.speed === undefined);
       recordEtaSpeed(pos.coords.speed && pos.coords.speed > 0 ? pos.coords.speed * 2.23694 : 0);
       getEtaProgress();
-      var limText = currentSpeedLimitMph ? (' / ' + currentSpeedLimitMph) : '';
-      document.getElementById('speedBox').textContent = currentMph + limText + ' MPH · ' + bearingToCompass(pos.coords.heading);
+      renderSpeedBox(pos.coords.heading);
       updateSpeedLimitTint();
       // Keep the camera and directions working even if another navigation update fails.
       try { pollNearbySpeedLimit(lon, lat); } catch (e) { console.error(e); }
@@ -2529,6 +2779,7 @@
       resetRouteTrim(false);
       saveRouteCache(route.geometry, activeRoute, routeSteps);
       updateTripSummary(); updateTurnBanner(); renderAltRoutePills();
+      if (typeof syncHud === 'function') syncHud();
       try { updateRouteTrim(); } catch (e) { console.error(e); }
       // The new route is now active, so a stationary camera can use its direction.
       if (shouldFit && isFollowing && userCoords && routeStartsNearUser && !validFollowHeading(followCourse)) followCamera(400);
@@ -2767,6 +3018,163 @@
       currentStroke.pts.push({ lng: ll.lng, lat: ll.lat }); renderStrokes();
     }, { passive: false });
     window.addEventListener('touchend', function(e) { if (e.touches.length === 0) { isDrawing = false; currentStroke = null; saveInkCache(); } });
+
+    // Navigation HUD: relocate existing controls without changing their actions.
+    var hudNavigating = false, hudSunTimer = null, hudIdleTimer = null, hudSunStarted = false;
+    var hudBanner = document.getElementById('turnBanner');
+    var hudSun = document.getElementById('sunBox');
+    var hudTop = document.getElementById('topHud');
+    var hudToolbar = document.getElementById('hudToolbar');
+    var hudLeft = document.querySelector('.top-left');
+    var hudRight = document.querySelector('.top-right');
+    var hudBottom = document.getElementById('bottomHud');
+    var hudBottomLeft = document.getElementById('bottomLeft');
+    var hudBottomRight = document.getElementById('bottomRight');
+    var hudTrip = document.getElementById('tripStrip');
+    var hudMenu = document.getElementById('routeToggleBtn');
+    var hudNorth = document.getElementById('northBtn');
+    var hudTelemetry = document.querySelector('.telemetry-row');
+    var hudControls = document.querySelector('.controls');
+    var hudPanel = document.getElementById('routePanel');
+
+    function renderTripStrip(seconds, miles) {
+      document.getElementById('tripTime').textContent = formatDuration(seconds);
+      document.getElementById('tripMiles').textContent = Number(miles).toFixed(1) + ' mi';
+    }
+
+    function resumeNavigation() {
+      if (!isFollowing) toggleFollow();
+      else followCamera(400);
+      syncHud();
+    }
+
+    function layoutHud() {
+      var top = hudTop.getBoundingClientRect();
+      document.documentElement.style.setProperty('--panel-top', Math.ceil(top.bottom + 8) + 'px');
+      document.documentElement.style.setProperty('--trip-height', Math.ceil(hudNavigating ? hudTrip.getBoundingClientRect().height : 0) + 'px');
+      document.documentElement.style.setProperty('--bottom-height', Math.ceil(hudBottom.getBoundingClientRect().height) + 'px');
+    }
+
+    function showHudSun() {
+      clearTimeout(hudSunTimer);
+      hudSun.classList.remove('sun-faded', 'sun-collapsed');
+      if (!hudNavigating) { layoutHud(); return; }
+      hudSunStarted = !!splashDismissed;
+      if (hudSunStarted) {
+        hudSunTimer = setTimeout(function() {
+          hudSun.classList.add('sun-faded');
+          hudSunTimer = setTimeout(function() {
+            if (hudNavigating) hudSun.classList.add('sun-collapsed');
+            layoutHud();
+          }, 650);
+        }, 5000);
+      }
+      layoutHud();
+    }
+
+    function wakeHudControls() {
+      clearTimeout(hudIdleTimer);
+      document.body.classList.remove('nav-idle');
+      hudIdleTimer = setTimeout(function() {
+        if (isFollowing && !hudPanel.classList.contains('open') && !isDrawMode && splashDismissed) {
+          document.body.classList.add('nav-idle');
+        }
+      }, 5000);
+    }
+
+    function syncHud() {
+      var navigating = hudBanner.classList.contains('active');
+      // Keep the same layout while an automatic reroute is being calculated.
+      if (!navigating && hudNavigating && isRerouting) navigating = true;
+      var changed = navigating !== hudNavigating;
+      if (changed) {
+        hudNavigating = navigating;
+        document.body.classList.toggle('navigating', navigating);
+        if (navigating) {
+          document.getElementById('tripMenuSlot').appendChild(hudMenu);
+          document.getElementById('tripEtaSlot').appendChild(etaBox);
+          hudBottomLeft.insertBefore(hudLeft, hudBottomLeft.firstChild);
+          hudControls.insertBefore(hudNorth, hudControls.firstChild);
+          etaBox.setAttribute('role', 'button');
+          etaBox.setAttribute('tabindex', '0');
+          etaBox.title = 'Show sunrise and sunset';
+          etaBox.setAttribute('aria-controls', 'sunBox');
+        } else {
+          hudLeft.insertBefore(hudMenu, hudLeft.firstChild);
+          hudRight.appendChild(etaBox);
+          hudToolbar.insertBefore(hudLeft, hudRight);
+          hudTelemetry.appendChild(hudNorth);
+          etaBox.removeAttribute('role');
+          etaBox.removeAttribute('tabindex');
+          etaBox.removeAttribute('title');
+          etaBox.removeAttribute('aria-controls');
+        }
+        showHudSun();
+        wakeHudControls();
+      }
+      var followingChanged = document.body.classList.contains('nav-following') !== !!isFollowing;
+      document.body.classList.toggle('nav-following', !!isFollowing);
+      if (followingChanged) wakeHudControls();
+      if (hudPanel.classList.contains('open') || isDrawMode) document.body.classList.remove('nav-idle');
+      layoutHud();
+    }
+
+    etaBox.addEventListener('click', function() { if (hudNavigating) showHudSun(); });
+    etaBox.addEventListener('keydown', function(e) {
+      if (hudNavigating && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); showHudSun(); }
+    });
+    document.addEventListener('pointerdown', wakeHudControls, { capture: true, passive: true });
+    document.addEventListener('keydown', wakeHudControls, { capture: true });
+    document.addEventListener('visibilitychange', function() {
+      if (document.visibilityState === 'visible') { showHudSun(); wakeHudControls(); }
+    });
+    window.addEventListener('pageshow', function(e) { if (e.persisted) { showHudSun(); wakeHudControls(); } });
+    document.addEventListener('fullscreenchange', function() { showHudSun(); wakeHudControls(); layoutHud(); });
+    document.addEventListener('webkitfullscreenchange', layoutHud);
+    window.addEventListener('resize', layoutHud);
+
+    var hudObserver = new MutationObserver(syncHud);
+    hudObserver.observe(hudBanner, { attributes: true, attributeFilter: ['class'] });
+    hudObserver.observe(document.getElementById('followBtn'), { attributes: true, attributeFilter: ['class'] });
+    hudObserver.observe(hudPanel, { attributes: true, attributeFilter: ['class'] });
+    hudObserver.observe(canvas, { attributes: true, attributeFilter: ['class'] });
+    var hudSplash = document.getElementById('splashScreen');
+    if (hudSplash) {
+      var splashObserver = new MutationObserver(function() {
+        if (splashDismissed) {
+          splashObserver.disconnect();
+          if (hudNavigating && !hudSunStarted) showHudSun();
+          wakeHudControls();
+        }
+      });
+      splashObserver.observe(hudSplash, { attributes: true, attributeFilter: ['class'] });
+    }
+    if (window.ResizeObserver) {
+      var hudResize = new ResizeObserver(layoutHud);
+      hudResize.observe(hudTop); hudResize.observe(hudBottom); hudResize.observe(hudTrip);
+    }
+    // Keep map attribution as a compact, expandable button between the lower controls.
+    var hudAttribution = document.createElement('div');
+    hudAttribution.id = 'hudAttribution';
+    hudBottom.appendChild(hudAttribution);
+    var hudAttr = document.querySelector('#map .maplibregl-ctrl-attrib');
+    if (hudAttr) {
+      hudAttribution.appendChild(hudAttr);
+      var hudAttrOpened = false;
+      hudAttr.addEventListener('click', function() { hudAttrOpened = true; }, true);
+      var collapseHudAttribution = function() {
+        if (!hudAttrOpened && hudAttr.classList.contains('maplibregl-compact-show')) {
+          hudAttr.classList.remove('maplibregl-compact-show');
+        }
+      };
+      new MutationObserver(collapseHudAttribution).observe(hudAttr, { attributes: true, attributeFilter: ['class'] });
+      collapseHudAttribution();
+    }
+
+    renderSpeedBox(currentHeading);
+    syncHud();
+    wakeHudControls();
+
   </script>
   <script>
     if ('serviceWorker' in navigator) {
