@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'castle-maps-shell-v3';
+const SHELL_CACHE = 'castle-maps-shell-v4';
 const TILE_CACHE = 'castle-maps-tiles-v1';
 const SHELL_ASSETS = [
   './',
