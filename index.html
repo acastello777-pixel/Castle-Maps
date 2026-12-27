@@ -251,123 +251,507 @@
     #pinSheet.open { display: flex; }
     .pin-sheet-label { font-size: 13px; font-style: italic; padding: 0 4px; max-width: 130px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+    /* Premium minimalist Itinerary Bottom Sheet (Day: Parchment/Garnet, Night: Espresso/Gold) */
+    :root {
+      --sheet-bg: rgba(244, 240, 232, 0.94);
+      --sheet-surface: rgba(46, 41, 36, 0.045);
+      --sheet-surface-active: rgba(46, 41, 36, 0.09);
+      --sheet-ink: #2E2924;
+      --sheet-muted: rgba(46, 41, 36, 0.56);
+      --sheet-hairline: rgba(46, 41, 36, 0.10);
+      --sheet-accent: #8E352D;
+      --sheet-accent-soft: rgba(142, 53, 45, 0.10);
+      --sheet-cta-bg: #2E2924;
+      --sheet-cta-fg: #F4F0E8;
+      --sheet-shadow: 0 -12px 36px rgba(46, 41, 36, 0.14), 0 -1px 0 rgba(46, 41, 36, 0.08);
+      --sheet-menu-bg: rgba(249, 246, 240, 0.98);
+    }
+    body.night {
+      --sheet-bg: rgba(20, 16, 12, 0.93);
+      --sheet-surface: rgba(237, 228, 211, 0.055);
+      --sheet-surface-active: rgba(237, 228, 211, 0.11);
+      --sheet-ink: #EDE4D3;
+      --sheet-muted: rgba(237, 228, 211, 0.55);
+      --sheet-hairline: rgba(233, 166, 59, 0.15);
+      --sheet-accent: #E9A63B;
+      --sheet-accent-soft: rgba(233, 166, 59, 0.13);
+      --sheet-cta-bg: #E9A63B;
+      --sheet-cta-fg: #16110D;
+      --sheet-shadow: 0 -14px 40px rgba(0, 0, 0, 0.54), 0 -1px 0 rgba(233, 166, 59, 0.18);
+      --sheet-menu-bg: rgba(28, 22, 17, 0.98);
+    }
+
+    #routeBackdrop {
+      position: fixed; inset: 0; bottom: 0; z-index: 13;
+      background: rgba(28, 23, 18, 0.22);
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), visibility 220ms ease;
+    }
+    body.night #routeBackdrop { background: rgba(0, 0, 0, 0.42); }
+    body.navigating #routeBackdrop { bottom: var(--trip-height, 64px); }
+    #routeBackdrop.open { opacity: 1; visibility: visible; pointer-events: auto; }
+
     #routePanel {
-      position: fixed; top: 90px; left: 14px; right: 14px; max-width: 390px;
-      background: #EFEBE2; color: #2E2924; border: 1px solid #2E2924;
-      border-radius: 2px; padding: 12px; z-index: 12; display: none; max-height: 75vh; overflow-y: auto;
-      box-shadow: 2px 3px 10px rgba(46,41,36,0.16);
+      position: fixed; left: 0; right: 0; bottom: 0; top: auto;
+      max-width: 520px; margin: 0 auto; z-index: 14;
+      display: flex; flex-direction: column; overflow: hidden;
+      max-height: min(70dvh, calc(100dvh - var(--panel-top, 110px) - 8px));
+      border-radius: 20px 20px 0 0;
+      background: var(--sheet-bg); color: var(--sheet-ink);
+      border-top: 1px solid var(--sheet-hairline);
+      box-shadow: var(--sheet-shadow);
+      backdrop-filter: blur(22px) saturate(1.18); -webkit-backdrop-filter: blur(22px) saturate(1.18);
+      font-family: var(--font-ui); font-weight: 400;
+      transform: translate3d(0, 104%, 0); opacity: 0; visibility: hidden; pointer-events: none;
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out, visibility 240ms ease;
+      will-change: transform;
     }
-    body.night #routePanel { background: #191410; color: #E8DEC8; border-color: #9A6E38; box-shadow: none; }
-    #routePanel.open { display: block; }
-    #routePanel.sheet-mode { top: auto; bottom: 14px; left: 14px; right: 14px; max-width: none; max-height: 36vh; padding: 10px 12px; }
-    #routePanel.sheet-mode .fuel-row, #routePanel.sheet-mode .panel-actions, #routePanel.sheet-mode .alt-routes-bar, #routePanel.sheet-mode #historySection, #routePanel.sheet-mode #presetsBar, #routePanel.sheet-mode #tripSummary, #routePanel.sheet-mode #gmapsLink { display: none !important; }
-
-    .panel-title {
-      font-family: "Cinzel", Georgia, serif; font-size: 12px; font-weight: 700;
-      text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 10px;
-      padding-bottom: 8px; border-bottom: 1px solid rgba(46,41,36,0.18);
-      display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;
+    body.navigating #routePanel {
+      bottom: var(--trip-height, 64px);
+      max-height: min(70dvh, calc(100dvh - var(--panel-top, 110px) - var(--trip-height, 64px) - 8px));
     }
-    body.night .panel-title { border-bottom-color: rgba(182,125,53,0.3); }
-    .panel-title-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
-    .poi-active-tag { font-family: "Cinzel", Georgia, serif; font-size: 9px; font-weight: 700; padding: 2px 6px; background: rgba(142,53,45,0.12); color: #8E352D; border: 1px solid rgba(142,53,45,0.3); }
-    body.night .poi-active-tag { background: rgba(233,166,59,0.16); color: #E9A63B; border-color: rgba(233,166,59,0.45); }
-    .panel-title-btns { display: flex; gap: 4px; align-items: center; }
-    .voice-btn {
-      background: transparent; color: inherit; border: 1px solid rgba(46,41,36,0.45);
-      font-family: "Cinzel", Georgia, serif; font-size: 9px; font-weight: 700;
-      padding: 3px 6px; cursor: pointer; letter-spacing: 0.5px;
+    #routePanel.open {
+      transform: translate3d(0, 0, 0); opacity: 1; visibility: visible; pointer-events: auto;
     }
-    body.night .voice-btn { border-color: rgba(182,125,53,0.5); }
-    .voice-btn.on { background: #2E2924; color: #EFEBE2; border-color: #2E2924; }
-    body.night .voice-btn.on { background: #D99432; color: #16110D; border-color: #D99432; }
+    #routePanel.dragging-sheet { transition: none !important; }
+    #routePanel.sheet-mode { max-height: min(38dvh, 320px); }
+    #routePanel.sheet-mode .sheet-secondary,
+    #routePanel.sheet-mode #altRoutesBar,
+    #routePanel.sheet-mode #routeActionBtn,
+    #routePanel.sheet-mode #historySection,
+    #routePanel.sheet-mode .settings-disclosure { display: none !important; }
 
-    .stop-wrapper { position: relative; margin-bottom: 7px; }
-    .stop-row { display: flex; gap: 3px; align-items: center; }
-    .stop-num { width: 16px; font-family: "Cinzel", Georgia, serif; font-weight: 700; font-size: 11px; text-align: center; opacity: 0.75; }
-    .stop-input, .fuel-input {
-      flex: 1; min-width: 0; padding: 7px 8px;
-      border: 1px solid rgba(46,41,36,0.45); background: #F7F4EE; color: #2E2924;
-      font-family: "EB Garamond", Georgia, serif; font-size: 15px; border-radius: 0; outline: none;
+    .sheet-header {
+      flex: 0 0 auto;
+      padding: 0 clamp(16px, 4vw, 20px) 12px;
+      border-bottom: 1px solid var(--sheet-hairline);
+      user-select: none; -webkit-user-select: none; touch-action: none;
     }
-    body.night .stop-input, body.night .fuel-input { border-color: rgba(182,125,53,0.45); background: #231C16; color: #E8DEC8; }
-    .stop-input.done { text-decoration: line-through; opacity: 0.55; }
-    .stop-mini-btn, .stop-done-btn {
-      width: 24px; height: 30px; background: transparent; color: #2E2924; border: none;
-      font-family: "Cinzel", Georgia, serif; font-size: 12px; cursor: pointer; flex-shrink: 0; opacity: 0.75; padding: 0;
+    .sheet-handle-zone {
+      display: flex; align-items: center; justify-content: center;
+      height: 24px; cursor: grab;
     }
-    body.night .stop-mini-btn, body.night .stop-done-btn { color: #D8C5A5; }
-
-    .poi-bar { display: flex; gap: 4px; margin: 8px 0 6px; flex-wrap: wrap; align-items: center; }
-    .poi-chip {
-      flex: 1; min-width: 56px; padding: 5px 5px;
-      background: #F7F4EE; color: #2E2924; border: 1px solid rgba(46,41,36,0.45);
-      font-family: "Cinzel", Georgia, serif; font-size: 9px; font-weight: 700; cursor: pointer; text-transform: uppercase;
+    .sheet-handle-zone:active { cursor: grabbing; }
+    .sheet-handle {
+      width: 36px; height: 4px; border-radius: 999px;
+      background: var(--sheet-muted); opacity: 0.36;
     }
-    body.night .poi-chip { background: #231C16; color: #E8DEC8; border-color: rgba(182,125,53,0.45); }
-    .poi-chip.active { background: #8E352D; color: #F4F0E8; border-color: #8E352D; }
-    body.night .poi-chip.active { background: #C8842B; color: #16110D; border-color: #C8842B; }
+    .sheet-top-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      min-height: 36px;
+    }
+    .sheet-summary-wrap {
+      display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;
+    }
+    #tripSummary {
+      display: flex; align-items: center; gap: 6px; min-width: 0;
+      margin: 0; padding: 0; border: 0;
+      font-family: var(--font-ui); font-size: 14px; font-weight: 400; font-style: normal;
+      line-height: 1.3; letter-spacing: -0.01em; color: var(--sheet-ink);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
+    }
+    #tripSummary .sum-strong { font-weight: 500; }
+    #tripSummary .sum-dot { opacity: 0.38; font-weight: 300; }
+    #tripSummary .sum-eta { font-weight: 500; color: var(--sheet-accent); }
+    #tripSummary .sum-fuel {
+      font-size: 11px; font-weight: 400; padding: 2px 7px; border-radius: 999px;
+      background: var(--sheet-accent-soft); color: var(--sheet-accent);
+      flex-shrink: 0;
+    }
+    #tripSummary .sum-title {
+      font-size: 15px; font-weight: 500; letter-spacing: -0.01em;
+    }
+    .poi-active-tag {
+      font-family: var(--font-ui); font-size: 11px; font-weight: 500;
+      padding: 2px 8px; border-radius: 999px; flex-shrink: 0;
+      background: var(--sheet-accent-soft); color: var(--sheet-accent);
+    }
+    .sheet-header-actions {
+      display: flex; align-items: center; gap: 4px; flex-shrink: 0;
+    }
+    .sheet-pill-btn {
+      height: 32px; padding: 0 12px; border-radius: 999px;
+      background: var(--sheet-surface); color: var(--sheet-ink);
+      border: 1px solid var(--sheet-hairline);
+      font-family: var(--font-ui); font-size: 12px; font-weight: 400;
+      cursor: pointer; transition: background 150ms ease, transform 120ms ease;
+    }
+    .sheet-pill-btn:active { background: var(--sheet-surface-active); transform: scale(0.96); }
+    .sheet-close-btn {
+      width: 44px; height: 44px; margin: -6px -10px -6px 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: transparent; border: none; border-radius: 999px;
+      color: var(--sheet-muted); cursor: pointer;
+      transition: color 150ms ease, background 150ms ease, transform 120ms ease;
+    }
+    .sheet-close-btn:active { background: var(--sheet-surface); color: var(--sheet-ink); transform: scale(0.94); }
+    .sheet-close-btn svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 
-    .poi-list { display: none; flex-direction: column; margin: 6px 0 8px; max-height: 180px; overflow-y: auto; border: 1px solid rgba(46,41,36,0.35); background: #F7F4EE; }
-    body.night .poi-list { background: #231C16; border-color: rgba(182,125,53,0.35); }
-    .poi-list.show { display: flex; }
-    .poi-card { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 9px; border-bottom: 1px solid rgba(46,41,36,0.16); cursor: pointer; }
-    .poi-card.selected { box-shadow: inset 3px 0 0 #8E352D; background: rgba(46,41,36,0.08); }
-    body.night .poi-card.selected { box-shadow: inset 3px 0 0 #E9A63B; background: rgba(233,166,59,0.14); }
-    .poi-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
-    .poi-idx-pill { width: 19px; height: 19px; flex-shrink: 0; border-radius: 50%; background: rgba(46,41,36,0.12); font-family: "Cinzel", Georgia, serif; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-    .poi-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .poi-dist { font-family: "Cinzel", Georgia, serif; font-size: 10px; font-weight: 700; white-space: nowrap; opacity: 0.75; }
+    .sheet-body {
+      flex: 1 1 auto; overflow-y: auto; overflow-x: hidden;
+      -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+      padding: 12px clamp(16px, 4vw, 20px) max(20px, env(safe-area-inset-bottom));
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    body.navigating .sheet-body { padding-bottom: 16px; }
 
-    .fuel-row { display: flex; gap: 6px; margin: 8px 0 4px; align-items: center; flex-wrap: wrap; font-family: "Cinzel", Georgia, serif; font-size: 9px; font-weight: 600; letter-spacing: 0.7px; }
-    .fuel-field { flex: 1; min-width: 110px; display: flex; flex-direction: column; gap: 3px; }
-    .fuel-input { padding: 5px 7px; font-size: 13px; font-family: "EB Garamond", Georgia, serif; width: 100%; }
+    /* Stops section */
+    .stops-card {
+      display: flex; flex-direction: column;
+      background: var(--sheet-surface);
+      border: 1px solid var(--sheet-hairline);
+      border-radius: 14px;
+      overflow: visible;
+    }
+    #stopsContainer { display: flex; flex-direction: column; position: relative; }
+    .stop-wrapper {
+      position: relative; margin: 0;
+      border-bottom: 1px solid var(--sheet-hairline);
+      transition: background 150ms ease, box-shadow 150ms ease;
+    }
+    .stop-wrapper.dragging {
+      z-index: 5; border-radius: 12px;
+      background: var(--sheet-menu-bg);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+      opacity: 0.96;
+    }
+    .stop-row {
+      display: flex; align-items: center; gap: 4px;
+      min-height: 48px; padding: 2px 4px 2px 2px;
+    }
+    .stop-drag-handle {
+      width: 36px; height: 44px; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: transparent; border: none; padding: 0;
+      color: var(--sheet-muted); opacity: 0.45; cursor: grab; touch-action: none;
+      transition: opacity 150ms ease;
+    }
+    .stop-drag-handle:active { opacity: 0.9; cursor: grabbing; }
+    .stop-drag-handle svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.5; fill: none; stroke-linecap: round; }
 
-    .suggestions { margin-left: 19px; border: 1px solid rgba(46,41,36,0.45); border-top: none; background: #EFEBE2; display: none; }
+    .stop-num {
+      width: 20px; height: 20px; flex-shrink: 0; border-radius: 999px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: var(--font-ui); font-size: 11px; font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      border: 1px solid var(--sheet-hairline);
+      color: var(--sheet-muted); background: transparent;
+      margin-right: 4px;
+    }
+    .stop-wrapper:first-child .stop-num {
+      border-color: var(--sheet-ink); color: var(--sheet-ink);
+    }
+    .stop-wrapper:last-child .stop-num {
+      background: var(--sheet-accent); border-color: var(--sheet-accent); color: #F4F0E8;
+    }
+    body.night .stop-wrapper:last-child .stop-num { color: #16110D; }
+
+    .stop-input {
+      flex: 1; min-width: 0; height: 44px; padding: 0 4px;
+      border: none; background: transparent; color: var(--sheet-ink);
+      font-family: var(--font-ui); font-size: 15px; font-weight: 400;
+      letter-spacing: -0.01em; outline: none;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .stop-input::placeholder { color: var(--sheet-muted); font-weight: 300; }
+    .stop-input.done { text-decoration: line-through; opacity: 0.48; }
+
+    .stop-row-actions {
+      display: flex; align-items: center; flex-shrink: 0;
+    }
+    .stop-icon-btn {
+      width: 36px; height: 44px; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: transparent; border: none; border-radius: 10px; padding: 0;
+      color: var(--sheet-muted); opacity: 0.58; cursor: pointer;
+      transition: opacity 150ms ease, background 150ms ease, transform 120ms ease;
+    }
+    .stop-icon-btn:active { opacity: 1; background: var(--sheet-surface-active); transform: scale(0.92); }
+    .stop-icon-btn svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 1.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .stop-remove-btn.disabled { opacity: 0.18; pointer-events: none; }
+
+    .stop-row-menu {
+      position: absolute; right: 8px; top: 44px; z-index: 20;
+      min-width: 184px; padding: 4px; border-radius: 12px;
+      background: var(--sheet-menu-bg); color: var(--sheet-ink);
+      border: 1px solid var(--sheet-hairline);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      display: none; flex-direction: column; gap: 2px;
+    }
+    .stop-row-menu.open { display: flex; }
+    .stop-menu-item {
+      display: flex; align-items: center; gap: 10px; width: 100%;
+      min-height: 44px; padding: 0 12px; border: none; border-radius: 8px;
+      background: transparent; color: var(--sheet-ink);
+      font-family: var(--font-ui); font-size: 13px; font-weight: 400; text-align: left;
+      cursor: pointer; transition: background 140ms ease;
+    }
+    .stop-menu-item:active { background: var(--sheet-surface-active); }
+    .stop-menu-item svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 1.5; fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0.72; flex-shrink: 0; }
+
+    .add-stop-row {
+      display: flex; align-items: center; gap: 10px; width: 100%;
+      min-height: 44px; padding: 0 14px;
+      background: transparent; border: none; border-radius: 0 0 14px 14px;
+      color: var(--sheet-muted); font-family: var(--font-ui); font-size: 13px; font-weight: 400;
+      cursor: pointer; text-align: left;
+      transition: color 150ms ease, background 150ms ease;
+    }
+    .add-stop-row:active { background: var(--sheet-surface-active); color: var(--sheet-ink); }
+    .add-stop-row svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 1.6; fill: none; stroke-linecap: round; }
+
+    .suggestions {
+      margin: 0 12px 8px 40px; border-radius: 10px; overflow: hidden;
+      border: 1px solid var(--sheet-hairline);
+      background: var(--sheet-menu-bg); display: none;
+    }
     .suggestions.show { display: block; }
-    .suggestion-item { padding: 6px 9px; font-size: 14px; color: #2E2924; border-bottom: 1px solid rgba(46,41,36,0.16); cursor: pointer; }
-    .sug-main { font-weight: 600; }
-    .sug-sub { font-size: 12px; font-style: italic; opacity: 0.85; }
-
-    #presetsBar { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(46,41,36,0.18); display: flex; flex-direction: column; gap: 5px; }
-    body.night #presetsBar { border-top-color: rgba(182,125,53,0.25); }
-    .preset-row { display: flex; gap: 5px; align-items: center; }
-    .preset-chip { flex: 1; min-width: 0; padding: 5px 7px; font-size: 13px; background: #F7F4EE; color: inherit; border: 1px solid rgba(46,41,36,0.35); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-    body.night .preset-chip { background: #231C16; border-color: rgba(182,125,53,0.35); }
-
-    .history-section { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(46,41,36,0.18); display: none; }
-    body.night .history-section { border-top-color: rgba(182,125,53,0.25); }
-    .history-header { display: flex; justify-content: space-between; align-items: center; font-family: "Cinzel", Georgia, serif; font-size: 9px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; opacity: 0.8; }
-    .history-clear { font-family: "EB Garamond", Georgia, serif; font-size: 12px; font-style: italic; cursor: pointer; text-decoration: underline; }
-    .history-item { padding: 5px 4px; font-size: 14px; border-bottom: 1px solid rgba(46,41,36,0.14); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    .panel-actions { display: flex; gap: 5px; margin-top: 9px; flex-wrap: wrap; }
-    .action-btn {
-      flex: 1; min-width: 68px; padding: 7px 8px; background: #EFEBE2; color: #2E2924; border: 1px solid rgba(46,41,36,0.65);
-      font-family: "Cinzel", Georgia, serif; font-size: 10px; font-weight: 700; letter-spacing: 0.9px;
-      cursor: pointer; border-radius: 0; text-transform: uppercase; text-align: center; text-decoration: none;
+    .suggestion-item {
+      padding: 10px 12px; min-height: 44px; display: flex; flex-direction: column; justify-content: center;
+      font-family: var(--font-ui); color: var(--sheet-ink);
+      border-bottom: 1px solid var(--sheet-hairline); cursor: pointer;
     }
-    .action-btn.primary { background: #2E2924; color: #EFEBE2; border-color: #2E2924; }
-    body.night .action-btn { background: #231C16; color: #E8DEC8; border-color: #9A6E38; }
-    body.night .action-btn.primary { background: #C8842B; color: #16110D; border-color: #C8842B; }
+    .suggestion-item:last-child { border-bottom: none; }
+    .suggestion-item:active { background: var(--sheet-surface-active); }
+    .sug-main { font-size: 13px; font-weight: 400; }
+    .sug-sub { font-size: 11px; font-weight: 300; color: var(--sheet-muted); margin-top: 2px; }
 
-    .alt-routes-bar { display: none; gap: 4px; margin-top: 7px; flex-wrap: wrap; }
+    /* Single-row POI icon chips */
+    .poi-bar {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px;
+      margin: 0;
+    }
+    .poi-chip {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      min-height: 52px; padding: 8px 4px; border-radius: 12px;
+      background: var(--sheet-surface); color: var(--sheet-ink);
+      border: 1px solid var(--sheet-hairline);
+      font-family: var(--font-ui); font-size: 10px; font-weight: 400;
+      letter-spacing: 0.02em; text-transform: none; cursor: pointer;
+      transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease;
+    }
+    .poi-chip svg {
+      width: 17px; height: 17px; stroke: currentColor; stroke-width: 1.5; fill: none;
+      stroke-linecap: round; stroke-linejoin: round; opacity: 0.82;
+    }
+    .poi-chip:active { background: var(--sheet-surface-active); transform: scale(0.96); }
+    .poi-chip.active {
+      background: var(--sheet-accent-soft); color: var(--sheet-accent);
+      border-color: var(--sheet-accent);
+    }
+    .poi-chip.active svg { opacity: 1; }
+
+    .poi-list {
+      display: none; flex-direction: column; max-height: 180px; overflow-y: auto;
+      border-radius: 12px; border: 1px solid var(--sheet-hairline); background: var(--sheet-surface);
+    }
+    .poi-list.show { display: flex; }
+    .poi-card {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      min-height: 44px; padding: 8px 12px; border-bottom: 1px solid var(--sheet-hairline); cursor: pointer;
+    }
+    .poi-card:last-child { border-bottom: none; }
+    .poi-card.selected { box-shadow: inset 3px 0 0 var(--sheet-accent); background: var(--sheet-accent-soft); }
+    .poi-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .poi-idx-pill {
+      width: 20px; height: 20px; flex-shrink: 0; border-radius: 999px;
+      background: var(--sheet-surface-active); font-family: var(--font-ui);
+      font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .poi-name { font-size: 13px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .poi-dist { font-family: var(--font-ui); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--sheet-muted); }
+
+    /* Compact segmented route alternatives */
+    .alt-routes-bar {
+      display: none; padding: 3px; border-radius: 12px;
+      background: var(--sheet-surface); border: 1px solid var(--sheet-hairline);
+      gap: 3px;
+    }
     .alt-routes-bar.show { display: flex; }
     .alt-pill {
-      flex: 1; min-width: 96px; padding: 5px 7px; font-family: "Cinzel", Georgia, serif; font-size: 9px; font-weight: 700;
-      border: 1px solid rgba(46,41,36,0.45); background: #F7F4EE; color: inherit; cursor: pointer;
+      flex: 1; min-width: 0; min-height: 38px; padding: 6px 8px; border-radius: 9px;
+      border: none; background: transparent; color: var(--sheet-muted);
+      font-family: var(--font-ui); font-size: 12px; font-weight: 400;
+      font-variant-numeric: tabular-nums; cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      transition: background 180ms ease, color 180ms ease, box-shadow 180ms ease;
     }
-    .alt-pill.active { background: #2E2924; color: #EFEBE2; }
-    body.night .alt-pill { background: #231C16; border-color: rgba(182,125,53,0.45); }
-    body.night .alt-pill.active { background: #C8842B; color: #16110D; }
+    .alt-pill.active {
+      background: var(--sheet-bg); color: var(--sheet-ink); font-weight: 500;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+    body.night .alt-pill.active {
+      background: rgba(233, 166, 59, 0.16); color: #FFC24A;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
+    }
 
-    #tripSummary { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(46,41,36,0.25); font-size: 14px; font-style: italic; display: none; line-height: 1.45; }
-    .stop-etas { margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(46,41,36,0.22); font-style: normal; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
-    .stop-eta-row { display: flex; justify-content: space-between; gap: 8px; }
-    .stop-eta-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .stop-eta-time { font-family: "Cinzel", Georgia, serif; font-size: 11px; font-weight: 700; white-space: nowrap; color: #8E352D; }
-    body.night .stop-eta-time { color: #E9A63B; }
-    #gmapsLink { display: none; margin-top: 8px; width: 100%; }
+    /* Primary Route / Update CTA */
+    #routeActionBtn {
+      width: 100%; min-height: 46px; padding: 0 16px; border-radius: 12px; border: none;
+      background: var(--sheet-cta-bg); color: var(--sheet-cta-fg);
+      font-family: var(--font-ui); font-size: 14px; font-weight: 500; letter-spacing: 0.01em;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      transition: opacity 150ms ease, transform 120ms ease;
+    }
+    #routeActionBtn:active { opacity: 0.86; transform: scale(0.985); }
+    #routeActionBtn.hidden { display: none !important; }
+
+    /* Recent stops (max 3, conditional) */
+    .history-section { display: none; flex-direction: column; gap: 4px; }
+    .history-section.show { display: flex; }
+    .history-header {
+      display: flex; justify-content: space-between; align-items: center;
+      font-family: var(--font-ui); font-size: 10px; font-weight: 400;
+      letter-spacing: 0.08em; text-transform: uppercase; color: var(--sheet-muted);
+      padding: 0 2px;
+    }
+    .history-clear {
+      font-family: var(--font-ui); font-size: 11px; font-weight: 400;
+      text-transform: none; letter-spacing: 0; color: var(--sheet-muted);
+      cursor: pointer; padding: 4px 6px; border-radius: 6px; text-decoration: none;
+    }
+    .history-clear:active { background: var(--sheet-surface); color: var(--sheet-ink); }
+    .history-list {
+      display: flex; flex-direction: column;
+      border-top: 1px solid var(--sheet-hairline);
+    }
+    .history-item {
+      display: flex; align-items: center; gap: 10px;
+      min-height: 44px; padding: 0 4px;
+      font-family: var(--font-ui); font-size: 13px; font-weight: 300; color: var(--sheet-ink);
+      border-bottom: 1px solid var(--sheet-hairline); cursor: pointer;
+      transition: background 140ms ease;
+    }
+    .history-item:active { background: var(--sheet-surface); }
+    .history-item svg { width: 14px; height: 14px; stroke: var(--sheet-muted); stroke-width: 1.5; fill: none; flex-shrink: 0; }
+    .history-item span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Trip settings disclosure */
+    .settings-disclosure {
+      border-top: 1px solid var(--sheet-hairline);
+      padding-top: 4px;
+    }
+    #tripSettingsToggle {
+      width: 100%; min-height: 44px; padding: 0 2px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: transparent; border: none; color: var(--sheet-muted);
+      font-family: var(--font-ui); font-size: 13px; font-weight: 400;
+      cursor: pointer; transition: color 150ms ease;
+    }
+    #tripSettingsToggle:active { color: var(--sheet-ink); }
+    .settings-toggle-left { display: flex; align-items: center; gap: 8px; }
+    .settings-toggle-left svg, .settings-chevron {
+      width: 15px; height: 15px; stroke: currentColor; stroke-width: 1.5; fill: none;
+      stroke-linecap: round; stroke-linejoin: round;
+    }
+    .settings-chevron { transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .settings-disclosure.expanded #tripSettingsToggle { color: var(--sheet-ink); }
+    .settings-disclosure.expanded .settings-chevron { transform: rotate(180deg); }
+
+    .settings-collapse {
+      display: grid; grid-template-rows: 0fr; opacity: 0;
+      transition: grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out;
+    }
+    .settings-disclosure.expanded .settings-collapse {
+      grid-template-rows: 1fr; opacity: 1;
+    }
+    .settings-collapse-inner { overflow: hidden; }
+    #tripSettingsBody {
+      padding: 8px 0 4px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+
+    .settings-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+    }
+    .sheet-field {
+      display: flex; flex-direction: column; justify-content: center; gap: 2px;
+      min-height: 54px; padding: 8px 12px; border-radius: 12px;
+      background: var(--sheet-surface); border: 1px solid var(--sheet-hairline);
+      transition: border-color 150ms ease, background 150ms ease;
+    }
+    .sheet-field:focus-within { border-color: var(--sheet-accent); }
+    .sheet-field span {
+      font-family: var(--font-ui); font-size: 10px; font-weight: 400;
+      letter-spacing: 0.06em; text-transform: uppercase; color: var(--sheet-muted);
+    }
+    .fuel-input {
+      width: 100%; padding: 2px 0 0; margin: 0;
+      border: none; background: transparent; color: var(--sheet-ink);
+      font-family: var(--font-ui); font-size: 13px; font-weight: 400;
+      font-variant-numeric: tabular-nums; outline: none;
+      appearance: none; -webkit-appearance: none; color-scheme: light;
+    }
+    body.night .fuel-input { color-scheme: dark; }
+    .fuel-input[type="datetime-local"] { font-weight: 300; font-size: 12.5px; letter-spacing: -0.01em; color: var(--sheet-muted); }
+    .fuel-input[type="datetime-local"]:focus, .fuel-input[type="datetime-local"]:valid { color: var(--sheet-ink); font-weight: 400; }
+    .fuel-input::-webkit-calendar-picker-indicator { opacity: 0.38; cursor: pointer; transform: scale(0.9); }
+
+    .settings-actions {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+    }
+    .sheet-ctrl-btn {
+      min-height: 44px; padding: 0 12px; border-radius: 12px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      background: var(--sheet-surface); color: var(--sheet-ink);
+      border: 1px solid var(--sheet-hairline);
+      font-family: var(--font-ui); font-size: 12px; font-weight: 400;
+      cursor: pointer; text-decoration: none;
+      transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease;
+    }
+    .sheet-ctrl-btn:active { background: var(--sheet-surface-active); transform: scale(0.97); }
+    .sheet-ctrl-btn svg {
+      width: 15px; height: 15px; stroke: currentColor; stroke-width: 1.5; fill: none;
+      stroke-linecap: round; stroke-linejoin: round; opacity: 0.78; flex-shrink: 0;
+    }
+    .sheet-ctrl-btn.on {
+      background: var(--sheet-accent-soft); color: var(--sheet-accent); border-color: var(--sheet-accent);
+    }
+    .sheet-ctrl-btn.danger { color: var(--sheet-accent); }
+
+    #presetsBar {
+      display: none; flex-direction: column; gap: 6px;
+      padding-top: 4px;
+    }
+    .preset-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .preset-chip {
+      min-height: 36px; padding: 6px 12px; border-radius: 999px;
+      background: var(--sheet-surface); color: var(--sheet-ink);
+      border: 1px solid var(--sheet-hairline);
+      font-family: var(--font-ui); font-size: 12px; font-weight: 400;
+      cursor: pointer; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      transition: background 150ms ease, transform 120ms ease;
+    }
+    .preset-chip:active { background: var(--sheet-surface-active); transform: scale(0.97); }
+
+    #gmapsLink {
+      display: none; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 12px;
+      align-items: center; justify-content: center; gap: 8px;
+      background: transparent; color: var(--sheet-muted);
+      border: 1px solid var(--sheet-hairline);
+      font-family: var(--font-ui); font-size: 12px; font-weight: 400;
+      text-decoration: none; cursor: pointer;
+      transition: background 150ms ease, color 150ms ease;
+    }
+    #gmapsLink:active { background: var(--sheet-surface); color: var(--sheet-ink); }
+    #gmapsLink svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* Keep pinSheet buttons styled cleanly */
+    .action-btn {
+      padding: 8px 12px; border-radius: 10px;
+      background: var(--sheet-surface); color: var(--sheet-ink);
+      border: 1px solid var(--sheet-hairline);
+      font-family: var(--font-ui); font-size: 12px; font-weight: 500;
+      cursor: pointer; text-align: center; text-decoration: none;
+    }
+    .action-btn.primary { background: var(--sheet-cta-bg); color: var(--sheet-cta-fg); border-color: var(--sheet-cta-bg); }
+    .stop-mini-btn {
+      width: 32px; height: 32px; background: transparent; color: inherit; border: none;
+      font-family: var(--font-ui); font-size: 16px; cursor: pointer; opacity: 0.72;
+    }
     .hidden { display: none !important; }
     #err { position: fixed; top: 148px; left: 14px; right: 14px; background: #2E2924; color: #EFEBE2; padding: 8px; font-family: monospace; font-size: 12px; z-index: 99; display: none; }
 
@@ -585,6 +969,8 @@
       background: transparent; border: 1px solid rgba(46, 41, 36, 0.16);
     }
     body.night #tripMenuSlot button.icon-btn { border-color: rgba(233, 166, 59, 0.22); }
+    #tripMenuSlot button.icon-btn.active-tool { background: rgba(142, 53, 45, 0.12); color: #8E352D; border-color: rgba(142, 53, 45, 0.34); }
+    body.night #tripMenuSlot button.icon-btn.active-tool { background: rgba(233, 166, 59, 0.18); color: #FFC24A; border-color: rgba(233, 166, 59, 0.42); }
     .trip-stat, #tripEtaSlot {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       min-width: 0; overflow: hidden; padding: 0 2px; text-align: center;
@@ -649,21 +1035,14 @@
       opacity: 0; visibility: hidden; pointer-events: none;
     }
 
-    #routePanel {
-      top: var(--panel-top, 90px); left: var(--hud-left); right: var(--hud-right);
-      z-index: 14;
-      max-height: calc(100dvh - var(--panel-top, 90px) - max(12px, env(safe-area-inset-bottom)));
+    /* Bottom sheet positioning handled above; respect reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      #routePanel, #routeBackdrop, .settings-collapse, .settings-chevron { transition: none !important; }
     }
-    #routePanel.sheet-mode {
-      top: auto; bottom: max(14px, env(safe-area-inset-bottom));
-      left: var(--hud-left); right: var(--hud-right); max-height: 36vh;
-    }
-    body.navigating #routePanel.sheet-mode { bottom: calc(var(--trip-height, 64px) + 8px); }
     #pinSheet { bottom: max(90px, calc(env(safe-area-inset-bottom) + 64px)); }
     body.navigating #pinSheet { bottom: calc(var(--bottom-height, 160px) + 8px); }
     #err { top: var(--panel-top, 148px); left: var(--hud-left); right: var(--hud-right); }
-    #panelGpsBtn { display: none; }
-    body.navigating #panelGpsBtn { display: inline-block; }
+
     body.navigating .maplibregl-ctrl-bottom-right { bottom: var(--trip-height, 64px); }
     body.navigating .maplibregl-ctrl-bottom-left { bottom: var(--trip-height, 64px); }
 
@@ -683,8 +1062,7 @@
     @media (prefers-reduced-motion: reduce) {
       #topHud #sunBox, #nightBtn, #wakeBtn, #fsBtn, #drawBtn, #scaleBox, #northBtn, #hudAttribution { transition: none; }
     }
-    #panelFollowBtn { display: none; }
-    body.navigating #panelFollowBtn { display: inline-block; }
+
 
     #bottomHud #hudAttribution {
       position: absolute; left: 50%; transform: translateX(-50%);
@@ -712,10 +1090,7 @@
     body.navigating #bottomLeft > .speed-box { grid-column: 1 / -1; grid-row: 3; }
 
     #bottomHud .speed-box { justify-self: start; width: max-content; max-width: 100%; }
-    .panel-title-btns { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
-    body.navigating #routePanel:not(.sheet-mode) {
-      max-height: calc(100dvh - var(--panel-top, 90px) - var(--trip-height, 64px) - 8px);
-    }
+
   </style>
 </head>
 <body>
@@ -793,58 +1168,141 @@
     <button class="stop-mini-btn" aria-label="Close pin" onclick="closePinSheet()">×</button>
   </div>
 
-  <div id="routePanel">
-    <div class="panel-title">
-      <div class="panel-title-left">
-        <span>Itinerary</span>
-        <span id="activePoiLabel" class="poi-active-tag hidden"></span>
-      </div>
-      <div class="panel-title-btns">
-        <button id="swapBtn" class="voice-btn" onclick="swapRouteStops()">Swap</button>
-        <button id="sheetToggleBtn" class="voice-btn hidden" onclick="toggleSheetMode()">Map</button>
-        <button id="voiceBtn" class="voice-btn" onclick="cycleVoiceMode()">Voice: Off</button>
-      </div>
-    </div>
-    <div id="stopsContainer"></div>
-    <div class="poi-bar">
-      <button type="button" class="poi-chip" onclick="searchNearbyPoi('fuel', 'Gas')">Gas</button>
-      <button type="button" class="poi-chip" onclick="searchNearbyPoi('cafe', 'Coffee')">Coffee</button>
-      <button type="button" class="poi-chip" onclick="searchNearbyPoi('food', 'Food')">Food</button>
-      <button type="button" class="poi-chip" onclick="searchNearbyPoi('hotel', 'Hotel')">Hotel</button>
-      <button type="button" id="corridorBtn" class="poi-chip" onclick="toggleCorridorMode()">Corridor</button>
-    </div>
-    <div id="poiList" class="poi-list"></div>
-    <div class="fuel-row">
-      <label class="fuel-field"><span>Leave at</span><input id="leaveAtInput" class="fuel-input" type="datetime-local" onchange="saveTripState(); updateTripSummary();" /></label>
-      <label class="fuel-field"><span>Arrive by</span><input id="arriveByInput" class="fuel-input" type="datetime-local" onchange="saveTripState(); updateTripSummary();" /></label>
-    </div>
-    <div class="fuel-row">
-      <label class="fuel-field"><span>MPG</span><input id="mpgInput" class="fuel-input" type="number" step="0.1" min="0.1" value="13.4" onchange="updateFuelSettings();" /></label>
-      <label class="fuel-field"><span>Tank Range (mi)</span><input id="rangeInput" class="fuel-input" type="number" step="5" min="1" value="250" onchange="updateFuelSettings();" /></label>
-    </div>
-    <div class="panel-actions">
-      <button id="panelGpsBtn" class="action-btn" onclick="geolocate.trigger()">Locate GPS</button>
-      <button id="panelFollowBtn" class="action-btn" onclick="toggleFollow()">Toggle Follow</button>
-      <button class="action-btn" onclick="addStop('')">+ Stop</button>
-      <button class="action-btn" onclick="saveTripPreset()">Save Trip</button>
-      <button class="action-btn" onclick="clearRoute()">Clear</button>
-      <button class="action-btn primary" onclick="calculateRoute()">Route</button>
-    </div>
-    <div id="altRoutesBar" class="alt-routes-bar"></div>
-    <div id="tripSummary"></div>
-    <a id="gmapsLink" class="action-btn primary" target="_blank" rel="noopener">Open in Google Maps ↗</a>
+  <div id="routeBackdrop" aria-hidden="true" onclick="closeRoutePanel()"></div>
 
-    <div id="presetsBar">
-      <div class="history-header"><span>Saved Trips</span></div>
-      <div id="presetsList" class="preset-row"></div>
+  <div id="routePanel" role="dialog" aria-label="Itinerary" aria-hidden="true">
+    <div id="sheetHeader" class="sheet-header">
+      <div id="sheetHandleZone" class="sheet-handle-zone" aria-hidden="true"><div class="sheet-handle"></div></div>
+      <div class="sheet-top-bar">
+        <div class="sheet-summary-wrap">
+          <div id="tripSummary"><span class="sum-title">Itinerary</span></div>
+          <span id="activePoiLabel" class="poi-active-tag hidden"></span>
+        </div>
+        <div class="sheet-header-actions">
+          <button id="sheetToggleBtn" type="button" class="sheet-pill-btn hidden" onclick="toggleSheetMode()">Map</button>
+          <button id="sheetCloseBtn" type="button" class="sheet-close-btn" aria-label="Close itinerary" onclick="closeRoutePanel()">
+            <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
     </div>
 
-    <div id="historySection" class="history-section">
-      <div class="history-header">
-        <span>Recent Stops</span>
-        <span class="history-clear" onclick="clearHistory()">Clear</span>
+    <div id="sheetBody" class="sheet-body">
+      <div class="stops-card">
+        <div id="stopsContainer"></div>
+        <button id="addStopRowBtn" type="button" class="add-stop-row" onclick="addStopAndFocus()">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Add stop</span>
+        </button>
       </div>
-      <div id="historyList" class="history-list"></div>
+
+      <div class="poi-bar" role="group" aria-label="Search along route or nearby">
+        <button type="button" class="poi-chip" onclick="searchNearbyPoi('fuel', 'Gas')">
+          <svg viewBox="0 0 24 24"><path d="M4 20V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v14M3 20h13M7 8h5v4H7zM15 10h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0v-6l-2-2"/></svg>
+          <span>Gas</span>
+        </button>
+        <button type="button" class="poi-chip" onclick="searchNearbyPoi('cafe', 'Coffee')">
+          <svg viewBox="0 0 24 24"><path d="M5 10h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5v-5zM16 11h2a2.5 2.5 0 0 1 0 5h-2M8 6c0-1 .8-1.5.8-2.5M12 6c0-1 .8-1.5.8-2.5"/></svg>
+          <span>Coffee</span>
+        </button>
+        <button type="button" class="poi-chip" onclick="searchNearbyPoi('food', 'Food')">
+          <svg viewBox="0 0 24 24"><path d="M7 3v7a2 2 0 0 0 4 0V3M9 3v18M17 3v18M17 3c2 1.5 2.5 5 2 8h-2"/></svg>
+          <span>Food</span>
+        </button>
+        <button type="button" class="poi-chip" onclick="searchNearbyPoi('hotel', 'Hotel')">
+          <svg viewBox="0 0 24 24"><path d="M3 18v-8m0 4h18m0 4v-5a3 3 0 0 0-3-3h-7v4M7 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg>
+          <span>Hotel</span>
+        </button>
+        <button type="button" id="corridorBtn" class="poi-chip" onclick="toggleCorridorMode()">
+          <svg viewBox="0 0 24 24"><path d="M6 19c0-5 12-5 12-10M6 5v3M18 16v3M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>
+          <span>Corridor</span>
+        </button>
+      </div>
+
+      <div id="poiList" class="poi-list"></div>
+
+      <div id="altRoutesBar" class="alt-routes-bar" role="tablist" aria-label="Route alternatives"></div>
+
+      <button id="routeActionBtn" type="button" onclick="calculateRoute()">Start route</button>
+
+      <div id="historySection" class="history-section">
+        <div class="history-header">
+          <span>Recent</span>
+          <span class="history-clear" onclick="clearHistory()">Clear</span>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </div>
+
+      <div id="tripSettingsDisclosure" class="settings-disclosure">
+        <button id="tripSettingsToggle" type="button" aria-expanded="false" aria-controls="tripSettingsBody" onclick="toggleTripSettings()">
+          <span class="settings-toggle-left">
+            <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 7a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM8 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0z"/></svg>
+            <span>Trip settings</span>
+          </span>
+          <svg class="settings-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="settings-collapse">
+          <div class="settings-collapse-inner">
+            <div id="tripSettingsBody">
+              <div class="settings-grid">
+                <label class="sheet-field">
+                  <span>Leave at</span>
+                  <input id="leaveAtInput" class="fuel-input" type="datetime-local" onchange="saveTripState(); updateTripSummary();" />
+                </label>
+                <label class="sheet-field">
+                  <span>Arrive by</span>
+                  <input id="arriveByInput" class="fuel-input" type="datetime-local" onchange="saveTripState(); updateTripSummary();" />
+                </label>
+                <label class="sheet-field">
+                  <span>MPG</span>
+                  <input id="mpgInput" class="fuel-input" type="number" step="0.1" min="0.1" value="13.4" onchange="updateFuelSettings();" />
+                </label>
+                <label class="sheet-field">
+                  <span>Tank range (mi)</span>
+                  <input id="rangeInput" class="fuel-input" type="number" step="5" min="1" value="250" onchange="updateFuelSettings();" />
+                </label>
+              </div>
+
+              <div class="settings-actions">
+                <button id="voiceBtn" type="button" class="sheet-ctrl-btn" onclick="cycleVoiceMode()">
+                  <svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
+                  <span id="voiceBtnLabel">Voice: Off</span>
+                </button>
+                <button id="swapBtn" type="button" class="sheet-ctrl-btn" onclick="swapRouteStops()">
+                  <svg viewBox="0 0 24 24"><path d="M7 16V4M7 4L4 7M7 4l3 3M17 8v12M17 20l-3-3M17 20l3-3"/></svg>
+                  <span>Swap stops</span>
+                </button>
+                <button id="panelGpsBtn" type="button" class="sheet-ctrl-btn" onclick="geolocate.trigger()">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+                  <span>Locate GPS</span>
+                </button>
+                <button id="panelFollowBtn" type="button" class="sheet-ctrl-btn" onclick="toggleFollow()">
+                  <svg viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4 7-17z"/></svg>
+                  <span>Toggle follow</span>
+                </button>
+                <button type="button" class="sheet-ctrl-btn" onclick="saveTripPreset()">
+                  <svg viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4V4z"/></svg>
+                  <span>Save trip</span>
+                </button>
+                <button type="button" class="sheet-ctrl-btn danger" onclick="clearRoute()">
+                  <svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13"/></svg>
+                  <span>Clear route</span>
+                </button>
+              </div>
+
+              <div id="presetsBar">
+                <div class="history-header"><span>Saved trips</span></div>
+                <div id="presetsList" class="preset-row"></div>
+              </div>
+
+              <a id="gmapsLink" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-9 9M10 7H6a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-4"/></svg>
+                <span>Open in Google Maps</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1019,8 +1477,6 @@
           if (s.lon && s.lat) { el.dataset.lon = s.lon; el.dataset.lat = s.lat; }
           if (s.done) {
             el.classList.add('done');
-            var db = wrap.querySelector('.stop-done-btn');
-            if (db) db.textContent = '✓';
           }
         });
         if (raw.stops.length < 2) addStop('', false);
@@ -1563,9 +2019,7 @@
     function findCorridorGas() {
       corridorMode = true;
       document.getElementById('corridorBtn').classList.add('active');
-      setDrawMode(false);
-      document.getElementById('routePanel').classList.add('open');
-      document.getElementById('routeToggleBtn').classList.add('active-tool');
+      openRoutePanel();
       searchNearbyPoi('fuel', 'Gas');
     }
 
@@ -1598,10 +2052,9 @@
         addStop(pt.label, false);
         var added = stopsContainer.lastElementChild.querySelector('.stop-input');
         added.dataset.lon = pt.lon; added.dataset.lat = pt.lat;
+        markStopsDirty();
         saveTripState();
-        setDrawMode(false);
-        document.getElementById('routePanel').classList.add('open');
-        document.getElementById('routeToggleBtn').classList.add('active-tool');
+        openRoutePanel();
       }
     }
 
@@ -1639,6 +2092,7 @@
       var target = inputEl || activeStopInput || inputs.find(function(el) { return !el.value.trim(); }) || inputs[inputs.length - 1];
       if (!target) return;
       target.value = poi.name; target.dataset.lon = poi.lon; target.dataset.lat = poi.lat;
+      markStopsDirty();
       saveToHistory(poi.name, poi.lon, poi.lat); saveTripState();
       clearPoiMarkers(); document.getElementById('poiList').classList.remove('show');
     }
@@ -1845,8 +2299,10 @@
     function cycleVoiceMode() {
       voiceMode = voiceMode === 'off' ? 'chime' : (voiceMode === 'chime' ? 'tts' : 'off');
       var btn = document.getElementById('voiceBtn');
-      btn.textContent = voiceMode === 'off' ? 'Voice: Off' : (voiceMode === 'chime' ? 'Voice: Chime' : 'Voice: On');
-      btn.classList.toggle('on', voiceMode !== 'off');
+      var lbl = document.getElementById('voiceBtnLabel');
+      var txt = voiceMode === 'off' ? 'Voice: Off' : (voiceMode === 'chime' ? 'Voice: Chime' : 'Voice: On');
+      if (lbl) lbl.textContent = txt; else if (btn) btn.textContent = txt;
+      if (btn) btn.classList.toggle('on', voiceMode !== 'off');
       if (voiceMode === 'chime') playChime(); else if (voiceMode === 'tts' && routeSteps[stepIndex]) speakStep(routeSteps[stepIndex], true);
     }
     function speakStep(step, force) {
@@ -3046,7 +3502,12 @@
     function updateTripSummary() {
       etaLastSummaryAt = Date.now();
       if (etaSummaryTimer) { clearTimeout(etaSummaryTimer); etaSummaryTimer = null; }
-      if (!activeRoute) { etaBox.style.display = 'none'; return; }
+      if (!activeRoute) {
+        etaBox.style.display = 'none';
+        if (tripSummary) tripSummary.innerHTML = '<span class="sum-title">Itinerary</span>';
+        syncRouteActionButton();
+        return;
+      }
       var totalSec = activeRoute.durationSec;
       var leaveVal = document.getElementById('leaveAtInput').value, arriveVal = document.getElementById('arriveByInput').value, depart = new Date();
       var hasLeave = !!(leaveVal && !isNaN(new Date(leaveVal).getTime()));
@@ -3070,32 +3531,19 @@
       else if (hasArrive) depart = new Date(new Date(arriveVal).getTime() - totalSec * 1000);
       var liveEtaDate = new Date(depart.getTime() + totalSec * 1000);
       var liveEta = formatClockTimeDate(liveEtaDate);
-      var html = (live ? formatDuration(totalSec) + ' left (Arrive ' + liveEta + ') · ' + live.miles.toFixed(1) + ' mi left' : formatDuration(totalSec) + ' (Arrive ' + liveEta + ') · ' + activeRoute.miles.toFixed(1) + ' mi') + ' · ~' + activeRoute.gallons + ' gal (' + activeRoute.fuelStops + ' gas stop' + (activeRoute.fuelStops === 1 ? '' : 's') + ')';
-      if (activeRoute.legs && activeRoute.legs.length) {
-        var cum = 0, ratio = activeRoute.durationSec > 0 ? totalSec / activeRoute.durationSec : 1;
-        html += '<div class="stop-etas">' + activeRoute.legs.map(function(leg, i) {
-          var timeText, legMiles = leg.distance / 1609.344;
-          if (live) {
-            var end = live.timeline.legEnds[i];
-            if (live.progress > 0 && live.progress >= end.progress) {
-              timeText = i === activeRoute.legs.length - 1 ? 'Arrived' : 'Passed';
-              legMiles = 0;
-            } else {
-              var stopSec = Math.max(0, end.time - live.elapsed) * live.ratio;
-              timeText = formatClockTimeDate(new Date(depart.getTime() + stopSec * 1000));
-              var legStart = i > 0 ? live.timeline.legEnds[i - 1].progress : 0;
-              if (live.progress > legStart && end.progress > legStart) {
-                legMiles *= Math.max(0, Math.min(1, (end.progress - live.progress) / (end.progress - legStart)));
-              }
-            }
-          } else {
-            cum += leg.duration * ratio;
-            timeText = formatClockTimeDate(new Date(depart.getTime() + cum * 1000));
-          }
-          return '<div class="stop-eta-row"><span class="stop-eta-label">' + escapeHtml(shortStopLabel(activeRoute.stopLabels[i + 1], i + 1)) + ' (' + legMiles.toFixed(0) + ' mi)</span><span class="stop-eta-time">' + timeText + '</span></div>';
-        }).join('') + '</div>';
+      var sumDur = typeof formatDurationCompact === 'function' ? formatDurationCompact(totalSec) : formatDuration(totalSec);
+      var sumMilesVal = live ? live.miles : activeRoute.miles;
+      var sumMi = typeof formatMilesCompact === 'function' ? formatMilesCompact(sumMilesVal) : (sumMilesVal.toFixed(0) + ' mi');
+      var sumHtml = '<span class="sum-strong">' + escapeHtml(sumDur) + '</span>' +
+        '<span class="sum-dot">·</span>' +
+        '<span>' + escapeHtml(sumMi) + '</span>' +
+        '<span class="sum-dot">·</span>' +
+        '<span class="sum-eta">' + escapeHtml(liveEta) + '</span>';
+      if (activeRoute.fuelStops > 0) {
+        sumHtml += '<span class="sum-fuel">' + activeRoute.fuelStops + ' fuel</span>';
       }
-      tripSummary.innerHTML = html; tripSummary.style.display = 'block';
+      tripSummary.innerHTML = sumHtml; tripSummary.style.display = 'flex';
+      syncRouteActionButton();
       var fullEtaText = 'ETA ' + liveEta;
       var compactEtaText = typeof formatEtaCompact === 'function' ? formatEtaCompact(liveEtaDate, depart) : liveEta;
       if (etaBox.dataset) { etaBox.dataset.fullEta = fullEtaText; etaBox.dataset.compactEta = compactEtaText; }
@@ -3157,66 +3605,289 @@
       try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 10))); } catch (e) {}
       renderHistory();
     }
+    var stopsDirty = false;
+    function markStopsDirty() {
+      stopsDirty = true;
+      syncRouteActionButton();
+    }
+    function syncRouteActionButton() {
+      var btn = document.getElementById('routeActionBtn');
+      if (!btn) return;
+      if (!activeRoute) {
+        btn.textContent = 'Start route';
+        btn.classList.remove('hidden');
+      } else if (stopsDirty) {
+        btn.textContent = 'Update route';
+        btn.classList.remove('hidden');
+      } else {
+        btn.classList.add('hidden');
+      }
+    }
+
     function clearHistory() { try { localStorage.removeItem(HISTORY_KEY); } catch (e) {} renderHistory(); }
-    function renderHistory() {
-      var list = getHistory(), sec = document.getElementById('historySection'), c = document.getElementById('historyList');
-      c.innerHTML = ''; if (!list.length) { sec.style.display = 'none'; return; }
-      sec.style.display = 'block';
+    function isStopInputFocused() {
+      var el = document.activeElement;
+      return !!(el && el.classList && el.classList.contains('stop-input'));
+    }
+    function renderHistory(forceShow) {
+      var list = getHistory().slice(0, 3), sec = document.getElementById('historySection'), c = document.getElementById('historyList');
+      if (!sec || !c) return;
+      c.innerHTML = '';
+      var shouldShow = list.length > 0 && (!!forceShow || !activeRoute || isStopInputFocused());
+      sec.classList.toggle('show', shouldShow);
+      if (!shouldShow) return;
       list.forEach(function(item) {
-        var div = document.createElement('div'); div.className = 'history-item'; div.textContent = item.label;
+        var div = document.createElement('div'); div.className = 'history-item';
+        div.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>' + escapeHtml(item.label) + '</span>';
+        div.onmousedown = function(e) { e.preventDefault(); };
         div.onclick = function() {
-          var target = Array.from(stopsContainer.querySelectorAll('.stop-input')).find(function(el) { return !el.value.trim(); }) || stopsContainer.lastElementChild.querySelector('.stop-input');
-          target.value = item.label; target.dataset.lon = item.lon; target.dataset.lat = item.lat; saveTripState();
+          var inputs = Array.from(stopsContainer.querySelectorAll('.stop-input'));
+          var target = (activeStopInput && activeStopInput.isConnected) ? activeStopInput : (inputs.find(function(el) { return !el.value.trim(); }) || inputs[inputs.length - 1]);
+          if (!target) return;
+          target.value = item.label; target.dataset.lon = item.lon; target.dataset.lat = item.lat;
+          markStopsDirty(); saveTripState(); renderHistory();
         };
         c.appendChild(div);
       });
     }
 
+    document.addEventListener('focusin', function(e) {
+      if (e.target && e.target.classList && e.target.classList.contains('stop-input')) {
+        activeStopInput = e.target;
+        renderHistory(true);
+      }
+    });
+    document.addEventListener('focusout', function(e) {
+      if (e.target && e.target.classList && e.target.classList.contains('stop-input')) {
+        setTimeout(function() { renderHistory(); }, 160);
+      }
+    });
+
     var routeMarkers = [], stopsContainer = document.getElementById('stopsContainer'), tripSummary = document.getElementById('tripSummary'), gmapsLink = document.getElementById('gmapsLink');
+    function closeAllStopMenus() {
+      document.querySelectorAll('.stop-row-menu.open').forEach(function(m) { m.classList.remove('open'); });
+    }
+    document.addEventListener('pointerdown', function(e) {
+      if (!e.target.closest || (!e.target.closest('.stop-row-menu') && !e.target.closest('.stop-menu-btn'))) {
+        closeAllStopMenus();
+      }
+    });
+
+    function openRoutePanel() {
+      closePinSheet();
+      setDrawMode(false);
+      var panel = document.getElementById('routePanel');
+      var backdrop = document.getElementById('routeBackdrop');
+      panel.style.transform = '';
+      panel.classList.add('open');
+      panel.setAttribute('aria-hidden', 'false');
+      if (backdrop) backdrop.classList.add('open');
+      document.getElementById('routeToggleBtn').classList.add('active-tool');
+      renderHistory(); renderPresets(); renderAltRoutePills(); syncRouteActionButton();
+    }
     function closeRoutePanel() {
-      document.getElementById('routePanel').classList.remove('open');
+      closeAllStopMenus();
+      var panel = document.getElementById('routePanel');
+      var backdrop = document.getElementById('routeBackdrop');
+      panel.style.transform = '';
+      panel.classList.remove('open', 'dragging-sheet');
+      panel.setAttribute('aria-hidden', 'true');
+      if (backdrop) backdrop.classList.remove('open');
       document.getElementById('routeToggleBtn').classList.remove('active-tool');
       clearPoiMarkers();
     }
     function toggleRoutePanel() {
       var panel = document.getElementById('routePanel');
-      var willOpen = !panel.classList.contains('open');
-      closePinSheet();
-      if (willOpen) {
-        setDrawMode(false);
-        panel.classList.add('open');
-        document.getElementById('routeToggleBtn').classList.add('active-tool');
-        renderHistory(); renderPresets(); renderAltRoutePills();
-      } else {
-        closeRoutePanel();
+      if (!panel.classList.contains('open')) openRoutePanel();
+      else closeRoutePanel();
+    }
+    function toggleTripSettings(force) {
+      var disc = document.getElementById('tripSettingsDisclosure');
+      var btn = document.getElementById('tripSettingsToggle');
+      if (!disc || !btn) return;
+      var next = typeof force === 'boolean' ? force : !disc.classList.contains('expanded');
+      disc.classList.toggle('expanded', next);
+      btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+    }
+
+    // Swipe down on sheet header (or body at scrollTop === 0) to close
+    (function initSheetSwipe() {
+      var panel = document.getElementById('routePanel');
+      var header = document.getElementById('sheetHeader');
+      if (!panel || !header) return;
+      var startY = 0, lastY = 0, startTime = 0, dragging = false, pointerId = null;
+      header.addEventListener('pointerdown', function(e) {
+        if (e.target.closest && e.target.closest('button')) return;
+        if (!panel.classList.contains('open')) return;
+        dragging = true; pointerId = e.pointerId;
+        startY = lastY = e.clientY; startTime = Date.now();
+        panel.classList.add('dragging-sheet');
+        try { header.setPointerCapture(pointerId); } catch (err) {}
+      });
+      header.addEventListener('pointermove', function(e) {
+        if (!dragging || e.pointerId !== pointerId) return;
+        lastY = e.clientY;
+        var dy = Math.max(0, lastY - startY);
+        panel.style.transform = 'translate3d(0,' + dy + 'px,0)';
+      });
+      function finishSwipe(e) {
+        if (!dragging || (e && e.pointerId !== pointerId)) return;
+        dragging = false;
+        panel.classList.remove('dragging-sheet');
+        var dy = Math.max(0, lastY - startY);
+        var dt = Math.max(1, Date.now() - startTime);
+        var vel = dy / dt;
+        if (dy > 80 || (dy > 28 && vel > 0.45)) {
+          closeRoutePanel();
+        } else {
+          panel.style.transform = '';
+        }
+      }
+      header.addEventListener('pointerup', finishSwipe);
+      header.addEventListener('pointercancel', finishSwipe);
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && panel.classList.contains('open')) closeRoutePanel();
+      });
+    })();
+
+    // Stop drag-and-drop reordering (drag handle or 320ms long press)
+    var stopDragState = null;
+    function startStopDrag(wrapper, pointerId, startY) {
+      closeAllStopMenus();
+      stopDragState = { wrapper: wrapper, pointerId: pointerId, startY: startY, moved: false };
+      wrapper.classList.add('dragging');
+      document.body.style.userSelect = 'none';
+    }
+    document.addEventListener('pointermove', function(e) {
+      if (!stopDragState) return;
+      if (stopDragState.pointerId != null && e.pointerId != null && e.pointerId !== stopDragState.pointerId) return;
+      var wrap = stopDragState.wrapper;
+      var siblings = Array.from(stopsContainer.children);
+      var curIdx = siblings.indexOf(wrap);
+      if (curIdx === -1) return;
+      for (var i = 0; i < siblings.length; i++) {
+        if (i === curIdx) continue;
+        var sib = siblings[i];
+        var r = sib.getBoundingClientRect();
+        var mid = r.top + r.height / 2;
+        if (i < curIdx && e.clientY < mid) {
+          stopsContainer.insertBefore(wrap, sib);
+          stopDragState.moved = true;
+          renumberStops();
+          break;
+        } else if (i > curIdx && e.clientY > mid) {
+          stopsContainer.insertBefore(wrap, sib.nextSibling);
+          stopDragState.moved = true;
+          renumberStops();
+          break;
+        }
+      }
+    }, { capture: true });
+    function endStopDrag(e) {
+      if (!stopDragState || (e && e.pointerId !== stopDragState.pointerId)) return;
+      var moved = stopDragState.moved;
+      stopDragState.wrapper.classList.remove('dragging');
+      stopDragState = null;
+      document.body.style.userSelect = '';
+      if (moved) { markStopsDirty(); saveTripState(); }
+    }
+    document.addEventListener('pointerup', endStopDrag, { capture: true });
+    document.addEventListener('pointercancel', endStopDrag, { capture: true });
+
+    function toggleStopRowMenu(btn) {
+      var wrap = btn.closest('.stop-wrapper');
+      var menu = wrap.querySelector('.stop-row-menu');
+      var wasOpen = menu.classList.contains('open');
+      closeAllStopMenus();
+      if (!wasOpen) {
+        var isDone = wrap.querySelector('.stop-input').classList.contains('done');
+        var doneLabel = menu.querySelector('.menu-done-label');
+        if (doneLabel) doneLabel.textContent = isDone ? 'Mark not done' : 'Mark done';
+        menu.classList.add('open');
       }
     }
+
+    function addStopAndFocus() {
+      addStop('', false);
+      markStopsDirty();
+      saveTripState();
+      var last = stopsContainer.lastElementChild && stopsContainer.lastElementChild.querySelector('.stop-input');
+      if (last) { last.focus(); renderHistory(true); }
+    }
+
     function addStop(value, showGpsBtn) {
       var wrapper = document.createElement('div'); wrapper.className = 'stop-wrapper';
       wrapper.innerHTML =
         '<div class="stop-row">' +
+          '<button type="button" class="stop-drag-handle" aria-label="Reorder stop" title="Drag to reorder">' +
+            '<svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/></svg>' +
+          '</button>' +
           '<div class="stop-num"></div>' +
-          '<button type="button" class="stop-done-btn" title="Mark Done" onclick="toggleStopDone(this)">○</button>' +
-          '<input class="stop-input" type="text" placeholder="Place, address, gas, coffee, food..." aria-label="Stop" autocomplete="off" />' +
-          '<button type="button" class="stop-mini-btn" title="Move Up" onclick="moveStop(this,-1)">↑</button>' +
-          '<button type="button" class="stop-mini-btn" title="Move Down" onclick="moveStop(this,1)">↓</button>' +
-          (showGpsBtn ? '<button type="button" class="stop-mini-btn" aria-label="Use my location" title="Use my location" onclick="useMyLocation(this)">◎</button>' : '') +
-          '<button type="button" class="stop-mini-btn" aria-label="Remove stop" title="Remove stop" onclick="removeStop(this)">×</button>' +
-        '</div><div class="suggestions"></div>';
-      var input = wrapper.querySelector('.stop-input'), sugBox = wrapper.querySelector('.suggestions'), timer;
+          '<input class="stop-input" type="text" placeholder="Search place or address" aria-label="Stop" autocomplete="off" />' +
+          '<div class="stop-row-actions">' +
+            '<button type="button" class="stop-icon-btn stop-menu-btn" aria-label="Stop options" title="Stop options" onclick="toggleStopRowMenu(this)">' +
+              '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg>' +
+            '</button>' +
+            '<button type="button" class="stop-icon-btn stop-remove-btn" aria-label="Remove stop" title="Remove stop" onclick="removeStop(this)">' +
+              '<svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="stop-row-menu" role="menu">' +
+          '<button type="button" class="stop-menu-item" role="menuitem" onclick="useMyLocation(this); closeAllStopMenus();">' +
+            '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>' +
+            '<span>Use current location</span>' +
+          '</button>' +
+          '<button type="button" class="stop-menu-item stop-done-btn" role="menuitem" onclick="toggleStopDone(this); closeAllStopMenus();">' +
+            '<svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>' +
+            '<span class="menu-done-label">Mark done</span>' +
+          '</button>' +
+          '<button type="button" class="stop-menu-item" role="menuitem" onclick="moveStop(this,-1); closeAllStopMenus();">' +
+            '<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>' +
+            '<span>Move up</span>' +
+          '</button>' +
+          '<button type="button" class="stop-menu-item" role="menuitem" onclick="moveStop(this,1); closeAllStopMenus();">' +
+            '<svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>' +
+            '<span>Move down</span>' +
+          '</button>' +
+        '</div>' +
+        '<div class="suggestions"></div>';
+      var input = wrapper.querySelector('.stop-input'), sugBox = wrapper.querySelector('.suggestions'), handle = wrapper.querySelector('.stop-drag-handle'), row = wrapper.querySelector('.stop-row'), timer;
       input.value = value || '';
       input.addEventListener('input', function() {
-        delete input.dataset.lon; delete input.dataset.lat; clearTimeout(timer); saveTripState();
+        delete input.dataset.lon; delete input.dataset.lat; clearTimeout(timer);
+        markStopsDirty(); saveTripState();
         var q = input.value.trim();
         if (q.length < 3) { sugBox.classList.remove('show'); return; }
         timer = setTimeout(function() { fetchSuggestions(q, input, sugBox); }, 300);
       });
+      handle.addEventListener('touchstart', function(e) { e.preventDefault(); }, { passive: false });
+      handle.addEventListener('pointerdown', function(e) {
+        e.preventDefault();
+        startStopDrag(wrapper, e.pointerId, e.clientY);
+      });
+      // Long press on stop row also starts reorder drag
+      var lpTimer = null, lpStartX = 0, lpStartY = 0;
+      row.addEventListener('pointerdown', function(e) {
+        if (e.target.closest('button') || document.activeElement === input) return;
+        lpStartX = e.clientX; lpStartY = e.clientY;
+        var pid = e.pointerId;
+        clearTimeout(lpTimer);
+        lpTimer = setTimeout(function() { startStopDrag(wrapper, pid, lpStartY); }, 320);
+      });
+      row.addEventListener('pointermove', function(e) {
+        if (!lpTimer) return;
+        if (Math.abs(e.clientX - lpStartX) > 8 || Math.abs(e.clientY - lpStartY) > 8) { clearTimeout(lpTimer); lpTimer = null; }
+      });
+      row.addEventListener('pointerup', function() { clearTimeout(lpTimer); lpTimer = null; });
+      row.addEventListener('pointercancel', function() { clearTimeout(lpTimer); lpTimer = null; });
+
       stopsContainer.appendChild(wrapper); renumberStops();
     }
     function toggleStopDone(btn) {
-      var input = btn.closest('.stop-row').querySelector('.stop-input');
-      var isDone = input.classList.toggle('done');
-      btn.textContent = isDone ? '✓' : '○';
+      var wrap = btn.closest('.stop-wrapper');
+      var input = wrap.querySelector('.stop-input');
+      input.classList.toggle('done');
       saveTripState();
     }
     function moveStop(btn, delta) {
@@ -3224,7 +3895,7 @@
       if (!target) return;
       if (delta < 0) stopsContainer.insertBefore(wrap, target);
       else stopsContainer.insertBefore(target, wrap);
-      renumberStops(); saveTripState();
+      renumberStops(); markStopsDirty(); saveTripState();
     }
     function swapRouteStops() {
       var wrappers = Array.from(stopsContainer.querySelectorAll('.stop-wrapper'));
@@ -3234,7 +3905,7 @@
       var tmpV = fIn.value, tmpLon = fIn.dataset.lon || '', tmpLat = fIn.dataset.lat || '';
       fIn.value = lIn.value; fIn.dataset.lon = lIn.dataset.lon || ''; fIn.dataset.lat = lIn.dataset.lat || '';
       lIn.value = tmpV; lIn.dataset.lon = tmpLon; lIn.dataset.lat = tmpLat;
-      saveTripState(); calculateRoute();
+      markStopsDirty(); saveTripState(); calculateRoute();
     }
     async function fetchSuggestions(query, input, sugBox) {
       var cat = detectCategoryQuery(query);
@@ -3251,27 +3922,48 @@
           var full = sub && sub !== name ? name + ', ' + sub : name;
           var item = document.createElement('div'); item.className = 'suggestion-item';
           item.innerHTML = '<div class="sug-main">' + escapeHtml(name) + '</div>' + (sub ? '<div class="sug-sub">' + escapeHtml(sub) + '</div>' : '');
-          item.onclick = function() { input.value = full; input.dataset.lon = coords[0]; input.dataset.lat = coords[1]; sugBox.classList.remove('show'); saveToHistory(full, coords[0], coords[1]); saveTripState(); };
+          item.onclick = function() { input.value = full; input.dataset.lon = coords[0]; input.dataset.lat = coords[1]; sugBox.classList.remove('show'); markStopsDirty(); saveToHistory(full, coords[0], coords[1]); saveTripState(); };
           sugBox.appendChild(item);
         });
         sugBox.classList.add('show');
       } catch (e) {}
     }
-    function useMyLocation(btn) { var i = btn.parentElement.querySelector('.stop-input'); if (userCoords) { i.value = 'My Current Location'; i.dataset.lon = userCoords.lon; i.dataset.lat = userCoords.lat; saveTripState(); } else geolocate.trigger(); }
-    function removeStop(btn) { if (stopsContainer.children.length <= 2) return; btn.closest('.stop-wrapper').remove(); renumberStops(); saveTripState(); }
-    function renumberStops() { Array.from(stopsContainer.children).forEach(function(w, i) { w.querySelector('.stop-num').textContent = i + 1; }); }
+    function useMyLocation(btn) {
+      var wrap = btn.closest('.stop-wrapper');
+      var i = wrap ? wrap.querySelector('.stop-input') : null;
+      if (!i) return;
+      if (userCoords) { i.value = 'My Current Location'; i.dataset.lon = userCoords.lon; i.dataset.lat = userCoords.lat; markStopsDirty(); saveTripState(); }
+      else geolocate.trigger();
+    }
+    function removeStop(btn) {
+      if (stopsContainer.children.length <= 2) return;
+      btn.closest('.stop-wrapper').remove();
+      renumberStops(); markStopsDirty(); saveTripState();
+    }
+    function renumberStops() {
+      var rows = Array.from(stopsContainer.children);
+      rows.forEach(function(w, i) {
+        var n = w.querySelector('.stop-num'); if (n) n.textContent = i + 1;
+        var rm = w.querySelector('.stop-remove-btn');
+        if (rm) rm.classList.toggle('disabled', rows.length <= 2);
+      });
+    }
 
     if (!loadTripState()) { addStop('', true); addStop('', false); }
-    renderHistory(); renderPresets();
+    renderHistory(); renderPresets(); syncRouteActionButton();
 
     function clearRoute() {
       activeRoute = null; routeCoordsLine = null; routeStartsNearUser = true; routeSteps = []; stepIndex = 0; lastSpokenKey = '';
+      stopsDirty = false;
       resetRouteTrim(false);
       routeAlternatives = []; activeAltIndex = 0; renderAltRoutePills();
       clearPoiMarkers(); closePinSheet(); document.getElementById('poiList').classList.remove('show'); etaBox.style.display = 'none';
       document.getElementById('turnBanner').classList.remove('active'); routeMarkers.forEach(function(m) { m.remove(); }); routeMarkers = [];
-      removeRouteLayers(); tripSummary.style.display = 'none'; gmapsLink.style.display = 'none';
+      removeRouteLayers();
+      tripSummary.innerHTML = '<span class="sum-title">Itinerary</span>'; tripSummary.style.display = 'flex';
+      gmapsLink.style.display = 'none';
       stopsContainer.innerHTML = ''; addStop('', true); addStop('', false);
+      syncRouteActionButton(); renderHistory();
       try { localStorage.removeItem(TRIP_STATE_KEY); localStorage.removeItem(ROUTE_CACHE_KEY); } catch (e) {}
     }
     async function resolveStop(input) {
@@ -3337,9 +4029,10 @@
         });
       }
       routeSteps = parseRouteSteps(route.legs); stepIndex = 0; lastSpokenKey = '';
+      stopsDirty = false;
       resetRouteTrim(false);
       saveRouteCache(route.geometry, activeRoute, routeSteps);
-      updateTripSummary(); updateTurnBanner(); renderAltRoutePills();
+      updateTripSummary(); updateTurnBanner(); renderAltRoutePills(); renderHistory();
       if (typeof syncHud === 'function') syncHud();
       try { updateRouteTrim(); } catch (e) { console.error(e); }
       // The new route is now active, so a stationary camera can use its direction.
@@ -3351,9 +4044,9 @@
       if (routeAlternatives.length < 2) { bar.classList.remove('show'); bar.innerHTML = ''; return; }
       bar.classList.add('show');
       bar.innerHTML = routeAlternatives.map(function(r, i) {
-        var mi = (r.distance / 1609.344).toFixed(0);
-        var min = Math.round(r.duration / 60);
-        return '<button type="button" class="alt-pill' + (i === activeAltIndex ? ' active' : '') + '" onclick="applyRouteAlternative(' + i + ', null, true)">Route ' + (i + 1) + ' · ' + mi + 'mi/' + min + 'm</button>';
+        var mi = typeof formatMilesCompact === 'function' ? formatMilesCompact(r.distance / 1609.344) : ((r.distance / 1609.344).toFixed(0) + ' mi');
+        var dur = typeof formatDurationCompact === 'function' ? formatDurationCompact(r.duration) : (Math.round(r.duration / 60) + 'm');
+        return '<button type="button" role="tab" aria-selected="' + (i === activeAltIndex ? 'true' : 'false') + '" class="alt-pill' + (i === activeAltIndex ? ' active' : '') + '" onclick="applyRouteAlternative(' + i + ', null, true)">Route ' + (i + 1) + ' · ' + dur + ' · ' + mi + '</button>';
       }).join('');
     }
     async function calculateRoute() {
@@ -3380,7 +4073,7 @@
         });
         try { applyRouteAlternative(0, labels, true); }
         finally { pendingRouteStops = null; }
-        gmapsLink.href = buildGoogleMapsUrl(coords); gmapsLink.style.display = 'block';
+        gmapsLink.href = buildGoogleMapsUrl(coords); gmapsLink.style.display = 'inline-flex';
       } catch (e) { routeFitting = false; tripSummary.textContent = e.message; }
     }
 
