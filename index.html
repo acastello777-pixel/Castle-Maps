@@ -1463,6 +1463,685 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
       background: rgba(34, 25, 16, 0.90); color: #FFC24A;
       border-color: rgba(233, 166, 59, 0.20);
     }
+
+    /* ===== Corridor-only itinerary row (replaces old Gas/Coffee/Food/Hotel chips) ===== */
+    .poi-bar.corridor-only {
+      display: block;
+      margin: 0;
+    }
+    .corridor-row-btn {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 13px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--sheet-surface);
+      color: var(--sheet-ink);
+      border: 1px solid var(--sheet-hairline);
+      font-family: var(--font-ui);
+      cursor: pointer;
+      text-align: left;
+      transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+    }
+    .corridor-row-btn:active { background: var(--sheet-surface-active); }
+    .corridor-row-btn.active {
+      background: var(--sheet-accent-soft);
+      border-color: var(--sheet-accent);
+      color: var(--sheet-accent);
+    }
+    .corridor-row-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .corridor-row-left svg {
+      width: 17px; height: 17px; flex-shrink: 0;
+      stroke: currentColor; stroke-width: 1.5; fill: none;
+      stroke-linecap: round; stroke-linejoin: round; opacity: 0.85;
+    }
+    .corridor-row-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .corridor-row-title { font-size: 13px; font-weight: 400; letter-spacing: 0.01em; line-height: 1.2; }
+    .corridor-row-sub { font-size: 11px; font-weight: 300; color: var(--sheet-muted); line-height: 1.25; }
+    .corridor-row-btn.active .corridor-row-sub { color: var(--sheet-accent); opacity: 0.82; }
+    .corridor-status-pill {
+      flex-shrink: 0;
+      font-size: 10.5px; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase;
+      padding: 3px 9px; border-radius: 999px;
+      background: var(--sheet-surface-active); color: var(--sheet-muted);
+    }
+    .corridor-row-btn.active .corridor-status-pill {
+      background: var(--sheet-accent); color: #FBF5E8;
+    }
+    body.night .corridor-row-btn.active .corridor-status-pill {
+      background: #FFC24A; color: #16110D;
+    }
+
+    /* ===== On-Map Search Bar & Dropdown ===== */
+    #mapSearchWrap {
+      order: 1;
+      width: 100%;
+      max-width: 540px;
+      margin: 0 auto;
+      position: relative;
+      pointer-events: auto;
+      z-index: 16;
+    }
+    body.navigating:not(.nav-search-expanded):not(.map-search-active) #mapSearchWrap {
+      display: none;
+    }
+    #mapSearchBar {
+      height: 44px;
+      border-radius: 22px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 8px 0 14px;
+      background: rgba(251, 245, 232, 0.90);
+      color: #2E2924;
+      border: 1px solid rgba(46, 41, 36, 0.14);
+      box-shadow: 0 3px 14px rgba(46, 41, 36, 0.09);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+    }
+    body.night #mapSearchBar {
+      background: rgba(22, 17, 13, 0.86);
+      color: #EDE4D3;
+      border-color: rgba(255, 194, 74, 0.22);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.42);
+    }
+    #mapSearchBar:focus-within {
+      border-color: rgba(166, 43, 34, 0.52);
+      box-shadow: 0 4px 18px rgba(46, 41, 36, 0.14);
+    }
+    body.night #mapSearchBar:focus-within {
+      border-color: rgba(255, 194, 74, 0.60);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+    }
+    .ms-search-icon {
+      width: 16px; height: 16px; flex-shrink: 0;
+      stroke: currentColor; stroke-width: 1.75; fill: none;
+      stroke-linecap: round; stroke-linejoin: round;
+      opacity: 0.62;
+    }
+    #mapSearchBar:focus-within .ms-search-icon { opacity: 0.92; color: #A62B22; }
+    body.night #mapSearchBar:focus-within .ms-search-icon { color: #FFC24A; }
+    #mapSearchInput {
+      flex: 1; min-width: 0; height: 100%;
+      border: 0; background: transparent; color: inherit;
+      font-family: var(--font-ui); font-size: 14px; font-weight: 300;
+      letter-spacing: 0.01em; outline: none;
+    }
+    #mapSearchInput::-webkit-search-cancel-button, #mapSearchInput::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+    #mapSearchInput::placeholder { color: rgba(46, 41, 36, 0.48); font-weight: 300; }
+    body.night #mapSearchInput::placeholder { color: rgba(237, 228, 211, 0.46); }
+    #mapSearchClearBtn {
+      width: 30px; height: 30px; flex-shrink: 0;
+      border: 0; border-radius: 50%;
+      background: rgba(46, 41, 36, 0.07); color: inherit;
+      display: none; align-items: center; justify-content: center;
+      cursor: pointer; padding: 0;
+      transition: background 140ms ease, transform 120ms ease;
+    }
+    body.night #mapSearchClearBtn { background: rgba(237, 228, 211, 0.10); }
+    #mapSearchClearBtn.visible { display: inline-flex; }
+    #mapSearchClearBtn:active { transform: scale(0.92); }
+    #mapSearchClearBtn svg {
+      width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round;
+    }
+
+    /* Compact search trigger during active turn-by-turn navigation */
+    #navSearchBtn { display: none; align-items: center; justify-content: center; }
+    body.navigating:not(.nav-search-expanded):not(.map-search-active) #navSearchBtn { display: inline-flex; }
+    #navSearchBtn svg {
+      width: 17px; height: 17px; stroke: currentColor; stroke-width: 1.75; fill: none;
+      stroke-linecap: round; stroke-linejoin: round;
+    }
+    body.nav-idle #navSearchBtn { opacity: 0; visibility: hidden; pointer-events: none; }
+
+    /* Autocomplete dropdown */
+    #mapSearchDropdown {
+      display: none;
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0; right: 0;
+      z-index: 25;
+      border-radius: 16px;
+      max-height: min(52vh, 380px);
+      overflow-y: auto;
+      background: var(--sheet-menu-bg);
+      color: var(--sheet-ink);
+      border: 1px solid var(--sheet-hairline);
+      box-shadow: 0 10px 30px rgba(46, 41, 36, 0.16);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      font-family: var(--font-ui);
+    }
+    body.night #mapSearchDropdown {
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.56);
+    }
+    #mapSearchDropdown.show { display: block; }
+    .ms-dd-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 9px 14px 5px;
+      font-size: 10.5px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--sheet-muted);
+    }
+    .ms-dd-clear {
+      border: 0; background: none; color: var(--sheet-accent);
+      font-family: var(--font-ui); font-size: 11px; font-weight: 400;
+      cursor: pointer; padding: 2px 4px; text-transform: none; letter-spacing: 0;
+    }
+    .ms-dd-item {
+      width: 100%; border: 0; background: transparent; color: inherit;
+      display: flex; align-items: center; gap: 11px;
+      padding: 10px 14px; text-align: left; cursor: pointer;
+      border-bottom: 1px solid var(--sheet-hairline);
+      font-family: var(--font-ui);
+      transition: background 120ms ease;
+    }
+    .ms-dd-item:last-child { border-bottom: 0; }
+    .ms-dd-item:active, .ms-dd-item:hover { background: var(--sheet-surface); }
+    .ms-dd-icon {
+      width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--sheet-surface); color: var(--sheet-muted);
+    }
+    .ms-dd-item.is-cat .ms-dd-icon {
+      background: var(--sheet-accent-soft); color: var(--sheet-accent);
+    }
+    .ms-dd-icon svg {
+      width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.7; fill: none;
+      stroke-linecap: round; stroke-linejoin: round;
+    }
+    .ms-dd-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .ms-dd-main {
+      font-size: 13.5px; font-weight: 400; line-height: 1.25;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .ms-dd-sub {
+      font-size: 11.5px; font-weight: 300; color: var(--sheet-muted); line-height: 1.25;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .ms-dd-dist {
+      flex-shrink: 0; font-size: 11.5px; font-weight: 400;
+      color: var(--sheet-muted); font-variant-numeric: tabular-nums;
+    }
+    .ms-dd-status {
+      padding: 13px 14px; font-size: 12.5px; font-weight: 300;
+      color: var(--sheet-muted); text-align: center;
+    }
+
+    /* "Search this area" pill */
+    #searchThisAreaBtn {
+      display: none;
+      align-self: center;
+      order: 2;
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 999px;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      background: rgba(251, 245, 232, 0.94);
+      color: #A62B22;
+      border: 1px solid rgba(166, 43, 34, 0.30);
+      box-shadow: 0 4px 14px rgba(46, 41, 36, 0.14);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: transform 120ms ease, opacity 160ms ease;
+    }
+    body.night #searchThisAreaBtn {
+      background: rgba(24, 18, 13, 0.92);
+      color: #FFC24A;
+      border-color: rgba(255, 194, 74, 0.38);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.48);
+    }
+    #searchThisAreaBtn.show { display: inline-flex; }
+    #searchThisAreaBtn:active { transform: scale(0.96); }
+    #searchThisAreaBtn svg {
+      width: 13px; height: 13px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round;
+    }
+
+    /* Numbered on-map search pins (always above route lines, stay upright during rotation) */
+    .ms-pin {
+      position: relative;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #A62B22;
+      color: #FBF5E8;
+      border: 2px solid #FBF5E8;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(46, 41, 36, 0.36);
+      z-index: 4;
+      transition: transform 150ms ease, background 150ms ease, color 150ms ease, border-color 150ms ease;
+      user-select: none;
+    }
+    .ms-pin::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -5px;
+      transform: translateX(-50%);
+      width: 0; height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 6px solid #A62B22;
+    }
+    .ms-pin.selected {
+      background: #2E2924;
+      color: #FBF5E8;
+      border-color: #FBF5E8;
+      transform: scale(1.24);
+      z-index: 6;
+      box-shadow: 0 4px 14px rgba(46, 41, 36, 0.48);
+    }
+    .ms-pin.selected::after { border-top-color: #2E2924; }
+    body.night .ms-pin {
+      background: #FFC24A;
+      color: #16110D;
+      border-color: #16110D;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+    }
+    body.night .ms-pin::after { border-top-color: #FFC24A; }
+    body.night .ms-pin.selected {
+      background: #FBF5E8;
+      color: #16110D;
+      border-color: #FFC24A;
+      box-shadow: 0 0 12px rgba(255, 194, 74, 0.55), 0 4px 14px rgba(0, 0, 0, 0.65);
+    }
+    body.night .ms-pin.selected::after { border-top-color: #FBF5E8; }
+
+    /* Bottom horizontal swipeable result card strip */
+    #mapSearchStripWrap {
+      display: none;
+      position: fixed;
+      left: 0; right: 0;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 14;
+      pointer-events: none;
+      font-family: var(--font-ui);
+    }
+    body.navigating #mapSearchStripWrap {
+      bottom: calc(var(--trip-height, 64px) + 10px);
+    }
+    #mapSearchStripWrap.show { display: block; }
+    #mapSearchStrip {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      -webkit-overflow-scrolling: touch;
+      padding: 4px 14px 4px;
+      pointer-events: auto;
+      scrollbar-width: none;
+    }
+    #mapSearchStrip::-webkit-scrollbar { display: none; }
+    .ms-card {
+      flex: 0 0 264px;
+      max-width: 78vw;
+      scroll-snap-align: center;
+      border-radius: 16px;
+      padding: 12px 14px;
+      background: rgba(251, 245, 232, 0.94);
+      color: #2E2924;
+      border: 1px solid rgba(46, 41, 36, 0.13);
+      box-shadow: 0 6px 22px rgba(46, 41, 36, 0.14);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-align: left;
+      transition: border-color 150ms ease, transform 140ms ease, box-shadow 150ms ease;
+    }
+    body.night .ms-card {
+      background: rgba(20, 16, 12, 0.93);
+      color: #EDE4D3;
+      border-color: rgba(255, 194, 74, 0.18);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.52);
+    }
+    .ms-card.selected {
+      border-color: #A62B22;
+      box-shadow: 0 8px 24px rgba(166, 43, 34, 0.18);
+    }
+    body.night .ms-card.selected {
+      border-color: #FFC24A;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 194, 74, 0.25);
+    }
+    .ms-card:active { transform: scale(0.985); }
+    .ms-card-top {
+      display: flex; align-items: center; gap: 8px; min-width: 0;
+    }
+    .ms-card-num {
+      width: 21px; height: 21px; border-radius: 50%; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+      background: #A62B22; color: #FBF5E8;
+    }
+    body.night .ms-card-num { background: #FFC24A; color: #16110D; }
+    .ms-card-name {
+      flex: 1; min-width: 0;
+      font-size: 14px; font-weight: 500; line-height: 1.25;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .ms-card-meta {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 5px;
+      font-size: 11.5px; font-weight: 300; color: var(--sheet-muted);
+    }
+    .ms-card-addr {
+      font-size: 11.5px; font-weight: 300; color: var(--sheet-muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .ms-badge {
+      display: inline-flex; align-items: center;
+      padding: 1px 6px; border-radius: 999px;
+      font-size: 10px; font-weight: 500; letter-spacing: 0.02em;
+    }
+    .ms-badge.open { background: rgba(45, 125, 70, 0.14); color: #226B3A; }
+    body.night .ms-badge.open { background: rgba(94, 212, 132, 0.16); color: #7BE09B; }
+    .ms-badge.closed { background: rgba(166, 43, 34, 0.12); color: #A62B22; }
+    body.night .ms-badge.closed { background: rgba(255, 118, 104, 0.16); color: #FF9A8E; }
+    .ms-badge.on-route { background: var(--sheet-accent-soft); color: var(--sheet-accent); }
+
+    /* Place Detail Card */
+    #mapPlaceCard {
+      display: none;
+      position: fixed;
+      left: 12px; right: 12px;
+      max-width: 496px;
+      margin: 0 auto;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 15;
+      border-radius: 18px;
+      padding: 14px 16px 15px;
+      background: rgba(251, 245, 232, 0.96);
+      color: #2E2924;
+      border: 1px solid rgba(46, 41, 36, 0.14);
+      box-shadow: 0 12px 34px rgba(46, 41, 36, 0.18);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      font-family: var(--font-ui);
+    }
+    body.night #mapPlaceCard {
+      background: rgba(20, 16, 12, 0.95);
+      color: #EDE4D3;
+      border-color: rgba(255, 194, 74, 0.24);
+      box-shadow: 0 14px 38px rgba(0, 0, 0, 0.60);
+    }
+    body.navigating #mapPlaceCard {
+      bottom: calc(var(--trip-height, 64px) + 10px);
+    }
+    #mapPlaceCard.show { display: block; }
+    .mpc-head {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    }
+    .mpc-title-wrap { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }
+    .mpc-title {
+      margin: 0; font-size: 16px; font-weight: 500; line-height: 1.25;
+      letter-spacing: -0.01em; color: inherit;
+      overflow: hidden; text-overflow: ellipsis;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    }
+    .mpc-close {
+      width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+      border: 0; background: var(--sheet-surface); color: var(--sheet-muted);
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; padding: 0;
+    }
+    .mpc-close:active { background: var(--sheet-surface-active); color: var(--sheet-ink); }
+    .mpc-close svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; }
+    .mpc-meta {
+      margin-top: 5px;
+      display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+      font-size: 12px; font-weight: 300; color: var(--sheet-muted);
+    }
+    .mpc-details {
+      margin-top: 10px;
+      display: flex; flex-direction: column; gap: 6px;
+      font-size: 12.5px; font-weight: 300; line-height: 1.35;
+    }
+    .mpc-details:empty { display: none; }
+    .mpc-row {
+      display: flex; align-items: flex-start; gap: 8px; color: inherit;
+    }
+    .mpc-row svg {
+      width: 14px; height: 14px; flex-shrink: 0; margin-top: 2px;
+      stroke: var(--sheet-muted); stroke-width: 1.6; fill: none; stroke-linecap: round; stroke-linejoin: round;
+    }
+    .mpc-row a {
+      color: var(--sheet-accent); text-decoration: none;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .mpc-actions {
+      margin-top: 13px;
+      display: flex; gap: 8px;
+    }
+    .mpc-btn {
+      flex: 1; min-height: 42px; padding: 0 14px; border-radius: 12px;
+      font-family: var(--font-ui); font-size: 13.5px; font-weight: 500;
+      letter-spacing: 0.01em; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      border: 1px solid var(--sheet-hairline);
+      background: var(--sheet-surface); color: var(--sheet-ink);
+      transition: transform 120ms ease, background 140ms ease;
+    }
+    .mpc-btn:active { transform: scale(0.98); }
+    .mpc-btn.primary {
+      background: #A62B22; color: #FBF5E8; border-color: #A62B22;
+    }
+    body.night .mpc-btn.primary {
+      background: #FFC24A; color: #16110D; border-color: #FFC24A;
+    }
+    .mpc-btn svg {
+      width: 15px; height: 15px; stroke: currentColor; stroke-width: 1.8; fill: none;
+      stroke-linecap: round; stroke-linejoin: round;
+    }
+
+    /* Hide non-essential bottom HUD controls while search strip or place card is open to avoid any overlap */
+    body.map-search-active #bottomLeft,
+    body.map-search-active #bottomRight,
+    body.map-search-active #sunBox {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+
+    /* ===== Favorites: Star Markers, Save/Rename Dialog, Place Card Star & List ===== */
+    .fav-pin {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(251, 245, 232, 0.94);
+      color: #A62B22;
+      border: 1.5px solid rgba(166, 43, 34, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 7px rgba(46, 41, 36, 0.24);
+      z-index: 3;
+      padding: 0;
+      transition: transform 140ms ease, opacity 180ms ease, border-color 140ms ease;
+    }
+    .fav-pin svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+    .fav-pin:hover, .fav-pin.selected {
+      transform: scale(1.22);
+      border-color: #A62B22;
+      z-index: 5;
+    }
+    .fav-pin.low-zoom-hidden { opacity: 0; pointer-events: none; }
+    body.night .fav-pin {
+      background: rgba(24, 18, 13, 0.92);
+      color: #FFC24A;
+      border-color: rgba(255, 194, 74, 0.58);
+      box-shadow: 0 2px 9px rgba(0, 0, 0, 0.62);
+    }
+    body.night .fav-pin.selected {
+      border-color: #FFC24A;
+      box-shadow: 0 0 10px rgba(255, 194, 74, 0.45), 0 2px 10px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Dropped long-press pin */
+    .dropped-pin-dot {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #A62B22; border: 2.5px solid #FBF5E8;
+      box-shadow: 0 2px 8px rgba(46, 41, 36, 0.45);
+    }
+    body.night .dropped-pin-dot {
+      background: #FFC24A; border-color: #16110D;
+      box-shadow: 0 0 10px rgba(255, 194, 74, 0.55);
+    }
+
+    /* Star button inside Place Card header */
+    .mpc-head-btns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .mpc-star-btn {
+      height: 32px; padding: 0 10px; border-radius: 999px;
+      border: 1px solid var(--sheet-hairline);
+      background: var(--sheet-surface); color: var(--sheet-ink);
+      font-family: var(--font-ui); font-size: 12px; font-weight: 400;
+      display: inline-flex; align-items: center; gap: 5px;
+      cursor: pointer; transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .mpc-star-btn svg {
+      width: 13px; height: 13px; stroke: currentColor; stroke-width: 1.7; fill: none;
+      stroke-linecap: round; stroke-linejoin: round;
+    }
+    .mpc-star-btn.saved {
+      background: var(--sheet-accent-soft);
+      border-color: var(--sheet-accent);
+      color: var(--sheet-accent);
+    }
+    .mpc-star-btn.saved svg { fill: currentColor; }
+    .mpc-fav-badge {
+      width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--sheet-accent-soft); color: var(--sheet-accent);
+    }
+    .mpc-fav-badge svg { width: 12px; height: 12px; fill: currentColor; }
+    .mpc-secondary-actions {
+      margin-top: 8px;
+      display: flex; gap: 8px;
+    }
+    .mpc-btn.subtle {
+      min-height: 36px; font-size: 12.5px; font-weight: 400;
+      background: transparent; color: var(--sheet-muted);
+    }
+    .mpc-btn.subtle.danger { color: #A62B22; }
+    body.night .mpc-btn.subtle.danger { color: #FF8E82; }
+
+    /* Favorites section in Itinerary menu */
+    .fav-section {
+      display: flex; flex-direction: column; gap: 6px;
+      padding: 10px 12px; border-radius: 12px;
+      background: var(--sheet-surface);
+      border: 1px solid var(--sheet-hairline);
+      font-family: var(--font-ui);
+    }
+    .fav-section-head {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--sheet-muted);
+    }
+    .fav-count-pill {
+      font-size: 10.5px; font-weight: 500; color: var(--sheet-accent);
+      letter-spacing: 0; text-transform: none;
+    }
+    .fav-list { display: flex; flex-direction: column; max-height: 185px; overflow-y: auto; }
+    .fav-item {
+      width: 100%; border: 0; background: transparent; color: var(--sheet-ink);
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 2px; text-align: left; cursor: pointer;
+      border-top: 1px solid var(--sheet-hairline);
+      font-family: var(--font-ui);
+    }
+    .fav-item:first-child { border-top: 0; }
+    .fav-item:active { opacity: 0.72; }
+    .fav-item-star {
+      width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--sheet-accent-soft); color: var(--sheet-accent);
+    }
+    .fav-item-star svg { width: 12px; height: 12px; fill: currentColor; }
+    .fav-item-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .fav-item-name {
+      font-size: 13.5px; font-weight: 400; line-height: 1.25;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .fav-item-sub {
+      font-size: 11px; font-weight: 300; color: var(--sheet-muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .fav-empty {
+      font-size: 12px; font-weight: 300; color: var(--sheet-muted);
+      padding: 4px 0 2px; line-height: 1.4;
+    }
+
+    /* Search dropdown favorite icon tint */
+    .ms-dd-item.is-fav .ms-dd-icon {
+      background: var(--sheet-accent-soft); color: var(--sheet-accent);
+    }
+    .ms-dd-item.is-fav .ms-dd-icon svg { fill: currentColor; stroke: none; }
+
+    /* Save / Rename Favorite Modal */
+    #favModalBackdrop {
+      display: none; position: fixed; inset: 0; z-index: 60;
+      background: rgba(14, 11, 8, 0.48);
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+      align-items: center; justify-content: center; padding: 18px;
+    }
+    #favModalBackdrop.show { display: flex; }
+    #favModal {
+      width: 100%; max-width: 360px;
+      border-radius: 18px; padding: 18px 18px 16px;
+      background: rgba(251, 245, 232, 0.98);
+      color: #2E2924;
+      border: 1px solid rgba(46, 41, 36, 0.14);
+      box-shadow: 0 18px 46px rgba(46, 41, 36, 0.24);
+      font-family: var(--font-ui);
+    }
+    body.night #favModal {
+      background: rgba(22, 17, 13, 0.98);
+      color: #EDE4D3;
+      border-color: rgba(255, 194, 74, 0.24);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+    }
+    #favModalTitle {
+      margin: 0; font-size: 16px; font-weight: 500; letter-spacing: -0.01em;
+    }
+    #favModalSub {
+      margin: 4px 0 12px; font-size: 12px; font-weight: 300; color: var(--sheet-muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    #favNameInput {
+      width: 100%; height: 42px; padding: 0 12px; border-radius: 11px;
+      border: 1px solid var(--sheet-hairline);
+      background: var(--sheet-surface); color: inherit;
+      font-family: var(--font-ui); font-size: 14px; font-weight: 400; outline: none;
+    }
+    #favNameInput:focus { border-color: var(--sheet-accent); }
+    .fav-modal-actions {
+      margin-top: 14px; display: flex; gap: 8px;
+    }
+
   </style>
 </head>
 <body>
@@ -2378,7 +3057,38 @@ CastleSplash.play();
   </div>
 
     </div>
+    <div id="mapSearchWrap" role="search">
+      <div id="mapSearchBar">
+        <svg class="ms-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+        <input id="mapSearchInput" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Search places, food, gas..." aria-label="Search map" />
+        <button id="mapSearchClearBtn" type="button" aria-label="Clear search" title="Clear search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="mapSearchDropdown" role="listbox" aria-label="Search suggestions"></div>
+    </div>
+    <button id="searchThisAreaBtn" type="button" aria-label="Search this area">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      <span>Search this area</span>
+    </button>
     <div id="sunBox" class="sun-box">☀ --:-- · ☾ --:--</div>
+  </div>
+
+  <div id="mapSearchStripWrap" aria-label="Search results">
+    <div id="mapSearchStrip" role="list"></div>
+  </div>
+
+  <section id="mapPlaceCard" role="dialog" aria-label="Place details" aria-hidden="true"></section>
+  <div id="favModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="favModalTitle" aria-hidden="true">
+    <div id="favModal">
+      <h3 id="favModalTitle">Save favorite</h3>
+      <div id="favModalSub"></div>
+      <input id="favNameInput" type="text" autocomplete="off" placeholder="Optional name" aria-label="Favorite name" />
+      <div class="fav-modal-actions">
+        <button id="favModalCancel" type="button" class="mpc-btn">Cancel</button>
+        <button id="favModalSave" type="button" class="mpc-btn primary">Save</button>
+      </div>
+    </div>
   </div>
 
   <div id="pinSheet">
@@ -2416,26 +3126,16 @@ CastleSplash.play();
         </button>
       </div>
 
-      <div class="poi-bar" role="group" aria-label="Search along route or nearby">
-        <button type="button" class="poi-chip" onclick="searchNearbyPoi('fuel', 'Gas')">
-          <svg viewBox="0 0 24 24"><path d="M4 20V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v14M3 20h13M7 8h5v4H7zM15 10h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0v-6l-2-2"/></svg>
-          <span>Gas</span>
-        </button>
-        <button type="button" class="poi-chip" onclick="searchNearbyPoi('cafe', 'Coffee')">
-          <svg viewBox="0 0 24 24"><path d="M5 10h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5v-5zM16 11h2a2.5 2.5 0 0 1 0 5h-2M8 6c0-1 .8-1.5.8-2.5M12 6c0-1 .8-1.5.8-2.5"/></svg>
-          <span>Coffee</span>
-        </button>
-        <button type="button" class="poi-chip" onclick="searchNearbyPoi('food', 'Food')">
-          <svg viewBox="0 0 24 24"><path d="M7 3v7a2 2 0 0 0 4 0V3M9 3v18M17 3v18M17 3c2 1.5 2.5 5 2 8h-2"/></svg>
-          <span>Food</span>
-        </button>
-        <button type="button" class="poi-chip" onclick="searchNearbyPoi('hotel', 'Hotel')">
-          <svg viewBox="0 0 24 24"><path d="M3 18v-8m0 4h18m0 4v-5a3 3 0 0 0-3-3h-7v4M7 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg>
-          <span>Hotel</span>
-        </button>
-        <button type="button" id="corridorBtn" class="poi-chip" onclick="toggleCorridorMode()">
-          <svg viewBox="0 0 24 24"><path d="M6 19c0-5 12-5 12-10M6 5v3M18 16v3M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>
-          <span>Corridor</span>
+      <div class="poi-bar corridor-only" role="group" aria-label="Route corridor search">
+        <button type="button" id="corridorBtn" class="corridor-row-btn" aria-pressed="false" onclick="toggleCorridorMode()">
+          <span class="corridor-row-left">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19c0-5 12-5 12-10M6 5v3M18 16v3M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>
+            <span class="corridor-row-copy">
+              <span class="corridor-row-title">Corridor</span>
+              <span class="corridor-row-sub">Search stops along your route</span>
+            </span>
+          </span>
+          <span id="corridorStatus" class="corridor-status-pill">Off</span>
         </button>
       </div>
 
@@ -2449,6 +3149,14 @@ CastleSplash.play();
       <div id="altRoutesBar" class="alt-routes-bar" role="tablist" aria-label="Route alternatives"></div>
 
       <button id="routeActionBtn" type="button" onclick="calculateRoute()">Start route</button>
+
+      <div id="favoritesSection" class="fav-section">
+        <div class="fav-section-head">
+          <span>Favorites</span>
+          <span id="favoritesCount" class="fav-count-pill"></span>
+        </div>
+        <div id="favoritesList" class="fav-list"></div>
+      </div>
 
       <div id="historySection" class="history-section">
         <div class="history-header">
@@ -2639,6 +3347,9 @@ CastleSplash.play();
     </div>
     <div id="bottomRight">
   <div class="controls">
+    <button id="navSearchBtn" class="icon-btn" type="button" title="Search along route" aria-label="Search along route">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+    </button>
     <button id="followBtn" class="icon-btn" title="Follow Mode" onclick="toggleFollow()">➤</button>
     <button id="gpsBtn" class="icon-btn" title="Recenter GPS" onclick="geolocate.trigger()">◎</button>
     <button id="recenterBtn" class="icon-btn" title="Recenter on route" aria-label="Recenter on route" onclick="resumeNavigation(800)"><span class="recenter-ring-wrap"><svg class="recenter-ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="recenter-ring-bg" cx="10" cy="10" r="8"/><circle id="recenterRingFg" class="recenter-ring-fg" cx="10" cy="10" r="8"/></svg><span class="recenter-arrow">➤</span></span><span>Recenter</span></button>
@@ -3498,10 +4209,14 @@ CastleSplash.play();
     function openPinSheet(lon, lat) {
       closePinSheet();
       pendingPin = { lon: lon, lat: lat, label: lat.toFixed(4) + ', ' + lon.toFixed(4) };
-      var el = document.createElement('div'); el.className = 'eink-pin'; el.textContent = '★';
+      var el = document.createElement('div'); el.className = 'dropped-pin-dot';
       pendingPinMarker = new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(map);
       document.getElementById('pinSheetLabel').textContent = pendingPin.label;
-      document.getElementById('pinSheet').classList.add('open');
+      if (window.CastleMapSearch && typeof window.CastleMapSearch.openDroppedPin === 'function') {
+        window.CastleMapSearch.openDroppedPin(lon, lat);
+      } else {
+        document.getElementById('pinSheet').classList.add('open');
+      }
     }
     function closePinSheet() {
       pendingPin = null;
@@ -3537,6 +4252,7 @@ CastleSplash.play();
       corridorMode = !corridorMode;
       document.getElementById('corridorBtn').classList.toggle('active', corridorMode);
       document.getElementById('corridorBtn').setAttribute('aria-pressed', corridorMode ? 'true' : 'false');
+      var cs = document.getElementById('corridorStatus'); if (cs) cs.textContent = corridorMode ? 'On' : 'Off';
     }
     function setSheetMode(on, labelText) {
       var panel = document.getElementById('routePanel'), btn = document.getElementById('sheetToggleBtn'), tag = document.getElementById('activePoiLabel');
@@ -3687,6 +4403,7 @@ CastleSplash.play();
         var address = [street, t['addr:city']].filter(Boolean).join(', ');
         var kind = t.amenity || t.shop || t.healthcare || t.tourism || t.leisure || t.craft || t.office || t.railway || '';
         return { name: name, lon: lon, lat: lat, address: address, kind: kind.replace(/_/g, ' '),
+          phone: t.phone || t['contact:phone'] || '', website: t.website || t['contact:website'] || '', hours: t.opening_hours || '',
           osm: el.type && el.id ? String(el.type)[0].toUpperCase() + el.id : '',
           distance: haversineMeters(ref.lon, ref.lat, lon, lat) };
       }).filter(Boolean);
@@ -4966,6 +5683,10 @@ CastleSplash.play();
 
       mc.addEventListener('contextmenu', function(e) {
         e.preventDefault();
+        if (isLongPressBlocked() || map.isZooming() || map.isRotating()) return;
+        var rect = mc.getBoundingClientRect();
+        var ll = map.unproject([e.clientX - rect.left, e.clientY - rect.top]);
+        if (ll) openPinSheet(ll.lng, ll.lat);
       });
 
       mc.addEventListener('mousedown', function(e) {
@@ -5899,6 +6620,7 @@ CastleSplash.play();
       if (isDrawMode) return false;
       var rp = document.getElementById('routePanel');
       if (rp && rp.classList.contains('open')) return false;
+      if (document.body.classList.contains('map-search-active')) return false;
       return true;
     }
 
@@ -7274,6 +7996,10 @@ CastleSplash.play();
             '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>' +
             '<span>Use current location</span>' +
           '</button>' +
+          '<button type="button" class="stop-menu-item" role="menuitem" onclick="saveStopToFavorites(this); closeAllStopMenus();">' +
+            '<svg viewBox="0 0 24 24"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9L12 3z"/></svg>' +
+            '<span>Save favorite</span>' +
+          '</button>' +
           '<button type="button" class="stop-menu-item stop-done-btn" role="menuitem" onclick="toggleStopDone(this); closeAllStopMenus();">' +
             '<svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>' +
             '<span class="menu-done-label">Mark done</span>' +
@@ -7294,6 +8020,40 @@ CastleSplash.play();
         '<div class="suggestions"></div>';
       var input = wrapper.querySelector('.stop-input'), sugBox = wrapper.querySelector('.suggestions'), handle = wrapper.querySelector('.stop-drag-handle'), row = wrapper.querySelector('.stop-row'), timer;
       input.value = value || '';
+      function showFavoriteStopSuggestions(qText) {
+        if (!window.CastleFavorites) return;
+        var favs = window.CastleFavorites.list();
+        var ql = String(qText || '').trim().toLowerCase();
+        var matched = favs.filter(function(f) {
+          return !ql || f.name.toLowerCase().indexOf(ql) !== -1 || (f.address && f.address.toLowerCase().indexOf(ql) !== -1);
+        }).slice(0, 5);
+        if (!matched.length) return;
+        if (!ql) sugBox.innerHTML = '';
+        var frag = document.createDocumentFragment();
+        matched.forEach(function(fav) {
+          var item = document.createElement('div');
+          item.className = 'suggestion-item';
+          item.setAttribute('role', 'button'); item.tabIndex = 0;
+          var main = document.createElement('div'); main.className = 'sug-main';
+          main.textContent = '★ ' + fav.name;
+          item.appendChild(main);
+          var sub = document.createElement('div'); sub.className = 'sug-sub';
+          sub.textContent = ['Favorite', fav.address].filter(Boolean).join(' · ');
+          item.appendChild(sub);
+          item.onclick = function() {
+            input.value = fav.name; input.dataset.lon = String(fav.lon); input.dataset.lat = String(fav.lat);
+            sugBox.classList.remove('show');
+            markStopsDirty(); saveToHistory(fav.name, fav.lon, fav.lat); saveTripState(); renumberStops();
+          };
+          item.onkeydown = function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); item.click(); } };
+          frag.appendChild(item);
+        });
+        if (!ql) { sugBox.appendChild(frag); sugBox.classList.add('show'); }
+        else { sugBox.insertBefore(frag, sugBox.firstChild); sugBox.classList.add('show'); }
+      }
+      input.addEventListener('focus', function() {
+        if (!input.value.trim()) showFavoriteStopSuggestions('');
+      });
       input.addEventListener('input', function() {
         delete input.dataset.lon; delete input.dataset.lat; clearTimeout(timer);
         input._searchSeq = (input._searchSeq || 0) + 1;
@@ -7393,6 +8153,27 @@ CastleSplash.play();
           items = localNormal || !extra.length ? mergeSearchPlaces(normal, extra) : mergeSearchPlaces(extra, normal);
         }
         sugBox.innerHTML = '';
+        if (window.CastleFavorites) {
+          var qlFav = normalizeSearchText(query);
+          var matchedFavs = window.CastleFavorites.list().filter(function(f) {
+            return qlFav && (normalizeSearchText(f.name).indexOf(qlFav) !== -1 || normalizeSearchText(f.address).indexOf(qlFav) !== -1);
+          }).slice(0, 3);
+          matchedFavs.forEach(function(fav) {
+            var fItem = document.createElement('div'); fItem.className = 'suggestion-item';
+            fItem.setAttribute('role', 'button'); fItem.tabIndex = 0;
+            var fMain = document.createElement('div'); fMain.className = 'sug-main'; fMain.textContent = '★ ' + fav.name;
+            fItem.appendChild(fMain);
+            var fSub = document.createElement('div'); fSub.className = 'sug-sub'; fSub.textContent = ['Favorite', fav.address].filter(Boolean).join(' · ');
+            fItem.appendChild(fSub);
+            fItem.onclick = function() {
+              input.value = fav.name; input.dataset.lon = String(fav.lon); input.dataset.lat = String(fav.lat);
+              sugBox.classList.remove('show');
+              markStopsDirty(); saveToHistory(fav.name, fav.lon, fav.lat); saveTripState(); renumberStops();
+            };
+            fItem.onkeydown = function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fItem.click(); } };
+            sugBox.appendChild(fItem);
+          });
+        }
         items.forEach(function(place) {
           var item = document.createElement('div'); item.className = 'suggestion-item';
           item.setAttribute('role', 'button'); item.tabIndex = 0;
@@ -8106,7 +8887,7 @@ CastleSplash.play();
       clearTimeout(hudIdleTimer);
       document.body.classList.remove('nav-idle');
       hudIdleTimer = setTimeout(function() {
-        if ((hudNavigating || isFollowing) && !hudPanel.classList.contains('open') && !isDrawMode && splashDismissed) {
+        if ((hudNavigating || isFollowing) && !hudPanel.classList.contains('open') && !isDrawMode && splashDismissed && !document.body.classList.contains('map-search-active') && !document.body.classList.contains('nav-search-expanded')) {
           document.body.classList.add('nav-idle');
         }
       }, 5000);
@@ -9341,6 +10122,1367 @@ CastleSplash.play();
     syncHud();
     showHudSun();
     wakeHudControls();
+
+    /* ===== On-Map Search with Numbered Pins, Swipeable Strip & Place Card ===== */
+    (function() {
+      var RECENT_KEY = 'castle_maps_recent_searches_v1';
+      var input = document.getElementById('mapSearchInput');
+      var clearBtn = document.getElementById('mapSearchClearBtn');
+      var dropdown = document.getElementById('mapSearchDropdown');
+      var areaBtn = document.getElementById('searchThisAreaBtn');
+      var stripWrap = document.getElementById('mapSearchStripWrap');
+      var stripEl = document.getElementById('mapSearchStrip');
+      var placeCardEl = document.getElementById('mapPlaceCard');
+      var navSearchBtn = document.getElementById('navSearchBtn');
+      if (!input || !dropdown || !stripEl || !placeCardEl) return;
+
+      var msMarkers = [];
+      var msResults = [];
+      var msSelectedIdx = -1;
+      var msQuery = '';
+      var msCategory = null;
+      var msSearchToken = 0;
+      var msSuggestToken = 0;
+      var msDebounce = null;
+      var msOriginCenter = null;
+      var msOriginZoom = null;
+      var msProgrammaticMove = false;
+      var msWasFollowing = false;
+      var msHistoryPushed = false;
+      var msPlaceCardOpen = false;
+      var msSingleResult = false;
+      var msEnrichToken = 0;
+
+      function msEsc(s) {
+        return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function msGetRecent() {
+        var list = [];
+        try { list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch (e) { list = []; }
+        if (!Array.isArray(list)) list = [];
+        if (list.length < 5 && typeof HISTORY_KEY !== 'undefined') {
+          try {
+            var hist = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+            if (Array.isArray(hist)) {
+              hist.forEach(function(h) {
+                if (!h || !h.label) return;
+                if (!list.some(function(r) { return r.label && r.label.toLowerCase() === h.label.toLowerCase(); })) {
+                  list.push({ type: 'place', label: h.label, lon: h.lon, lat: h.lat, address: '' });
+                }
+              });
+            }
+          } catch (e) {}
+        }
+        return list.slice(0, 8);
+      }
+
+      function msSaveRecent(entry) {
+        if (!entry || !entry.label) return;
+        var list = [];
+        try { list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch (e) { list = []; }
+        if (!Array.isArray(list)) list = [];
+        var key = entry.label.toLowerCase();
+        list = list.filter(function(r) { return !r || !r.label || r.label.toLowerCase() !== key; });
+        list.unshift(entry);
+        try { localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 10))); } catch (e) {}
+      }
+
+      function msClearRecent() {
+        try { localStorage.removeItem(RECENT_KEY); } catch (e) {}
+        msRenderDropdown('', [], []);
+      }
+
+      function msSyncClearBtn() {
+        var has = !!(input.value.trim() || msResults.length || msPlaceCardOpen || document.body.classList.contains('nav-search-expanded'));
+        clearBtn.classList.toggle('visible', has);
+      }
+
+      function msPushHistory() {
+        if (msHistoryPushed) return;
+        try {
+          history.pushState({ castleMapSearch: true }, '');
+          msHistoryPushed = true;
+        } catch (e) {}
+      }
+
+      function msEvaluateOpenNow(hoursStr) {
+        if (!hoursStr || typeof hoursStr !== 'string') return null;
+        var s = hoursStr.trim();
+        if (!s) return null;
+        if (/^24\s*\/\s*7$/i.test(s)) return { open: true, label: 'Open 24h' };
+        var dayNames = ['su', 'mo', 'tu', 'we', 'th', 'fr', 'sa'];
+        var now = new Date();
+        var today = now.getDay();
+        var nowMin = now.getHours() * 60 + now.getMinutes();
+        var rules = s.split(';');
+        var matched = null;
+        for (var i = 0; i < rules.length; i++) {
+          var rule = rules[i].trim();
+          if (!rule) continue;
+          var timeMatch = rule.match(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/);
+          var isOff = /\boff\b|\bclosed\b/i.test(rule);
+          var dayPart = rule.replace(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2}).*$/, '').trim().toLowerCase();
+          var applies = false;
+          if (!dayPart || dayPart === 'daily' || dayPart === 'mo-su') {
+            applies = true;
+          } else {
+            var chunks = dayPart.split(',');
+            for (var c = 0; c < chunks.length; c++) {
+              var ch = chunks[c].trim();
+              var rng = ch.match(/^(su|mo|tu|we|th|fr|sa)\s*-\s*(su|mo|tu|we|th|fr|sa)$/);
+              if (rng) {
+                var a = dayNames.indexOf(rng[1]), b = dayNames.indexOf(rng[2]);
+                if (a <= b ? (today >= a && today <= b) : (today >= a || today <= b)) applies = true;
+              } else if (dayNames.indexOf(ch) === today) {
+                applies = true;
+              }
+            }
+          }
+          if (!applies) continue;
+          if (isOff && !timeMatch) { matched = false; continue; }
+          if (timeMatch) {
+            var start = parseInt(timeMatch[1], 10) * 60 + parseInt(timeMatch[2], 10);
+            var end = parseInt(timeMatch[3], 10) * 60 + parseInt(timeMatch[4], 10);
+            if (end <= start) {
+              matched = (nowMin >= start || nowMin < end);
+            } else {
+              matched = (nowMin >= start && nowMin < end);
+            }
+          }
+        }
+        if (matched === null) return null;
+        return { open: matched, label: matched ? 'Open now' : 'Closed' };
+      }
+
+      function msCategoryLabel(place) {
+        if (place.kind) return searchKindLabel(place.kind);
+        if (msCategory && msCategory.label) return msCategory.label;
+        return 'Place';
+      }
+
+      function msMatchCategories(q) {
+        var norm = canonicalSearchText(q);
+        if (!norm || isAddressSearch(q)) return [];
+        var seen = {}, matches = [];
+        var detected = detectCategoryQuery(q);
+        if (detected) {
+          seen[detected.category] = true;
+          matches.push({ cat: detected, score: detected.match === 'exact' ? 0 : 5 });
+        }
+        SEARCH_ALIASES.forEach(function(entry) {
+          if (seen[entry.cat.category]) return;
+          var a = entry.alias;
+          if (a === norm) {
+            seen[entry.cat.category] = true;
+            matches.push({ cat: entry.cat, score: 1 });
+          } else if (norm.length >= 2 && a.indexOf(norm) === 0) {
+            seen[entry.cat.category] = true;
+            matches.push({ cat: entry.cat, score: 10 + (a.length - norm.length) / 100 });
+          }
+        });
+        matches.sort(function(a, b) { return a.score - b.score; });
+        return matches.slice(0, 3).map(function(m) { return m.cat; });
+      }
+
+      function msCloseDropdown() {
+        dropdown.classList.remove('show');
+        dropdown.innerHTML = '';
+      }
+
+      function msRenderDropdown(q, catMatches, placeItems, loading) {
+        var trimmed = (q || '').trim();
+        var isNav = document.body.classList.contains('navigating');
+        var html = [];
+
+        if (!trimmed) {
+          var favs = window.CastleFavorites ? window.CastleFavorites.list() : [];
+          var recents = msGetRecent();
+          if (!favs.length && !recents.length) {
+            msCloseDropdown();
+            return;
+          }
+          if (favs.length) {
+            html.push('<div class="ms-dd-header"><span>Favorites</span></div>');
+            favs.slice(0, 6).forEach(function(f, idx) {
+              var subF = [f.category, f.address].filter(Boolean).join(' · ') || 'Saved favorite';
+              html.push(
+                '<button type="button" class="ms-dd-item is-fav" role="option" data-ms-fav="' + idx + '">' +
+                  '<span class="ms-dd-icon"><svg viewBox="0 0 24 24"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9L12 3z"/></svg></span>' +
+                  '<span class="ms-dd-copy"><span class="ms-dd-main">' + msEsc(f.name) + '</span><span class="ms-dd-sub">' + msEsc(subF) + '</span></span>' +
+                '</button>'
+              );
+            });
+            dropdown._favs = favs.slice(0, 6);
+          } else {
+            dropdown._favs = [];
+          }
+          if (recents.length) {
+            html.push('<div class="ms-dd-header"><span>Recent</span><button type="button" class="ms-dd-clear" data-ms-clear-recent="1">Clear</button></div>');
+          recents.forEach(function(r, idx) {
+            var sub = r.type === 'category' ? (isNav ? 'Along route' : 'Nearby') : (r.address || 'Recent place');
+            html.push(
+              '<button type="button" class="ms-dd-item" role="option" data-ms-recent="' + idx + '">' +
+                '<span class="ms-dd-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>' +
+                '<span class="ms-dd-copy"><span class="ms-dd-main">' + msEsc(r.label) + '</span><span class="ms-dd-sub">' + msEsc(sub) + '</span></span>' +
+              '</button>'
+            );
+          });
+          }
+          dropdown.innerHTML = html.join('');
+          dropdown.classList.add('show');
+          dropdown._recents = recents;
+          return;
+        }
+
+        var itemsData = [];
+        catMatches.forEach(function(cat) {
+          var idx = itemsData.length;
+          itemsData.push({ kind: 'cat', cat: cat });
+          html.push(
+            '<button type="button" class="ms-dd-item is-cat" role="option" data-ms-idx="' + idx + '">' +
+              '<span class="ms-dd-icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg></span>' +
+              '<span class="ms-dd-copy"><span class="ms-dd-main">' + msEsc(cat.label) + ' · ' + (isNav ? 'along route' : 'nearby') + '</span><span class="ms-dd-sub">Show all on map</span></span>' +
+            '</button>'
+          );
+        });
+
+        var qLow = trimmed.toLowerCase();
+        var matchingRecents = msGetRecent().filter(function(r) {
+          return r.label && r.label.toLowerCase().indexOf(qLow) !== -1 &&
+            !catMatches.some(function(c) { return c.label.toLowerCase() === r.label.toLowerCase(); });
+        }).slice(0, 2);
+        matchingRecents.forEach(function(r) {
+          var idx = itemsData.length;
+          itemsData.push({ kind: 'recent', recent: r });
+          html.push(
+            '<button type="button" class="ms-dd-item" role="option" data-ms-idx="' + idx + '">' +
+              '<span class="ms-dd-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>' +
+              '<span class="ms-dd-copy"><span class="ms-dd-main">' + msEsc(r.label) + '</span><span class="ms-dd-sub">Recent</span></span>' +
+            '</button>'
+          );
+        });
+
+        placeItems.forEach(function(p) {
+          var idx = itemsData.length;
+          itemsData.push({ kind: 'place', place: p });
+          var distTxt = isFinite(p.distance) ? searchDistanceLabel(p.distance) : '';
+          var subTxt = [searchKindLabel(p.kind), p.address].filter(Boolean).join(' · ');
+          html.push(
+            '<button type="button" class="ms-dd-item" role="option" data-ms-idx="' + idx + '">' +
+              '<span class="ms-dd-icon"><svg viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg></span>' +
+              '<span class="ms-dd-copy"><span class="ms-dd-main">' + msEsc(p.name) + '</span>' +
+                (subTxt ? '<span class="ms-dd-sub">' + msEsc(subTxt) + '</span>' : '') +
+              '</span>' +
+              (distTxt ? '<span class="ms-dd-dist">' + msEsc(distTxt) + '</span>' : '') +
+            '</button>'
+          );
+        });
+
+        if (loading && !placeItems.length) {
+          html.push('<div class="ms-dd-status">Searching…</div>');
+        } else if (!html.length) {
+          html.push('<div class="ms-dd-status">Press search to find "' + msEsc(trimmed) + '" nearby</div>');
+        }
+
+        dropdown.innerHTML = html.join('');
+        dropdown._items = itemsData;
+        dropdown.classList.add('show');
+      }
+
+      function msUpdateSuggestions() {
+        var q = input.value.trim();
+        msSyncClearBtn();
+        var token = ++msSuggestToken;
+        if (!q) {
+          msRenderDropdown('', [], [], false);
+          return;
+        }
+        var catMatches = msMatchCategories(q);
+        msRenderDropdown(q, catMatches, [], q.length >= 2);
+        if (q.length < 2) return;
+        clearTimeout(msDebounce);
+        msDebounce = setTimeout(async function() {
+          if (token !== msSuggestToken) return;
+          var ref = searchReference();
+          try {
+            var url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=6&lat=' + ref.lat + '&lon=' + ref.lon;
+            var data = await placeSearchFetch(url, null, 6000);
+            if (token !== msSuggestToken) return;
+            var places = photonSearchPlaces(data, ref, q, null).slice(0, 6);
+            msRenderDropdown(q, catMatches, places, false);
+          } catch (e) {
+            if (token !== msSuggestToken) return;
+            msRenderDropdown(q, catMatches, [], false);
+          }
+        }, 180);
+      }
+
+      function msPauseFollowForSearch() {
+        if (typeof cancelAutoRecenterCountdown === 'function') cancelAutoRecenterCountdown(false);
+        if (isFollowing) {
+          msWasFollowing = true;
+          isFollowing = false;
+          wasFollowingBeforePan = false;
+          var fb = document.getElementById('followBtn');
+          if (fb) fb.classList.remove('active-tool');
+          if (typeof syncDotMode === 'function') syncDotMode();
+          if (typeof syncHud === 'function') syncHud();
+        }
+      }
+
+      function msClearPinsOnly() {
+        msMarkers.forEach(function(m) { m.remove(); });
+        msMarkers = [];
+      }
+
+      function msHidePlaceCard(returnToStrip) {
+        msPlaceCardOpen = false;
+        placeCardEl.classList.remove('show');
+        placeCardEl.setAttribute('aria-hidden', 'true');
+        placeCardEl.innerHTML = '';
+        if (returnToStrip && msResults.length > 1) {
+          stripWrap.classList.add('show');
+        }
+      }
+
+      function msClearAll(opts) {
+        opts = opts || {};
+        msSearchToken++;
+        msSuggestToken++;
+        msEnrichToken++;
+        clearTimeout(msDebounce);
+        msClearPinsOnly();
+        if (typeof closePinSheet === 'function' && pendingPin) closePinSheet();
+        if (window.CastleFavorites) window.CastleFavorites.setActiveId(null);
+        msResults = [];
+        msSelectedIdx = -1;
+        msQuery = '';
+        msCategory = null;
+        msOriginCenter = null;
+        msOriginZoom = null;
+        msSingleResult = false;
+        msCloseDropdown();
+        areaBtn.classList.remove('show');
+        stripWrap.classList.remove('show');
+        stripEl.innerHTML = '';
+        msHidePlaceCard(false);
+        input.value = '';
+        input.blur();
+        document.body.classList.remove('map-search-active', 'nav-search-expanded');
+        msSyncClearBtn();
+        if (typeof layoutHud === 'function') layoutHud();
+        if (!opts.skipResume && msWasFollowing) {
+          msWasFollowing = false;
+          if (typeof resumeNavigation === 'function') resumeNavigation(500);
+        } else {
+          msWasFollowing = false;
+        }
+        if (typeof wakeHudControls === 'function') wakeHudControls();
+      }
+
+      function msPointToRouteInfo(lon, lat) {
+        if (!routeCoordsLine || routeCoordsLine.length < 2) return null;
+        var g = typeof cxRouteGeom === 'function' ? cxRouteGeom() : null;
+        if (!g || typeof cxProject !== 'function') return null;
+        var ref = searchReference();
+        var userProj = cxProject(g, ref.lon, ref.lat, 0, g.total, 2000);
+        var minAlong = userProj ? Math.max(0, userProj.along - 300) : 0;
+        var m = cxProject(g, lon, lat, minAlong, g.total, 3000);
+        if (!m) return null;
+        return { along: m.along, ahead: m.along - minAlong, off: m.off };
+      }
+
+      function msSampleRouteAhead(maxCount) {
+        if (!routeCoordsLine || routeCoordsLine.length < 2) return [];
+        var g = typeof cxRouteGeom === 'function' ? cxRouteGeom() : null;
+        if (!g || typeof cxPoint !== 'function' || typeof cxProject !== 'function') return [];
+        var ref = searchReference();
+        var userProj = cxProject(g, ref.lon, ref.lat, 0, g.total, 2000);
+        var startAlong = userProj ? userProj.along : 0;
+        var remaining = Math.max(0, g.total - startAlong);
+        if (remaining < 1500) return [];
+        var offsets = remaining > 12000 ? [3000, 10000] : [Math.round(remaining * 0.45)];
+        var pts = [];
+        offsets.slice(0, maxCount || 2).forEach(function(off) {
+          var target = Math.min(g.total - 200, startAlong + off);
+          if (target > startAlong + 500) {
+            var pt = cxPoint(g, target);
+            if (pt) pts.push({ lat: pt[1], lon: pt[0] });
+          }
+        });
+        return pts;
+      }
+
+      function msFormatHost(url) {
+        try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return url; }
+      }
+
+      function msRenderPlaceCardContent(place, idx) {
+        var openInfo = msEvaluateOpenNow(place.hours);
+        var catText = msCategoryLabel(place);
+        var distText = isFinite(place.distance) ? searchDistanceLabel(place.distance) : '';
+        var hasRoute = !!(activeRoute || filledStopInputs().length >= 2);
+        var badgeHtml = msResults.length > 1
+          ? '<span class="ms-card-num">' + (idx + 1) + '</span>'
+          : '';
+        var metaParts = [];
+        if (catText) metaParts.push('<span>' + msEsc(catText) + '</span>');
+        if (distText) metaParts.push('<span>' + msEsc(distText) + '</span>');
+        var metaHtml = metaParts.join('<span>·</span>');
+        if (place.onRoute) metaHtml += '<span class="ms-badge on-route">On route</span>';
+        if (openInfo) metaHtml += '<span class="ms-badge ' + (openInfo.open ? 'open' : 'closed') + '">' + msEsc(openInfo.label) + '</span>';
+
+        var details = [];
+        if (place.address) {
+          details.push(
+            '<div class="mpc-row">' +
+              '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>' +
+              '<span>' + msEsc(place.address) + '</span>' +
+            '</div>'
+          );
+        }
+        if (place.hours) {
+          details.push(
+            '<div class="mpc-row">' +
+              '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>' +
+              '<span>' + msEsc(place.hours) + '</span>' +
+            '</div>'
+          );
+        }
+        if (place.phone) {
+          details.push(
+            '<div class="mpc-row">' +
+              '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg>' +
+              '<a href="tel:' + msEsc(place.phone.replace(/[^+\d]/g, '')) + '">' + msEsc(place.phone) + '</a>' +
+            '</div>'
+          );
+        }
+        if (place.website) {
+          var href = /^https?:\/\//i.test(place.website) ? place.website : ('https://' + place.website);
+          details.push(
+            '<div class="mpc-row">' +
+              '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>' +
+              '<a href="' + msEsc(href) + '" target="_blank" rel="noopener">' + msEsc(msFormatHost(href)) + '</a>' +
+            '</div>'
+          );
+        }
+
+        var existingFav = place._favId
+          ? (window.CastleFavorites && window.CastleFavorites.findById(place._favId))
+          : (window.CastleFavorites && window.CastleFavorites.findByCoords(place.lat, place.lon));
+        var isFavCard = !!place._favId && !!existingFav;
+        var isDroppedPin = !!place._droppedPin;
+        var showAddStop = hasRoute || isDroppedPin || isFavCard;
+        var titleBadge = isFavCard
+          ? '<span class="mpc-fav-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9L12 3z"/></svg></span>'
+          : badgeHtml;
+        var starBtnHtml = !isFavCard
+          ? '<button type="button" class="mpc-star-btn' + (existingFav ? ' saved' : '') + '" data-mpc-action="save-fav" aria-label="' + (existingFav ? 'Saved favorite' : 'Save favorite') + '">' +
+              '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9L12 3z"/></svg>' +
+              '<span>' + (existingFav ? 'Saved' : 'Save') + '</span>' +
+            '</button>'
+          : '';
+        var favActionsHtml = isFavCard
+          ? '<div class="mpc-secondary-actions">' +
+              '<button type="button" class="mpc-btn subtle" data-mpc-action="rename-fav">Rename</button>' +
+              '<button type="button" class="mpc-btn subtle danger" data-mpc-action="remove-fav">Remove</button>' +
+            '</div>'
+          : '';
+
+        placeCardEl.innerHTML =
+          '<div class="mpc-head">' +
+            '<div class="mpc-title-wrap">' + titleBadge + '<h3 class="mpc-title">' + msEsc(place.name) + '</h3></div>' +
+            '<div class="mpc-head-btns">' +
+              starBtnHtml +
+              '<button type="button" class="mpc-close" data-mpc-close="1" aria-label="Close place details">' +
+                '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
+              '</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="mpc-meta">' + metaHtml + '</div>' +
+          '<div class="mpc-details">' + details.join('') + '</div>' +
+          '<div class="mpc-actions">' +
+            '<button type="button" class="mpc-btn primary" data-mpc-action="directions">' +
+              '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg>' +
+              '<span>Directions</span>' +
+            '</button>' +
+            (showAddStop
+              ? '<button type="button" class="mpc-btn" data-mpc-action="add-stop">' +
+                  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>' +
+                  '<span>Add stop</span>' +
+                '</button>'
+              : '') +
+          '</div>' +
+          favActionsHtml;
+      }
+
+      async function msEnrichOsmDetails(place, idx) {
+        if (!place || !place.osm || (place.phone && place.website && place.hours) || place._enriched) return;
+        place._enriched = true;
+        var m = String(place.osm).match(/^([NWR])(\d+)$/i);
+        if (!m) return;
+        var type = m[1].toUpperCase() === 'N' ? 'node' : m[1].toUpperCase() === 'W' ? 'way' : 'relation';
+        var id = m[2];
+        var tok = ++msEnrichToken;
+        try {
+          if (Date.now() < overpassSearchCooldown) return;
+          var data = await placeSearchFetch('https://overpass-api.de/api/interpreter', '[out:json][timeout:4];' + type + '(' + id + ');out tags;', 4500);
+          if (tok !== msEnrichToken || !msPlaceCardOpen || msSelectedIdx !== idx) return;
+          var el = data && data.elements && data.elements[0];
+          var t = el && el.tags;
+          if (!t) return;
+          var changed = false;
+          if (!place.phone && (t.phone || t['contact:phone'])) { place.phone = t.phone || t['contact:phone']; changed = true; }
+          if (!place.website && (t.website || t['contact:website'])) { place.website = t.website || t['contact:website']; changed = true; }
+          if (!place.hours && t.opening_hours) { place.hours = t.opening_hours; changed = true; }
+          if (!place.address) {
+            var st = [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ');
+            var ad = [st, t['addr:city']].filter(Boolean).join(', ');
+            if (ad) { place.address = ad; changed = true; }
+          }
+          if (changed) msRenderPlaceCardContent(place, idx);
+        } catch (e) {}
+      }
+
+      function msOpenPlaceCard(idx, shouldFly) {
+        var place = msResults[idx];
+        if (!place) return;
+        msHighlight(idx, false);
+        msPlaceCardOpen = true;
+        stripWrap.classList.remove('show');
+        msRenderPlaceCardContent(place, idx);
+        placeCardEl.classList.add('show');
+        placeCardEl.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('map-search-active');
+        msSyncClearBtn();
+        msPushHistory();
+        if (shouldFly) {
+          msProgrammaticMove = true;
+          map.easeTo({
+            center: [place.lon, place.lat],
+            zoom: Math.max(map.getZoom(), 14.5),
+            padding: { top: 110, bottom: 260, left: 32, right: 32 },
+            duration: 450
+          });
+          map.once('moveend', function() { msProgrammaticMove = false; });
+        }
+        msEnrichOsmDetails(place, idx);
+      }
+
+      function msHighlight(idx, scrollStrip) {
+        msSelectedIdx = idx;
+        msMarkers.forEach(function(m, i) {
+          var el = m.getElement();
+          el.classList.toggle('selected', i === idx);
+          el.style.zIndex = i === idx ? '6' : '4';
+        });
+        var cards = stripEl.querySelectorAll('.ms-card');
+        cards.forEach(function(c, i) {
+          c.classList.toggle('selected', i === idx);
+          if (i === idx && scrollStrip) {
+            c.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+          }
+        });
+      }
+
+      function msActionDirections(place) {
+        if (!place) return;
+        msSaveRecent({ type: 'place', label: place.name, lon: place.lon, lat: place.lat, address: place.address || '' });
+        msClearAll({ skipResume: true });
+        var ref = searchReference();
+        stopsContainer.innerHTML = '';
+        addStop(userCoords ? 'Current location' : 'Map center', true);
+        addStop(place.name, false);
+        var inputs = Array.from(stopsContainer.querySelectorAll('.stop-input'));
+        if (inputs[0]) {
+          inputs[0].dataset.lon = String(ref.lon);
+          inputs[0].dataset.lat = String(ref.lat);
+        }
+        if (inputs[1]) {
+          inputs[1].dataset.lon = String(place.lon);
+          inputs[1].dataset.lat = String(place.lat);
+        }
+        renumberStops();
+        saveToHistory(place.name, place.lon, place.lat);
+        markStopsDirty();
+        saveTripState();
+        calculateRoute();
+      }
+
+      function msActionAddStop(place) {
+        if (!place) return;
+        msSaveRecent({ type: 'place', label: place.name, lon: place.lon, lat: place.lat, address: place.address || '' });
+        var hadRoute = !!(activeRoute || filledStopInputs().length >= 2);
+        msClearAll({ skipResume: true });
+        addStop(place.name, false);
+        var added = stopsContainer.lastElementChild && stopsContainer.lastElementChild.querySelector('.stop-input');
+        if (added) {
+          added.dataset.lon = String(place.lon);
+          added.dataset.lat = String(place.lat);
+        }
+        renumberStops();
+        saveToHistory(place.name, place.lon, place.lat);
+        markStopsDirty();
+        saveTripState();
+        if (hadRoute) {
+          calculateRoute();
+        } else if (typeof openRoutePanel === 'function') {
+          openRoutePanel();
+        }
+      }
+
+      function msShowResults(places, queryLabel, opts) {
+        opts = opts || {};
+        msClearPinsOnly();
+        msResults = places.slice(0, 20);
+        msSelectedIdx = -1;
+        msQuery = queryLabel;
+        msSingleResult = msResults.length === 1;
+        msCloseDropdown();
+        areaBtn.classList.remove('show');
+        input.blur();
+
+        if (!msResults.length) {
+          stripWrap.classList.remove('show');
+          msHidePlaceCard(false);
+          document.body.classList.remove('map-search-active');
+          msSyncClearBtn();
+          if (typeof showErr === 'function') showErr('No results found for "' + queryLabel + '"');
+          return;
+        }
+
+        msPauseFollowForSearch();
+        document.body.classList.add('map-search-active');
+        msSyncClearBtn();
+        msPushHistory();
+
+        msResults.forEach(function(place, i) {
+          var el = document.createElement('button');
+          el.type = 'button';
+          el.className = 'ms-pin';
+          el.textContent = String(i + 1);
+          el.setAttribute('aria-label', (i + 1) + '. ' + place.name);
+          el.addEventListener('click', function(e) {
+            e.stopPropagation();
+            msOpenPlaceCard(i, true);
+          });
+          var marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
+            .setLngLat([place.lon, place.lat])
+            .addTo(map);
+          msMarkers.push(marker);
+        });
+
+        stripEl.innerHTML = msResults.map(function(place, i) {
+          var catText = msCategoryLabel(place);
+          var distText = isFinite(place.distance) ? searchDistanceLabel(place.distance) : '';
+          var openInfo = msEvaluateOpenNow(place.hours);
+          var meta = [];
+          if (catText) meta.push('<span>' + msEsc(catText) + '</span>');
+          if (distText) meta.push('<span>' + msEsc(distText) + '</span>');
+          return (
+            '<button type="button" class="ms-card" role="listitem" data-ms-card="' + i + '">' +
+              '<div class="ms-card-top">' +
+                '<span class="ms-card-num">' + (i + 1) + '</span>' +
+                '<span class="ms-card-name">' + msEsc(place.name) + '</span>' +
+              '</div>' +
+              '<div class="ms-card-meta">' +
+                meta.join('<span>·</span>') +
+                (place.onRoute ? '<span class="ms-badge on-route">On route</span>' : '') +
+                (openInfo ? '<span class="ms-badge ' + (openInfo.open ? 'open' : 'closed') + '">' + msEsc(openInfo.label) + '</span>' : '') +
+              '</div>' +
+              (place.address ? '<div class="ms-card-addr">' + msEsc(place.address) + '</div>' : '') +
+            '</button>'
+          );
+        }).join('');
+
+        if (msSingleResult) {
+          msOpenPlaceCard(0, true);
+          return;
+        }
+
+        msHidePlaceCard(false);
+        stripWrap.classList.add('show');
+        msHighlight(0, false);
+        stripEl.scrollLeft = 0;
+
+        var bounds = new maplibregl.LngLatBounds();
+        var fitList = msResults.slice(0, 14);
+        fitList.forEach(function(p) { bounds.extend([p.lon, p.lat]); });
+        if (!opts.forceArea && userCoords) {
+          var uDist = haversineMeters(userCoords.lon, userCoords.lat, fitList[0].lon, fitList[0].lat);
+          if (uDist < 50000) bounds.extend([userCoords.lon, userCoords.lat]);
+        }
+        msProgrammaticMove = true;
+        var navPad = document.body.classList.contains('navigating') ? 260 : 190;
+        map.fitBounds(bounds, {
+          padding: { top: 125, bottom: navPad, left: 44, right: 44 },
+          maxZoom: 15.2,
+          duration: 500
+        });
+        map.once('moveend', function() {
+          msProgrammaticMove = false;
+          var c = map.getCenter();
+          msOriginCenter = { lon: c.lng, lat: c.lat };
+          msOriginZoom = map.getZoom();
+        });
+      }
+
+      async function msExecuteSearch(query, opts) {
+        opts = opts || {};
+        var q = String(query || '').trim();
+        if (!q && !opts.category) return;
+        var token = ++msSearchToken;
+        msSuggestToken++;
+        clearTimeout(msDebounce);
+        msCloseDropdown();
+        areaBtn.classList.remove('show');
+        input.value = opts.category ? opts.category.label : q;
+        msSyncClearBtn();
+
+        var isNav = document.body.classList.contains('navigating') && !opts.forceArea;
+        var ref = opts.ref || searchReference();
+        var cat = opts.category || detectCategoryQuery(q);
+        msCategory = cat;
+
+        if (!opts.silent) {
+          dropdown.innerHTML = '<div class="ms-dd-status">Searching ' + msEsc(cat ? cat.label : q) + (isNav ? ' along route…' : '…') + '</div>';
+          dropdown.classList.add('show');
+        }
+
+        try {
+          var places = [];
+          if (cat) {
+            msSaveRecent({ type: 'category', category: cat.category, label: cat.label, query: cat.label });
+            var refs = [ref];
+            if (isNav) refs = refs.concat(msSampleRouteAhead(2));
+            var batches = await Promise.all(refs.map(function(r) {
+              return findCategoryPlaces(cat, r).catch(function() { return []; });
+            }));
+            batches.forEach(function(b) { places = mergeSearchPlaces(places, b); });
+            places = sortSearchPlaces(places, ref);
+          } else if (isAddressSearch(q)) {
+            var addrUrl = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=8&lat=' + ref.lat + '&lon=' + ref.lon;
+            var addrData = await placeSearchFetch(addrUrl, null, 8000);
+            places = photonSearchPlaces(addrData, ref, q, null);
+          } else {
+            msSaveRecent({ type: 'query', label: q, query: q });
+            var photonUrl = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=12&lat=' + ref.lat + '&lon=' + ref.lon;
+            var resPair = await Promise.all([
+              placeSearchFetch(photonUrl, null, 8000).then(function(d) { return photonSearchPlaces(d, ref, q, null); }).catch(function() { return []; }),
+              findNearbyFreeText(q, ref).catch(function() { return []; })
+            ]);
+            var localPhoton = resPair[0].filter(function(p) { return p.distance <= 35000; });
+            places = mergeSearchPlaces(resPair[1], localPhoton.length ? localPhoton : resPair[0]);
+            if (isNav) {
+              var aheadRefs = msSampleRouteAhead(1);
+              if (aheadRefs.length) {
+                var aheadMore = await findNearbyFreeText(q, aheadRefs[0]).catch(function() { return []; });
+                places = mergeSearchPlaces(places, aheadMore);
+              }
+            }
+            places = sortSearchPlaces(places, ref);
+          }
+
+          if (token !== msSearchToken) return;
+
+          if (isNav && routeCoordsLine && routeCoordsLine.length >= 2) {
+            places.forEach(function(p) {
+              var info = msPointToRouteInfo(p.lon, p.lat);
+              if (info && info.off <= 2500) {
+                p.onRoute = true;
+                p._routeScore = info.ahead + info.off * 2;
+              } else {
+                p.onRoute = false;
+                p._routeScore = 1e9 + p.distance;
+              }
+            });
+            places.sort(function(a, b) { return a._routeScore - b._routeScore; });
+          }
+
+          msShowResults(places, cat ? cat.label : q, opts);
+        } catch (e) {
+          if (token !== msSearchToken) return;
+          msCloseDropdown();
+          if (typeof showErr === 'function') showErr('Search unavailable right now');
+        }
+      }
+
+      input.addEventListener('focus', function() {
+        msUpdateSuggestions();
+        if (typeof wakeHudControls === 'function') wakeHudControls();
+      });
+      input.addEventListener('input', msUpdateSuggestions);
+      input.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          msExecuteSearch(input.value, {});
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          msClearAll();
+        }
+      });
+
+      clearBtn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        msClearAll();
+      });
+
+      if (navSearchBtn) {
+        navSearchBtn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          document.body.classList.add('nav-search-expanded');
+          msSyncClearBtn();
+          if (typeof layoutHud === 'function') layoutHud();
+          setTimeout(function() { input.focus(); }, 30);
+        });
+      }
+
+      dropdown.addEventListener('click', function(e) {
+        var clearRec = e.target.closest('[data-ms-clear-recent]');
+        if (clearRec) {
+          e.stopPropagation();
+          msClearRecent();
+          return;
+        }
+        var favBtn = e.target.closest('[data-ms-fav]');
+        if (favBtn && dropdown._favs) {
+          var fv = dropdown._favs[parseInt(favBtn.dataset.msFav, 10)];
+          if (fv && window.CastleMapSearch && typeof window.CastleMapSearch.openFavorite === 'function') {
+            msCloseDropdown();
+            window.CastleMapSearch.openFavorite(fv, true);
+          }
+          return;
+        }
+        var recBtn = e.target.closest('[data-ms-recent]');
+        if (recBtn && dropdown._recents) {
+          var r = dropdown._recents[parseInt(recBtn.dataset.msRecent, 10)];
+          if (!r) return;
+          if (r.type === 'category' && SEARCH_CATEGORIES[r.category]) {
+            msExecuteSearch(r.label, { category: SEARCH_CATEGORIES[r.category] });
+          } else if (r.type === 'place' && isFinite(r.lon) && isFinite(r.lat)) {
+            var ref = searchReference();
+            var p = { name: r.label, lon: r.lon, lat: r.lat, address: r.address || '', kind: '', distance: haversineMeters(ref.lon, ref.lat, r.lon, r.lat) };
+            input.value = p.name;
+            msCategory = null;
+            msShowResults([p], p.name, {});
+          } else {
+            msExecuteSearch(r.query || r.label, {});
+          }
+          return;
+        }
+        var itemBtn = e.target.closest('[data-ms-idx]');
+        if (!itemBtn || !dropdown._items) return;
+        var entry = dropdown._items[parseInt(itemBtn.dataset.msIdx, 10)];
+        if (!entry) return;
+        if (entry.kind === 'cat') {
+          msExecuteSearch(entry.cat.label, { category: entry.cat });
+        } else if (entry.kind === 'recent') {
+          var rr = entry.recent;
+          if (rr.type === 'category' && SEARCH_CATEGORIES[rr.category]) {
+            msExecuteSearch(rr.label, { category: SEARCH_CATEGORIES[rr.category] });
+          } else if (rr.type === 'place' && isFinite(rr.lon) && isFinite(rr.lat)) {
+            var ref2 = searchReference();
+            var pp = { name: rr.label, lon: rr.lon, lat: rr.lat, address: rr.address || '', kind: '', distance: haversineMeters(ref2.lon, ref2.lat, rr.lon, rr.lat) };
+            input.value = pp.name;
+            msCategory = null;
+            msShowResults([pp], pp.name, {});
+          } else {
+            msExecuteSearch(rr.query || rr.label, {});
+          }
+        } else if (entry.kind === 'place') {
+          msSaveRecent({ type: 'place', label: entry.place.name, lon: entry.place.lon, lat: entry.place.lat, address: entry.place.address || '' });
+          input.value = entry.place.name;
+          msCategory = null;
+          msShowResults([entry.place], entry.place.name, {});
+        }
+      });
+
+      stripEl.addEventListener('click', function(e) {
+        var card = e.target.closest('[data-ms-card]');
+        if (!card) return;
+        var idx = parseInt(card.dataset.msCard, 10);
+        if (!isFinite(idx)) return;
+        msOpenPlaceCard(idx, true);
+      });
+
+      placeCardEl.addEventListener('click', function(e) {
+        if (e.target.closest('[data-mpc-close]')) {
+          if (msResults.length > 1) {
+            msHidePlaceCard(true);
+          } else {
+            msClearAll();
+          }
+          return;
+        }
+        var actBtn = e.target.closest('[data-mpc-action]');
+        if (!actBtn) return;
+        var place = msResults[msSelectedIdx];
+        if (!place) return;
+        var act = actBtn.dataset.mpcAction;
+        if (act === 'directions') { if (typeof closePinSheet === 'function') closePinSheet(); msActionDirections(place); }
+        else if (act === 'add-stop') { if (typeof closePinSheet === 'function') closePinSheet(); msActionAddStop(place); }
+        else if (act === 'save-fav' && window.CastleFavorites) {
+          var existing = window.CastleFavorites.findByCoords(place.lat, place.lon);
+          if (existing) {
+            window.CastleMapSearch.openFavorite(existing, false);
+          } else {
+            window.CastleFavorites.openSaveModal({
+              mode: 'save',
+              initialName: place.name === 'Dropped pin' ? (place.address || '') : place.name,
+              subtitle: place.address || (place.lat.toFixed(4) + ', ' + place.lon.toFixed(4)),
+              lat: place.lat,
+              lon: place.lon,
+              address: place.address || '',
+              category: msCategoryLabel(place),
+              onDone: function(saved) {
+                if (place._droppedPin && typeof closePinSheet === 'function') closePinSheet();
+                if (saved && place._droppedPin) {
+                  window.CastleMapSearch.openFavorite(saved, false);
+                } else {
+                  msRenderPlaceCardContent(place, msSelectedIdx);
+                }
+              }
+            });
+          }
+        } else if (act === 'rename-fav' && window.CastleFavorites && place._favId) {
+          window.CastleFavorites.openSaveModal({
+            mode: 'rename',
+            id: place._favId,
+            initialName: place.name,
+            subtitle: place.address || '',
+            onDone: function(updated) {
+              if (updated) {
+                place.name = updated.name;
+                msRenderPlaceCardContent(place, msSelectedIdx);
+              }
+            }
+          });
+        } else if (act === 'remove-fav' && window.CastleFavorites && place._favId) {
+          window.CastleFavorites.remove(place._favId);
+          msClearAll();
+        }
+      });
+
+      areaBtn.addEventListener('click', function() {
+        var c = map.getCenter();
+        msExecuteSearch(msQuery || input.value.trim(), {
+          category: msCategory,
+          ref: { lat: c.lat, lon: c.lng },
+          forceArea: true
+        });
+      });
+
+      map.on('moveend', function() {
+        if (msProgrammaticMove || !msResults.length || msSingleResult || !msOriginCenter) return;
+        var c = map.getCenter();
+        var moved = haversineMeters(msOriginCenter.lon, msOriginCenter.lat, c.lng, c.lat);
+        var zDiff = Math.abs(map.getZoom() - (msOriginZoom || map.getZoom()));
+        if (moved > 400 || zDiff >= 1.2) {
+          areaBtn.classList.add('show');
+        }
+      });
+
+      document.addEventListener('pointerdown', function(e) {
+        if (dropdown.classList.contains('show') && !e.target.closest('#mapSearchWrap')) {
+          msCloseDropdown();
+        }
+      });
+
+      document.addEventListener('keydown', function(e) {
+        if (e.key !== 'Escape') return;
+        if (msPlaceCardOpen && msResults.length > 1) {
+          msHidePlaceCard(true);
+        } else if (dropdown.classList.contains('show')) {
+          msCloseDropdown();
+        } else if (msResults.length || document.body.classList.contains('nav-search-expanded')) {
+          msClearAll();
+        }
+      });
+
+      window.addEventListener('popstate', function() {
+        msHistoryPushed = false;
+        if (msPlaceCardOpen && msResults.length > 1) {
+          msHidePlaceCard(true);
+        } else if (msResults.length || dropdown.classList.contains('show') || document.body.classList.contains('nav-search-expanded')) {
+          msClearAll();
+        }
+      });
+
+      function msOpenFavorite(fav, shouldFly) {
+        if (!fav) return;
+        msClearPinsOnly();
+        if (typeof closePinSheet === 'function' && pendingPin) closePinSheet();
+        msCloseDropdown();
+        areaBtn.classList.remove('show');
+        msPauseFollowForSearch();
+        var ref = searchReference();
+        var place = {
+          name: fav.name,
+          lon: fav.lon,
+          lat: fav.lat,
+          address: fav.address || '',
+          kind: fav.category || 'Favorite',
+          distance: haversineMeters(ref.lon, ref.lat, fav.lon, fav.lat),
+          _favId: fav.id
+        };
+        msResults = [place];
+        msSelectedIdx = 0;
+        msSingleResult = true;
+        msCategory = null;
+        if (window.CastleFavorites) window.CastleFavorites.setActiveId(fav.id);
+        msOpenPlaceCard(0, !!shouldFly);
+      }
+
+      function msOpenDroppedPin(lon, lat) {
+        msClearPinsOnly();
+        msCloseDropdown();
+        areaBtn.classList.remove('show');
+        msPauseFollowForSearch();
+        if (window.CastleFavorites) window.CastleFavorites.setActiveId(null);
+        var ref = searchReference();
+        var coordsLabel = lat.toFixed(4) + ', ' + lon.toFixed(4);
+        var place = {
+          name: 'Dropped pin',
+          lon: lon,
+          lat: lat,
+          address: coordsLabel,
+          kind: 'Dropped pin',
+          distance: haversineMeters(ref.lon, ref.lat, lon, lat),
+          _droppedPin: true
+        };
+        msResults = [place];
+        msSelectedIdx = 0;
+        msSingleResult = true;
+        msCategory = null;
+        msOpenPlaceCard(0, false);
+        if (window.CastleFavorites) {
+          var tok = ++msEnrichToken;
+          window.CastleFavorites.reverseGeocode(lat, lon).then(function(geo) {
+            if (tok !== msEnrichToken || !msPlaceCardOpen || !msResults[0] || !msResults[0]._droppedPin) return;
+            place.name = geo.name || 'Dropped pin';
+            place.address = geo.address || coordsLabel;
+            if (pendingPin) pendingPin.label = place.address || place.name;
+            msRenderPlaceCardContent(place, 0);
+          });
+        }
+      }
+
+      window.CastleMapSearch = {
+        search: msExecuteSearch,
+        clear: msClearAll,
+        getResults: function() { return msResults.slice(); },
+        openCard: msOpenPlaceCard,
+        openFavorite: msOpenFavorite,
+        openDroppedPin: msOpenDroppedPin
+      };
+    })();
+
+    /* ===== Favorites Store, Star Markers, Long-Press Card & Save/Rename Dialog ===== */
+    (function() {
+      var FAV_STORAGE_KEY = 'castle_maps_favorites_v1';
+      var FAV_MIN_ZOOM = 10.5;
+      var favMarkers = [];
+      var favActiveId = null;
+      var favModalState = null;
+
+      var backdrop = document.getElementById('favModalBackdrop');
+      var modalTitle = document.getElementById('favModalTitle');
+      var modalSub = document.getElementById('favModalSub');
+      var nameInput = document.getElementById('favNameInput');
+      var cancelBtn = document.getElementById('favModalCancel');
+      var saveBtn = document.getElementById('favModalSave');
+      var favListEl = document.getElementById('favoritesList');
+      var favCountEl = document.getElementById('favoritesCount');
+
+      function favEsc(s) {
+        return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function favLoadStore() {
+        try {
+          var raw = JSON.parse(localStorage.getItem(FAV_STORAGE_KEY) || 'null');
+          if (raw && raw.version === 1 && Array.isArray(raw.items)) return raw.items;
+        } catch (e) {}
+        return [];
+      }
+
+      function favSaveStore(items) {
+        try {
+          localStorage.setItem(FAV_STORAGE_KEY, JSON.stringify({ version: 1, items: items }));
+        } catch (e) {}
+      }
+
+      function favList() { return favLoadStore(); }
+
+      function favFindById(id) {
+        return favLoadStore().find(function(f) { return f.id === id; }) || null;
+      }
+
+      function favFindByCoords(lat, lon, tolMeters) {
+        var tol = typeof tolMeters === 'number' ? tolMeters : 45;
+        if (!isFinite(lat) || !isFinite(lon)) return null;
+        return favLoadStore().find(function(f) {
+          return haversineMeters(lon, lat, f.lon, f.lat) <= tol;
+        }) || null;
+      }
+
+      function favAdd(data) {
+        var items = favLoadStore();
+        var item = {
+          id: 'fav_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          name: String(data.name || data.address || 'Saved place').trim() || 'Saved place',
+          lat: Number(data.lat),
+          lon: Number(data.lon),
+          address: String(data.address || '').trim(),
+          category: String(data.category || '').trim(),
+          createdAt: new Date().toISOString()
+        };
+        items.unshift(item);
+        favSaveStore(items);
+        favRenderMarkers();
+        favRenderList();
+        return item;
+      }
+
+      function favRename(id, newName) {
+        var clean = String(newName || '').trim();
+        if (!clean) return null;
+        var items = favLoadStore();
+        var found = null;
+        items.forEach(function(f) {
+          if (f.id === id) { f.name = clean; found = f; }
+        });
+        if (found) {
+          favSaveStore(items);
+          favRenderMarkers();
+          favRenderList();
+        }
+        return found;
+      }
+
+      function favRemove(id) {
+        var items = favLoadStore().filter(function(f) { return f.id !== id; });
+        favSaveStore(items);
+        if (favActiveId === id) favActiveId = null;
+        favRenderMarkers();
+        favRenderList();
+      }
+
+      function favSyncZoomVisibility() {
+        var low = map.getZoom() < FAV_MIN_ZOOM;
+        favMarkers.forEach(function(entry) {
+          var hide = low && entry.id !== favActiveId;
+          entry.el.classList.toggle('low-zoom-hidden', hide);
+        });
+      }
+
+      function favRenderMarkers() {
+        favMarkers.forEach(function(entry) { entry.marker.remove(); });
+        favMarkers = [];
+        var items = favLoadStore();
+        items.forEach(function(fav) {
+          if (!isFinite(fav.lon) || !isFinite(fav.lat)) return;
+          var el = document.createElement('button');
+          el.type = 'button';
+          el.className = 'fav-pin' + (fav.id === favActiveId ? ' selected' : '');
+          el.setAttribute('aria-label', 'Favorite: ' + fav.name);
+          el.setAttribute('data-fav-id', fav.id);
+          el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9L12 3z"/></svg>';
+          el.addEventListener('click', function(e) {
+            e.stopPropagation();
+            if (window.CastleMapSearch && typeof window.CastleMapSearch.openFavorite === 'function') {
+              window.CastleMapSearch.openFavorite(fav, true);
+            }
+          });
+          var marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+            .setLngLat([fav.lon, fav.lat])
+            .addTo(map);
+          favMarkers.push({ id: fav.id, el: el, marker: marker });
+        });
+        favSyncZoomVisibility();
+      }
+
+      function favRenderList() {
+        if (!favListEl) return;
+        var items = favLoadStore();
+        if (favCountEl) favCountEl.textContent = items.length ? (items.length + ' saved') : '';
+        if (!items.length) {
+          favListEl.innerHTML = '<div class="fav-empty">Tap Save on any place or long-press the map to bookmark a spot.</div>';
+          return;
+        }
+        var ref = searchReference();
+        favListEl.innerHTML = items.map(function(fav) {
+          var dist = isFinite(fav.lat) && isFinite(fav.lon) ? searchDistanceLabel(haversineMeters(ref.lon, ref.lat, fav.lon, fav.lat)) : '';
+          var sub = [fav.category, dist, fav.address].filter(Boolean).join(' · ');
+          return (
+            '<button type="button" class="fav-item" data-fav-list-id="' + favEsc(fav.id) + '">' +
+              '<span class="fav-item-star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9L12 3z"/></svg></span>' +
+              '<span class="fav-item-copy">' +
+                '<span class="fav-item-name">' + favEsc(fav.name) + '</span>' +
+                (sub ? '<span class="fav-item-sub">' + favEsc(sub) + '</span>' : '') +
+              '</span>' +
+            '</button>'
+          );
+        }).join('');
+      }
+
+      if (favListEl) {
+        favListEl.addEventListener('click', function(e) {
+          var btn = e.target.closest('[data-fav-list-id]');
+          if (!btn) return;
+          var fav = favFindById(btn.dataset.favListId);
+          if (!fav) return;
+          if (typeof closeRoutePanel === 'function') closeRoutePanel();
+          if (window.CastleMapSearch && typeof window.CastleMapSearch.openFavorite === 'function') {
+            window.CastleMapSearch.openFavorite(fav, true);
+          }
+        });
+      }
+
+      function favOpenModal(opts) {
+        if (!backdrop || !nameInput) return;
+        favModalState = opts;
+        modalTitle.textContent = opts.mode === 'rename' ? 'Rename favorite' : 'Save favorite';
+        modalSub.textContent = opts.subtitle || '';
+        nameInput.value = opts.initialName || '';
+        saveBtn.textContent = opts.mode === 'rename' ? 'Save name' : 'Save';
+        backdrop.classList.add('show');
+        backdrop.setAttribute('aria-hidden', 'false');
+        setTimeout(function() {
+          nameInput.focus();
+          nameInput.select();
+        }, 30);
+      }
+
+      function favCloseModal() {
+        if (!backdrop) return;
+        backdrop.classList.remove('show');
+        backdrop.setAttribute('aria-hidden', 'true');
+        favModalState = null;
+      }
+
+      function favSubmitModal() {
+        if (!favModalState) return;
+        var val = nameInput.value.trim();
+        var state = favModalState;
+        favCloseModal();
+        if (state.mode === 'rename') {
+          var updated = favRename(state.id, val || state.initialName);
+          if (typeof state.onDone === 'function') state.onDone(updated);
+        } else {
+          var saved = favAdd({
+            name: val || state.initialName || state.subtitle || 'Saved place',
+            lat: state.lat,
+            lon: state.lon,
+            address: state.address || '',
+            category: state.category || ''
+          });
+          if (typeof state.onDone === 'function') state.onDone(saved);
+        }
+      }
+
+      if (cancelBtn) cancelBtn.addEventListener('click', favCloseModal);
+      if (saveBtn) saveBtn.addEventListener('click', favSubmitModal);
+      if (backdrop) {
+        backdrop.addEventListener('click', function(e) {
+          if (e.target === backdrop) favCloseModal();
+        });
+      }
+      if (nameInput) {
+        nameInput.addEventListener('keydown', function(e) {
+          if (e.key === 'Enter') { e.preventDefault(); favSubmitModal(); }
+          else if (e.key === 'Escape') { e.preventDefault(); favCloseModal(); }
+        });
+      }
+
+      async function favReverseGeocode(lat, lon) {
+        // Try Photon reverse first, fall back to Nominatim reverse
+        try {
+          var pData = await placeSearchFetch('https://photon.komoot.io/reverse?lat=' + lat + '&lon=' + lon, null, 5000);
+          var f = pData && pData.features && pData.features[0];
+          var pr = f && f.properties;
+          if (pr) {
+            var street = [pr.housenumber, pr.street].filter(Boolean).join(' ');
+            var addr = [street, pr.city, pr.state, pr.postcode].filter(Boolean).join(', ');
+            var title = pr.name || street || pr.city || '';
+            if (title || addr) return { name: title || addr, address: addr || title };
+          }
+        } catch (e) {}
+        try {
+          var nData = await placeSearchFetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + lat + '&lon=' + lon, null, 5000);
+          if (nData && (nData.name || nData.display_name)) {
+            var a = nData.address || {};
+            var st = [a.house_number, a.road].filter(Boolean).join(' ');
+            var shortAddr = [st, a.city || a.town || a.village, a.state].filter(Boolean).join(', ') || nData.display_name;
+            return { name: nData.name || st || shortAddr, address: shortAddr };
+          }
+        } catch (e2) {}
+        var coordsStr = lat.toFixed(4) + ', ' + lon.toFixed(4);
+        return { name: 'Dropped pin', address: coordsStr };
+      }
+
+      window.saveStopToFavorites = async function(btn) {
+        var wrap = btn && btn.closest('.stop-wrapper');
+        var inp = wrap && wrap.querySelector('.stop-input');
+        if (!inp) return;
+        var label = inp.value.trim();
+        var lon = parseFloat(inp.dataset.lon), lat = parseFloat(inp.dataset.lat);
+        if (!isFinite(lon) || !isFinite(lat)) {
+          if (isCurrentLocationLabel(label) && userCoords) {
+            lon = userCoords.lon; lat = userCoords.lat; label = 'Current location';
+          } else if (label) {
+            try {
+              var resolved = await resolveStop(inp);
+              if (resolved) { lon = resolved.lon; lat = resolved.lat; }
+            } catch (e) {}
+          }
+        }
+        if (!isFinite(lon) || !isFinite(lat)) {
+          if (typeof showErr === 'function') showErr('Enter a stop location first');
+          return;
+        }
+        favOpenModal({
+          mode: 'save',
+          initialName: label || (lat.toFixed(4) + ', ' + lon.toFixed(4)),
+          subtitle: lat.toFixed(4) + ', ' + lon.toFixed(4),
+          lat: lat,
+          lon: lon,
+          address: label,
+          category: 'Stop'
+        });
+      };
+
+      map.on('zoom', favSyncZoomVisibility);
+      map.on('zoomend', favSyncZoomVisibility);
+
+      window.CastleFavorites = {
+        list: favList,
+        findById: favFindById,
+        findByCoords: favFindByCoords,
+        add: favAdd,
+        rename: favRename,
+        remove: favRemove,
+        openSaveModal: favOpenModal,
+        closeModal: favCloseModal,
+        reverseGeocode: favReverseGeocode,
+        renderMarkers: favRenderMarkers,
+        renderList: favRenderList,
+        setActiveId: function(id) {
+          favActiveId = id || null;
+          favMarkers.forEach(function(e) { e.el.classList.toggle('selected', e.id === favActiveId); });
+          favSyncZoomVisibility();
+        }
+      };
+
+      if (mapReady) {
+        favRenderMarkers();
+        favRenderList();
+      } else {
+        map.once('load', function() { favRenderMarkers(); favRenderList(); });
+      }
+    })();
+
 
   </script>
   <script>
