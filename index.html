@@ -385,6 +385,7 @@
     }
     #topHud > *, #bottomHud .draw-controls, #bottomHud .controls, #tripStrip, #bottomHud .speed-box { pointer-events: auto; }
     #topHud #hudToolbar { pointer-events: none; }
+    #topHud #hudToolbar button, #topHud #hudToolbar .eta-box { pointer-events: auto; }
     #hudToolbar {
       display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
       gap: 6px 8px; width: 100%; order: 0;
@@ -430,8 +431,8 @@
       background: rgba(22, 17, 13, 0.80); color: #D4C3A8;
       border-color: rgba(233, 166, 59, 0.18);
     }
-    body.navigating #sunBox.sun-faded { opacity: 0; visibility: hidden; pointer-events: none; }
-    body.navigating #sunBox.sun-collapsed { display: none; }
+    #topHud #sunBox.sun-faded { opacity: 0; visibility: hidden; pointer-events: none; }
+    #topHud #sunBox.sun-collapsed { display: none; }
 
     /* Calm, compact translucent turn banner */
     #turnBanner {
@@ -1341,8 +1342,9 @@
       } catch (e) {}
     }
 
-    function routeTrimMatch(tr, lon, lat, from, to, initial) {
+    function routeTrimMatch(tr, lon, lat, from, to, initial, maxDist) {
       var line = tr.line, cum = tr.cum;
+      var limit = typeof maxDist === 'number' ? maxDist : 120;
       var mx = 111320 * Math.cos(lat * Math.PI / 180), my = 111320;
       var heading = currentMph >= 5 && typeof currentHeading === 'number' && isFinite(currentHeading) ? currentHeading : null;
       var best = null, bestScore = Infinity;
@@ -1360,17 +1362,18 @@
         t = Math.max(lo, Math.min(hi, t));
         var x = ax + dx * t, y = ay + dy * t;
         var dist = Math.sqrt(x * x + y * y);
-        if (dist > 60) continue;
-        var along = cum[i] + seg * t, score = dist;
+        if (dist > limit) continue;
+        var along = cum[i] + seg * t, score = dist, angleDiff = null;
         if (heading !== null) {
           var bearing = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
-          if (speedAngleDiff(heading, bearing) > 120) score += 35;
+          angleDiff = speedAngleDiff(heading, bearing);
+          if (angleDiff > 120) score += 45;
         }
         if (!initial) score += Math.max(0, along - tr.along) * 0.015;
         // On ties, such as a loop that returns to its start, keep the earlier part.
         if (score < bestScore - 0.5) {
           bestScore = score;
-          best = { along: along, dist: dist, index: i, t: t };
+          best = { along: along, dist: dist, index: i, t: t, angleDiff: angleDiff };
         }
       }
       return best;
@@ -1384,7 +1387,7 @@
       var along = tr.along;
       if (along <= 0) return;
       var finished = tr.total - along <= 8;
-      if (!finished && along - tr.rendered < 3) return;
+      if (!finished && tr.rendered > 0 && along - tr.rendered < 2) return;
       if (tr.rendered === along) return;
       var data;
       if (finished) {
@@ -1398,7 +1401,7 @@
         for (var j = i + 1; j < tr.line.length; j++) coords.push(tr.line[j]);
         data = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: coords } };
       }
-      // The route and its casing share this source, so both are trimmed together.
+      // Route line, casing, and glow all share this source, so all three trim together.
       source.setData(data);
       tr.rendered = along;
     }
@@ -1415,7 +1418,8 @@
         routeTrim = {
           route: activeRoute, line: line, cum: cum, total: cum[cum.length - 1],
           along: Math.min(routeTrimRestored, cum[cum.length - 1]), rendered: 0,
-          initialized: routeTrimRestored > 0, time: Date.now(), savedAt: 0,
+          initialized: routeTrimRestored > 0, restoredPending: routeTrimRestored > 0,
+          time: Date.now(), savedAt: 0,
           source: null, signature: routeTrimSignature(line)
         };
         routeTrimRestored = 0;
@@ -1423,18 +1427,26 @@
       var tr = routeTrim;
       if (!(tr.total > 0)) return;
       if (!routeStartsNearUser || !userCoords) { renderRouteTrim(tr); return; }
-      if (routeTrimAccuracy !== null && routeTrimAccuracy > 100) { renderRouteTrim(tr); return; }
+      if (routeTrimAccuracy !== null && routeTrimAccuracy > 150) { renderRouteTrim(tr); return; }
       var lon = userCoords.lon, lat = userCoords.lat, now = Date.now(), match;
       if (!tr.initialized) {
         var from = 0, to = tr.total;
         // A fresh route starts at its beginning, even if it later returns there.
         if (haversineMeters(lon, lat, tr.line[0][0], tr.line[0][1]) <= 40) to = Math.min(tr.total, 500);
-        match = routeTrimMatch(tr, lon, lat, from, to, true);
+        match = routeTrimMatch(tr, lon, lat, from, to, true, 120);
         if (match) {
           // Prefer the earliest nearby pass when the initial position is ambiguous.
           tr.initialized = true;
           tr.along = match.along;
           tr.time = now;
+        }
+      } else if (tr.restoredPending) {
+        // After an app reload/reopen mid-drive, catch up along the remaining route immediately.
+        match = routeTrimMatch(tr, lon, lat, tr.along, tr.total, true, 120);
+        if (match && (match.dist <= 95 || (match.angleDiff !== null && match.angleDiff <= 90))) {
+          if (match.along > tr.along) tr.along = match.along;
+          tr.time = now;
+          tr.restoredPending = false;
         }
       } else {
         var elapsed = Math.max(0, (now - tr.time) / 1000);
@@ -1446,7 +1458,13 @@
           forward = Math.min(forward, Math.max(300, moved * 3 + 150));
         }
         var start = Math.max(0, tr.along - 40);
-        match = routeTrimMatch(tr, lon, lat, start, Math.min(tr.total, tr.along + forward), false);
+        var end = Math.min(tr.total, tr.along + forward);
+        match = routeTrimMatch(tr, lon, lat, start, end, false, 120);
+        if (!match && end < tr.total) {
+          // Forward recovery if GPS dropped out, phone slept, or driver passed a wide parallel-lane stretch.
+          var rec = routeTrimMatch(tr, lon, lat, tr.along, tr.total, true, 120);
+          if (rec && (rec.dist <= 90 || (rec.angleDiff !== null && rec.angleDiff <= 90))) match = rec;
+        }
         if (match) {
           if (match.along > tr.along) tr.along = match.along;
           tr.time = now;
@@ -1712,8 +1730,20 @@
       setSheetMode(true, label);
     }
 
+    var FOLLOW_ZOOM_OFFSET_KEY = 'castle_maps_follow_zoom_offset_v1';
+    var followZoomOffset = (function() {
+      try {
+        var v = parseFloat(localStorage.getItem(FOLLOW_ZOOM_OFFSET_KEY));
+        return isFinite(v) ? Math.max(-4, Math.min(4, v)) : 0;
+      } catch (e) { return 0; }
+    })();
+    function saveFollowZoomOffset(offset) {
+      followZoomOffset = Math.max(-4, Math.min(4, Math.round(offset * 100) / 100));
+      try { localStorage.setItem(FOLLOW_ZOOM_OFFSET_KEY, String(followZoomOffset)); } catch (e) {}
+    }
     function followPadding() { return { top: Math.round(window.innerHeight * 0.30), bottom: 0, left: 0, right: 0 }; }
-    function speedAutoZoom(mph) { return mph >= 60 ? 13.2 : (mph >= 30 ? 15.0 : 16.4); }
+    function speedAutoZoom(mph) { return mph >= 60 ? 14.1 : (mph >= 30 ? 15.8 : 17.2); }
+    function getFollowZoom(mph) { return Math.max(10, Math.min(20, speedAutoZoom(mph) + followZoomOffset)); }
     function speedAutoPitch(mph) { return mph >= 10 ? 60 : 42; }
     function syncDotMode() {
       fixedCenterDot.style.display = isFollowing ? 'flex' : 'none';
@@ -2334,7 +2364,7 @@
       // A route may have been planned before joining it; start directions once the driver reaches it.
       if (!routeStartsNearUser && activeRoute && routeCoordsLine && routeCoordsLine.length > 1 && userCoords &&
           (currentMph >= 5 || isFollowing) &&
-          distanceToPolylineMeters(userCoords.lon, userCoords.lat, routeCoordsLine) <= 50) {
+          distanceToPolylineMeters(userCoords.lon, userCoords.lat, routeCoordsLine) <= 100) {
         routeStartsNearUser = true;
         if (!isFollowing && currentMph >= 5) {
           isFollowing = true;
@@ -2447,11 +2477,48 @@
       center: [initialCenter.lon, initialCenter.lat], zoom: 14, pitch: 60, bearing: -15,
       attributionControl: { compact: true }, preserveDrawingBuffer: true
     });
-    map.on('dragstart', function() { if (isFollowing) { isFollowing = false; document.getElementById('followBtn').classList.remove('active-tool'); syncDotMode(); if (typeof syncHud === 'function') syncHud(); } });
+    var internalCameraMove = false, isUserZooming = false, activeMapTouches = 0, userZoomCommitTimer = null;
+    (function bindMapTouchTracking() {
+      var mc = map.getCanvas();
+      if (!mc) return;
+      mc.addEventListener('touchstart', function(e) {
+        activeMapTouches = e.touches ? e.touches.length : 0;
+        if (activeMapTouches >= 2 && isFollowing) {
+          isUserZooming = true;
+          clearTimeout(userZoomCommitTimer);
+        }
+      }, { passive: true });
+      var onTouchRelease = function(e) {
+        activeMapTouches = e.touches ? e.touches.length : 0;
+        if (activeMapTouches === 0 && isUserZooming && isFollowing) {
+          clearTimeout(userZoomCommitTimer);
+          userZoomCommitTimer = setTimeout(function() {
+            if (isFollowing) saveFollowZoomOffset(map.getZoom() - speedAutoZoom(currentMph));
+            isUserZooming = false;
+            if (isFollowing && userCoords && !routeFitting) followCamera(250);
+          }, 180);
+        }
+      };
+      mc.addEventListener('touchend', onTouchRelease, { passive: true });
+      mc.addEventListener('touchcancel', onTouchRelease, { passive: true });
+    })();
+    map.on('zoomstart', function(e) {
+      if (e && e.originalEvent && isFollowing) {
+        isUserZooming = true;
+        clearTimeout(userZoomCommitTimer);
+      }
+    });
+    map.on('dragstart', function(e) {
+      var oe = e && e.originalEvent;
+      var multiTouch = activeMapTouches >= 2 || (oe && oe.touches && oe.touches.length >= 2);
+      if (isUserZooming || multiTouch) return;
+      if (isFollowing) { isFollowing = false; document.getElementById('followBtn').classList.remove('active-tool'); syncDotMode(); if (typeof syncHud === 'function') syncHud(); }
+    });
     map.on('click', function() {
       closePinSheet();
       if (document.getElementById('routePanel').classList.contains('open')) closeRoutePanel();
       if (isDrawMode && !strokes.length) setDrawMode(false);
+      if (typeof showHudSun === 'function') showHudSun();
     });
 
     function bindLongPress(eventName, getCoords) {
@@ -2532,12 +2599,13 @@
     }
 
     function followCamera(duration) {
-      if (!isFollowing || !userCoords) return;
-      var opts = { center: snapToRouteIfClose(userCoords.lon, userCoords.lat), zoom: speedAutoZoom(currentMph), pitch: speedAutoPitch(currentMph), padding: followPadding(), duration: duration };
+      if (!isFollowing || !userCoords || isUserZooming || activeMapTouches >= 2) return;
+      var opts = { center: snapToRouteIfClose(userCoords.lon, userCoords.lat), zoom: getFollowZoom(currentMph), pitch: speedAutoPitch(currentMph), padding: followPadding(), duration: duration };
       if (duration >= 950) opts.easing = function(t) { return t; };
       var bearing = getFollowBearing();
       if (bearing !== null) opts.bearing = bearing;
-      map.easeTo(opts);
+      internalCameraMove = true;
+      try { map.easeTo(opts); } finally { internalCameraMove = false; }
     }
 
     function toggleFollow() {
@@ -3263,8 +3331,35 @@
       }
     }
     map.on('move', function() { renderStrokes(); updateChevronRotation(); updateScaleBar(); });
-    map.on('zoomend', function() { applyMapTheme(); updateScaleBar(); });
-    map.on('style.load', hideRoadShields);
+    map.on('zoomend', function() {
+      if (isUserZooming && isFollowing) {
+        saveFollowZoomOffset(map.getZoom() - speedAutoZoom(currentMph));
+        clearTimeout(userZoomCommitTimer);
+        userZoomCommitTimer = setTimeout(function() {
+          isUserZooming = false;
+          if (isFollowing && userCoords && !routeFitting) followCamera(250);
+        }, 120);
+      } else if (!isFollowing) {
+        isUserZooming = false;
+      }
+      applyMapTheme(); updateScaleBar();
+    });
+    function handleStyleLoad() {
+      hideRoadShields();
+      ensure3DBuildings();
+      if (activeRoute && routeCoordsLine && routeCoordsLine.length > 1) {
+        if (!map.getSource('route') || !map.getLayer('route-line')) {
+          addRouteLayers({ type: 'LineString', coordinates: routeCoordsLine });
+        }
+        if (routeTrim && routeTrim.route === activeRoute && routeTrim.line === routeCoordsLine) {
+          routeTrim.source = null;
+          routeTrim.rendered = 0;
+          renderRouteTrim(routeTrim);
+        }
+      }
+      applyMapTheme();
+    }
+    map.on('style.load', handleStyleLoad);
     map.on('styledata', hideRoadShields);
     function getTouchLngLat(e) { var rect = canvas.getBoundingClientRect(), t = e.touches ? e.touches[0] : e; return map.unproject([t.clientX - rect.left, t.clientY - rect.top]); }
     function eraseNearLngLat(ll) {
@@ -3329,13 +3424,12 @@
     function showHudSun() {
       clearTimeout(hudSunTimer);
       hudSun.classList.remove('sun-faded', 'sun-collapsed');
-      if (!hudNavigating) { layoutHud(); return; }
       hudSunStarted = !!splashDismissed;
       if (hudSunStarted) {
         hudSunTimer = setTimeout(function() {
           hudSun.classList.add('sun-faded');
           hudSunTimer = setTimeout(function() {
-            if (hudNavigating) hudSun.classList.add('sun-collapsed');
+            hudSun.classList.add('sun-collapsed');
             layoutHud();
           }, 650);
         }, 5000);
@@ -3393,18 +3487,35 @@
       layoutHud();
     }
 
-    etaBox.addEventListener('click', function() { if (hudNavigating) showHudSun(); });
+    etaBox.addEventListener('click', function() { showHudSun(); });
     etaBox.addEventListener('keydown', function(e) {
-      if (hudNavigating && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); showHudSun(); }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showHudSun(); }
     });
+    if (hudMenu) hudMenu.addEventListener('click', function() { showHudSun(); });
     document.addEventListener('pointerdown', wakeHudControls, { capture: true, passive: true });
-    document.addEventListener('keydown', wakeHudControls, { capture: true });
+    document.addEventListener('keydown', function(e) {
+      wakeHudControls();
+      if (!isFollowing) return;
+      var tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_') {
+        e.preventDefault();
+        var delta = (e.key === '+' || e.key === '=') ? 0.5 : -0.5;
+        saveFollowZoomOffset(followZoomOffset + delta);
+        if (userCoords && !routeFitting) followCamera(200);
+      }
+    }, { capture: true });
     document.addEventListener('visibilitychange', function() {
-      if (document.visibilityState === 'visible') { showHudSun(); wakeHudControls(); }
+      if (document.visibilityState === 'hidden') {
+        if (routeTrim && routeTrim.along > 0) saveRouteTrim(routeTrim, true);
+      } else if (document.visibilityState === 'visible') { showHudSun(); wakeHudControls(); }
+    });
+    window.addEventListener('pagehide', function() {
+      if (routeTrim && routeTrim.along > 0) saveRouteTrim(routeTrim, true);
     });
     window.addEventListener('pageshow', function(e) { if (e.persisted) { showHudSun(); wakeHudControls(); } });
     document.addEventListener('fullscreenchange', function() { showHudSun(); wakeHudControls(); layoutHud(); });
-    document.addEventListener('webkitfullscreenchange', layoutHud);
+    document.addEventListener('webkitfullscreenchange', function() { showHudSun(); wakeHudControls(); layoutHud(); });
     window.addEventListener('resize', layoutHud);
 
     var hudObserver = new MutationObserver(syncHud);
@@ -3417,7 +3528,7 @@
       var splashObserver = new MutationObserver(function() {
         if (splashDismissed) {
           splashObserver.disconnect();
-          if (hudNavigating && !hudSunStarted) showHudSun();
+          if (!hudSunStarted) showHudSun();
           wakeHudControls();
         }
       });
@@ -3447,6 +3558,7 @@
 
     renderSpeedBox(currentHeading);
     syncHud();
+    showHudSun();
     wakeHudControls();
 
   </script>
