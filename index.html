@@ -809,7 +809,9 @@
         var added = stopsContainer.lastElementChild.querySelector('.stop-input');
         added.dataset.lon = pt.lon; added.dataset.lat = pt.lat;
         saveTripState();
+        setDrawMode(false);
         document.getElementById('routePanel').classList.add('open');
+        document.getElementById('routeToggleBtn').classList.add('active-tool');
       }
     }
 
@@ -1062,13 +1064,13 @@
         timer = setTimeout(function() {
           var ll = getCoords(e);
           openPinSheet(ll.lng, ll.lat);
-        }, 550);
+        }, 950);
       });
       ['mousemove', 'touchmove', 'dragstart', 'mouseup', 'touchend'].forEach(function(ev) {
         map.on(ev, function(e) {
           if (!timer) return;
           if (ev === 'mousemove' || ev === 'touchmove') {
-            if (startPt && Math.hypot(e.point.x - startPt.x, e.point.y - startPt.y) > 10) { clearTimeout(timer); timer = null; }
+            if (startPt && Math.hypot(e.point.x - startPt.x, e.point.y - startPt.y) > 6) { clearTimeout(timer); timer = null; }
           } else { clearTimeout(timer); timer = null; }
         });
       });
@@ -1182,11 +1184,23 @@
     }
 
     var routeMarkers = [], stopsContainer = document.getElementById('stopsContainer'), tripSummary = document.getElementById('tripSummary'), gmapsLink = document.getElementById('gmapsLink');
+    function closeRoutePanel() {
+      document.getElementById('routePanel').classList.remove('open');
+      document.getElementById('routeToggleBtn').classList.remove('active-tool');
+      clearPoiMarkers();
+    }
     function toggleRoutePanel() {
-      var open = document.getElementById('routePanel').classList.toggle('open');
-      document.getElementById('routeToggleBtn').classList.toggle('active-tool', open);
-      if (!open) clearPoiMarkers();
-      if (open) { renderHistory(); renderPresets(); }
+      var panel = document.getElementById('routePanel');
+      var willOpen = !panel.classList.contains('open');
+      closePinSheet();
+      if (willOpen) {
+        setDrawMode(false);
+        panel.classList.add('open');
+        document.getElementById('routeToggleBtn').classList.add('active-tool');
+        renderHistory(); renderPresets();
+      } else {
+        closeRoutePanel();
+      }
     }
     function addStop(value, showGpsBtn) {
       var wrapper = document.createElement('div'); wrapper.className = 'stop-wrapper';
@@ -1312,24 +1326,105 @@
     var isDrawMode = false, isDrawing = false, heavyLead = false, inkVisible = true, strokes = [], currentStroke = null;
     function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; if (mapReady) renderStrokes(); }
     window.addEventListener('resize', resizeCanvas); resizeCanvas();
-    function toggleDraw() {
-      isDrawMode = !isDrawMode; canvas.classList.toggle('active', isDrawMode);
+    function setDrawMode(on) {
+      isDrawMode = !!on;
+      canvas.classList.toggle('active', isDrawMode);
       document.getElementById('drawBtn').classList.toggle('active-tool', isDrawMode);
       ['clearBtn', 'undoBtn', 'leadBtn', 'inkVisBtn', 'exportInkBtn'].forEach(function(id) { document.getElementById(id).classList.toggle('hidden', !isDrawMode); });
     }
+    function toggleDraw() {
+      var next = !isDrawMode;
+      closePinSheet();
+      if (next) closeRoutePanel();
+      setDrawMode(next);
+    }
     function toggleInkVisibility() { inkVisible = !inkVisible; canvas.classList.toggle('ink-hidden', !inkVisible); document.getElementById('inkVisBtn').classList.toggle('active-tool', !inkVisible); }
+
+    function drawMarkerBadge(octx, x, y, scale, text, fill, stroke, textColor) {
+      octx.save();
+      octx.translate(x, y);
+      octx.scale(scale, scale);
+      octx.beginPath();
+      octx.arc(0, 0, 12, 0, Math.PI * 2);
+      octx.fillStyle = fill;
+      octx.fill();
+      octx.lineWidth = 1.6;
+      octx.strokeStyle = stroke;
+      octx.stroke();
+      octx.fillStyle = textColor;
+      octx.font = '700 11px Cinzel, Georgia, serif';
+      octx.textAlign = 'center';
+      octx.textBaseline = 'middle';
+      octx.fillText(text, 0, 0.5);
+      octx.restore();
+    }
+
+    function drawArrowBadge(octx, x, y, scale, deg, isNight) {
+      octx.save();
+      octx.translate(x, y);
+      octx.rotate(deg * Math.PI / 180);
+      octx.scale(scale, scale);
+      octx.beginPath();
+      octx.moveTo(0, -14);
+      octx.lineTo(11.5, 11);
+      octx.lineTo(0, 5.5);
+      octx.lineTo(-11.5, 11);
+      octx.closePath();
+      octx.fillStyle = isNight ? '#E9A63B' : '#8E352D';
+      octx.fill();
+      octx.lineWidth = 2.2;
+      octx.strokeStyle = isNight ? '#18130F' : '#F4F0E8';
+      octx.stroke();
+      octx.restore();
+    }
+
     function exportInkPng() {
+      var isNight = document.body.classList.contains('night');
+      var mapCanvas = mapReady ? map.getCanvas() : null;
+      var cssW = window.innerWidth, cssH = window.innerHeight;
+      var scale = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2.5);
+      if (mapCanvas && mapCanvas.width && cssW) scale = Math.max(scale, mapCanvas.width / cssW);
+
       var out = document.createElement('canvas');
-      out.width = canvas.width;
-      out.height = canvas.height;
+      out.width = Math.round(cssW * scale);
+      out.height = Math.round(cssH * scale);
       var octx = out.getContext('2d');
-      octx.fillStyle = document.body.classList.contains('night') ? '#14110E' : '#F4F0E8';
+      octx.fillStyle = isNight ? '#14110E' : '#F4F0E8';
       octx.fillRect(0, 0, out.width, out.height);
-      try {
-        var mapCanvas = map.getCanvas();
-        octx.drawImage(mapCanvas, 0, 0, out.width, out.height);
-      } catch (e) {}
-      if (inkVisible) octx.drawImage(canvas, 0, 0);
+
+      if (mapCanvas && mapCanvas.width && mapCanvas.height) {
+        try { octx.drawImage(mapCanvas, 0, 0, out.width, out.height); } catch (e) {}
+      }
+      if (inkVisible) {
+        octx.drawImage(canvas, 0, 0, out.width, out.height);
+      }
+
+      if (mapReady) {
+        routeMarkers.forEach(function(m) {
+          var ll = m.getLngLat(), p = map.project(ll);
+          var txt = (m.getElement() && m.getElement().textContent) || '•';
+          drawMarkerBadge(octx, p.x * scale, p.y * scale, scale, txt, isNight ? '#D99432' : '#2E2924', isNight ? '#16110D' : '#F4F0E8', isNight ? '#16110D' : '#F4F0E8');
+        });
+        poiMarkers.forEach(function(m) {
+          var ll = m.getLngLat(), p = map.project(ll);
+          var txt = (m.getElement() && m.getElement().textContent) || '•';
+          drawMarkerBadge(octx, p.x * scale, p.y * scale, scale, txt, '#8E352D', '#F4F0E8', '#F4F0E8');
+        });
+        if (pendingPin) {
+          var pp = map.project([pendingPin.lon, pendingPin.lat]);
+          drawMarkerBadge(octx, pp.x * scale, pp.y * scale, scale, '★', isNight ? '#D99432' : '#2E2924', isNight ? '#16110D' : '#F4F0E8', isNight ? '#16110D' : '#F4F0E8');
+        }
+        var bearing = map.getBearing();
+        var deg = (currentHeading !== null && !isNaN(currentHeading) && currentMph >= 5) ? (currentHeading - bearing) : 0;
+        if (isFollowing) {
+          drawArrowBadge(octx, cssW * 0.5 * scale, cssH * 0.65 * scale, scale, 0, isNight);
+        } else if (userCoords) {
+          var snapped = snapToRouteIfClose(userCoords.lon, userCoords.lat);
+          var up = map.project(snapped);
+          drawArrowBadge(octx, up.x * scale, up.y * scale, scale, deg, isNight);
+        }
+      }
+
       var a = document.createElement('a');
       a.download = 'castle-maps-snapshot-' + Date.now() + '.png';
       a.href = out.toDataURL('image/png');
