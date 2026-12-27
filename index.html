@@ -21,7 +21,6 @@
     }
     body.night { background: #14110E; color: #E8DEC8; }
 
-    /* ---- Castle Maps Launch Overlay ---- */
     #splashScreen {
       position: fixed; inset: 0; z-index: 200;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -220,7 +219,6 @@
     body.night .wake-dot.on { background: #E9A63B; }
     .wake-dot.err { background: #A23B31; }
 
-    /* Long-press waypoint sheet */
     #pinSheet {
       position: fixed; left: 50%; bottom: max(90px, calc(env(safe-area-inset-bottom) + 64px));
       transform: translateX(-50%); z-index: 15; display: none; gap: 6px; align-items: center;
@@ -462,7 +460,7 @@
   </div>
 
   <div class="draw-controls">
-    <button id="exportInkBtn" class="icon-btn hidden" title="Export Ink PNG" onclick="exportInkPng()">↓</button>
+    <button id="exportInkBtn" class="icon-btn hidden" title="Export Snapshot PNG" onclick="exportInkPng()">↓</button>
     <button id="inkVisBtn" class="icon-btn hidden" title="Toggle Ink Layer" onclick="toggleInkVisibility()">👁</button>
     <button id="clearBtn" class="icon-btn hidden" title="Clear Ink" onclick="clearCanvas()">✕</button>
     <button id="undoBtn" class="icon-btn hidden" title="Undo Stroke" onclick="undoStroke()">↩</button>
@@ -735,12 +733,28 @@
           var id = (layer.id || '').toLowerCase(), srcLayer = (layer['source-layer'] || '').toLowerCase();
           if (layer.type === 'background') map.setPaintProperty(layer.id, 'background-color', isNight ? '#14110E' : '#F4F0E8');
           else if (layer.type === 'fill' && (srcLayer === 'water' || id.indexOf('water') !== -1)) map.setPaintProperty(layer.id, 'fill-color', isNight ? '#0F1418' : '#CDD1C6');
-          else if (layer.type === 'fill' && (srcLayer === 'building' || id.indexOf('building') !== -1)) { map.setPaintProperty(layer.id, 'fill-color', isNight ? '#1D1814' : '#E6E0D5'); map.setPaintProperty(layer.id, 'fill-opacity', isNight ? 0.42 : 0.72); }
-          else if (layer.type === 'symbol') {
+          else if (layer.type === 'line' && (srcLayer === 'waterway' || id.indexOf('waterway') !== -1)) map.setPaintProperty(layer.id, 'line-color', isNight ? '#192228' : '#BDC1B6');
+          else if (layer.type === 'fill' && (srcLayer === 'building' || id.indexOf('building') !== -1)) {
+            map.setPaintProperty(layer.id, 'fill-color', isNight ? '#1D1814' : '#E6E0D5');
+            map.setPaintProperty(layer.id, 'fill-opacity', isNight ? 0.42 : 0.72);
+          } else if (layer.type === 'fill' && (srcLayer === 'park' || srcLayer === 'landcover' || srcLayer === 'landuse')) {
+            map.setPaintProperty(layer.id, 'fill-color', isNight ? '#171914' : '#E5E3D8');
+            map.setPaintProperty(layer.id, 'fill-opacity', isNight ? 0.65 : 0.85);
+          } else if (layer.type === 'line' && (id.indexOf('motorway') !== -1 || id.indexOf('trunk') !== -1)) {
+            if (id.indexOf('casing') !== -1) map.setPaintProperty(layer.id, 'line-color', isNight ? '#0D0A08' : '#D5CFC3');
+            else map.setPaintProperty(layer.id, 'line-color', isNight ? '#9E6E36' : '#8E8478');
+          } else if (layer.type === 'line' && (srcLayer === 'transportation' || id.indexOf('road') !== -1 || id.indexOf('highway') !== -1 || id.indexOf('street') !== -1)) {
+            var isMinor = id.indexOf('minor') !== -1 || id.indexOf('service') !== -1 || id.indexOf('path') !== -1;
+            if (id.indexOf('casing') !== -1) map.setPaintProperty(layer.id, 'line-color', isNight ? '#120E0B' : '#DFDAD0');
+            else map.setPaintProperty(layer.id, 'line-color', isNight ? (isMinor ? '#2A221B' : '#4A3C2F') : '#BDB6AA');
+          } else if (layer.type === 'symbol') {
             var hasText = !!(layer.layout && layer.layout['text-field']);
+            var isShield = (layer.layout && layer.layout['icon-image'] && !hasText) || id.indexOf('shield') !== -1 || id.indexOf('ref') !== -1;
+            if (isShield) map.setLayoutProperty(layer.id, 'visibility', zoom > 13.2 ? 'none' : 'visible');
             if (hasText) {
               map.setPaintProperty(layer.id, 'text-color', isNight ? '#CBB99B' : '#4A433B');
               map.setPaintProperty(layer.id, 'text-halo-color', isNight ? '#14110E' : '#F4F0E8');
+              map.setPaintProperty(layer.id, 'text-halo-width', isNight ? 1.4 : 1.0);
             }
           }
         });
@@ -977,7 +991,7 @@
       var banner = document.getElementById('turnBanner');
       if (!routeSteps.length || !userCoords || !routeStartsNearUser) { banner.classList.remove('active'); return; }
       while (stepIndex < routeSteps.length - 1) {
-        var cur = routeSteps[stepIndex], nxt = routeSteps[stepIndex + 1];
+        var cur = routeSteps[stepIndex];
         if (haversineMeters(userCoords.lon, userCoords.lat, cur.lon, cur.lat) < 35) stepIndex++; else break;
       }
       var step = routeSteps[stepIndex], distMeters = haversineMeters(userCoords.lon, userCoords.lat, step.lon, step.lat);
@@ -1035,7 +1049,8 @@
 
     var map = new maplibregl.Map({
       container: 'map', style: 'https://tiles.openfreemap.org/styles/positron',
-      center: [initialCenter.lon, initialCenter.lat], zoom: 14, pitch: 60, bearing: -15, attributionControl: false
+      center: [initialCenter.lon, initialCenter.lat], zoom: 14, pitch: 60, bearing: -15,
+      attributionControl: false, preserveDrawingBuffer: true
     });
     map.on('dragstart', function() { if (isFollowing) { isFollowing = false; document.getElementById('followBtn').classList.remove('active-tool'); syncDotMode(); } });
 
@@ -1304,9 +1319,20 @@
     }
     function toggleInkVisibility() { inkVisible = !inkVisible; canvas.classList.toggle('ink-hidden', !inkVisible); document.getElementById('inkVisBtn').classList.toggle('active-tool', !inkVisible); }
     function exportInkPng() {
+      var out = document.createElement('canvas');
+      out.width = canvas.width;
+      out.height = canvas.height;
+      var octx = out.getContext('2d');
+      octx.fillStyle = document.body.classList.contains('night') ? '#14110E' : '#F4F0E8';
+      octx.fillRect(0, 0, out.width, out.height);
+      try {
+        var mapCanvas = map.getCanvas();
+        octx.drawImage(mapCanvas, 0, 0, out.width, out.height);
+      } catch (e) {}
+      if (inkVisible) octx.drawImage(canvas, 0, 0);
       var a = document.createElement('a');
-      a.download = 'castle-maps-ink-' + Date.now() + '.png';
-      a.href = canvas.toDataURL('image/png');
+      a.download = 'castle-maps-snapshot-' + Date.now() + '.png';
+      a.href = out.toDataURL('image/png');
       a.click();
     }
     function toggleLead() { heavyLead = !heavyLead; var b = document.getElementById('leadBtn'); b.textContent = heavyLead ? '4B' : '2H'; b.classList.toggle('active-tool', heavyLead); }
