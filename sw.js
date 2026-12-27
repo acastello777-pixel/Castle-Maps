@@ -1,4 +1,4 @@
-var CACHE_VERSION = 'castle-maps-v9';
+var CACHE_VERSION = 'castle-maps-v10';
 var APP_SCOPE = self.registration.scope;
 
 function appUrl(path) {
@@ -35,7 +35,7 @@ self.addEventListener('activate', function(event) {
   event.waitUntil(
     caches.keys().then(function(keys) {
       return Promise.all(keys.map(function(key) {
-        if (key.indexOf('castle-maps-') === 0 && key !== CACHE_VERSION) return caches.delete(key);
+        if (key.indexOf('castle-maps-') === 0 && key !== CACHE_VERSION && key !== MAP_CACHE) return caches.delete(key);
         return Promise.resolve(false);
       }));
     }).then(function() {
@@ -43,6 +43,104 @@ self.addEventListener('activate', function(event) {
     })
   );
 });
+
+var MAP_CACHE = 'castle-maps-offline-v1';
+var MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
+var MAP_LIBRARY = [
+  'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js',
+  'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'
+];
+
+function isMapResource(url) {
+  return url.origin === 'https://tiles.openfreemap.org' || MAP_LIBRARY.indexOf(url.href) !== -1;
+}
+
+function vectorTileKey(href) {
+  var m = /^https:\/\/tiles\.openfreemap\.org\/planet\/[^/]+\/(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(href);
+  return m ? m[1] + '/' + m[2] + '/' + m[3] : null;
+}
+
+async function alternateTile(cache, href) {
+  var key = vectorTileKey(href);
+  if (!key) return null;
+  var requests = await cache.keys();
+  for (var i = requests.length - 1; i >= 0; i--) {
+    if (vectorTileKey(requests[i].url) === key) return await cache.match(requests[i]);
+  }
+  return null;
+}
+
+async function mapResource(event) {
+  var request = event.request;
+  var exists = await caches.has(MAP_CACHE);
+  if (MAP_LIBRARY.indexOf(request.url) !== -1) {
+    var appCache = await caches.open(CACHE_VERSION);
+    var library = await appCache.match(request.url);
+    if (library) return library;
+    if (exists) {
+      var savedLibrary = await (await caches.open(MAP_CACHE)).match(request.url);
+      if (savedLibrary) return savedLibrary;
+    }
+    return fetch(request).then(function(response) {
+      if (response && response.ok && response.type !== 'opaque') {
+        event.waitUntil(appCache.put(request.url, response.clone()).catch(function() {}));
+      }
+      return response;
+    });
+  }
+  if (!exists) return fetch(event.request);
+  var cache = await caches.open(MAP_CACHE);
+  var cached = await cache.match(request.url);
+  var url = new URL(request.url);
+
+  var metadata = url.pathname.indexOf('/styles/') === 0 || url.pathname === '/planet' || url.pathname === '/planet/';
+  var essential = metadata || MAP_LIBRARY.indexOf(url.href) !== -1 ||
+    url.pathname.indexOf('/sprites/') === 0 || url.pathname.indexOf('/fonts/') === 0;
+
+  function fetchAndStore() {
+    return fetch(request).then(function(response) {
+      if (exists && essential && response && response.ok && response.type !== 'opaque') {
+        // Keep metadata aligned with a saved route; don't create a saved-map cache just by browsing.
+        var saving = caches.has(MAP_CACHE).then(function() {
+          return response.clone().arrayBuffer();
+        }).then(function(buf) {
+          var headers = new Headers(response.headers);
+          headers.set('X-Castle-Bytes', String(buf.byteLength));
+          headers.delete('Content-Encoding');
+          headers.delete('Content-Length');
+          return cache.put(request.url, new Response(buf, { status: response.status, statusText: response.statusText, headers: headers }));
+        }).catch(function() {});
+        event.waitUntil(saving);
+      }
+      return response;
+    });
+  }
+
+  if (cached && !metadata) return cached;
+
+  var network = fetchAndStore();
+  async function fallback() {
+    var found = cached || await alternateTile(cache, request.url);
+    return found || Response.error();
+  }
+  if (!cached) {
+    try {
+      var response = await network;
+      if (response && !response.ok && response.type !== 'opaque') {
+        var alternate = await alternateTile(cache, request.url);
+        if (alternate) return alternate;
+      }
+      return response;
+    } catch (e) {
+      return await fallback();
+    }
+  }
+  event.waitUntil(network.then(function() {}, function() {}));
+  return await Promise.race([
+    network.then(function(r) { return r && r.ok ? r : cached; }).catch(function() { return cached; }),
+    new Promise(function(resolve) { setTimeout(function() { resolve(cached); }, 3500); })
+  ]);
+}
 
 function cacheable(response) {
   return response && response.ok && response.type === 'basic';
@@ -57,6 +155,11 @@ self.addEventListener('fetch', function(event) {
   if (request.method !== 'GET') return;
 
   var url = new URL(request.url);
+
+  if (isMapResource(url)) {
+    event.respondWith(mapResource(event));
+    return;
+  }
 
   // Cache Google Fonts stylesheets and woff2 files so Inter stays available offline.
   if (FONT_ORIGINS.indexOf(url.origin) !== -1) {

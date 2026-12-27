@@ -1175,6 +1175,151 @@
 
     #bottomHud .speed-box { justify-self: start; width: max-content; max-width: 100%; }
 
+
+    /* Road trip tools */
+    body {
+      --cx-accent: #A62B22;
+      --cx-bg: rgba(247, 243, 234, 0.94);
+      --cx-ink: #2E2924;
+      --cx-muted: rgba(46, 41, 36, 0.60);
+      --cx-line: rgba(46, 41, 36, 0.12);
+      --cx-soft: rgba(166, 43, 34, 0.08);
+    }
+    body.night {
+      --cx-accent: #FFC24A;
+      --cx-bg: rgba(20, 16, 12, 0.92);
+      --cx-ink: #EDE4D3;
+      --cx-muted: rgba(237, 228, 211, 0.60);
+      --cx-line: rgba(255, 194, 74, 0.18);
+      --cx-soft: rgba(255, 194, 74, 0.10);
+    }
+    #cxHudTools { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
+    body:not(.navigating) #cxHudTools { display: none !important; }
+    body.navigating #bottomLeft > #cxHudTools { grid-column: 1 / -1; grid-row: 1; }
+    .cx-pill {
+      pointer-events: auto; display: inline-flex; align-items: center; gap: 7px;
+      min-height: 34px; padding: 6px 12px; border-radius: 20px;
+      background: var(--cx-bg); color: var(--cx-ink); border: 1px solid var(--cx-line);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 2px 10px rgba(0,0,0,.08);
+      font-family: var(--font-ui); font-size: 12px; font-weight: 300; letter-spacing: .01em;
+      cursor: pointer; white-space: nowrap;
+    }
+    .cx-pill svg { width: 15px; height: 15px; fill: none; stroke: var(--cx-accent); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+    #cxOfflineBtn { min-height: 26px; padding: 3px 10px; font-size: 10.5px; color: var(--cx-muted); box-shadow: none; }
+    #cxOfflineBtn svg { width: 12px; height: 12px; }
+    #cxOfflineBtn[data-state="saved"] { cursor: default; }
+    #cxOfflineBtn[data-state="saved"].cx-quiet { opacity: 0; visibility: hidden; pointer-events: none; }
+    #cxOfflineBtn { transition: opacity .4s ease, visibility .4s ease; }
+    body.nav-idle #cxOfflineBtn[data-state="saved"] { opacity: 0; visibility: hidden; pointer-events: none; }
+
+    #cxSheetTools { display: flex; gap: 8px; margin: 10px 0 0; }
+    #cxSheetTools button {
+      flex: 1; min-width: 0; min-height: 38px; padding: 7px 10px; border-radius: 11px;
+      border: 1px solid var(--cx-line); background: transparent; color: var(--cx-ink);
+      font-family: var(--font-ui); font-size: 12px; font-weight: 300; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    #cxSheetTools button:first-child { color: var(--cx-accent); }
+    #cxSheetTools svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.4; }
+    #routePanel.sheet-mode #cxSheetTools { display: none !important; }
+
+    .cx-panel {
+      position: fixed; z-index: 16; left: 12px; right: 12px; max-width: 496px; margin: 0 auto;
+      bottom: calc(var(--hud-bottom) + 4px);
+      padding: 18px 18px 14px; border-radius: 22px;
+      background: var(--cx-bg); color: var(--cx-ink);
+      border: 1px solid var(--cx-line);
+      box-shadow: 0 12px 40px rgba(0,0,0,.18);
+      backdrop-filter: blur(24px) saturate(1.15); -webkit-backdrop-filter: blur(24px) saturate(1.15);
+      font-family: var(--font-ui); font-weight: 300;
+      max-height: calc(100dvh - var(--panel-top, 110px) - var(--trip-height, 0px) - 24px);
+      display: flex; flex-direction: column;
+    }
+    body.navigating .cx-panel { bottom: calc(var(--trip-height, 64px) + 10px); }
+    .cx-panel h2 { margin: 0; font-family: var(--font-ui); font-size: 21px; font-weight: 300; letter-spacing: -.025em; line-height: 1.25; }
+    .cx-panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .cx-panel-head p { margin: 4px 0 0; color: var(--cx-muted); font-size: 12px; font-weight: 300; }
+    .cx-close {
+      flex: 0 0 auto; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%;
+      background: transparent; color: var(--cx-muted); font-size: 21px; font-weight: 300; line-height: 1; cursor: pointer;
+    }
+    .cx-filters { display: flex; gap: 4px; padding: 14px 0 8px; border-bottom: 1px solid var(--cx-line); }
+    .cx-filters button {
+      flex: 1; border: 0; border-radius: 10px; padding: 8px 6px; background: transparent;
+      color: var(--cx-muted); font-family: var(--font-ui); font-size: 12px; font-weight: 300; cursor: pointer;
+    }
+    .cx-filters button.active { background: var(--cx-soft); color: var(--cx-accent); font-weight: 400; }
+    .cx-exits-list { overflow-y: auto; overscroll-behavior: contain; min-height: 0; max-height: 46dvh; }
+    .cx-group { padding: 13px 2px 4px; color: var(--cx-accent); font-size: 10px; font-weight: 400; letter-spacing: .12em; text-transform: uppercase; }
+    .cx-place {
+      width: 100%; display: flex; align-items: center; gap: 11px; min-height: 52px;
+      padding: 8px 2px; border: 0; border-bottom: 1px solid var(--cx-line);
+      background: transparent; color: var(--cx-ink); text-align: left; cursor: pointer;
+      font-family: var(--font-ui);
+    }
+    .cx-place:last-child { border-bottom: 0; }
+    .cx-place:active { background: var(--cx-soft); }
+    .cx-place-icon { width: 30px; height: 30px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--cx-soft); }
+    .cx-place-icon svg { width: 16px; height: 16px; fill: none; stroke: var(--cx-accent); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+    .cx-place-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .cx-place-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 300; }
+    .cx-place-sub { font-size: 11px; color: var(--cx-muted); font-weight: 300; }
+    .cx-place-dist { font-size: 12px; font-weight: 300; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .cx-plus { color: var(--cx-accent); font-size: 18px; font-weight: 300; width: 14px; text-align: center; }
+    .cx-empty { padding: 24px 4px; text-align: center; color: var(--cx-muted); font-size: 13px; line-height: 1.5; }
+    .cx-link { border: 0; padding: 2px 0; background: none; color: var(--cx-accent); font-family: var(--font-ui); font-size: inherit; font-weight: 400; cursor: pointer; }
+    .cx-accent { color: var(--cx-accent); }
+
+    .cx-fuel-warning {
+      position: fixed; z-index: 12; top: var(--panel-top, 148px); left: 12px; right: 12px;
+      max-width: 496px; margin: auto; display: flex; align-items: center; gap: 8px;
+      padding: 5px 6px 5px 13px; border-radius: 14px;
+      background: var(--cx-bg); color: var(--cx-ink); border: 1px solid var(--cx-line);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      font-family: var(--font-ui); font-size: 11.5px; font-weight: 300; line-height: 1.4;
+    }
+    .cx-warning-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cx-accent); flex: 0 0 auto; }
+    #cxFuelWarningText { flex: 1; border: 0; padding: 3px 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+
+    .cx-setting { display: flex; flex-direction: column; gap: 8px; padding: 11px 12px; border-radius: 12px; background: var(--sheet-surface); border: 1px solid var(--sheet-hairline); font-family: var(--font-ui); }
+    #cxFuelStatus { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; line-height: 1.45; font-weight: 300; color: var(--sheet-muted); }
+    #cxFuelStatus .cx-accent { color: var(--cx-accent); }
+    .cx-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .cx-setting-actions { display: flex; gap: 12px; align-items: center; flex: 0 0 auto; }
+    .cx-setting-actions button:disabled { color: var(--cx-muted); cursor: default; }
+    #cxFuelSettings .cx-link { align-self: flex-start; font-size: 11.5px; }
+    #cxTripHistory { border-top: 1px solid var(--sheet-hairline); border-bottom: 1px solid var(--sheet-hairline); font-family: var(--font-ui); }
+    #cxTripHistory summary { cursor: pointer; list-style: none; padding: 14px 2px; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 300; color: var(--sheet-ink); }
+    #cxTripHistory summary::-webkit-details-marker { display: none; }
+    #cxTripHistory summary::after { content: '⌄'; margin-left: auto; color: var(--sheet-muted); transition: transform .2s; }
+    #cxTripHistory[open] summary::after { transform: rotate(180deg); }
+    #cxTripHistoryCount { color: var(--cx-accent); font-size: 11px; }
+    .cx-history-list { max-height: 260px; overflow-y: auto; }
+    .cx-history-row { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 2px; border: 0; border-top: 1px solid var(--sheet-hairline); background: none; color: var(--sheet-ink); text-align: left; cursor: pointer; font-family: var(--font-ui); }
+    .cx-history-row > span:first-child { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .cx-history-name { font-size: 13px; font-weight: 300; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cx-history-date, .cx-history-stats { font-size: 11px; color: var(--sheet-muted); font-weight: 300; }
+    .cx-history-stats { white-space: nowrap; }
+    .cx-history-empty { padding: 0 2px 14px; color: var(--sheet-muted); font-size: 12px; font-weight: 300; }
+    .cx-clear-history { margin: 8px 2px 14px; font-size: 11px; }
+
+    .cx-recap { padding: 24px 22px 18px; }
+    .cx-recap-eyebrow { color: var(--cx-accent); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; font-weight: 400; margin-bottom: 10px; }
+    .cx-recap h2 { font-size: 27px; overflow-wrap: anywhere; }
+    .cx-recap-date { margin-top: 5px; color: var(--cx-muted); font-size: 12px; }
+    .cx-recap-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); margin: 24px 0 20px; padding: 18px 0; border-top: 1px solid var(--cx-line); border-bottom: 1px solid var(--cx-line); }
+    .cx-recap-grid > div { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
+    .cx-recap-grid > div + div { border-left: 1px solid var(--cx-line); }
+    .cx-recap-grid b { font-size: clamp(20px, 5.5vw, 27px); font-weight: 300; letter-spacing: -.035em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .cx-recap-grid span { color: var(--cx-muted); font-size: 10px; letter-spacing: .04em; }
+    .cx-recap-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    #cxRecapNote { color: var(--cx-muted); font-size: 11px; }
+    #cxRecapDone { min-width: 88px; min-height: 40px; border-radius: 20px; border: 1px solid var(--cx-accent); background: transparent; color: var(--cx-accent); font-family: var(--font-ui); font-size: 13px; font-weight: 400; cursor: pointer; }
+    @media (max-width: 380px) {
+      .cx-recap { padding: 20px 14px 14px; }
+      .cx-recap-grid b { font-size: 19px; }
+    }
   </style>
 </head>
 <body>
@@ -1303,6 +1448,11 @@
         </button>
       </div>
 
+      <div id="cxSheetTools" class="hidden">
+        <button type="button" id="cxSheetExitsBtn" onclick="cxOpenExits()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V4m0 10c0-5 10-3 10-10m-4 4 4-4 4 4"/></svg>Exits ahead</button>
+        <button type="button" id="cxSheetOfflineBtn" onclick="cxOfflineAction()">Save offline</button>
+      </div>
+
       <div id="poiList" class="poi-list"></div>
 
       <div id="altRoutesBar" class="alt-routes-bar" role="tablist" aria-label="Route alternatives"></div>
@@ -1354,6 +1504,28 @@
                 </label>
               </div>
 
+              <div id="cxFuelSettings" class="cx-setting hidden">
+                <div id="cxFuelStatus"></div>
+                <button type="button" class="cx-link" id="cxRefuelBtn" onclick="cxMarkRefueled()">I refueled · reset range</button>
+              </div>
+
+              <div class="cx-setting" id="cxOfflineSettings">
+                <div class="cx-setting-row">
+                  <div class="sheet-toggle-copy">
+                    <span class="sheet-toggle-title">Offline route</span>
+                    <span class="sheet-toggle-sub" id="cxOfflineDetail">Set a route to save its map.</span>
+                  </div>
+                  <div class="cx-setting-actions">
+                    <button type="button" class="cx-link" id="cxOfflineSettingsBtn" onclick="cxOfflineAction()">Save</button>
+                    <button type="button" class="cx-link hidden" id="cxOfflineRemove" onclick="cxRemoveOffline()">Remove</button>
+                  </div>
+                </div>
+                <div class="cx-setting-row">
+                  <span class="sheet-toggle-sub">Automatically save new routes</span>
+                  <button id="cxAutoOfflineToggle" type="button" class="sheet-switch" role="switch" aria-checked="true" aria-label="Automatically save offline routes" onclick="cxToggleAutoOffline()"></button>
+                </div>
+              </div>
+
               <div class="sheet-toggle-row">
                 <div class="sheet-toggle-copy">
                   <span class="sheet-toggle-title">Auto-recenter</span>
@@ -1371,14 +1543,6 @@
                   <svg viewBox="0 0 24 24"><path d="M7 16V4M7 4L4 7M7 4l3 3M17 8v12M17 20l-3-3M17 20l3-3"/></svg>
                   <span>Swap stops</span>
                 </button>
-                <button id="panelGpsBtn" type="button" class="sheet-ctrl-btn" onclick="geolocate.trigger()">
-                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-                  <span>Locate GPS</span>
-                </button>
-                <button id="panelFollowBtn" type="button" class="sheet-ctrl-btn" onclick="toggleFollow()">
-                  <svg viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4 7-17z"/></svg>
-                  <span>Toggle follow</span>
-                </button>
                 <button type="button" class="sheet-ctrl-btn" onclick="saveTripPreset()">
                   <svg viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4V4z"/></svg>
                   <span>Save trip</span>
@@ -1394,6 +1558,11 @@
                 <div id="presetsList" class="preset-row"></div>
               </div>
 
+              <details id="cxTripHistory">
+                <summary>Trip history <span id="cxTripHistoryCount"></span></summary>
+                <div id="cxTripHistoryList" class="cx-history-list"></div>
+              </details>
+
               <a id="gmapsLink" target="_blank" rel="noopener">
                 <svg viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-9 9M10 7H6a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-4"/></svg>
                 <span>Open in Google Maps</span>
@@ -1405,8 +1574,49 @@
     </div>
   </div>
 
+
+  <div id="cxFuelWarning" class="cx-fuel-warning hidden" role="status">
+    <span class="cx-warning-dot" aria-hidden="true"></span>
+    <button type="button" id="cxFuelWarningText" onclick="cxOpenExits()"></button>
+    <button type="button" class="cx-close" aria-label="Dismiss range warning" onclick="cxDismissFuel()">×</button>
+  </div>
+
+  <section id="cxExitsPanel" class="cx-panel hidden" role="dialog" aria-label="Exits ahead">
+    <div class="cx-panel-head">
+      <div><h2>Exits ahead</h2><p>Tap a place to add it as a stop</p></div>
+      <button type="button" class="cx-close" aria-label="Close exits ahead" onclick="cxClosePanels()">×</button>
+    </div>
+    <div class="cx-filters" role="group" aria-label="Filter places ahead">
+      <button type="button" data-cx-filter="all" class="active" onclick="cxSetExitFilter('all')">All</button>
+      <button type="button" data-cx-filter="gas" onclick="cxSetExitFilter('gas')">Gas</button>
+      <button type="button" data-cx-filter="food" onclick="cxSetExitFilter('food')">Food</button>
+      <button type="button" data-cx-filter="rest" onclick="cxSetExitFilter('rest')">Rest</button>
+    </div>
+    <div id="cxExitsList" class="cx-exits-list" aria-live="polite"></div>
+  </section>
+
+  <section id="tripRecap" class="cx-panel cx-recap hidden" role="dialog" aria-label="Trip recap">
+    <div class="cx-recap-eyebrow">Trip complete</div>
+    <h2 id="cxRecapDestination"></h2>
+    <div id="cxRecapDate" class="cx-recap-date"></div>
+    <div class="cx-recap-grid">
+      <div><b id="cxRecapMiles">0</b><span>miles</span></div>
+      <div><b id="cxRecapTime">0</b><span>drive time</span></div>
+      <div><b id="cxRecapSpeed">0</b><span>avg mph</span></div>
+      <div><b id="cxRecapStops">0</b><span>stops</span></div>
+    </div>
+    <div class="cx-recap-footer">
+      <span id="cxRecapNote">Saved to trip history</span>
+      <button type="button" id="cxRecapDone" onclick="cxCloseRecap()">Done</button>
+    </div>
+  </section>
+
   <div id="bottomHud">
     <div id="bottomLeft">
+      <div id="cxHudTools" class="hidden">
+        <button type="button" id="cxExitsBtn" class="cx-pill" onclick="cxOpenExits()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V4m0 10c0-5 10-3 10-10m-4 4 4-4 4 4"/></svg><span>Exits ahead</span></button>
+        <button type="button" id="cxOfflineBtn" class="cx-pill hidden" onclick="cxOfflineAction()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3"/></svg><span class="cx-offline-label">Save offline</span></button>
+      </div>
   <div class="draw-controls">
     <button id="exportInkBtn" class="icon-btn hidden" title="Save Screenshot" onclick="exportInkPng()">
       <svg viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>
@@ -2207,7 +2417,7 @@
         resetRouteTrim(true);
         try { updateRouteTrim(); } catch (e) { console.error(e); }
         try { updateTripSummary(); }
-        finally { updateTurnBanner(); if (typeof syncHud === 'function') syncHud(); }
+        finally { updateTurnBanner(); if (typeof syncHud === 'function') syncHud(); if (typeof cxRouteChanged === 'function') cxRouteChanged(true); }
       } catch (e) {}
     }
 
@@ -2497,7 +2707,7 @@
       var txt = voiceMode === 'off' ? 'Voice: Off' : (voiceMode === 'chime' ? 'Voice: Chime' : 'Voice: On');
       if (lbl) lbl.textContent = txt; else if (btn) btn.textContent = txt;
       if (btn) btn.classList.toggle('on', voiceMode !== 'off');
-      if (voiceMode === 'chime') playChime(); else if (voiceMode === 'tts' && routeSteps[stepIndex]) speakStep(routeSteps[stepIndex], true);
+      if (voiceMode === 'chime') playChime(); else if (voiceMode === 'tts' && routeSteps[stepIndex]) updateTurnBanner();
     }
     function speakStep(step, force) {
       if (voiceMode === 'off' || !step) return;
@@ -2566,7 +2776,11 @@
           var road = formatRoadLabel(s.ref, s.name);
           var meta = maneuverMeta(s.maneuver, road);
           var lanes = (s.intersections && s.intersections[0] && s.intersections[0].lanes) || [];
-          out.push({ road: road, lon: loc[0], lat: loc[1], arrow: meta.arrow, label: meta.action, spoken: meta.spoken, type: s.maneuver.type, lanes: lanes });
+          var stepIdx = leg.steps.indexOf(s), approach = stepIdx > 0 ? leg.steps[stepIdx - 1] : null;
+          out.push({ road: road, lon: loc[0], lat: loc[1], arrow: meta.arrow, label: meta.action, spoken: meta.spoken, type: s.maneuver.type, lanes: lanes,
+            modifier: s.maneuver.modifier || '',
+            approachRoad: approach ? formatRoadLabel(approach.ref, approach.name) : '',
+            approachSpeed: approach && approach.duration > 0 ? approach.distance / approach.duration : 0 });
         });
       });
       return out;
@@ -3122,7 +3336,7 @@
       document.getElementById('turnGas').textContent = gasText;
       document.getElementById('bannerGasBtn').classList.toggle('hidden', !gasText);
       banner.classList.add('active');
-      if (distMeters < 450 && step.type !== 'arrive') speakStep(step, false);
+      if (typeof cxVoiceUpdate === 'function') cxVoiceUpdate(step, distMeters, navProgress, navG);
     }
     function skipNextStop() {
       var progress = getEtaProgress();
@@ -3859,6 +4073,7 @@
       }
       updateTripSummary();
       updateTurnBanner();
+      if (typeof cxRenderFuel === 'function') cxRenderFuel();
     }
     var etaSpeed = null, etaTrack = null, etaSummaryTimer = null, etaLastSummaryAt = 0;
 
@@ -4110,6 +4325,7 @@
       try { if (activeRoute) scheduleEtaSummary(); } catch (e) { console.error(e); }
       try { updateTurnBanner(); } catch (e) { console.error(e); }
       try { updateRouteTrim(); } catch (e) { console.error(e); }
+      try { if (typeof cxOnGps === 'function') cxOnGps(pos); } catch (e) { console.error(e); }
       var snapped = snapToRouteIfClose(lon, lat);
       if (!freeDotMarker) {
         var el = document.createElement('div'); el.className = 'nav-chevron-wrap';
@@ -4222,6 +4438,7 @@
     });
 
     function openRoutePanel() {
+      if (typeof cxClosePanels === 'function') cxClosePanels();
       closePinSheet();
       setDrawMode(false);
       var panel = document.getElementById('routePanel');
@@ -4515,6 +4732,7 @@
       stopsContainer.innerHTML = ''; addStop('', true); addStop('', false);
       syncRouteActionButton(); renderHistory();
       try { localStorage.removeItem(TRIP_STATE_KEY); localStorage.removeItem(ROUTE_CACHE_KEY); } catch (e) {}
+      if (typeof cxRouteCleared === 'function') cxRouteCleared();
     }
     async function resolveStop(input) {
       if (input.dataset.lon && input.dataset.lat) { var pt = { lon: parseFloat(input.dataset.lon), lat: parseFloat(input.dataset.lat) }; saveToHistory(input.value.trim(), pt.lon, pt.lat); return pt; }
@@ -4587,6 +4805,7 @@
       try { updateRouteTrim(); } catch (e) { console.error(e); }
       // The new route is now active, so a stationary camera can use its direction.
       if (shouldFit && isFollowing && userCoords && routeStartsNearUser && !validFollowHeading(followCourse)) followCamera(400);
+      if (typeof cxRouteChanged === 'function') cxRouteChanged(false);
     }
     function renderAltRoutePills() {
       var bar = document.getElementById('altRoutesBar');
@@ -5051,6 +5270,1096 @@
       collapseHudAttribution();
     }
 
+
+    /* ---------- Road trip tools: exits, range, offline maps, calm voice, recap ---------- */
+    var CX_MI = 1609.344;
+    var CX_TRIP_KEY = 'castle_maps_active_trip_v1';
+    var CX_HISTORY_KEY = 'castle_maps_trip_history_v1';
+    var CX_OFFLINE_KEY = 'castle_maps_offline_route_v1';
+    var CX_AUTO_OFFLINE_KEY = 'castle_maps_auto_offline_v1';
+    var CX_FUEL_KEY = 'castle_maps_route_fuel_v1';
+    var CX_MAP_CACHE = 'castle-maps-offline-v1';
+    var CX_MAX_TILES = 800, CX_MAX_BYTES = 40 * 1024 * 1024;
+    var cxTrip = cxRead(CX_TRIP_KEY, null);
+    var cxFuel = null, cxFuelToken = 0, cxFuelTimer = null;
+    var cxOffline = cxRead(CX_OFFLINE_KEY, null), cxOfflineJob = null, cxOfflineTimer = null;
+    var cxOfflineStatus = '', cxExitsToken = 0, cxExits = [], cxExitFilter = 'all';
+    var cxGrid = null, cxLastSave = 0, cxLastRender = 0, cxVoice = {};
+    var cxAddingStop = false, cxHudTimer = null;
+
+    function cxRead(k, fallback) {
+      try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? fallback : v; } catch (e) { return fallback; }
+    }
+    function cxWrite(k, v) {
+      try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; }
+    }
+    function cx$(id) { return document.getElementById(id); }
+    function cxShow(id, on) { var el = cx$(id); if (el) el.classList.toggle('hidden', !on); }
+    function cxMiles(m) {
+      var mi = Math.max(0, m / CX_MI);
+      return (mi < 10 ? mi.toFixed(1) : String(Math.round(mi))) + ' mi';
+    }
+    function cxProgress() {
+      var g = getNavGeometry();
+      if (!g || !routeStartsNearUser) return 0;
+      if (routeTrim && routeTrim.route === activeRoute && routeTrim.line === routeCoordsLine && routeTrim.initialized) return routeTrim.along;
+      if (etaTrack && etaTrack.route === activeRoute && etaTrack.line === routeCoordsLine && etaTrack.along !== null) return etaTrack.along;
+      return 0;
+    }
+    function cxPoint(g, d) {
+      d = Math.max(0, Math.min(g.total, d));
+      var i = routeTrimIndex(g.cum, d), a = g.line[i], b = g.line[i + 1];
+      var len = g.cum[i + 1] - g.cum[i], t = len > 0 ? (d - g.cum[i]) / len : 0;
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    }
+    function cxSample(g, from, to, step) {
+      from = Math.max(0, from); to = Math.min(g.total, to);
+      var out = [{ p: cxPoint(g, from), d: from }];
+      for (var d = from + step; d < to; d += step) out.push({ p: cxPoint(g, d), d: d });
+      if (to > from) out.push({ p: cxPoint(g, to), d: to });
+      return out;
+    }
+
+    // Spatial index keeps POI matching fast on long, detailed routes.
+    function cxGetGrid(g) {
+      if (cxGrid && cxGrid.line === g.line && cxGrid.count === g.line.length) return cxGrid;
+      var cells = new Map(), size = 0.02;
+      for (var i = 0; i < g.line.length - 1; i++) {
+        var a = g.line[i], b = g.line[i + 1];
+        var x0 = Math.floor(Math.min(a[0], b[0]) / size), x1 = Math.floor(Math.max(a[0], b[0]) / size);
+        var y0 = Math.floor(Math.min(a[1], b[1]) / size), y1 = Math.floor(Math.max(a[1], b[1]) / size);
+        if ((x1 - x0 + 1) * (y1 - y0 + 1) > 400) {
+          // Very long straight segments: index by sampling along them.
+          var n = Math.ceil((g.cum[i + 1] - g.cum[i]) / 1000), seen = new Set();
+          for (var k = 0; k <= n; k++) {
+            var t = k / n, x = Math.floor((a[0] + (b[0] - a[0]) * t) / size), y = Math.floor((a[1] + (b[1] - a[1]) * t) / size);
+            var key = x + ':' + y;
+            if (!seen.has(key)) { seen.add(key); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(i); }
+          }
+          continue;
+        }
+        for (var x = x0; x <= x1; x++) for (var y = y0; y <= y1; y++) {
+          var key2 = x + ':' + y;
+          if (!cells.has(key2)) cells.set(key2, []);
+          cells.get(key2).push(i);
+        }
+      }
+      cxGrid = { line: g.line, count: g.line.length, cells: cells, size: size };
+      return cxGrid;
+    }
+    function cxProject(g, lon, lat, from, to, maxDist) {
+      var grid = cxGetGrid(g), size = grid.size;
+      var dy = Math.ceil(maxDist / 111000 / size) + 1;
+      var dx = Math.ceil(maxDist / (111000 * Math.max(0.15, Math.cos(lat * Math.PI / 180))) / size) + 1;
+      var cx = Math.floor(lon / size), cy = Math.floor(lat / size), seen = new Set(), best = null;
+      for (var x = cx - dx; x <= cx + dx; x++) for (var y = cy - dy; y <= cy + dy; y++) {
+        var list = grid.cells.get(x + ':' + y);
+        if (!list) continue;
+        for (var j = 0; j < list.length; j++) {
+          var i = list[j];
+          if (seen.has(i)) continue;
+          seen.add(i);
+          if (g.cum[i + 1] < from || g.cum[i] > to) continue;
+          var p = projectOntoRouteSegment(lon, lat, g.line[i], g.line[i + 1]);
+          var along = g.cum[i] + (g.cum[i + 1] - g.cum[i]) * p.t;
+          if (p.dist > maxDist) continue;
+          // Don't clamp a point behind the driver onto the current position.
+          if (along < from || along > to) continue;
+          if (!best || p.dist < best.dist - 15) best = { along: along, dist: p.dist };
+        }
+      }
+      return best;
+    }
+
+    function cxCorridorQuery(g, from, to, radius) {
+      var length = Math.max(0, to - from);
+      var step = Math.max(1500, length / 180);
+      var samples = cxSample(g, from, to, step);
+      // Include actual bends approximately by limiting deviation between samples.
+      var pts = [g.line[routeTrimIndex(g.cum, from)]];
+      if (from > 0) pts = [cxPoint(g, from)];
+      var last = from;
+      for (var i = routeTrimIndex(g.cum, from) + 1; i < g.line.length && g.cum[i] < to; i++) {
+        if (g.cum[i] - last >= Math.min(step, 800)) { pts.push(g.line[i]); last = g.cum[i]; }
+      }
+      pts.push(cxPoint(g, to));
+      // Reduce the query size while preserving the route shape.
+      var tolerance = 250, simplified = cxSimplify(pts, tolerance);
+      while (simplified.length > 350 && tolerance < 3000) { tolerance *= 1.5; simplified = cxSimplify(pts, tolerance); }
+      if (simplified.length > 350) simplified = samples.map(function(s) { return s.p; });
+      var r = Math.ceil(radius + tolerance);
+      return '(around:' + r + ',' + simplified.map(function(p) { return p[1].toFixed(5) + ',' + p[0].toFixed(5); }).join(',') + ')';
+    }
+    function cxSimplify(pts, tolerance) {
+      if (pts.length <= 2) return pts;
+      var keep = new Uint8Array(pts.length); keep[0] = 1; keep[pts.length - 1] = 1;
+      var stack = [[0, pts.length - 1]];
+      while (stack.length) {
+        var pair = stack.pop(), a = pair[0], b = pair[1], max = 0, idx = -1;
+        for (var i = a + 1; i < b; i++) {
+          var d = projectOntoRouteSegment(pts[i][0], pts[i][1], pts[a], pts[b]).dist;
+          if (d > max) { max = d; idx = i; }
+        }
+        if (idx >= 0 && max > tolerance) { keep[idx] = 1; stack.push([a, idx], [idx, b]); }
+      }
+      return pts.filter(function(p, i) { return keep[i]; });
+    }
+    async function cxOverpass(clauses, timeoutMs) {
+      var ctrl = new AbortController(), timer = setTimeout(function() { ctrl.abort(); }, timeoutMs || 20000);
+      try {
+        var res = await fetch('https://overpass-api.de/api/interpreter', {
+          method: 'POST', signal: ctrl.signal,
+          body: 'data=' + encodeURIComponent('[out:json][timeout:20];(' + clauses + ');out center tags;')
+        });
+        if (!res.ok) throw new Error('Overpass ' + res.status);
+        var data = await res.json();
+        if (data.remark && /error|timed out|runtime|out of memory/i.test(data.remark)) throw new Error(data.remark);
+        if (!Array.isArray(data.elements)) throw new Error('Invalid places response');
+        return data.elements;
+      } finally { clearTimeout(timer); }
+    }
+    function cxElementPoint(el) {
+      var lon = el.lon !== undefined ? el.lon : el.center && el.center.lon;
+      var lat = el.lat !== undefined ? el.lat : el.center && el.center.lat;
+      return typeof lon === 'number' && typeof lat === 'number' && isFinite(lon) && isFinite(lat) ? [lon, lat] : null;
+    }
+
+    /* Exits ahead */
+    var CX_ICONS = {
+      gas: '<svg viewBox="0 0 24 24"><path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h14M5 10h10M15 8l3 2v7a1.5 1.5 0 0 0 3 0V9l-3-3"/></svg>',
+      food: '<svg viewBox="0 0 24 24"><path d="M7 3v7M4 3v4a3 3 0 0 0 6 0V3M7 10v11M17 21V3c-3 3-3 8-3 10h3"/></svg>',
+      rest: '<svg viewBox="0 0 24 24"><path d="M12 3 5 13h4l-5 7h16l-5-7h4zM12 20v2"/></svg>'
+    };
+    function cxClosePanels() {
+      cxExitsToken++;
+      cxShow('cxExitsPanel', false);
+    }
+    async function cxOpenExits() {
+      var g = getNavGeometry();
+      if (!g) { showErr('Set a route to see exits ahead'); return; }
+      if (cx$('routePanel').classList.contains('open')) closeRoutePanel();
+      closePinSheet();
+      cxShow('tripRecap', false);
+      cxShow('cxExitsPanel', true);
+      cxExitFilter = 'all';
+      cxExits = [];
+      var token = ++cxExitsToken, line = routeCoordsLine, start = cxProgress();
+      cx$('cxExitsList').innerHTML = '<div class="cx-empty">Looking ahead…</div>';
+      cxRenderExitFilters();
+      try {
+        var windows = [35 * CX_MI, 100 * CX_MI], collected = [];
+        for (var w = 0; w < windows.length; w++) {
+          var end = Math.min(g.total, start + windows[w]);
+          var area = cxCorridorQuery(g, start, end, 1200);
+          var elements = await cxOverpass(
+            'nwr["amenity"~"^(fuel|restaurant|fast_food|cafe)$"]' + area + ';' +
+            'nwr["highway"~"^(rest_area|services|motorway_junction)$"]' + area + ';'
+          );
+          if (token !== cxExitsToken || line !== routeCoordsLine) return;
+          collected = cxCollectExits(g, elements, start, end);
+          if (collected.length || end >= g.total) break;
+        }
+        cxExits = collected;
+        cxRenderExits();
+      } catch (e) {
+        if (token !== cxExitsToken) return;
+        cx$('cxExitsList').innerHTML = '<div class="cx-empty">' +
+          (navigator.onLine === false ? 'Places need a connection.' : 'Places are unavailable right now.') +
+          ' <button type="button" class="cx-link" onclick="cxOpenExits()">Try again</button></div>';
+      }
+    }
+    function cxCollectExits(g, elements, start, end) {
+      var exits = [], places = [], seen = {};
+      elements.forEach(function(el) {
+        var p = cxElementPoint(el), tags = el.tags || {};
+        if (!p || tags.access === 'private' || tags.access === 'no') return;
+        if (tags.highway === 'motorway_junction') {
+          var m = cxProject(g, p[0], p[1], start, end, 250);
+          if (m) exits.push({ along: m.along, lon: p[0], lat: p[1], label: tags.ref ? 'Exit ' + String(tags.ref).split(';')[0] : (tags.name || 'Exit') });
+          return;
+        }
+        var cat = tags.amenity === 'fuel' ? 'gas' :
+          /^(restaurant|fast_food|cafe)$/.test(tags.amenity || '') ? 'food' :
+          /^(rest_area|services)$/.test(tags.highway || '') ? 'rest' : null;
+        if (!cat) return;
+        var match = cxProject(g, p[0], p[1], start, end, 1200);
+        if (!match || match.along <= start + 20) return;
+        var name = tags.name || tags.brand || tags.operator || (cat === 'gas' ? 'Gas station' : cat === 'food' ? 'Food' : tags.highway === 'services' ? 'Service area' : 'Rest area');
+        var key = cat + '|' + name.toLowerCase() + '|' + p[1].toFixed(3) + '|' + p[0].toFixed(3);
+        if (seen[key]) return;
+        seen[key] = true;
+        places.push({ name: name, cat: cat, lon: p[0], lat: p[1], along: match.along, off: match.dist });
+      });
+      exits.sort(function(a, b) { return a.along - b.along; });
+      places.sort(function(a, b) { return a.along - b.along; });
+
+      // Group services around the next three useful exits; local roads use nearby clusters.
+      var groups = [];
+      places.forEach(function(place) {
+        var nearest = null, best = 1600;
+        exits.forEach(function(ex) {
+          var d = Math.abs(ex.along - place.along);
+          if (d < best) { best = d; nearest = ex; }
+        });
+        var group = null;
+        if (nearest) {
+          group = groups.find(function(gr) { return gr.exit && Math.abs(gr.exit.along - nearest.along) < 400; });
+        } else {
+          group = groups.find(function(gr) { return !gr.exit && Math.abs(gr.along - place.along) < 1200; });
+        }
+        if (!group) {
+          group = { exit: nearest, along: nearest ? nearest.along : place.along, label: nearest ? nearest.label : (place.cat === 'rest' ? 'Rest area' : 'Along the route'), places: [] };
+          groups.push(group);
+        }
+        group.places.push(place);
+      });
+      groups.sort(function(a, b) { return a.along - b.along; });
+      var out = [];
+      groups.slice(0, 3).forEach(function(gr, gi) {
+        // Keep each category represented, then fill remaining places by proximity to the route.
+        var chosen = [];
+        ['gas', 'food', 'rest'].forEach(function(cat) {
+          var p = gr.places.filter(function(x) { return x.cat === cat; }).sort(function(a, b) { return a.off - b.off; })[0];
+          if (p) chosen.push(p);
+        });
+        gr.places.slice().sort(function(a, b) { return a.off - b.off; }).forEach(function(p) {
+          if (chosen.length < 5 && chosen.indexOf(p) === -1) chosen.push(p);
+        });
+        chosen.sort(function(a, b) { return a.along - b.along; });
+        chosen.forEach(function(p) { p.group = gi; p.groupLabel = gr.label; out.push(p); });
+      });
+      return out;
+    }
+    function cxRenderExitFilters() {
+      Array.from(document.querySelectorAll('[data-cx-filter]')).forEach(function(b) {
+        var on = b.dataset.cxFilter === cxExitFilter;
+        b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    function cxSetExitFilter(f) { cxExitFilter = f; cxRenderExitFilters(); cxRenderExits(); }
+    function cxRenderExits() {
+      var list = cx$('cxExitsList'), progress = cxProgress(), lastGroup = -1;
+      list.innerHTML = '';
+      cxExits.forEach(function(p, idx) {
+        if (p.along <= progress + 5) return;
+        if (cxExitFilter !== 'all' && p.cat !== cxExitFilter) return;
+        if (p.group !== lastGroup) {
+          var h = document.createElement('div'); h.className = 'cx-group'; h.textContent = p.groupLabel;
+          list.appendChild(h); lastGroup = p.group;
+        }
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'cx-place'; b.dataset.category = p.cat;
+        b.setAttribute('aria-label', 'Add ' + p.name + ' as a stop');
+        b.innerHTML = '<span class="cx-place-icon">' + CX_ICONS[p.cat] + '</span>' +
+          '<span class="cx-place-copy"><span class="cx-place-name">' + escapeHtml(p.name) + '</span><span class="cx-place-sub">' +
+          ({ gas: 'Gas', food: 'Food', rest: 'Rest' })[p.cat] + (p.off >= 160 ? ' · ' + cxMiles(p.off) + ' off route' : '') +
+          '</span></span><span class="cx-place-dist">' + cxMiles(p.along - progress) + '</span><span class="cx-plus" aria-hidden="true">+</span>';
+        b.onclick = function() { cxAddExitStop(idx); };
+        list.appendChild(b);
+      });
+      if (!list.children.length) list.innerHTML = '<div class="cx-empty">No ' +
+        (cxExitFilter === 'all' ? 'gas, food or rest stops' : cxExitFilter === 'rest' ? 'rest areas' : cxExitFilter + ' stops') +
+        ' found ahead near this route.</div>';
+    }
+    function cxAddExitStop(idx) {
+      var p = cxExits[idx], g = getNavGeometry();
+      if (!p || !g) return;
+      var progress = cxProgress();
+      if (p.along <= progress + 5) { showErr('You have already passed this stop'); cxRenderExits(); return; }
+      var inputs = Array.from(stopsContainer.querySelectorAll('.stop-input'));
+      if (inputs.some(function(inp, i) {
+        return i > 0 && inp.dataset.lon && inp.dataset.lat &&
+          haversineMeters(p.lon, p.lat, parseFloat(inp.dataset.lon), parseFloat(inp.dataset.lat)) < 30;
+      })) { cxClosePanels(); showErr('Already in your itinerary'); return; }
+
+      var underway = !!(routeStartsNearUser && userCoords && (progress > 50 || currentMph >= 5));
+      if (underway) {
+        updateReachedStops(getEtaProgress());
+        removeReachedStops();
+        setRouteStartToUser();
+      }
+      // Positions of existing stops on the current route determine where the new stop belongs.
+      var before = null, cursor = progress;
+      inputs = Array.from(stopsContainer.querySelectorAll('.stop-input'));
+      var entries = getNavStopEntries(), positions = getNavStopPositions(g);
+      for (var i = 1; i < inputs.length; i++) {
+        var inp = inputs[i];
+        if (i === inputs.length - 1) { before = inp; break; }
+        var entry = entries.find(function(e) { return e.input === inp; });
+        var at = null;
+        if (entry && entry.index >= 0 && positions[entry.index] != null) at = positions[entry.index];
+        else if (inp.dataset.lon && inp.dataset.lat) {
+          var m = cxProject(g, parseFloat(inp.dataset.lon), parseFloat(inp.dataset.lat), cursor, g.total, 3000);
+          if (m) at = m.along;
+        }
+        if (at !== null) {
+          cursor = Math.max(cursor, at);
+          if (at > p.along) { before = inp; break; }
+        }
+      }
+      addStop(p.name, false);
+      var wrapper = stopsContainer.lastElementChild, added = wrapper.querySelector('.stop-input');
+      added.dataset.lon = String(p.lon); added.dataset.lat = String(p.lat);
+      if (before) stopsContainer.insertBefore(wrapper, before.closest('.stop-wrapper'));
+      renumberStops();
+      saveToHistory(p.name, p.lon, p.lat);
+      markStopsDirty(); saveTripState();
+      cxClosePanels();
+      cxAddingStop = true;
+      Promise.resolve(calculateRoute()).finally(function() { cxAddingStop = false; });
+    }
+
+
+    /* Tank range */
+    function cxRange() {
+      var r = parseFloat(cx$('rangeInput').value);
+      return r > 0 ? r : 250;
+    }
+    function cxRemainingRange() {
+      var used = cxTrip ? Math.max(0, cxTrip.meters - (cxTrip.fuelBase || 0)) / CX_MI : 0;
+      return Math.max(0, cxRange() - used);
+    }
+    function cxMarkRefueled() {
+      if (cxTrip) { cxTrip.fuelBase = cxTrip.meters; cxSaveTrip(true); }
+      cxRenderFuel();
+      showErr('Range reset to a full tank');
+    }
+    function cxLoadFuel(delay) {
+      clearTimeout(cxFuelTimer);
+      var token = ++cxFuelToken, g = getNavGeometry();
+      cxFuel = null;
+      if (!g) { cxRenderFuel(); return; }
+      var sig = routeTrimSignature(g.line);
+      var saved = cxRead(CX_FUEL_KEY, null);
+      if (saved && saved.sig === sig && Array.isArray(saved.stations) && Date.now() - saved.time < 7 * 86400000) {
+        cxFuel = { line: g.line, state: 'ready', stations: saved.stations };
+        cxRenderFuel(); return;
+      }
+      cxFuel = { line: g.line, state: 'loading', stations: [] };
+      cxRenderFuel();
+      cxFuelTimer = setTimeout(function() { cxFetchFuel(token, g); }, delay == null ? 1200 : delay);
+    }
+    async function cxFetchFuel(token, g) {
+      if (token !== cxFuelToken || routeCoordsLine !== g.line) return;
+      try {
+        var area = cxCorridorQuery(g, 0, g.total, 1200);
+        var elements = await cxOverpass('nwr["amenity"="fuel"]' + area + ';', 25000);
+        if (token !== cxFuelToken || routeCoordsLine !== g.line) return;
+        var stations = [];
+        elements.forEach(function(el) {
+          var p = cxElementPoint(el), tags = el.tags || {};
+          if (!p || tags.access === 'private' || tags.access === 'no') return;
+          var m = cxProject(g, p[0], p[1], 0, g.total, 1200);
+          if (m) stations.push({ along: m.along, lon: p[0], lat: p[1], name: tags.name || tags.brand || 'Gas station' });
+        });
+        stations.sort(function(a, b) { return a.along - b.along; });
+        cxFuel = { line: g.line, state: 'ready', stations: stations };
+        cxWrite(CX_FUEL_KEY, { sig: routeTrimSignature(g.line), time: Date.now(), stations: stations });
+      } catch (e) {
+        if (token !== cxFuelToken || routeCoordsLine !== g.line) return;
+        cxFuel = { line: g.line, state: 'error', stations: [] };
+      }
+      cxRenderFuel();
+    }
+    function cxFindFuelGap() {
+      var g = getNavGeometry();
+      if (!g || !cxFuel || cxFuel.line !== g.line || cxFuel.state !== 'ready') return null;
+      var start = cxProgress(), range = cxRange(), remaining = cxRemainingRange();
+      if ((g.total - start) / CX_MI <= remaining) return null;
+      var stations = cxFuel.stations.filter(function(s) { return s.along > start + 10 && s.along < g.total; });
+      var prev = start, available = remaining, prevName = '';
+      for (var i = 0; i <= stations.length; i++) {
+        var next = i < stations.length ? stations[i].along : g.total;
+        var gap = (next - prev) / CX_MI;
+        if (gap > available + 0.05) {
+          return { from: prev, to: next, gap: gap, available: available, first: i === 0, destination: i === stations.length, after: prevName };
+        }
+        prev = next; available = range;
+        if (i < stations.length) prevName = stations[i].name;
+      }
+      return null;
+    }
+    function cxRenderFuel() {
+      if (!cx$('cxFuelWarning')) return;
+      var g = getNavGeometry(), gap = cxFindFuelGap();
+      var active = !!(g && !(cxTrip && cxTrip.completed));
+      var text = '';
+      if (active && gap) {
+        var stretch = cxMiles(gap.gap * CX_MI) + (gap.destination ? ' to destination' : ' to next gas station');
+        text = (gap.first ? stretch : 'In ' + cxMiles(gap.from - cxProgress()) + ': ' + stretch) +
+          ' · ' + Math.round(gap.available) + ' mi range';
+      }
+      var dismissed = !!(gap && cxTrip && cxTrip.dismissedFuel === cxFuelDismissKey(gap));
+      cx$('cxFuelWarningText').textContent = text;
+      cxShow('cxFuelWarning', !!text && !dismissed);
+
+      var status = cx$('cxFuelStatus');
+      if (!g) { status.textContent = ''; cxShow('cxFuelSettings', false); return; }
+      cxShow('cxFuelSettings', true);
+      var mpg = parseFloat(cx$('mpgInput').value) || 13.4;
+      var remainingMiles = Math.max(0, g.total - cxProgress()) / CX_MI;
+      var base = 'Estimated range left: ' + Math.round(cxRemainingRange()) + ' mi · ' +
+        (remainingMiles / mpg).toFixed(1) + ' gal for the remaining trip';
+      var detail = '';
+      if (cxFuel && cxFuel.line === g.line) {
+        if (cxFuel.state === 'loading') detail = 'Checking gas stations along the route…';
+        else if (cxFuel.state === 'error') detail = 'Gas station check unavailable.';
+        else if (gap) detail = text;
+        else detail = remainingMiles <= cxRemainingRange() ? 'Enough range to reach your destination.' : 'Gas stations are within range along this route.';
+      }
+      status.innerHTML = '<div>' + escapeHtml(base) + '</div><div class="' + (gap ? 'cx-accent' : '') + '">' + escapeHtml(detail) +
+        (cxFuel && cxFuel.state === 'error' ? ' <button type="button" class="cx-link" onclick="cxLoadFuel(0)">Retry</button>' : '') + '</div>';
+    }
+    function cxFuelDismissKey(gap) {
+      return routeCoordsLine ? routeTrimSignature(routeCoordsLine) + ':' + Math.round(gap.to / 100) + ':' + cxRange() : '';
+    }
+    function cxDismissFuel() {
+      var gap = cxFindFuelGap();
+      if (gap && cxTrip) { cxTrip.dismissedFuel = cxFuelDismissKey(gap); cxSaveTrip(true); }
+      cxRenderFuel();
+    }
+
+    /* Offline route */
+    function cxAutoOffline() { return cxRead(CX_AUTO_OFFLINE_KEY, true) !== false; }
+    function cxToggleAutoOffline() {
+      var on = !cxAutoOffline();
+      cxWrite(CX_AUTO_OFFLINE_KEY, on);
+      if (!on) {
+        clearTimeout(cxOfflineTimer);
+        if (cxOfflineJob) cxCancelOffline();
+      } else if (activeRoute) cxScheduleOffline(300);
+      cxRenderOffline();
+    }
+    function cxTile(lon, lat, z) {
+      var n = Math.pow(2, z), la = Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI / 180;
+      var x = Math.floor((lon + 180) / 360 * n);
+      var y = Math.floor((1 - Math.log(Math.tan(la) + 1 / Math.cos(la)) / Math.PI) / 2 * n);
+      x = ((x % n) + n) % n; y = Math.max(0, Math.min(n - 1, y));
+      return [x, y];
+    }
+    function cxCancelOffline() {
+      clearTimeout(cxOfflineTimer);
+      if (cxOfflineJob) {
+        cxOfflineJob.cancelled = true;
+        try { cxOfflineJob.ctrl.abort(); } catch (e) {}
+        cxOfflineJob = null;
+      }
+    }
+    function cxScheduleOffline(delay) {
+      clearTimeout(cxOfflineTimer);
+      var g = getNavGeometry();
+      if (!g) return;
+      var sig = routeTrimSignature(g.line);
+      if (cxOffline && cxOffline.sig === sig && (cxOffline.state === 'saved' || cxOffline.state === 'partial')) {
+        cxRenderOffline();
+        // Verify that the browser hasn't evicted the saved cache.
+        if ('caches' in window) caches.has(CX_MAP_CACHE).then(function(has) {
+          if (!has && cxOffline && cxOffline.sig === sig) {
+            cxOffline = null; localStorage.removeItem(CX_OFFLINE_KEY); cxRenderOffline();
+          }
+        }).catch(function() {});
+        return;
+      }
+      cxOfflineStatus = '';
+      cxRenderOffline();
+      if (!cxAutoOffline()) return;
+      var conn = navigator.connection;
+      if (conn && conn.saveData) { cxOfflineStatus = 'Data saver is on · save manually'; cxRenderOffline(); return; }
+      cxOfflineTimer = setTimeout(function() { cxSaveOffline(false); }, delay == null ? 1800 : delay);
+    }
+    async function cxCacheResource(cache, url, job, refresh) {
+      if (job.cancelled) throw new Error('cancelled');
+      var existing = await cache.match(url);
+      if (existing && !refresh) {
+        var size = parseInt(existing.headers.get('X-Castle-Bytes') || '', 10);
+        if (!isFinite(size)) size = (await existing.clone().arrayBuffer()).byteLength;
+        if (job.bytes + size > CX_MAX_BYTES) { var cap = new Error('cap'); cap.cap = true; throw cap; }
+        job.bytes += size; job.used[url] = true;
+        return existing;
+      }
+      var response = await fetch(url, { mode: 'cors', credentials: 'omit', signal: job.ctrl.signal });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      var buf = await response.arrayBuffer();
+      if (job.cancelled) throw new Error('cancelled');
+      if (job.bytes + buf.byteLength > CX_MAX_BYTES) { var limit = new Error('cap'); limit.cap = true; throw limit; }
+      job.bytes += buf.byteLength;
+      var headers = new Headers();
+      var type = response.headers.get('Content-Type');
+      if (type) headers.set('Content-Type', type);
+      headers.set('X-Castle-Bytes', String(buf.byteLength));
+      var stored = new Response(response.status === 204 ? null : buf, { status: response.status, headers: headers });
+      await cache.put(url, stored.clone());
+      job.used[url] = true;
+      if (job.cancelled) throw new Error('cancelled');
+      return stored;
+    }
+    function cxBuildTiles(g, sources, start) {
+      var result = [], seen = {}, coveredTo = start, capped = false;
+      // Overview first, then detailed tiles for every follow-mode zoom.
+      var plans = [];
+      sources.forEach(function(src) {
+        var max = typeof src.maxzoom === 'number' ? src.maxzoom : 14;
+        var min = typeof src.minzoom === 'number' ? src.minzoom : 0;
+        var zooms = src.type === 'raster' ? [Math.min(max, 5)] : [10, 12, 14, 15, 17];
+        zooms = zooms.map(function(z) { return Math.min(z, max); }).filter(function(z, i, a) { return z >= min && a.indexOf(z) === i; });
+        zooms.forEach(function(z) { plans.push({ src: src, z: z }); });
+      });
+      plans.sort(function(a, b) { return a.z - b.z; });
+
+      function add(plan, p, d) {
+        var t = cxTile(p[0], p[1], plan.z);
+        var template = plan.src.tiles[0];
+        var url = template.replace('{z}', plan.z).replace('{x}', t[0]).replace('{y}', plan.src.scheme === 'tms' ? Math.pow(2, plan.z) - 1 - t[1] : t[1]);
+        if (seen[url]) return true;
+        if (result.length >= CX_MAX_TILES) return false;
+        seen[url] = true; result.push({ url: url, d: d, z: plan.z });
+        return true;
+      }
+      // Reserve most of the budget for detailed navigation tiles.
+      for (var pi = 0; pi < plans.length; pi++) {
+        var plan = plans[pi], z = plan.z;
+        var isDetail = pi === plans.length - 1;
+        var tileMeters = 40075016 * Math.cos(cxPoint(g, start)[1] * Math.PI / 180) / Math.pow(2, z);
+        var step = Math.max(200, Math.min(20000, tileMeters / 3));
+        var samples = cxSample(g, start, g.total, step);
+        var overviewLimit = isDetail ? CX_MAX_TILES : Math.floor(CX_MAX_TILES * 0.35);
+        for (var i = 0; i < samples.length; i++) {
+          var s = samples[i];
+          if (result.length >= overviewLimit && !seen[plan.src.tiles[0].replace('{z}', z).replace('{x}', cxTile(s.p[0], s.p[1], z)[0]).replace('{y}', cxTile(s.p[0], s.p[1], z)[1])]) {
+            if (isDetail) capped = true;
+            break;
+          }
+          if (!add(plan, s.p, s.d)) { capped = true; break; }
+          if (isDetail) {
+            // A narrow corridor around the route covers the tilted forward view.
+            var ahead = cxPoint(g, Math.min(g.total, s.d + 100)), behind = cxPoint(g, Math.max(0, s.d - 100));
+            var bearing = speedBearing(behind, ahead);
+            var offsets = [bearing - 90, bearing + 90];
+            for (var o = 0; o < offsets.length; o++) {
+              var q = projectPointByMeters(s.p[0], s.p[1], 450, offsets[o]);
+              if (q && !Array.isArray(q)) q = [q.lon !== undefined ? q.lon : q.lng, q.lat];
+              if (q && result.length < CX_MAX_TILES) add(plan, q, s.d);
+            }
+            coveredTo = s.d;
+          }
+        }
+      }
+      return { tiles: result, capped: capped, coveredTo: coveredTo };
+    }
+    async function cxSaveOffline(manual) {
+      var g = getNavGeometry();
+      if (!g) return;
+      if (!('caches' in window) || !('serviceWorker' in navigator)) {
+        cxOfflineStatus = 'Offline maps are unavailable in this browser'; cxRenderOffline(); return;
+      }
+      if (cxOfflineJob) return;
+      clearTimeout(cxOfflineTimer);
+      var job = { cancelled: false, ctrl: new AbortController(), bytes: 0, used: {}, done: 0, total: 0, failed: 0 };
+      cxOfflineJob = job;
+      var line = g.line, sig = routeTrimSignature(line), start = cxProgress();
+      cxOfflineStatus = 'Preparing offline map…';
+      cxRenderOffline();
+      var cache = null, capped = false, fatal = false;
+      try {
+        cache = await caches.open(CX_MAP_CACHE);
+        var styleUrl = 'https://tiles.openfreemap.org/styles/positron';
+        var styleRes = await cxCacheResource(cache, styleUrl, job, navigator.onLine !== false);
+        var style = await styleRes.clone().json();
+        var essentials = [
+          'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js',
+          'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'
+        ];
+        var sources = [];
+        for (var name of Object.keys(style.sources || {})) {
+          var src = Object.assign({}, style.sources[name]);
+          if (src.type !== 'vector' && src.type !== 'raster') continue;
+          if (src.url) {
+            var tjUrl = new URL(src.url, styleUrl).href;
+            var tj = await (await cxCacheResource(cache, tjUrl, job, navigator.onLine !== false)).json();
+            src.tiles = tj.tiles;
+            if (src.minzoom === undefined) src.minzoom = tj.minzoom;
+            if (src.maxzoom === undefined) src.maxzoom = tj.maxzoom;
+            if (!src.scheme) src.scheme = tj.scheme;
+          }
+          if (src.tiles && src.tiles.length) {
+            src.tiles = src.tiles.map(function(t) { return new URL(t, styleUrl).href.replace(/%7B/gi, '{').replace(/%7D/gi, '}'); });
+            sources.push(src);
+          }
+        }
+        var sprites = typeof style.sprite === 'string' ? [{ url: style.sprite }] : Array.isArray(style.sprite) ? style.sprite : [];
+        sprites.forEach(function(sp) {
+          var u = new URL(sp.url, styleUrl).href;
+          ['', '@2x'].forEach(function(scale) { essentials.push(u + scale + '.json', u + scale + '.png'); });
+        });
+        if (style.glyphs) {
+          var fonts = {};
+          (style.layers || []).forEach(function(l) {
+            var f = l.layout && l.layout['text-font'];
+            if (Array.isArray(f) && f.every(function(x) { return typeof x === 'string'; })) fonts[f.join(',')] = true;
+          });
+          Object.keys(fonts).forEach(function(f) {
+            ['0-255', '256-511'].forEach(function(range) {
+              essentials.push(new URL(style.glyphs, styleUrl).href.replace(/%7B/gi, '{').replace(/%7D/gi, '}')
+                .replace('{fontstack}', encodeURIComponent(f)).replace('{range}', range));
+            });
+          });
+        }
+        var built = cxBuildTiles(g, sources, start);
+        capped = built.capped;
+        var queue = essentials.map(function(u) { return { url: u, essential: true }; }).concat(built.tiles);
+        // Deduplicate essential resources.
+        var unique = {};
+        queue = queue.filter(function(q) { if (unique[q.url]) return false; unique[q.url] = true; return true; });
+        job.total = queue.length;
+        var cursor = 0, stoppedAt = null;
+        async function worker() {
+          while (!job.cancelled && cursor < queue.length) {
+            var item = queue[cursor++];
+            try { await cxCacheResource(cache, item.url, job, false); }
+            catch (e) {
+              if (job.cancelled) return;
+              if (e.cap) {
+                capped = true;
+                if (!item.essential && (stoppedAt === null || item.d < stoppedAt)) stoppedAt = item.d;
+                cursor = queue.length;
+              } else if (e && (e.name === 'QuotaExceededError' || /quota/i.test(e.message || ''))) {
+                fatal = true; cursor = queue.length;
+              } else {
+                job.failed++;
+                // Stop after repeated failures, such as entering a dead zone.
+                if (job.failed >= 8 && job.failed > job.done / 2) { fatal = true; cursor = queue.length; }
+              }
+            }
+            job.done++;
+            if (Date.now() - (job.rendered || 0) > 150 || job.done === job.total) {
+              job.rendered = Date.now();
+              cxOfflineStatus = 'Saving offline · ' + Math.min(99, Math.round(job.done / job.total * 100)) + '%';
+              cxRenderOffline();
+            }
+          }
+        }
+        await Promise.all([worker(), worker(), worker()]);
+        if (job.cancelled) return;
+
+        var savedTiles = built.tiles.filter(function(t) { return job.used[t.url]; }).length;
+        var coreSaved = essentials.slice(0, 2).every(function(u) { return job.used[u]; });
+        var complete = !capped && !fatal && job.failed === 0 && coreSaved;
+        var state = complete ? 'saved' : (savedTiles > 0 || (complete === false && coreSaved && built.tiles.length === 0 && capped)) ? 'partial' : 'error';
+        if (!coreSaved) state = 'error';
+        if (built.tiles.length === 0 && coreSaved && !fatal && !job.failed) state = 'saved';
+
+        // Keep one bounded route cache. Retain previous tiles only if this download failed.
+        var keys = await cache.keys();
+        if (state === 'saved' || state === 'partial') {
+          for (var k = 0; k < keys.length; k++) {
+            if (job.cancelled) return;
+            if (!job.used[keys[k].url]) await cache.delete(keys[k]);
+          }
+        }
+        var end = stoppedAt !== null ? stoppedAt : built.coveredTo;
+        cxOffline = {
+          sig: sig, state: state, tiles: savedTiles, bytes: job.bytes, time: Date.now(),
+          from: start, to: end, capped: capped, failed: job.failed
+        };
+        cxWrite(CX_OFFLINE_KEY, cxOffline);
+        cxOfflineStatus = '';
+        // Ensure the app shell itself is available even on the first visit.
+        try {
+          var reg = await navigator.serviceWorker.getRegistration('./');
+          if (!reg) await navigator.serviceWorker.register('./sw.js', { scope: './' });
+        } catch (e) {}
+      } catch (e) {
+        if (!job.cancelled) {
+          cxOfflineStatus = navigator.onLine === false ? 'Offline · map not fully saved' : 'Couldn’t save offline map';
+          if (!cxOffline || cxOffline.sig !== sig) {
+            cxOffline = { sig: sig, state: 'error', tiles: 0, bytes: 0, time: Date.now() };
+            cxWrite(CX_OFFLINE_KEY, cxOffline);
+          }
+        }
+      } finally {
+        if (cxOfflineJob === job) cxOfflineJob = null;
+        if (routeCoordsLine === line || !routeCoordsLine) cxRenderOffline();
+      }
+    }
+    async function cxRemoveOffline() {
+      cxCancelOffline();
+      cxOffline = null; cxOfflineStatus = '';
+      try { localStorage.removeItem(CX_OFFLINE_KEY); } catch (e) {}
+      try { await caches.delete(CX_MAP_CACHE); } catch (e) {}
+      cxRenderOffline();
+    }
+    function cxOfflineAction() {
+      if (cxOfflineJob) {
+        cxCancelOffline();
+        cxOfflineStatus = 'Offline save paused';
+        cxRenderOffline();
+        return;
+      }
+      var g = getNavGeometry();
+      if (!g) return;
+      if (cxOffline && cxOffline.sig === routeTrimSignature(g.line) && cxOffline.state === 'saved') return;
+      cxSaveOffline(true);
+    }
+    function cxRenderOffline() {
+      if (!cx$('cxOfflineBtn')) return;
+      var g = getNavGeometry();
+      var current = g && cxOffline && cxOffline.sig === routeTrimSignature(g.line) ? cxOffline : null;
+      var label = 'Save offline', detail = 'Save maps along this route for areas without service.';
+      if (cxOfflineJob) {
+        label = cxOfflineStatus || 'Saving offline…';
+        detail = 'Downloading map tiles along your route.';
+      } else if (current && current.state === 'saved') {
+        label = 'Saved offline';
+        detail = current.tiles + ' map tiles · ' + Math.max(0.1, current.bytes / 1048576).toFixed(1) + ' MB';
+      } else if (current && current.state === 'partial') {
+        label = current.capped ? 'Partly saved offline' : 'Offline save incomplete';
+        detail = (current.capped ? 'Storage limit reached. ' : 'Some map data could not be downloaded. ') +
+          current.tiles + ' map tiles · ' + Math.max(0.1, current.bytes / 1048576).toFixed(1) + ' MB. Tap to save from your current position.';
+      } else if (cxOfflineStatus) {
+        label = cxOfflineStatus;
+      } else if (current && current.state === 'error') {
+        label = 'Retry offline save';
+      }
+      var btn = cx$('cxOfflineBtn');
+      btn.querySelector('.cx-offline-label').textContent = label;
+      btn.dataset.state = cxOfflineJob ? 'saving' : current ? current.state : 'idle';
+      btn.title = cxOfflineJob ? 'Pause saving' : detail;
+      cxShow('cxOfflineBtn', !!(g && !(cxTrip && cxTrip.completed)));
+      cx$('cxOfflineDetail').textContent = g || cxOffline ? detail : 'Set a route to save its map.';
+      if (!g && cxOffline) cx$('cxOfflineDetail').textContent = 'Previous route map is stored on this device.';
+      var settingsBtn = cx$('cxOfflineSettingsBtn');
+      settingsBtn.textContent = cxOfflineJob ? 'Pause' : current && current.state === 'saved' ? 'Saved' : current && current.state === 'partial' ? 'Save ahead' : 'Save';
+      settingsBtn.disabled = !g || !!(current && current.state === 'saved' && !cxOfflineJob);
+      cxShow('cxOfflineRemove', !!cxOffline);
+      cx$('cxAutoOfflineToggle').setAttribute('aria-checked', cxAutoOffline() ? 'true' : 'false');
+    }
+
+
+    /* Calm voice guidance */
+    function cxVoiceSilent(step) {
+      if (!step) return true;
+      var t = step.type || '', mod = step.modifier;
+      if (t === 'depart' || t === 'new name' || t === 'notification') return true;
+      var straight = mod !== undefined ? (!mod || mod === 'straight') : step.arrow === '↑';
+      if ((t === 'continue' || t === 'turn' || t === 'merge' || t === 'new name' || !t) && straight) return true;
+      return false;
+    }
+    function cxIsHighway(step) {
+      var road = step.approachRoad !== undefined ? step.approachRoad : (step.road || '');
+      var highwayName = /\b(?:I|US|IH)[ -]?\d+\b|interstate|freeway|expressway|expwy|turnpike|motorway|highway|\bhwy\b|parkway|\bpkwy\b/i;
+      if (highwayName.test(road)) return true;
+      if (step.approachSpeed && step.approachSpeed >= 22) return true;
+      if (currentSpeedLimitMph && currentSpeedLimitMph >= 55) return true;
+      if (!road && currentMph >= 50) return true;
+      return false;
+    }
+    function cxVoiceRecord(step) {
+      var store = cxTrip ? (cxTrip.voice || (cxTrip.voice = {})) : cxVoice;
+      var action = step.type === 'arrive' ? 'arrive' : (step.arrow || '') + ':' + (step.type || '');
+      var keys = Object.keys(store);
+      for (var i = 0; i < keys.length; i++) {
+        var r = store[keys[i]];
+        if (r.action === action && haversineMeters(r.lon, r.lat, step.lon, step.lat) < 40) return r;
+      }
+      var key = step.lon.toFixed(5) + ',' + step.lat.toFixed(5) + ',' + action + ',' + keys.length;
+      store[key] = { lon: step.lon, lat: step.lat, action: action, early: false, now: false };
+      return store[key];
+    }
+    function cxVoiceDistance(meters) {
+      var mi = meters / CX_MI;
+      if (mi >= 1.75) {
+        var rounded = Math.round(mi);
+        return rounded + (rounded === 1 ? ' mile' : ' miles');
+      }
+      if (mi >= 0.9) return '1 mile';
+      if (mi >= 0.4) return 'half a mile';
+      if (mi >= 0.2) return 'a quarter mile';
+      return Math.max(100, Math.round(meters * 3.28084 / 100) * 100) + ' feet';
+    }
+    function cxVoiceUpdate(step, straightDist, progress, g) {
+      if (voiceMode === 'off' || !step || cxVoiceSilent(step)) return;
+      if (cxTrip && cxTrip.completed) return;
+      if (progress && progress.offRoute > 100) return;
+      var d = straightDist;
+      if (progress && g && g.positions[stepIndex] != null) d = Math.max(0, g.positions[stepIndex] - progress.along);
+      var highway = cxIsHighway(step);
+      var early = (highway ? 2 : 0.5) * CX_MI;
+      var speed = Math.max(0, currentMph || 0) / 2.23694;
+      // The turn banner advances at 35 m, so announce the maneuver before reaching that point.
+      var now = highway ? Math.max(180, Math.min(350, speed * 8)) : Math.max(70, Math.min(140, speed * 6));
+      if (d > early) return;
+      var rec = cxVoiceRecord(step), phase = d <= now ? 'now' : 'early';
+      if (rec.now || (phase === 'early' && rec.early)) return;
+      if (phase === 'now') { rec.now = true; rec.early = true; }
+      else rec.early = true;
+      cxSaveTrip(true);
+
+      if (voiceMode === 'chime') { playChime(); return; }
+      var instruction = String(step.spoken || step.label || '').replace(/\s+·\s+/g, ', ');
+      var text;
+      if (step.type === 'arrive') {
+        var finalStep = stepIndex === routeSteps.length - 1;
+        text = phase === 'now' ? (finalStep ? 'You are arriving at your destination' : 'You are arriving at your stop') :
+          'In ' + cxVoiceDistance(d) + ', ' + (finalStep ? 'you will reach your destination' : 'you will reach your stop');
+      } else if (phase === 'now') {
+        text = instruction.charAt(0).toUpperCase() + instruction.slice(1) + ' now';
+      } else {
+        text = 'In ' + cxVoiceDistance(d) + ', ' + instruction.charAt(0).toLowerCase() + instruction.slice(1);
+      }
+      if ('speechSynthesis' in window) {
+        try {
+          var synth = window.speechSynthesis;
+          if (phase === 'now' && (synth.speaking || synth.pending)) synth.cancel();
+          var u = new SpeechSynthesisUtterance(text); u.rate = 0.98;
+          synth.speak(u);
+        } catch (e) {}
+      }
+    }
+
+    /* Trip recording and recap */
+    function cxSaveTrip(force) {
+      if (!cxTrip) return;
+      var now = Date.now();
+      if (!force && now - cxLastSave < 5000) return;
+      cxLastSave = now;
+      cxWrite(CX_TRIP_KEY, cxTrip);
+    }
+    function cxDestination() {
+      if (!activeRoute || !routeCoordsLine || !routeCoordsLine.length) return null;
+      var stops = ensureRouteStops(), s = stops[stops.length - 1];
+      var p = routeCoordsLine[routeCoordsLine.length - 1];
+      if (s && s.lon !== null && s.lat !== null && isFinite(s.lon) && isFinite(s.lat)) p = [Number(s.lon), Number(s.lat)];
+      return { lon: p[0], lat: p[1], label: (s && s.label) || (activeRoute.stopLabels || []).slice(-1)[0] || 'Destination' };
+    }
+    function cxBeginTrip(restored) {
+      var dest = cxDestination();
+      if (!dest) return;
+      var same = cxTrip && cxTrip.destination &&
+        haversineMeters(dest.lon, dest.lat, cxTrip.destination.lon, cxTrip.destination.lat) < 100;
+      if (same && (restored || !cxTrip.completed)) {
+        cxTrip.destination = dest;
+      } else {
+        var first = ensureRouteStops()[0];
+        cxTrip = {
+          id: String(Date.now()) + '-' + Math.random().toString(36).slice(2, 7),
+          origin: first ? first.label : 'Start', destination: dest,
+          created: Date.now(), startedAt: null, meters: 0, driveSec: 0,
+          fuelBase: 0, stops: [], voice: {}, last: null, anchor: null,
+          stationarySince: null, completed: false
+        };
+        cxVoice = {};
+        cxShow('tripRecap', false);
+      }
+      cxSaveTrip(true);
+    }
+    function cxRecordStops() {
+      if (!cxTrip || !activeRoute) return;
+      var stops = ensureRouteStops(), changed = false;
+      for (var i = 1; i < stops.length - 1; i++) {
+        var s = stops[i];
+        if (!s.reached) continue;
+        var key = s.lon !== null && s.lat !== null ? Number(s.lon).toFixed(4) + ',' + Number(s.lat).toFixed(4) : s.label;
+        if (cxTrip.stops.some(function(x) { return x.key === key; })) continue;
+        cxTrip.stops.push({ key: key, label: s.label, time: Date.now() });
+        changed = true;
+        if (cxFuel && s.lon !== null && s.lat !== null && cxFuel.stations.some(function(f) {
+          return haversineMeters(f.lon, f.lat, s.lon, s.lat) < 60;
+        })) cxTrip.fuelBase = cxTrip.meters;
+      }
+      getNavStopEntries().forEach(function(entry) {
+        var inp = entry.input;
+        if (!inp.classList.contains('done')) return;
+        var key = inp.dataset.lon && inp.dataset.lat ? Number(inp.dataset.lon).toFixed(4) + ',' + Number(inp.dataset.lat).toFixed(4) : inp.value.trim();
+        if (!cxTrip.stops.some(function(x) { return x.key === key; })) {
+          cxTrip.stops.push({ key: key, label: inp.value.trim(), time: Date.now() }); changed = true;
+        }
+      });
+      if (changed) cxSaveTrip(true);
+    }
+    function cxOnGps(pos) {
+      if (!activeRoute || !cxTrip || cxTrip.completed || !routeStartsNearUser || !routeCoordsLine) return;
+      var c = pos.coords, lon = c.longitude, lat = c.latitude, now = Date.now();
+      var accuracy = typeof c.accuracy === 'number' && isFinite(c.accuracy) ? c.accuracy : 10;
+      if (accuracy > 100) return;
+      var t = cxTrip, speed = typeof c.speed === 'number' && isFinite(c.speed) ? Math.max(0, c.speed) : null;
+      if (!t.last || !t.anchor) {
+        t.last = { lon: lon, lat: lat, time: now };
+        t.anchor = { lon: lon, lat: lat, time: now };
+        cxSaveTrip(true);
+      } else {
+        var dt = Math.max(0, (now - t.last.time) / 1000);
+        var d = haversineMeters(t.anchor.lon, t.anchor.lat, lon, lat);
+        var elapsedAnchor = Math.max(0, (now - t.anchor.time) / 1000);
+        var threshold = Math.max(8, Math.min(20, accuracy * 0.6));
+        var moving = speed !== null ? speed >= 1.5 : d >= threshold;
+        if (d >= threshold && (moving || d > Math.max(40, accuracy * 2))) {
+          // Ignore impossible GPS jumps.
+          var plausible = d <= Math.max(300, elapsedAnchor * 75);
+          if (plausible) {
+            if (!t.startedAt) t.startedAt = t.anchor.time;
+            t.meters += d;
+            var segmentTime = elapsedAnchor;
+            if (segmentTime > 120) segmentTime = speed && speed > 1 ? d / speed : d / 20;
+            else if (t.stationarySince && t.stationarySince < t.anchor.time + 1000) {
+              // Don't count a long stationary period as driving when moving again.
+              segmentTime = Math.min(segmentTime, speed && speed > 1 ? Math.max(dt, d / speed) : dt);
+            }
+            t.driveSec += Math.max(0, segmentTime);
+          }
+          t.anchor = { lon: lon, lat: lat, time: now };
+          t.stationarySince = null;
+        } else if (!moving) {
+          if (!t.stationarySince) t.stationarySince = now;
+          if (now - t.stationarySince > 5000) t.anchor = { lon: t.anchor.lon, lat: t.anchor.lat, time: now };
+        }
+        t.last = { lon: lon, lat: lat, time: now };
+      }
+      cxRecordStops();
+
+      var g = getNavGeometry();
+      if (g && t.startedAt && t.meters >= Math.min(100, g.total * 0.5)) {
+        var end = routeCoordsLine[routeCoordsLine.length - 1];
+        var toEnd = haversineMeters(lon, lat, end[0], end[1]);
+        var toDest = haversineMeters(lon, lat, t.destination.lon, t.destination.lat);
+        var progress = cxProgress();
+        var nearEnd = g.total - progress <= Math.max(150, accuracy * 2);
+        if ((toEnd <= Math.max(45, Math.min(80, accuracy)) || toDest <= 35) && nearEnd) {
+          cxFinishTrip();
+          return;
+        }
+      }
+      cxSaveTrip(false);
+      if (now - cxLastRender > 1000) {
+        cxLastRender = now;
+        cxRenderFuel();
+        if (!cx$('cxExitsPanel').classList.contains('hidden') && cxExits.length) {
+          // Update distances without replacing buttons under the user's finger.
+          var visible = cxExits.filter(function(p) { return p.along > cxProgress() + 5 && (cxExitFilter === 'all' || p.cat === cxExitFilter); });
+          var buttons = cx$('cxExitsList').querySelectorAll('.cx-place');
+          if (buttons.length !== visible.length) cxRenderExits();
+          else buttons.forEach(function(b, i) { b.querySelector('.cx-place-dist').textContent = cxMiles(visible[i].along - cxProgress()); });
+        }
+      }
+    }
+    function cxDuration(sec) {
+      if (sec < 60) return '<1 min';
+      return formatDurationCompact(sec);
+    }
+    function cxFinishTrip() {
+      if (!cxTrip || cxTrip.completed) return;
+      var t = cxTrip;
+      t.completed = true;
+      var miles = t.meters / CX_MI;
+      var recap = {
+        id: t.id, origin: t.origin, destination: t.destination.label,
+        startedAt: t.startedAt, arrivedAt: Date.now(),
+        miles: miles, driveSec: t.driveSec,
+        avgMph: t.driveSec > 0 ? miles / (t.driveSec / 3600) : 0,
+        stops: t.stops.length
+      };
+      var history = cxRead(CX_HISTORY_KEY, []);
+      if (!Array.isArray(history)) history = [];
+      history = [recap].concat(history.filter(function(h) { return h.id !== recap.id; })).slice(0, 30);
+      recap.saved = cxWrite(CX_HISTORY_KEY, history);
+      cxSaveTrip(true);
+      cxClosePanels();
+      if (cx$('routePanel').classList.contains('open')) closeRoutePanel();
+      cxShowRecap(recap, false);
+      cxRenderHistory();
+      cxRenderHud();
+    }
+    function cxShowRecap(r, historical) {
+      cx$('cxRecapDestination').textContent = r.destination || 'Destination';
+      cx$('cxRecapDate').textContent = new Date(r.arrivedAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) +
+        ' · ' + formatClockTimeDate(new Date(r.arrivedAt));
+      cx$('cxRecapMiles').textContent = r.miles < 100 ? r.miles.toFixed(1) : String(Math.round(r.miles));
+      cx$('cxRecapTime').textContent = cxDuration(r.driveSec);
+      cx$('cxRecapSpeed').textContent = String(Math.round(r.avgMph));
+      cx$('cxRecapStops').textContent = String(r.stops);
+      cx$('cxRecapNote').textContent = r.saved === false ? 'Couldn’t save this trip on this device' : 'Saved to trip history';
+      cx$('tripRecap').dataset.historical = historical ? 'true' : 'false';
+      cxShow('tripRecap', true);
+    }
+    function cxCloseRecap() {
+      var historical = cx$('tripRecap').dataset.historical === 'true';
+      cxShow('tripRecap', false);
+      if (!historical && cxTrip && cxTrip.completed) clearRoute();
+    }
+    function cxRenderHistory() {
+      var list = cx$('cxTripHistoryList');
+      if (!list) return;
+      var history = cxRead(CX_HISTORY_KEY, []);
+      if (!Array.isArray(history)) history = [];
+      cx$('cxTripHistoryCount').textContent = history.length ? String(history.length) : '';
+      list.innerHTML = '';
+      if (!history.length) {
+        list.innerHTML = '<div class="cx-history-empty">Completed trips will appear here.</div>';
+      } else {
+        history.forEach(function(r) {
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'cx-history-row';
+          b.innerHTML = '<span><span class="cx-history-name">' + escapeHtml(r.destination) + '</span><span class="cx-history-date">' +
+            escapeHtml(new Date(r.arrivedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })) +
+            '</span></span><span class="cx-history-stats">' + escapeHtml(formatMilesCompact(r.miles)) + ' · ' + escapeHtml(cxDuration(r.driveSec)) + '</span>';
+          b.onclick = function() { closeRoutePanel(); cxClosePanels(); cxShowRecap(r, true); };
+          list.appendChild(b);
+        });
+        var clear = document.createElement('button'); clear.type = 'button'; clear.className = 'cx-link cx-clear-history';
+        clear.textContent = 'Clear trip history';
+        clear.onclick = function() {
+          try { localStorage.removeItem(CX_HISTORY_KEY); } catch (e) {}
+          cxRenderHistory();
+        };
+        list.appendChild(clear);
+      }
+    }
+
+    function cxRenderHud() {
+      if (!cx$('cxHudTools')) return;
+      var has = !!(activeRoute && routeCoordsLine && routeCoordsLine.length > 1);
+      var completed = !!(cxTrip && cxTrip.completed);
+      cxShow('cxHudTools', has && !completed);
+      cxShow('cxSheetTools', has && !completed);
+      cxRenderFuel();
+      cxRenderOffline();
+      cxSyncOfflineMirror();
+    }
+    function cxSyncOfflineMirror() {
+      var mirror = cx$('cxSheetOfflineBtn'), btn = cx$('cxOfflineBtn');
+      if (!mirror || !btn) return;
+      mirror.textContent = btn.querySelector('.cx-offline-label').textContent;
+    }
+    function cxRouteChanged(restored) {
+      try {
+        cxClosePanels();
+        cxBeginTrip(restored);
+        cxCancelOffline();
+        cxLoadFuel(restored ? 1800 : 1200);
+        if (!(cxTrip && cxTrip.completed)) cxScheduleOffline(isRerouting ? 5000 : 1800);
+        cxRenderHud();
+      } catch (e) { console.error(e); }
+    }
+    function cxRouteCleared() {
+      cxCancelOffline();
+      clearTimeout(cxFuelTimer); cxFuelToken++; cxFuel = null;
+      cxClosePanels();
+      cxTrip = null; cxVoice = {};
+      try { localStorage.removeItem(CX_TRIP_KEY); } catch (e) {}
+      cxOfflineStatus = '';
+      cxRenderHud();
+    }
+
+    var cxOriginalRenderOffline = cxRenderOffline;
+    cxRenderOffline = function() { cxOriginalRenderOffline(); cxSyncOfflineMirror(); };
+    window.addEventListener('pagehide', function() { cxSaveTrip(true); });
+    document.addEventListener('visibilitychange', function() {
+      if (document.visibilityState === 'hidden') cxSaveTrip(true);
+    });
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && !cx$('cxExitsPanel').classList.contains('hidden')) cxClosePanels();
+    });
+    cxRenderHistory();
+    cxRenderHud();
+
     syncAutoRecenterToggle();
     loadTimingPref();
     renderSpeedBox(currentHeading);
@@ -5063,6 +6372,24 @@
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+        navigator.serviceWorker.ready.then(function () {
+          return caches.keys().then(function (keys) {
+            if (keys.indexOf('castle-maps-v10') === -1) return;
+            return caches.open('castle-maps-v10').then(function (cache) {
+              return Promise.all([
+                'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js',
+                'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'
+              ].map(function (url) {
+                return cache.match(url).then(function (cached) {
+                  if (cached) return;
+                  return fetch(url, { mode: 'cors', credentials: 'omit' }).then(function (response) {
+                    if (response && response.ok) return cache.put(url, response);
+                  });
+                }).catch(function () {});
+              }));
+            });
+          });
+        }).catch(function () {});
       });
     }
   </script>
