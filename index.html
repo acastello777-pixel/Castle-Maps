@@ -1411,6 +1411,31 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
 #cm-rider [id^="cm-horse-leg"] {fill:var(--cm-ink);stroke-linecap:round;stroke-linejoin:round;}
 #cm-landscape .cm-main {stroke-width:1;}
 #cm-landscape .cm-fine {stroke-width:.75;}
+
+    /* Nearby search and selected place */
+    .sheet-body > .stops-card, .sheet-body > .poi-bar, .sheet-body > .poi-list, .sheet-body > #routeActionBtn { flex-shrink: 0; }
+    #routePanel.sheet-mode { max-height: min(60dvh, calc(100dvh - var(--panel-top, 110px) - 8px)); }
+    #routePanel.sheet-mode .poi-bar { order: -2; }
+    #routePanel.sheet-mode #poiList { order: -1; }
+    #routePanel.sheet-mode .poi-list { max-height: min(40dvh, 360px); }
+    .poi-card { flex-shrink: 0; }
+    .poi-card[role="button"]:focus-visible, .suggestion-item:focus-visible { outline: 1px solid var(--sheet-accent); outline-offset: -2px; }
+    .suggestions.show { max-height: 42dvh; overflow-y: auto; overscroll-behavior: contain; }
+    .suggestion-item { font-weight: 300; }
+    .sug-main { font-weight: 300; }
+    .suggestion-status { padding: 14px 12px; font-family: var(--font-ui); font-size: 12px; font-weight: 300; color: var(--sheet-muted); }
+    #routePanel.place-selected .sheet-body > * { order: 3; }
+    #routePanel.place-selected .sheet-body > .stops-card { order: 0; }
+    #routePanel.place-selected .sheet-body > #poiList { order: 1; }
+    #routePanel.place-selected .sheet-body > #routeActionBtn { order: 2; }
+    .poi-pin.selected-search-pin { width: 30px; height: 30px; background: var(--sheet-accent); color: var(--sheet-cta-fg); box-shadow: 0 0 0 5px var(--sheet-accent-soft); }
+    body.night .poi-pin.selected-search-pin { color: #16110D; }
+    .selected-place { padding: 14px; }
+    .selected-place-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .selected-place-head > div { min-width: 0; overflow-wrap: anywhere; }
+    .selected-place-name { font-family: var(--font-ui); font-size: 18px; font-weight: 300; letter-spacing: -0.02em; color: var(--sheet-ink); margin-bottom: 5px; }
+    .selected-place .sug-sub { line-height: 1.5; }
+    .selected-place-close { flex: 0 0 32px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--sheet-muted); font-size: 20px; font-weight: 300; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -3474,29 +3499,365 @@ CastleSplash.play();
       btn.classList.toggle('hidden', !poiMarkers.length);
     }
     function toggleSheetMode() { setSheetMode(!document.getElementById('routePanel').classList.contains('sheet-mode')); }
-    function clearPoiMarkers() { poiSearchToken++; poiMarkers.forEach(function(m) { m.remove(); }); poiMarkers = []; poiCards = []; selectedPoiIdx = -1; setSheetMode(false, ''); }
+    function clearPoiMarkers() { if (typeof clearSelectedSearchPlace === 'function') clearSelectedSearchPlace(); poiSearchToken++; poiMarkers.forEach(function(m) { m.remove(); }); poiMarkers = []; poiCards = []; selectedPoiIdx = -1; setSheetMode(false, ''); }
     function highlightPoi(idx) {
       selectedPoiIdx = idx;
       poiMarkers.forEach(function(m, i) { m.getElement().classList.toggle('selected', i === idx); });
       poiCards.forEach(function(c, i) { c.classList.toggle('selected', i === idx); });
     }
-    function detectCategoryQuery(q) {
-      var s = q.toLowerCase().trim();
-      if (/^(gas|gas station|fuel|diesel|station)$/.test(s)) return { category: 'fuel', label: 'Gas' };
-      if (/^(coffee|cafe|espresso)$/.test(s)) return { category: 'cafe', label: 'Coffee' };
-      if (/^(food|restaurant|eat|dinner|lunch|breakfast)$/.test(s)) return { category: 'food', label: 'Food' };
-      if (/^(hotel|motel|lodging|inn)$/.test(s)) return { category: 'hotel', label: 'Hotel' };
-      return null;
+    var SEARCH_CATEGORIES = {}, SEARCH_ALIASES = [];
+    function normalizeSearchText(q) {
+      return String(q || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/&/g, ' and ').replace(/[^a-z0-9\u00c0-\uffff]+/g, ' ').trim().replace(/\s+/g, ' ');
     }
+    function canonicalSearchText(q) {
+      return normalizeSearchText(q).split(' ').map(function(w) {
+        if (w === 'atms') return 'atm';
+        if (w === 'buses') return 'bus';
+        if (w.length <= 3) return w;
+        if (/ies$/.test(w)) return w.slice(0, -3) + 'y';
+        if (/(ches|shes|sses|xes|zes)$/.test(w)) return w.slice(0, -2);
+        if (/(ss|us|is)$/.test(w)) return w;
+        if (/s$/.test(w)) return w.slice(0, -1);
+        return w;
+      }).join(' ');
+    }
+    "food|Food|amenity:restaurant amenity:fast_food amenity:food_court amenity:pub amenity:bar amenity:biergarten|food,restaurant,eat,eating,dinner,lunch,breakfast,brunch,dine,dining,takeout,takeaway,eatery,places to eat,something to eat,hungry\ncafe|Coffee|amenity:cafe shop:coffee|coffee,cafe,caffe,coffee shop,coffeehouse,espresso,latte,cappuccino,tea,tea house,teahouse\nfast_food|Fast food|amenity:fast_food|fast food,quick food,drive thru,drive through\nfuel|Gas|amenity:fuel|gas,gas station,fuel,fuel station,diesel,petrol,petrol station,gasoline,filling station\nbank|Bank|amenity:bank amenity:atm|bank,banking,credit union,atm,cash machine,cash,money,cash withdrawal\natm|ATM|amenity:atm|atm only,cashpoint,cash dispenser\npharmacy|Pharmacy|amenity:pharmacy healthcare:pharmacy|pharmacy,drugstore,drug store,chemist,medicine,medication,prescription,prescriptions\nhotel|Hotel|tourism:hotel tourism:motel tourism:guest_house tourism:hostel tourism:alpine_hut tourism:apartment tourism:chalet|hotel,motel,lodging,inn,accommodation,hostel,guest house,bed and breakfast,bnb,place to stay,resort\nmechanic|Auto repair|shop:car_repair craft:car_repair|mechanic,auto repair,car repair,auto service,car service,garage,auto shop,car mechanic,auto mechanic,oil change,lube,auto garage,repair car\nbody_shop|Auto body shop|shop:car_repair craft:car_painter|body shop,auto body,collision repair,car paint\ntires|Tire shop|shop:tyres|tire,tire shop,tyre,tyres,tire repair,wheel shop\ncar_parts|Auto parts|shop:car_parts|auto parts,car parts,autoparts,auto accessories\ncar_dealer|Car dealer|shop:car|car dealer,car dealership,dealership,used car,car lot,buy car\ncar_rental|Car rental|amenity:car_rental amenity:car_sharing|car rental,rent a car,rental car,car hire,truck rental,moving truck\nmotorcycle|Motorcycle|shop:motorcycle shop:motorcycle_repair|motorcycle,motorcycle repair,motorcycle shop,motorbike\nbicycle|Bicycle shop|shop:bicycle|bicycle,bike,bike shop,bicycle shop,bike repair,bicycle repair\ncar_wash|Car wash|amenity:car_wash|car wash,carwash,auto detailing,car detailing,detailing\ncharging|EV charging|amenity:charging_station|ev charging,ev charger,ev,charging station,charger,electric vehicle charging,electric charging,supercharger,charge car\nparking|Parking|amenity:parking amenity:parking_garage amenity:parking_entrance|parking,parking lot,parking garage,car park,park car\nhospital|Hospital|amenity:hospital healthcare:hospital|hospital,emergency room,emergency,er,medical center,trauma center\nurgent_care|Urgent care|healthcare:urgent_care healthcare:clinic amenity:clinic|urgent care,walk in clinic,clinic,medical clinic,immediate care\ndoctor|Doctor|amenity:doctors healthcare:doctor healthcare:centre healthcare:clinic|doctor,physician,medical office,primary care,pediatrician,family doctor,gp,medical\ndentist|Dentist|amenity:dentist healthcare:dentist|dentist,dental,dental office,orthodontist,teeth\nvet|Veterinarian|amenity:veterinary healthcare:veterinary|vet,veterinarian,veterinary,animal hospital,animal doctor,pet hospital\noptometrist|Eye care|shop:optician healthcare:optometrist healthcare:ophthalmologist|optometrist,optician,eye doctor,glasses,eyeglasses,eye care,contacts\nphysio|Physical therapy|healthcare:physiotherapist healthcare:chiropractor|physical therapy,physiotherapist,physiotherapy,chiropractor,rehab,rehabilitation\nmental_health|Mental health|healthcare:psychotherapist healthcare:psychologist healthcare:psychiatrist|therapist,therapy,psychologist,psychiatrist,counselor,counseling,mental health,psychotherapist\nlab|Medical lab|healthcare:laboratory healthcare:blood_donation amenity:blood_donation|medical lab,blood test,lab,laboratory,blood donation,drug test,drug testing\nlaundry|Laundry|shop:laundry shop:dry_cleaning|laundry,laundromat,launderette,wash and fold,laundry service,coin laundry\ndry_cleaning|Dry cleaner|shop:dry_cleaning|dry cleaner,dry cleaning,cleaners\nhardware|Hardware store|shop:hardware shop:doityourself shop:trade shop:building_materials|hardware,hardware store,home improvement,diy,tools,building supplies,lumber\ngym|Gym|leisure:fitness_centre leisure:sports_centre amenity:gym|gym,fitness,fitness center,fitness centre,workout,health club,exercise\nbarber|Barber|shop:hairdresser|barber,barbershop,barber shop,haircut,hair cut,hair salon,hairdresser,hair,salon\nbeauty|Beauty salon|shop:beauty shop:cosmetics|beauty,beauty salon,cosmetics,makeup,make up,skincare,waxing\nnails|Nail salon|shop:beauty|nail,nail salon,nails,manicure,pedicure\nspa|Spa and massage|leisure:spa shop:massage amenity:public_bath leisure:sauna|spa,massage,massage therapy,sauna,day spa\ngrocery|Grocery store|shop:supermarket shop:grocery shop:greengrocer shop:convenience|grocery,groceries,grocery store,supermarket,food store,food market,market\nconvenience|Convenience store|shop:convenience|convenience store,convenience,corner store,bodega,mini mart,minimart,snacks\npost|Post office|amenity:post_office amenity:post_depot|post office,post,mail,postal,usps,shipping,package,courier\npolice|Police|amenity:police|police,police station,police department,cop,sheriff,law enforcement\nfire|Fire station|amenity:fire_station|fire station,fire department,firefighter\nbakery|Bakery|shop:bakery shop:pastry|bakery,baker,bread,pastry,pastries,cake,cakes,donut,doughnut,donuts,bagels,bagel\nbar|Bar|amenity:bar amenity:pub amenity:biergarten amenity:nightclub|bar,pub,drinks,cocktail,cocktails,nightclub,night club,tavern\nliquor|Liquor store|shop:alcohol shop:wine shop:beverages|liquor,liquor store,alcohol,wine,wine store,beer,beer store,bottle shop,package store\nbrewery|Brewery|craft:brewery amenity:pub tourism:winery craft:winery|brewery,breweries,winery,wine tasting,distillery,taproom\nice_cream|Ice cream|amenity:ice_cream shop:ice_cream|ice cream,gelato,frozen yogurt,dessert,desserts,sweets,candy,candy store\nbutcher|Butcher|shop:butcher|butcher,meat,meat market\nseafood_shop|Seafood market|shop:seafood|fish market,seafood market,fishmonger\ndeli|Deli|shop:deli|deli,delicatessen\npizza|Pizza|cuisine:pizza|pizza,pizzeria\nburger|Burgers|cuisine:burger|burger,hamburger,cheeseburger\nsushi|Sushi|cuisine:sushi cuisine:japanese|sushi,japanese food,japanese restaurant,japanese\nmexican|Mexican food|cuisine:mexican cuisine:taco|mexican,mexican food,mexican restaurant,taco,tacos,burrito,burritos\nchinese|Chinese food|cuisine:chinese|chinese,chinese food,chinese restaurant\nitalian|Italian food|cuisine:italian cuisine:pizza|italian,italian food,italian restaurant,pasta\nindian|Indian food|cuisine:indian|indian,indian food,indian restaurant,curry\nthai|Thai food|cuisine:thai|thai,thai food,thai restaurant\nseafood|Seafood restaurant|cuisine:seafood cuisine:fish|seafood,seafood restaurant\nsteak|Steakhouse|cuisine:steak_house cuisine:steak|steak,steakhouse,steak house\nbbq|Barbecue|cuisine:barbecue|bbq,barbecue,barbeque,barbeque restaurant\nsandwich|Sandwiches|cuisine:sandwich shop:deli|sandwich,sandwiches,subs,sub shop\nchicken|Chicken|cuisine:chicken cuisine:fried_chicken|chicken,fried chicken,wings,chicken wings\nsalad|Salad|cuisine:salad|salad,healthy food\nvegan|Vegan food|cuisine:vegan cuisine:vegetarian|vegan,vegetarian,vegan food,vegetarian food\npark|Park|leisure:park leisure:garden leisure:nature_reserve|park,parks,garden,nature reserve,green space\nplayground|Playground|leisure:playground|playground,play area\ndog_park|Dog park|leisure:dog_park|dog park\npet|Pet store|shop:pet shop:pet_grooming amenity:animal_boarding|pet,pet store,pet shop,pet supplies,pet food\ngroomer|Pet groomer|shop:pet_grooming|groomer,dog groomer,pet groomer,dog grooming,pet grooming\nkennel|Pet boarding|amenity:animal_boarding amenity:animal_shelter|kennel,pet boarding,dog boarding,animal shelter,dog daycare\ntoilets|Restroom|amenity:toilets|restroom,bathroom,toilet,toilets,washroom,wc,public restroom,loo\nwater|Drinking water|amenity:drinking_water amenity:water_point|drinking water,water fountain,water\nlibrary|Library|amenity:library|library,public library\nschool|School|amenity:school|school,elementary school,high school,middle school,primary school\nuniversity|College|amenity:university amenity:college|college,university,campus\nchildcare|Childcare|amenity:kindergarten amenity:childcare|daycare,day care,childcare,child care,preschool,kindergarten,nursery school\ntownhall|Government office|amenity:townhall office:government|town hall,city hall,government,government office,municipal office,town office\ncourthouse|Courthouse|amenity:courthouse|courthouse,court,court house\ndmv|DMV|amenity:vehicle_inspection office:government|dmv,motor vehicles,department of motor vehicles,vehicle registration\ninspection|Vehicle inspection|amenity:vehicle_inspection|vehicle inspection,car inspection,emissions test,smog check\ntransit|Public transit|railway:station railway:halt amenity:bus_station highway:bus_stop|transit,public transit,public transport,transportation\ntrain|Train station|railway:station railway:halt|train,train station,railway,railway station,railroad,metro,subway,subway station\nbus|Bus stop|highway:bus_stop amenity:bus_station|bus,bus stop,bus station,bus terminal\ntaxi|Taxi|amenity:taxi|taxi,cab,taxi stand,cab stand\nairport|Airport|aeroway:aerodrome aeroway:terminal|airport,airfield,airline\nferry|Ferry|amenity:ferry_terminal|ferry,ferry terminal\nrest_area|Rest area|highway:rest_area highway:services|rest area,rest stop,service area,travel plaza\ncinema|Movie theater|amenity:cinema|movie,movies,movie theater,movie theatre,cinema,film\ntheatre|Theater|amenity:theatre amenity:arts_centre|theater,theatre,performing arts,arts center\nmuseum|Museum|tourism:museum tourism:gallery|museum,gallery,art gallery,exhibit,exhibition\nattraction|Attractions|tourism:attraction tourism:viewpoint tourism:museum tourism:zoo tourism:theme_park|attraction,tourist attraction,things to do,sightseeing,landmark,viewpoint\nzoo|Zoo and aquarium|tourism:zoo tourism:aquarium|zoo,aquarium\npool|Swimming pool|leisure:swimming_pool leisure:water_park|pool,swimming pool,swimming,swim,water park\nbeach|Beach|natural:beach|beach,beaches\nmarina|Marina|leisure:marina|marina,boat,boating,harbor,harbour\ngolf|Golf|leisure:golf_course leisure:miniature_golf|golf,golf course,mini golf,miniature golf\nbowling|Bowling|leisure:bowling_alley|bowling,bowling alley\nsports|Sports facility|leisure:sports_centre leisure:stadium leisure:pitch leisure:ice_rink|sports,sports center,stadium,ice rink,skating,tennis,basketball,soccer,football,baseball\nyoga|Yoga and dance|leisure:fitness_centre leisure:dance sport:yoga|yoga,yoga studio,pilates,dance,dance studio\nclothes|Clothing store|shop:clothes shop:boutique shop:fashion|clothes,clothing,clothing store,apparel,fashion,boutique,shirt,dress\nshoes|Shoe store|shop:shoes|shoe,shoes,shoe store,sneakers,footwear\nmall|Shopping mall|shop:mall shop:department_store|mall,shopping mall,shopping center,shopping centre,department store,shopping\nelectronics|Electronics store|shop:electronics shop:computer shop:mobile_phone shop:hifi|electronics,electronics store,computer,computer store,laptop,phone,phone store,mobile phone,cell phone,cellphone\nphone_repair|Phone repair|shop:mobile_phone craft:electronics_repair|phone repair,computer repair,electronics repair,screen repair\nbooks|Bookstore|shop:books shop:stationery|book,books,bookstore,book store,bookshop,stationery,office supplies\nfurniture|Furniture store|shop:furniture shop:interior_decoration|furniture,furniture store,home decor,interior design\nappliance|Appliance store|shop:appliance shop:electronics|appliance,appliances,appliance store\nhome|Home goods|shop:houseware shop:kitchen shop:bed shop:furniture|home goods,housewares,kitchen store,bedding,mattress\nflorist|Florist|shop:florist shop:garden_centre|florist,flower,flowers,flower shop,garden center,garden centre,plant nursery,plants\ngift|Gift shop|shop:gift shop:souvenir|gift,gifts,gift shop,gift store,souvenir,souvenirs\njewelry|Jewelry store|shop:jewelry|jewelry,jewellery,jeweler,jewelry store,watch,watches\ntoys|Toy store|shop:toys shop:games shop:video_games|toy,toys,toy store,games,video games,game store\nsporting|Sporting goods|shop:sports shop:outdoor shop:hunting shop:fishing|sporting goods,sports store,outdoor store,camping store,fishing,fishing store,hunting store\nthrift|Thrift store|shop:second_hand shop:charity shop:variety_store|thrift,thrift store,second hand,consignment,charity shop,dollar store,discount store\nwholesale|Wholesale store|shop:wholesale shop:warehouse|wholesale,warehouse store,bulk store,warehouse\npet_food|Health food|shop:health_food shop:nutrition_supplements shop:herbalist|health food,health food store,supplements,vitamins,organic food\ntobacco|Tobacco and vape|shop:tobacco shop:e-cigarette|tobacco,vape,vape shop,smoke shop,cigar,cigars\ndispensary|Dispensary|shop:cannabis|dispensary,cannabis,marijuana,weed\nmusic|Music store|shop:musical_instrument shop:music|music store,musical instrument,record store,records\nart|Art supplies|shop:art shop:craft|art supplies,art store,craft store,crafts,hobby,hobby store\nfabric|Fabric store|shop:fabric shop:sewing|fabric,fabric store,sewing\ntailor|Tailor|shop:tailor craft:tailor craft:dressmaker|tailor,tailoring,alterations,seamstress,dressmaker\nshoe_repair|Shoe repair|shop:shoe_repair craft:shoemaker|shoe repair,cobbler,shoemaker\nlocksmith|Locksmith|shop:locksmith craft:locksmith|locksmith,keys,key cutting,key maker\nplumber|Plumber|craft:plumber|plumber,plumbing\nelectrician|Electrician|craft:electrician|electrician,electrical\ncontractor|Contractor|craft:carpenter craft:builder craft:electrician craft:plumber craft:painter craft:roofer craft:hvac|contractor,handyman,carpenter,builder,painter,roofer,hvac,home repair\nstorage|Storage|shop:storage_rental amenity:storage_rental|storage,self storage,storage unit,storage units\nlawyer|Lawyer|office:lawyer office:notary|lawyer,attorney,law firm,legal,notary,notary public\naccountant|Accountant|office:accountant office:tax_advisor office:financial|accountant,accounting,tax,tax preparation,tax advisor,cpa,financial advisor\ninsurance|Insurance|office:insurance|insurance,insurance agency,insurance agent\nrealestate|Real estate|office:estate_agent office:property_management|real estate,realtor,real estate agent,estate agent,property management\ntravel|Travel agency|shop:travel_agency office:travel_agent|travel agency,travel agent,travel\ncoworking|Coworking|amenity:coworking_space office:coworking|coworking,coworking space,shared office\nprint|Printing|shop:copyshop shop:printing craft:printer|printing,print shop,copy shop,copies,photocopy,printer\nphoto|Photography|shop:photo craft:photographer shop:photo_studio|photographer,photography,photo,photo studio\nfuneral|Funeral home|amenity:funeral_hall shop:funeral_directors amenity:grave_yard landuse:cemetery|funeral,funeral home,funeral home,cemetery,graveyard\nworship|Place of worship|amenity:place_of_worship|church,place of worship,synagogue,mosque,temple,cathedral,chapel\nrecycling|Recycling|amenity:recycling amenity:waste_disposal amenity:waste_transfer_station|recycling,recycling center,trash,garbage,dump,waste disposal\ntattoo|Tattoo and piercing|shop:tattoo shop:piercing|tattoo,tattoo parlor,tattoo shop,piercing\npawn|Pawn shop|shop:pawnbroker|pawn,pawn shop,pawnbroker\nmoney_transfer|Money transfer|amenity:money_transfer amenity:bureau_de_change|money transfer,currency exchange,western union,check cashing\ncampsite|Campground|tourism:camp_site tourism:caravan_site|campground,camping,campsite,camp site,rv park,caravan\npicnic|Picnic area|tourism:picnic_site leisure:picnic_table|picnic,picnic area,picnic table\ncommunity|Community center|amenity:community_centre amenity:social_centre|community center,community centre,social center\nshelter|Social services|amenity:social_facility amenity:shelter|shelter,homeless shelter,social services,food bank,soup kitchen\nemployment|Employment agency|office:employment_agency|employment agency,staffing,staffing agency,job center\ndriving|Driving school|amenity:driving_school|driving school,driving lessons\nrental|Equipment rental|shop:rental amenity:bicycle_rental|rental,equipment rental,tool rental\nbike_rental|Bike rental|amenity:bicycle_rental|bike rental,bicycle rental,rent bike\ncasino|Casino|amenity:casino|casino,gambling\narcade|Arcade|leisure:amusement_arcade|arcade,amusement arcade,game room\nthemepark|Theme park|tourism:theme_park|theme park,amusement park\nescape|Entertainment|leisure:escape_game leisure:amusement_arcade leisure:bowling_alley amenity:events_venue|entertainment,escape room,event venue,events venue\nwifi|Internet cafe|amenity:internet_cafe|internet cafe,wifi,wi fi,internet\nnews|Newsstand|shop:newsagent shop:kiosk|newsstand,newsagent,kiosk\nbaby|Baby store|shop:baby_goods|baby store,baby supplies,baby goods\nmedical_supply|Medical supplies|shop:medical_supply healthcare:medical_supply|medical supply,medical supplies,medical equipment\nhearing|Hearing care|shop:hearing_aids healthcare:audiologist|hearing aid,hearing aids,audiologist\nsurgery|Surgical center|healthcare:hospital healthcare:centre|surgery,surgeon,surgical center\nnursing|Nursing home|amenity:nursing_home amenity:social_facility|nursing home,assisted living,senior living\npaint|Paint store|shop:paint|paint,paint store\nlighting|Lighting store|shop:lighting|lighting,lighting store,lamps\nflooring|Flooring store|shop:flooring shop:carpet|flooring,carpet,carpet store,tile store\nluggage|Luggage store|shop:bag shop:luggage|luggage,bags,handbag,handbags\nantique|Antique store|shop:antiques|antique,antiques,antique store\nfarm|Farm supply|shop:agrarian shop:farm|farm supply,farm store,feed store,farmers market".trim().split('\n').forEach(function(line) {
+      var parts = line.split('|');
+      var cat = { category: parts[0], label: parts[1], tags: parts[2].split(' ').map(function(t) {
+        var i = t.indexOf(':'); return [t.slice(0, i), t.slice(i + 1)];
+      }) };
+      SEARCH_CATEGORIES[cat.category] = cat;
+      var seen = {};
+      [cat.label].concat(parts[3].split(',')).forEach(function(alias) {
+        var a = canonicalSearchText(alias);
+        if (a && !seen[a]) { seen[a] = true; SEARCH_ALIASES.push({ alias: a, cat: cat }); }
+      });
+    });
+    function searchEditDistance(a, b) {
+      var d = [], i, j;
+      for (i = 0; i <= a.length; i++) { d[i] = [i]; }
+      for (j = 0; j <= b.length; j++) d[0][j] = j;
+      for (i = 1; i <= a.length; i++) {
+        for (j = 1; j <= b.length; j++) {
+          d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+          if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+        }
+      }
+      return d[a.length][b.length];
+    }
+    function isAddressSearch(q) {
+      return /^\s*\d/.test(q) || /,/.test(q) || /\b\d{5}(?:-\d{4})?\b/.test(q);
+    }
+    function detectCategoryQuery(q) {
+      if (!q || isAddressSearch(q)) return null;
+      var s = normalizeSearchText(q);
+      for (var n = 0; n < 3; n++) {
+        s = s.replace(/^(please |find me |find |show me |show |search for |search |looking for |look for |i need |need |where is |where are |nearest |closest |nearby |local |best |a |an |the |some )/, '')
+          .replace(/ (near me|near here|nearby|around me|around here|close to me|in this area|open now)$/, '').trim();
+      }
+      s = canonicalSearchText(s);
+      if (!s) return null;
+      var best = null, bestScore = Infinity;
+      SEARCH_ALIASES.forEach(function(entry) {
+        var a = entry.alias, score = Infinity;
+        if (a === s) score = 0;
+        else if (s.length >= 4 && a.indexOf(s) === 0) score = 10 + (a.length - s.length) / 100;
+        else if (s.length >= 4) {
+          var max = s.length >= 8 ? 2 : 1;
+          if (Math.abs(a.length - s.length) <= max) {
+            var dist = searchEditDistance(s, a);
+            if (dist <= max) score = 20 + dist;
+          }
+        }
+        if (score < bestScore) { bestScore = score; best = entry.cat; }
+      });
+      if (!best) return null;
+      return { category: best.category, label: best.label, tags: best.tags, match: bestScore === 0 ? 'exact' : bestScore < 20 ? 'prefix' : 'fuzzy' };
+    }
+
+    var placeSearchCache = new Map(), overpassSearchCooldown = 0;
+    async function placeSearchFetch(url, body, timeoutMs) {
+      var ctrl = new AbortController(), timer = setTimeout(function() { ctrl.abort(); }, timeoutMs || 10000);
+      try {
+        var opts = { signal: ctrl.signal };
+        if (body) { opts.method = 'POST'; opts.body = 'data=' + encodeURIComponent(body); }
+        var res = await fetch(url, opts);
+        if (!res.ok) throw new Error('Places service ' + res.status);
+        var data = await res.json();
+        if (data.remark && /error|timed out|runtime/i.test(data.remark)) throw new Error(data.remark);
+        return data;
+      } finally { clearTimeout(timer); }
+    }
+    function searchReference() {
+      if (userCoords) return { lat: Number(userCoords.lat), lon: Number(userCoords.lon) };
+      var c = map.getCenter();
+      return { lat: Number(c.lat), lon: Number(c.lng) };
+    }
+    function categoryOverpassClauses(cat, area) {
+      var groups = {};
+      cat.tags.forEach(function(t) { (groups[t[0]] = groups[t[0]] || []).push(t[1]); });
+      return Object.keys(groups).map(function(k) {
+        if (k === 'cuisine') return 'nwr["cuisine"~"(^|;)(' + groups[k].join('|') + ')(;|$)"]' + area + ';';
+        if (groups[k].length === 1) return 'nwr["' + k + '"="' + groups[k][0] + '"]' + area + ';';
+        return 'nwr["' + k + '"~"^(' + groups[k].join('|') + ')$"]' + area + ';';
+      }).join('');
+    }
+    function searchDistanceLabel(meters) {
+      var mi = meters / 1609.344;
+      return mi < 0.1 ? Math.max(50, Math.round(meters * 3.28084 / 50) * 50) + ' ft' : mi.toFixed(1) + ' mi';
+    }
+    function searchKindLabel(kind) {
+      if (!kind) return '';
+      var labels = { 'atm': 'ATM', 'doityourself': 'Home improvement', 'charging station': 'EV charging', 'fuel': 'Gas station' };
+      return labels[kind] || kind.charAt(0).toUpperCase() + kind.slice(1);
+    }
+    function sameSearchPlace(a, b) {
+      if (a.osm && b.osm && a.osm === b.osm) return true;
+      var d = haversineMeters(a.lon, a.lat, b.lon, b.lat);
+      return d < 100 && normalizeSearchText(a.name) === normalizeSearchText(b.name);
+    }
+    function mergeSearchPlaces(first, second) {
+      var out = first.slice();
+      second.forEach(function(p) {
+        if (!out.some(function(existing) { return sameSearchPlace(existing, p); })) out.push(p);
+      });
+      return out;
+    }
+    function osmSearchPlaces(elements, ref, cat) {
+      var unnamedOk = cat && /^(atm|parking|toilets|water|charging|bus|playground|dog_park|picnic|recycling|beach|taxi)$/.test(cat.category);
+      return (elements || []).map(function(el) {
+        var lon = el.lon !== undefined ? el.lon : el.center && el.center.lon;
+        var lat = el.lat !== undefined ? el.lat : el.center && el.center.lat;
+        if (typeof lon !== 'number' || typeof lat !== 'number' || !isFinite(lon) || !isFinite(lat)) return null;
+        var t = el.tags || {};
+        if (t.access === 'private' || t.access === 'no') return null;
+        var name = t.name || t.brand || t.operator || '';
+        if (!name && cat && (unnamedOk || cat.category === 'bank')) {
+          if (cat.category !== 'bank' || t.amenity === 'atm') name = t.amenity === 'atm' ? 'ATM' : cat.label;
+        }
+        if (!name) return null;
+        var street = [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ');
+        var address = [street, t['addr:city']].filter(Boolean).join(', ');
+        var kind = t.amenity || t.shop || t.healthcare || t.tourism || t.leisure || t.craft || t.office || t.railway || '';
+        return { name: name, lon: lon, lat: lat, address: address, kind: kind.replace(/_/g, ' '),
+          osm: el.type && el.id ? String(el.type)[0].toUpperCase() + el.id : '',
+          distance: haversineMeters(ref.lon, ref.lat, lon, lat) };
+      }).filter(Boolean);
+    }
+    function photonSearchPlaces(data, ref, query, cat) {
+      return ((data && data.features) || []).map(function(f) {
+        var p = f.properties || {}, coords = f.geometry && f.geometry.coordinates;
+        if (!coords || coords.length < 2 || !isFinite(coords[0]) || !isFinite(coords[1])) return null;
+        var name = p.name || (cat ? cat.label : (p.street || query));
+        name = String(name || '').split(';')[0].trim();
+        if (!name) return null;
+        var sub = [p.housenumber, p.street, p.city, p.state, p.postcode].filter(Boolean).join(', ');
+        return { name: name, lon: Number(coords[0]), lat: Number(coords[1]), address: sub,
+          kind: String(p.osm_value || '').replace(/_/g, ' '),
+          full: sub && sub !== name ? name + ', ' + sub : name,
+          osm: p.osm_type && p.osm_id ? p.osm_type + p.osm_id : '',
+          distance: haversineMeters(ref.lon, ref.lat, coords[0], coords[1]) };
+      }).filter(Boolean);
+    }
+    function searchBbox(ref, radius) {
+      var dy = radius / 111320, dx = radius / (111320 * Math.max(0.1, Math.cos(ref.lat * Math.PI / 180)));
+      return [Math.max(-180, ref.lon - dx), Math.max(-90, ref.lat - dy), Math.min(180, ref.lon + dx), Math.min(90, ref.lat + dy)].map(function(v) { return v.toFixed(5); }).join(',');
+    }
+    async function photonCategoryPlaces(cat, ref, radius) {
+      var cuisine = cat.tags.every(function(t) { return t[0] === 'cuisine'; });
+      var url;
+      if (cuisine) {
+        url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(cat.label) + '&limit=20&lat=' + ref.lat + '&lon=' + ref.lon + '&bbox=' + searchBbox(ref, radius);
+      } else {
+        url = 'https://photon.komoot.io/reverse?lat=' + ref.lat + '&lon=' + ref.lon + '&radius=' + (radius / 1000) + '&limit=30';
+        cat.tags.forEach(function(t) {
+          if (t[0] !== 'cuisine') url += '&osm_tag=' + encodeURIComponent(t[0] + ':' + t[1]);
+        });
+      }
+      var data = await placeSearchFetch(url);
+      return photonSearchPlaces(data, ref, cat.label, cat).filter(function(p) {
+        return p.distance <= radius && (cuisine || cat.tags.some(function(t) { return t[1].replace(/_/g, ' ') === p.kind; }));
+      });
+    }
+    function sortSearchPlaces(items, ref) {
+      items.forEach(function(p) { p.distance = haversineMeters(ref.lon, ref.lat, p.lon, p.lat); });
+      return items.sort(function(a, b) { return a.distance - b.distance; });
+    }
+    function cachedPlaceSearch(key, loader) {
+      var hit = placeSearchCache.get(key);
+      if (hit && Date.now() - hit.time < 300000) return hit.promise;
+      var promise = loader().catch(function(e) { placeSearchCache.delete(key); throw e; });
+      if (placeSearchCache.size >= 60) placeSearchCache.delete(placeSearchCache.keys().next().value);
+      placeSearchCache.set(key, { time: Date.now(), promise: promise });
+      return promise;
+    }
+    function searchCacheLocation(ref) { return ref.lat.toFixed(3) + ',' + ref.lon.toFixed(3); }
+    async function searchOverpassPlaces(clauses) {
+      if (Date.now() < overpassSearchCooldown) throw new Error('Places service temporarily busy');
+      try {
+        var data = await placeSearchFetch('https://overpass-api.de/api/interpreter', '[out:json][timeout:10];(' + clauses + ');out center tags 500;', 8000);
+        if (!Array.isArray(data.elements)) throw new Error('Invalid places response');
+        return data.elements;
+      } catch (e) {
+        overpassSearchCooldown = Date.now() + 30000;
+        throw e;
+      }
+    }
+    function findCategoryPlaces(cat, ref) {
+      return cachedPlaceSearch('cat|' + cat.category + '|' + searchCacheLocation(ref), async function() {
+        var radii = [3000, 10000, 30000], items = [], photonOk = false, overpassOk = false;
+        var cuisine = cat.tags.every(function(t) { return t[0] === 'cuisine'; });
+        // Photon handles frequent as-you-type searches; Overpass fills gaps and handles outages.
+        if (!cuisine) {
+          for (var i = 0; i < radii.length; i++) {
+            try {
+              var found;
+              if (cat.category === 'urgent_care') {
+                var urgentUrl = 'https://photon.komoot.io/api/?q=urgent%20care&limit=20&lat=' + ref.lat + '&lon=' + ref.lon + '&bbox=' + searchBbox(ref, radii[i]);
+                found = photonSearchPlaces(await placeSearchFetch(urgentUrl), ref, cat.label, cat).filter(function(place) {
+                  return place.distance <= radii[i] && /urgent|walk.?in|immediate care/i.test(place.name);
+                });
+              } else {
+                found = await photonCategoryPlaces(cat, ref, radii[i]);
+              }
+              photonOk = true;
+              items = mergeSearchPlaces(items, found);
+              if (items.length >= 3) break;
+            } catch (e) { break; }
+          }
+        }
+        if (items.length < 3) {
+          for (var j = 0; j < radii.length; j++) {
+            try {
+              var radius = radii[j];
+              var area = '(around:' + radius + ',' + ref.lat + ',' + ref.lon + ')';
+              var clauses = categoryOverpassClauses(cat, area);
+              if (cat.category === 'urgent_care') {
+                clauses = 'nwr["healthcare"="urgent_care"]' + area + ';nwr["name"~"urgent care|walk-in|immediate care",i]' + area + ';';
+              }
+              var more = osmSearchPlaces(await searchOverpassPlaces(clauses), ref, cat);
+              overpassOk = true;
+              items = mergeSearchPlaces(items, more.filter(function(place) { return place.distance <= radius + 50; }));
+              if (items.length >= 3) break;
+            } catch (e2) { break; }
+          }
+        }
+        if (!items.length && cuisine) {
+          try { items = await photonCategoryPlaces(cat, ref, 30000); photonOk = true; } catch (e3) {}
+        }
+        if (!items.length && !photonOk && !overpassOk) throw new Error('Nearby search unavailable');
+        return sortSearchPlaces(items, ref);
+      });
+    }
+    function findNearbyFreeText(query, ref) {
+      var normalized = normalizeSearchText(query);
+      return cachedPlaceSearch('text|' + normalized + '|' + searchCacheLocation(ref), async function() {
+        var words = normalized.split(' ').filter(Boolean);
+        var pattern = words.map(function(w) {
+          var singular = canonicalSearchText(w);
+          return singular.length >= 4 ? singular : w;
+        }).join('.*');
+        var radius = 10000;
+        var area = '(around:' + radius + ',' + ref.lat + ',' + ref.lon + ')';
+        var clauses = 'nwr[~"^(name|brand|operator|cuisine|description|amenity|shop|healthcare|craft|tourism|leisure|office|sport)$"~"' + pattern + '",i]' + area + ';';
+        var items = [], succeeded = false;
+        async function boundedPhoton(r) {
+          var url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=12&lat=' + ref.lat + '&lon=' + ref.lon + '&bbox=' + searchBbox(ref, r);
+          var data = await placeSearchFetch(url);
+          succeeded = true;
+          return photonSearchPlaces(data, ref, query).filter(function(place) { return place.distance <= r; });
+        }
+        try { items = await boundedPhoton(radius); } catch (e) {}
+        var relevant = items.filter(function(place) {
+          return normalizeSearchText(place.name + ' ' + place.kind).indexOf(normalized) !== -1;
+        });
+        if (relevant.length < 3) {
+          try {
+            var extra = osmSearchPlaces(await searchOverpassPlaces(clauses), ref, null);
+            succeeded = true;
+            items = mergeSearchPlaces(items, extra.filter(function(place) { return place.distance <= radius; }));
+          } catch (e2) {}
+        }
+        if (!items.length) {
+          try { items = await boundedPhoton(30000); } catch (e3) {}
+        }
+        if (!items.length && !succeeded) throw new Error('Nearby search unavailable');
+        return sortSearchPlaces(items, ref);
+      });
+    }
+
+    var selectedSearchMarker = null;
+    function clearSelectedSearchPlace() {
+      if (selectedSearchMarker) { selectedSearchMarker.remove(); selectedSearchMarker = null; }
+      var panel = document.getElementById('routePanel');
+      if (panel && panel.classList.contains('place-selected')) {
+        panel.classList.remove('place-selected');
+        var list = document.getElementById('poiList');
+        list.classList.remove('show'); list.innerHTML = '';
+      }
+    }
+    function flyToSearchPlace(place) {
+      if (isFollowing) {
+        isFollowing = false;
+        wasFollowingBeforePan = true;
+        if (typeof navMotion !== 'undefined') navMotion.flyBack = null;
+        document.getElementById('followBtn').classList.remove('active-tool');
+        syncDotMode();
+      }
+      finishRouteFitting();
+      cancelAutoRecenterCountdown(false);
+      var panel = document.getElementById('routePanel');
+      var panelHeight = panel && panel.classList.contains('open') ? panel.getBoundingClientRect().height : 0;
+      var offsetY = -Math.min(window.innerHeight * 0.3, panelHeight * 0.45);
+      map.flyTo({ center: [Number(place.lon), Number(place.lat)], zoom: 15.5, offset: [0, offsetY],
+        duration: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 800 });
+    }
+    function showSelectedSearchPlace(place, input) {
+      clearSelectedSearchPlace();
+      var list = document.getElementById('poiList'), panel = document.getElementById('routePanel');
+      panel.classList.remove('sheet-mode');
+      panel.classList.add('place-selected');
+      var ref = searchReference(), distance = haversineMeters(ref.lon, ref.lat, Number(place.lon), Number(place.lat));
+      var details = [searchKindLabel(place.kind), searchDistanceLabel(distance)].filter(Boolean).join(' · ');
+      list.innerHTML = '<div class="selected-place"><div class="selected-place-head"><div><div class="selected-place-name">' + escapeHtml(place.name) + '</div>' +
+        '<div class="sug-sub">' + escapeHtml(details) + '</div>' +
+        (place.address ? '<div class="sug-sub">' + escapeHtml(place.address) + '</div>' : '') +
+        '</div><button type="button" class="selected-place-close" aria-label="Close place">×</button></div></div>';
+      list.classList.add('show');
+      list.querySelector('.selected-place-close').onclick = function() { clearSelectedSearchPlace(); };
+      var markerEl = document.createElement('div');
+      markerEl.className = 'poi-pin selected-search-pin';
+      markerEl.textContent = '•';
+      selectedSearchMarker = new maplibregl.Marker({ element: markerEl }).setLngLat([Number(place.lon), Number(place.lat)]).addTo(map);
+      input.blur();
+      syncRouteActionButton();
+      var body = document.getElementById('sheetBody');
+      if (body) {
+        var action = document.getElementById('routeActionBtn');
+        var bottom = action.getBoundingClientRect().bottom, bounds = body.getBoundingClientRect();
+        if (bottom > bounds.bottom) body.scrollTop += bottom - bounds.bottom + 12;
+      }
+      flyToSearchPlace(place);
+    }
+
     function selectPoiOption(poi, inputEl) {
       var inputs = Array.from(stopsContainer.querySelectorAll('.stop-input'));
       var chosen = inputEl && inputEl.isConnected ? inputEl : (activeStopInput && activeStopInput.isConnected ? activeStopInput : null);
-      var target = chosen || inputs.find(function(el) { return !el.value.trim(); }) || inputs[inputs.length - 1];
+      if (!inputEl && chosen && inputs.length > 1 && chosen === inputs[0] && isCurrentLocationLabel(chosen.value)) chosen = null;
+      var target = chosen || inputs.slice(1).find(function(el) { return !el.value.trim(); }) || inputs[inputs.length - 1];
       if (!target) return;
+      target._searchSeq = (target._searchSeq || 0) + 1;
       target.value = poi.name; target.dataset.lon = poi.lon; target.dataset.lat = poi.lat;
+      if (userCoords && inputs.length > 1 && target !== inputs[0] && !inputs[0].value.trim()) {
+        inputs[0].value = 'Current location'; inputs[0].dataset.lon = userCoords.lon; inputs[0].dataset.lat = userCoords.lat;
+      }
+      document.querySelectorAll('.suggestions.show').forEach(function(box) { box.classList.remove('show'); });
       markStopsDirty();
       saveToHistory(poi.name, poi.lon, poi.lat); saveTripState();
       clearPoiMarkers(); document.getElementById('poiList').classList.remove('show');
+      renumberStops();
+      showSelectedSearchPlace(poi, target);
     }
 
     function sampleCorridorRoute(line) {
@@ -3574,22 +3935,19 @@ CastleSplash.play();
           seen[key] = true;
           var distMi = haversineMeters(refLon, refLat, pLon, pLat) / 1609.344;
           var routeDistM = (routeCoordsLine && routeCoordsLine.length > 1) ? distanceToPolylineMeters(pLon, pLat, routeCoordsLine) : 999999;
-          return { name: name, lon: pLon, lat: pLat, distMi: distMi, onRoute: routeDistM < 1200 };
+          var address = [[tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' '), tags['addr:city']].filter(Boolean).join(', ');
+          return { name: name, lon: pLon, lat: pLat, distMi: distMi, onRoute: routeDistM < 1200, address: address, kind: String(tags.amenity || tags.tourism || label).replace(/_/g, ' ') };
         }).filter(Boolean);
       } catch (e) {
         if (searchToken !== poiSearchToken) return;
         try {
-          var pRes = await fetch('https://photon.komoot.io/api/?q=' + encodeURIComponent(label) + '&limit=12&lat=' + lat + '&lon=' + lon);
-          if (!pRes.ok) throw new Error('Photon ' + pRes.status);
-          var pData = await pRes.json();
-          items = (pData.features || []).map(function(f) {
-            var p = f.properties || {}, coords = f.geometry && f.geometry.coordinates;
-            if (!coords || coords.length < 2) return null;
-            var name = p.name || '';
-            if (!name) return null;
-            var distMi = haversineMeters(refLon, refLat, coords[0], coords[1]) / 1609.344;
-            return { name: name, lon: coords[0], lat: coords[1], distMi: distMi, onRoute: false };
-          }).filter(Boolean);
+          var fallbackCat = SEARCH_CATEGORIES[category];
+          var fallbackItems = await photonCategoryPlaces(fallbackCat, { lat: lat, lon: lon }, 10000);
+          items = fallbackItems.map(function(place) {
+            place.distMi = haversineMeters(refLon, refLat, place.lon, place.lat) / 1609.344;
+            place.onRoute = !!(routeCoordsLine && routeCoordsLine.length > 1 && distanceToPolylineMeters(place.lon, place.lat, routeCoordsLine) < 1200);
+            return place;
+          });
         } catch (e2) {
           if (searchToken !== poiSearchToken) return;
           listEl.innerHTML = '<div class="poi-card"><span class="poi-name">Lookup busy — try again in a few seconds</span></div>';
@@ -3605,7 +3963,7 @@ CastleSplash.play();
       items = items.slice(0, 8);
 
       if (!items.length) {
-        listEl.innerHTML = '<div class="poi-card"><span class="poi-name">No ' + label.toLowerCase() + ' mapped right here</span></div>';
+        listEl.innerHTML = '<div class="poi-card"><span class="poi-name">No places nearby</span></div>';
         return;
       }
 
@@ -3624,10 +3982,9 @@ CastleSplash.play();
         card.innerHTML =
           '<div class="poi-left"><span class="poi-idx-pill">' + (idx + 1) + '</span><span class="poi-name">' + escapeHtml(poi.name) + (poi.onRoute ? ' · Route' : '') + '</span></div>' +
           '<span class="poi-dist">' + poi.distMi.toFixed(1) + ' mi</span>';
-        card.onclick = function() {
-          if (selectedPoiIdx === idx) selectPoiOption(poi, inputEl);
-          else { highlightPoi(idx); map.easeTo({ center: [poi.lon, poi.lat], duration: 350 }); }
-        };
+        card.setAttribute('role', 'button'); card.tabIndex = 0;
+        card.onclick = function() { selectPoiOption(poi, inputEl); };
+        card.onkeydown = function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.onclick(); } };
         poiCards.push(card);
         listEl.appendChild(card);
       });
@@ -5798,10 +6155,15 @@ CastleSplash.play();
       input.value = value || '';
       input.addEventListener('input', function() {
         delete input.dataset.lon; delete input.dataset.lat; clearTimeout(timer);
+        input._searchSeq = (input._searchSeq || 0) + 1;
+        clearSelectedSearchPlace();
+        if (document.getElementById('poiList').classList.contains('show')) {
+          clearPoiMarkers(); document.getElementById('poiList').classList.remove('show');
+        }
         markStopsDirty(); saveTripState(); renumberStops();
         var q = input.value.trim();
         if (q.length < 3) { sugBox.classList.remove('show'); return; }
-        timer = setTimeout(function() { fetchSuggestions(q, input, sugBox); }, 300);
+        timer = setTimeout(function() { fetchSuggestions(q, input, sugBox); }, detectCategoryQuery(q) ? 300 : 400);
       });
       handle.addEventListener('touchstart', function(e) { e.preventDefault(); }, { passive: false });
       handle.addEventListener('pointerdown', function(e) {
@@ -5852,24 +6214,105 @@ CastleSplash.play();
     }
     async function fetchSuggestions(query, input, sugBox) {
       var cat = detectCategoryQuery(query);
-      if (cat) { sugBox.classList.remove('show'); searchNearbyPoi(cat.category, cat.label, input); return; }
-      try {
-        var c = userCoords || map.getCenter(), lon = c.lon !== undefined ? c.lon : c.lng;
-        var data = await fetchJson('https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=4&lat=' + c.lat + '&lon=' + lon);
-      if (!input.isConnected || input.value.trim() !== query) return;
+      var seq = input._searchSeq = (input._searchSeq || 0) + 1;
+      var ref = searchReference();
+      var address = isAddressSearch(query);
+      var normal = [], nearby = [], categoryItems = [];
+      var pending = 0, failed = 0, finished = false;
+      function current() { return input.isConnected && input.value.trim() === query && input._searchSeq === seq; }
+      function status(text) {
+        var el = document.createElement('div');
+        el.className = 'suggestion-status';
+        el.setAttribute('role', 'status');
+        el.textContent = text;
+        return el;
+      }
+      function render() {
+        if (!current()) return;
+        var items;
+        if (cat) {
+          items = categoryItems.slice(0, 8);
+          var others = normal.filter(function(p) {
+            return (!categoryItems.length || p.distance <= 30000) && !items.some(function(c) { return sameSearchPlace(c, p); });
+          }).slice(0, 3);
+          // A partial or misspelled category can also be the name of a specific place.
+          if (cat.match !== 'exact') {
+            var localNames = others.filter(function(p) {
+              return p.distance <= 30000 && normalizeSearchText(p.name).indexOf(normalizeSearchText(query)) === 0;
+            });
+            if (localNames.length && !categoryItems.length) items = localNames;
+            others = others.filter(function(p) { return items.indexOf(p) === -1; });
+          }
+          items = items.concat(others);
+        } else if (address) {
+          items = normal.slice();
+        } else {
+          var localNormal = normal.some(function(p) { return p.distance <= 10000; });
+          var extra = nearby.slice(0, 6);
+          items = localNormal || !extra.length ? mergeSearchPlaces(normal, extra) : mergeSearchPlaces(extra, normal);
+        }
         sugBox.innerHTML = '';
-        if (!data.features || !data.features.length) { sugBox.classList.remove('show'); return; }
-        data.features.forEach(function(feat) {
-          var p = feat.properties, coords = feat.geometry.coordinates, name = p.name || p.street || query;
-          var sub = [p.housenumber, p.street, p.city, p.state, p.postcode].filter(Boolean).join(', ');
-          var full = sub && sub !== name ? name + ', ' + sub : name;
+        items.forEach(function(place) {
           var item = document.createElement('div'); item.className = 'suggestion-item';
-          item.innerHTML = '<div class="sug-main">' + escapeHtml(name) + '</div>' + (sub ? '<div class="sug-sub">' + escapeHtml(sub) + '</div>' : '');
-          item.onclick = function() { input.value = full; input.dataset.lon = coords[0]; input.dataset.lat = coords[1]; sugBox.classList.remove('show'); markStopsDirty(); saveToHistory(full, coords[0], coords[1]); saveTripState(); };
+          item.setAttribute('role', 'button'); item.tabIndex = 0;
+          var isCategory = cat && categoryItems.indexOf(place) !== -1;
+          var isNearby = nearby.indexOf(place) !== -1;
+          var sub = place.address || '';
+          if (isCategory || isNearby) {
+            sub = [searchDistanceLabel(place.distance), searchKindLabel(place.kind), sub].filter(Boolean).join(' · ');
+          }
+          item.innerHTML = '<div class="sug-main">' + escapeHtml(place.name) + '</div>' + (sub ? '<div class="sug-sub">' + escapeHtml(sub) + '</div>' : '');
+          item.onclick = function() {
+            var full = place.full || (place.address && place.address !== place.name ? place.name + ', ' + place.address : place.name);
+            input._searchSeq++;
+            input.value = full; input.dataset.lon = place.lon; input.dataset.lat = place.lat;
+            sugBox.classList.remove('show');
+            var inputs = Array.from(stopsContainer.querySelectorAll('.stop-input'));
+            if (userCoords && inputs.length > 1 && input !== inputs[0] && !inputs[0].value.trim()) {
+              inputs[0].value = 'Current location'; inputs[0].dataset.lon = userCoords.lon; inputs[0].dataset.lat = userCoords.lat;
+            }
+            markStopsDirty(); saveToHistory(full, place.lon, place.lat); saveTripState();
+            clearPoiMarkers();
+            document.getElementById('poiList').classList.remove('show');
+            renumberStops();
+            showSelectedSearchPlace(place, input);
+          };
+          item.onkeydown = function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); item.click(); } };
           sugBox.appendChild(item);
         });
+        if (pending > 0) {
+          if (!items.length) sugBox.appendChild(status(cat ? 'Searching for ' + cat.label.toLowerCase() + ' nearby…' : 'Searching…'));
+        } else if (!items.length) {
+          sugBox.appendChild(status(failed ? 'Search unavailable — try again in a few seconds' : 'No places nearby'));
+        }
         sugBox.classList.add('show');
-      } catch (e) {}
+      }
+      function track(promise, apply) {
+        pending++;
+        return promise.then(function(value) {
+          if (current()) apply(value);
+        }).catch(function() {
+          failed++;
+        }).then(function() {
+          pending--;
+          if (current()) render();
+        });
+      }
+      sugBox.innerHTML = '';
+      sugBox.appendChild(status(cat ? 'Searching for ' + cat.label.toLowerCase() + ' nearby…' : 'Searching…'));
+      sugBox.classList.add('show');
+      var jobs = [];
+      jobs.push(track(fetchJson('https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=4&lat=' + ref.lat + '&lon=' + ref.lon), function(data) {
+        normal = photonSearchPlaces(data, ref, query);
+      }));
+      if (cat) {
+        jobs.push(track(findCategoryPlaces(cat, ref), function(items) {
+          categoryItems = sortSearchPlaces(items.slice(), ref);
+        }));
+      } else if (!address && normalizeSearchText(query).length >= 3) {
+        jobs.push(track(findNearbyFreeText(query, ref), function(items) { nearby = items; }));
+      }
+      await Promise.all(jobs);
     }
     function useMyLocation(btn) {
       var wrap = btn.closest('.stop-wrapper');
@@ -6001,6 +6444,19 @@ CastleSplash.play();
     async function resolveStop(input) {
       if (input.dataset.lon && input.dataset.lat) { var pt = { lon: parseFloat(input.dataset.lon), lat: parseFloat(input.dataset.lat) }; saveToHistory(input.value.trim(), pt.lon, pt.lat); return pt; }
       var q = input.value.trim(), c = userCoords || map.getCenter(), lon = c.lon !== undefined ? c.lon : c.lng;
+      var category = detectCategoryQuery(q);
+      if (category && category.match === 'exact') {
+        try {
+          var nearbyPlaces = await findCategoryPlaces(category, searchReference());
+          if (nearbyPlaces.length) {
+            var nearest = nearbyPlaces[0];
+            if (input.value.trim() === q) {
+              input.value = nearest.name; input.dataset.lon = nearest.lon; input.dataset.lat = nearest.lat; saveTripState();
+            }
+            return { lon: nearest.lon, lat: nearest.lat };
+          }
+        } catch (e) {}
+      }
       var pData = await fetchJson('https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=1&lat=' + c.lat + '&lon=' + lon);
       var found = null;
       if (pData.features && pData.features.length) found = { lon: pData.features[0].geometry.coordinates[0], lat: pData.features[0].geometry.coordinates[1] };
