@@ -11,6 +11,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Castle Maps</title>
+  <meta name="castle-maps-version" content="v23" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1256,6 +1257,8 @@ body.night #splashScreen .splash-sub {color:inherit;}
     #cxOfflineBtn { min-height: 26px; padding: 3px 10px; font-size: 10.5px; color: var(--cx-muted); box-shadow: none; }
     #cxOfflineBtn svg { width: 12px; height: 12px; }
     #cxOfflineBtn[data-state="saved"] { cursor: default; }
+    #cxOfflineBtn:not([data-state="saved"]) { display: none !important; }
+    #cxOfflineBtn[data-state="saved"] { background: transparent; border-color: transparent; pointer-events: none; }
     #cxOfflineBtn[data-state="saved"].cx-quiet { opacity: 0; visibility: hidden; pointer-events: none; }
     #cxOfflineBtn { transition: opacity .4s ease, visibility .4s ease; }
     body.nav-idle #cxOfflineBtn[data-state="saved"] { opacity: 0; visibility: hidden; pointer-events: none; }
@@ -1462,62 +1465,6 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
     body.night.orientation-paused:not(.nav-following) #recenterBtn {
       background: rgba(34, 25, 16, 0.90); color: #FFC24A;
       border-color: rgba(233, 166, 59, 0.20);
-    }
-
-    /* ===== Corridor-only itinerary row (replaces old Gas/Coffee/Food/Hotel chips) ===== */
-    .poi-bar.corridor-only {
-      display: block;
-      margin: 0;
-    }
-    .corridor-row-btn {
-      width: 100%;
-      min-height: 46px;
-      padding: 10px 13px;
-      border-radius: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      background: var(--sheet-surface);
-      color: var(--sheet-ink);
-      border: 1px solid var(--sheet-hairline);
-      font-family: var(--font-ui);
-      cursor: pointer;
-      text-align: left;
-      transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
-    }
-    .corridor-row-btn:active { background: var(--sheet-surface-active); }
-    .corridor-row-btn.active {
-      background: var(--sheet-accent-soft);
-      border-color: var(--sheet-accent);
-      color: var(--sheet-accent);
-    }
-    .corridor-row-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
-    .corridor-row-left svg {
-      width: 17px; height: 17px; flex-shrink: 0;
-      stroke: currentColor; stroke-width: 1.5; fill: none;
-      stroke-linecap: round; stroke-linejoin: round; opacity: 0.85;
-    }
-    .corridor-row-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-    .corridor-row-title { font-size: 13px; font-weight: 400; letter-spacing: 0.01em; line-height: 1.2; }
-    .corridor-row-sub { font-size: 11px; font-weight: 300; color: var(--sheet-muted); line-height: 1.25; }
-    .corridor-row-btn.active .corridor-row-sub { color: var(--sheet-accent); opacity: 0.82; }
-    .corridor-status-pill {
-      flex-shrink: 0;
-      font-size: 10.5px; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase;
-      padding: 3px 9px; border-radius: 999px;
-      background: var(--sheet-surface-active); color: var(--sheet-muted);
-    }
-    .corridor-row-btn.active .corridor-status-pill {
-      background: var(--sheet-accent); color: #FBF5E8;
-    }
-    body.night .corridor-row-btn.active .corridor-status-pill {
-      background: #FFC24A; color: #16110D;
     }
 
     /* ===== On-Map Search Bar & Dropdown ===== */
@@ -2167,6 +2114,105 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
       margin-top: 14px; display: flex; gap: 8px;
     }
 
+    #castleAppVersion {
+      padding: 14px 2px 2px; text-align: center;
+      font-family: var(--font-ui); font-size: 11px; font-weight: 300;
+      letter-spacing: 0.04em; color: var(--sheet-ink); opacity: 0.65;
+    }
+    #castleUpdatePill {
+      position: fixed; z-index: 18; left: 50%;
+      top: calc(var(--panel-top, 148px) + 48px);
+      transform: translateX(-50%);
+      min-height: 36px; max-width: calc(100vw - 28px);
+      padding: 7px 15px; border-radius: 999px;
+      border: 1px solid var(--sheet-hairline);
+      background: #FBF5E8; color: #A62B22;
+      font-family: var(--font-ui); font-size: 12px; font-weight: 300;
+      white-space: nowrap; cursor: pointer;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.10);
+    }
+    body.night #castleUpdatePill { background: #1C1813; color: #FFC24A; border-color: rgba(255, 194, 74, 0.28); }
+    #castleUpdatePill[hidden] { display: none; }
+
+
+    /* ===== Minimal itinerary (v23) ===== */
+    #routePanel .sheet-body { gap: 10px; }
+    #favoritesSection.fav-section { display: flex; padding: 0; border: 0; background: transparent; min-width: 0; flex-shrink: 0; }
+    #favoritesSection.hidden { display: none !important; }
+    #favoritesList.fav-list { display: flex; flex-direction: row; gap: 8px; max-height: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 1px 0; }
+    #favoritesList.fav-list::-webkit-scrollbar { display: none; }
+    #favoritesList .fav-item {
+      width: auto; max-width: 190px; flex: 0 0 auto; min-height: 32px;
+      padding: 4px 12px 4px 9px; gap: 6px; border: 1px solid var(--sheet-hairline);
+      border-radius: 999px; background: transparent; font-weight: 300;
+    }
+    #favoritesList .fav-item-star { width: 12px; height: 12px; background: transparent; }
+    #favoritesList .fav-item-name { font-size: 12.5px; font-weight: 300; }
+
+    #tripSettingsDisclosure { border-top: 0; padding-top: 0; margin-top: -6px; }
+    #tripSettingsToggle { min-height: 36px; font-size: 12px; font-weight: 300; justify-content: flex-start; }
+    #tripSettingsToggle .settings-toggle-left { min-width: 0; }
+    #tripSettingsSummary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #tripSettingsToggle .settings-chevron { width: 12px; height: 12px; flex-shrink: 0; margin-right: auto; }
+    .sheet-offline-status { flex-shrink: 0; font-size: 10.5px; font-weight: 300; color: var(--sheet-muted); white-space: nowrap; }
+    #routePanel.place-selected .sheet-body > #tripSettingsDisclosure { order: 2; }
+
+    #mainMenuBtn, #mainMenuBack {
+      border: 0; background: transparent; color: var(--sheet-muted);
+      font-family: var(--font-ui); font-size: 12px; font-weight: 300;
+      min-height: 36px; padding: 0 8px; cursor: pointer;
+    }
+    .sheet-header-actions { display: flex; align-items: center; gap: 2px; }
+    #mainMenuPanel {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 17;
+      max-width: 520px; margin: 0 auto; max-height: min(70dvh, calc(100dvh - var(--panel-top, 110px) - 8px));
+      display: none; flex-direction: column; overflow: hidden;
+      border-radius: 20px 20px 0 0; background: #FBF5E8; color: var(--sheet-ink);
+      border-top: 1px solid var(--sheet-hairline); box-shadow: var(--sheet-shadow);
+      font-family: var(--font-ui); font-weight: 300;
+    }
+    body.night #mainMenuPanel { background: #14110E; }
+    body.navigating #mainMenuPanel { bottom: var(--trip-height, 64px); }
+    #mainMenuPanel.open { display: flex; }
+    .main-menu-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 12px 16px 8px; font-size: 14px; font-weight: 300; }
+    #mainMenuBack { justify-self: start; padding-left: 0; }
+    .main-menu-body { overflow-y: auto; padding: 12px clamp(16px, 4vw, 20px) max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 22px; }
+    #vehicleSection, #preferencesSection { display: flex; flex-direction: column; gap: 10px; }
+    .main-menu-heading { margin: 0; font-family: var(--font-ui); font-size: 12px; font-weight: 300; letter-spacing: .06em; color: var(--sheet-muted); }
+    #mainMenuPanel .cx-setting { background: transparent; border: 0; padding: 0; }
+    .main-menu-voice { display: flex; }
+    .main-menu-voice button { flex: 1; }
+
+    .stop-row { touch-action: pan-y; }
+    .stop-row-actions { display: none; }
+    .stop-wrapper.actions-open .stop-row-actions { display: flex; animation: stopActionsIn 140ms ease-out; }
+    @keyframes stopActionsIn { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+    .stop-wrapper.actions-open .stop-icon-btn { opacity: .8; }
+    .stop-wrapper.actions-open .stop-remove-btn.disabled { opacity: .18; }
+    .stop-input { font-weight: 300; }
+    #routePanel, #routePanel button, #routePanel input { font-weight: 300; }
+
+    /* Current weather shares the sunrise/sunset pill. */
+    #topHud #sunBox {
+      box-sizing: border-box; max-width: calc(100vw - var(--hud-left) - var(--hud-right));
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
+    }
+    #sunBox .weather-current {
+      display: inline-flex; align-items: center; gap: 3px; vertical-align: middle;
+      color: #A62B22; font-weight: 300;
+    }
+    body.night #sunBox .weather-current { color: #FFC24A; }
+    #sunBox .weather-icon {
+      width: 14px; height: 14px; flex: 0 0 14px; fill: none; stroke: currentColor;
+      stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round;
+    }
+    #sunBox.weather-route { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    #sunBox:focus:not(:focus-visible) { outline: none; }
+    #sunBox:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
+    @media (max-width: 360px) {
+      #topHud #sunBox { font-size: 10px; letter-spacing: 0; padding: 4px 8px; }
+    }
   </style>
 </head>
 <body>
@@ -3134,6 +3180,7 @@ CastleSplash.play();
           <span id="activePoiLabel" class="poi-active-tag hidden"></span>
         </div>
         <div class="sheet-header-actions">
+          <button id="mainMenuBtn" type="button" onclick="openMainMenu()" aria-controls="mainMenuPanel">Menu</button>
           <button id="sheetToggleBtn" type="button" class="sheet-pill-btn hidden" onclick="toggleSheetMode()">Map</button>
           <button id="sheetCloseBtn" type="button" class="sheet-close-btn" aria-label="Close itinerary" onclick="closeRoutePanel()">
             <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
@@ -3151,36 +3198,8 @@ CastleSplash.play();
         </button>
       </div>
 
-      <div class="poi-bar corridor-only" role="group" aria-label="Route corridor search">
-        <button type="button" id="corridorBtn" class="corridor-row-btn" aria-pressed="false" onclick="toggleCorridorMode()">
-          <span class="corridor-row-left">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19c0-5 12-5 12-10M6 5v3M18 16v3M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>
-            <span class="corridor-row-copy">
-              <span class="corridor-row-title">Corridor</span>
-              <span class="corridor-row-sub">Search stops along your route</span>
-            </span>
-          </span>
-          <span id="corridorStatus" class="corridor-status-pill">Off</span>
-        </button>
-      </div>
-
-      <div id="cxSheetTools" class="hidden">
-        <button type="button" id="cxSheetExitsBtn" onclick="cxOpenExits()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V4m0 10c0-5 10-3 10-10m-4 4 4-4 4 4"/></svg>Exits ahead</button>
-        <button type="button" id="cxSheetOfflineBtn" onclick="cxOfflineAction()">Save offline</button>
-      </div>
-
-      <div id="poiList" class="poi-list"></div>
-
-      <div id="altRoutesBar" class="alt-routes-bar" role="tablist" aria-label="Route alternatives"></div>
-
-      <button id="routeActionBtn" type="button" onclick="calculateRoute()">Start route</button>
-
-      <div id="favoritesSection" class="fav-section">
-        <div class="fav-section-head">
-          <span>Favorites</span>
-          <span id="favoritesCount" class="fav-count-pill"></span>
-        </div>
-        <div id="favoritesList" class="fav-list"></div>
+      <div id="favoritesSection" class="fav-section hidden">
+        <div id="favoritesList" class="fav-list" role="list" aria-label="Favorites"></div>
       </div>
 
       <div id="historySection" class="history-section">
@@ -3191,13 +3210,19 @@ CastleSplash.play();
         <div id="historyList" class="history-list"></div>
       </div>
 
+      <div id="poiList" class="poi-list"></div>
+
+      <div id="altRoutesBar" class="alt-routes-bar" role="tablist" aria-label="Route alternatives"></div>
+
+      <button id="routeActionBtn" type="button" onclick="calculateRoute()">Start route</button>
+
       <div id="tripSettingsDisclosure" class="settings-disclosure">
         <button id="tripSettingsToggle" type="button" aria-expanded="false" aria-controls="tripSettingsBody" onclick="toggleTripSettings()">
           <span class="settings-toggle-left">
-            <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 7a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM8 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0z"/></svg>
-            <span>Trip settings</span>
+            <span id="tripSettingsSummary">Leave now · 13.4 mpg · 250 mi range</span>
           </span>
           <svg class="settings-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          <span id="sheetOfflineStatus" class="sheet-offline-status hidden">✓ Saved offline</span>
         </button>
         <div class="settings-collapse">
           <div class="settings-collapse-inner">
@@ -3217,52 +3242,7 @@ CastleSplash.play();
                 </div>
               </div>
 
-              <div class="settings-grid">
-                <label class="sheet-field">
-                  <span>MPG</span>
-                  <input id="mpgInput" class="fuel-input" type="number" step="0.1" min="0.1" value="13.4" onchange="updateFuelSettings();" />
-                </label>
-                <label class="sheet-field">
-                  <span>Tank range (mi)</span>
-                  <input id="rangeInput" class="fuel-input" type="number" step="5" min="1" value="250" onchange="updateFuelSettings();" />
-                </label>
-              </div>
-
-              <div id="cxFuelSettings" class="cx-setting hidden">
-                <div id="cxFuelStatus"></div>
-                <button type="button" class="cx-link" id="cxRefuelBtn" onclick="cxMarkRefueled()">I refueled · reset range</button>
-              </div>
-
-              <div class="cx-setting" id="cxOfflineSettings">
-                <div class="cx-setting-row">
-                  <div class="sheet-toggle-copy">
-                    <span class="sheet-toggle-title">Offline route</span>
-                    <span class="sheet-toggle-sub" id="cxOfflineDetail">Set a route to save its map.</span>
-                  </div>
-                  <div class="cx-setting-actions">
-                    <button type="button" class="cx-link" id="cxOfflineSettingsBtn" onclick="cxOfflineAction()">Save</button>
-                    <button type="button" class="cx-link hidden" id="cxOfflineRemove" onclick="cxRemoveOffline()">Remove</button>
-                  </div>
-                </div>
-                <div class="cx-setting-row">
-                  <span class="sheet-toggle-sub">Automatically save new routes</span>
-                  <button id="cxAutoOfflineToggle" type="button" class="sheet-switch" role="switch" aria-checked="true" aria-label="Automatically save offline routes" onclick="cxToggleAutoOffline()"></button>
-                </div>
-              </div>
-
-              <div class="sheet-toggle-row">
-                <div class="sheet-toggle-copy">
-                  <span class="sheet-toggle-title">Auto-recenter</span>
-                  <span class="sheet-toggle-sub">Snap back after 8s when panning</span>
-                </div>
-                <button id="autoRecenterToggle" type="button" class="sheet-switch" role="switch" aria-checked="true" aria-label="Auto-recenter" onclick="toggleAutoRecenter()"></button>
-              </div>
-
               <div class="settings-actions">
-                <button id="voiceBtn" type="button" class="sheet-ctrl-btn" onclick="cycleVoiceMode()">
-                  <svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
-                  <span id="voiceBtnLabel">Voice: Off</span>
-                </button>
                 <button id="swapBtn" type="button" class="sheet-ctrl-btn" onclick="swapRouteStops()">
                   <svg viewBox="0 0 24 24"><path d="M7 16V4M7 4L4 7M7 4l3 3M17 8v12M17 20l-3-3M17 20l3-3"/></svg>
                   <span>Swap stops</span>
@@ -3291,13 +3271,78 @@ CastleSplash.play();
                 <svg viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-9 9M10 7H6a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-4"/></svg>
                 <span>Open in Google Maps</span>
               </a>
+
             </div>
           </div>
         </div>
       </div>
+
+
     </div>
   </div>
 
+
+  <div id="mainMenuPanel" role="dialog" aria-label="Menu" aria-hidden="true">
+    <div class="main-menu-head">
+      <button type="button" id="mainMenuBack" onclick="closeMainMenu()">‹ Itinerary</button>
+      <span>Menu</span>
+    </div>
+    <div class="main-menu-body">
+      <section id="vehicleSection" aria-labelledby="vehicleHeading">
+        <h3 id="vehicleHeading" class="main-menu-heading">Vehicle</h3>
+              <div class="settings-grid">
+                <label class="sheet-field">
+                  <span>MPG</span>
+                  <input id="mpgInput" class="fuel-input" type="number" step="0.1" min="0.1" value="13.4" onchange="updateFuelSettings();" />
+                </label>
+                <label class="sheet-field">
+                  <span>Tank range (mi)</span>
+                  <input id="rangeInput" class="fuel-input" type="number" step="5" min="1" value="250" onchange="updateFuelSettings();" />
+                </label>
+              </div>
+
+              <div id="cxFuelSettings" class="cx-setting hidden">
+                <div id="cxFuelStatus"></div>
+                <button type="button" class="cx-link" id="cxRefuelBtn" onclick="cxMarkRefueled()">I refueled · reset range</button>
+              </div>
+
+      </section>
+      <section id="preferencesSection" aria-labelledby="preferencesHeading">
+        <h3 id="preferencesHeading" class="main-menu-heading">Preferences</h3>
+              <div class="sheet-toggle-row">
+                <div class="sheet-toggle-copy">
+                  <span class="sheet-toggle-title">Auto-recenter</span>
+                  <span class="sheet-toggle-sub">Snap back after 8s when panning</span>
+                </div>
+                <button id="autoRecenterToggle" type="button" class="sheet-switch" role="switch" aria-checked="true" aria-label="Auto-recenter" onclick="toggleAutoRecenter()"></button>
+              </div>
+
+              <div class="cx-setting" id="cxOfflineSettings">
+                <div class="cx-setting-row">
+                  <div class="sheet-toggle-copy">
+                    <span class="sheet-toggle-title">Offline route</span>
+                    <span class="sheet-toggle-sub" id="cxOfflineDetail">Set a route to save its map.</span>
+                  </div>
+                  <div class="cx-setting-actions">
+                    <button type="button" class="cx-link hidden" id="cxOfflineRemove" onclick="cxRemoveOffline()">Remove</button>
+                  </div>
+                </div>
+                <div class="cx-setting-row">
+                  <span class="sheet-toggle-sub">Automatically save new routes</span>
+                  <button id="cxAutoOfflineToggle" type="button" class="sheet-switch" role="switch" aria-checked="true" aria-label="Automatically save offline routes" onclick="cxToggleAutoOffline()"></button>
+                </div>
+              </div>
+
+        <div class="main-menu-voice">
+                <button id="voiceBtn" type="button" class="sheet-ctrl-btn" onclick="cycleVoiceMode()">
+                  <svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
+                  <span id="voiceBtnLabel">Voice: Off</span>
+                </button>
+        </div>
+      </section>
+              <div id="castleAppVersion">Castle Maps · v23</div>
+    </div>
+  </div>
 
   <div id="cxFuelWarning" class="cx-fuel-warning hidden" role="status">
     <span class="cx-warning-dot" aria-hidden="true"></span>
@@ -3416,6 +3461,12 @@ CastleSplash.play();
         }, 800);
       }, delay);
     }
+    try {
+      if (sessionStorage.getItem('castle_maps_update_skip_splash')) {
+        sessionStorage.removeItem('castle_maps_update_skip_splash');
+        setTimeout(function() { dismissSplash(true); }, 0);
+      }
+    } catch (e) {}
     setTimeout(function() { dismissSplash(true); }, 5000);
 
     var errTimer = null;
@@ -3545,6 +3596,7 @@ CastleSplash.play();
       }
     }
     function setTimingMode(mode) {
+      setTimeout(function() { if (typeof syncTripSettingsSummary === 'function') syncTripSettingsSummary(); }, 0);
       if (mode !== 'now' && mode !== 'leave' && mode !== 'arrive') mode = 'now';
       timingMode = mode;
       applyTimingUI();
@@ -3680,7 +3732,9 @@ CastleSplash.play();
       var el = document.getElementById('sunBox');
       if (!el) return;
       var now = new Date(), rise = calcSunEvent(now, lat, lon, true), set = calcSunEvent(now, lat, lon, false);
-      el.textContent = (!rise || !set) ? '☀ --:-- · ☾ --:--' : ('☀ ' + formatShortTime(rise) + ' · ☾ ' + formatShortTime(set));
+      var sunText = (!rise || !set) ? '☀ --:-- · ☾ --:--' : ('☀ ' + formatShortTime(rise) + ' · ☾ ' + formatShortTime(set));
+      if (window.CastleWeather) window.CastleWeather.setSun(sunText);
+      else el.textContent = sunText;
       checkAutoNight();
     }
     function getThemeMode() { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) { return 'auto'; } }
@@ -3733,7 +3787,7 @@ CastleSplash.play();
     var currentHeading = null, currentMph = 0, activeRoute = null, routeCoordsLine = null, routeStartsNearUser = true, isFollowing = false;
     var routeSteps = [], stepIndex = 0, voiceMode = 'off', lastSpokenKey = '', offRouteTicks = 0, isRerouting = false;
     var freeDotMarker = null, freeDotSvg = null, fixedCenterDot = document.getElementById('fixedCenterDot'), etaBox = document.getElementById('etaBox');
-    var corridorMode = false, pendingPin = null, pendingPinMarker = null;
+    var pendingPin = null, pendingPinMarker = null;
     var routeAlternatives = [], activeAltIndex = 0, currentSpeedLimitMph = null, lastSpeedLimitQuery = 0;
 
     function createChevronSvg() {
@@ -4224,44 +4278,39 @@ CastleSplash.play();
       } catch (e) {}
     }
 
-    var CORRIDOR_STORAGE_KEY = 'castle_maps_corridor_v1';
-    try { corridorMode = localStorage.getItem(CORRIDOR_STORAGE_KEY) === '1'; } catch (e) {}
+    try { localStorage.removeItem('castle_maps_corridor_v1'); } catch (e) {}
 
-    function syncCorridorUI() {
-      var btn = document.getElementById('corridorBtn');
-      var cs = document.getElementById('corridorStatus');
-      var sub = btn ? btn.querySelector('.corridor-row-sub') : null;
-      var hasRoute = !!(activeRoute && routeCoordsLine && routeCoordsLine.length >= 2);
-      if (btn) {
-        btn.classList.toggle('active', corridorMode);
-        btn.setAttribute('aria-pressed', corridorMode ? 'true' : 'false');
-      }
-      if (cs) {
-        cs.textContent = corridorMode ? (hasRoute ? 'On' : 'On · No route') : 'Off';
-      }
-      if (sub) {
-        sub.textContent = corridorMode
-          ? (hasRoute ? 'Searching stops along your route' : 'Needs a route — add stops first')
-          : 'Search stops along your route';
-      }
+    function hasSearchRoute() {
+      return !!(activeRoute && routeCoordsLine && routeCoordsLine.length >= 2);
+    }
+
+    function visibleSearchReference() {
+      var c = map.getCenter();
+      return { lat: Number(c.lat), lon: Number(c.lng) };
+    }
+
+    function automaticSearchReference() {
+      return hasSearchRoute() ? searchReference() : visibleSearchReference();
+    }
+
+    function syncSearchScopeUI() {
+      var hasRoute = hasSearchRoute();
       var msInput = document.getElementById('mapSearchInput');
       if (msInput) {
-        msInput.placeholder = (corridorMode && hasRoute)
+        msInput.placeholder = hasRoute
           ? 'Search along route (gas, food, coffee...)'
-          : 'Search places, food, gas...';
+          : 'Search this area (gas, food, coffee...)';
       }
       var navBtn = document.getElementById('navSearchBtn');
       if (navBtn) {
-        var navLabel = (corridorMode && hasRoute) ? 'Search along route' : 'Search nearby';
+        var navLabel = hasRoute ? 'Search along route' : 'Search nearby';
         navBtn.title = navLabel;
         navBtn.setAttribute('aria-label', navLabel);
       }
     }
 
     function findCorridorGas() {
-      corridorMode = true;
-      try { localStorage.setItem(CORRIDOR_STORAGE_KEY, '1'); } catch (e) {}
-      syncCorridorUI();
+      syncSearchScopeUI();
       closeRoutePanel();
       if (window.CastleMapSearch && typeof window.CastleMapSearch.search === 'function') {
         var cat = typeof detectCategoryQuery === 'function' ? detectCategoryQuery('gas') : null;
@@ -4314,14 +4363,6 @@ CastleSplash.play();
     var poiMarkers = [], poiCards = [], selectedPoiIdx = -1, activeStopInput = null, poiSearchToken = 0;
     document.addEventListener('focusin', function(e) { if (e.target && e.target.classList && e.target.classList.contains('stop-input')) activeStopInput = e.target; });
 
-    function toggleCorridorMode() {
-      corridorMode = !corridorMode;
-      try { localStorage.setItem(CORRIDOR_STORAGE_KEY, corridorMode ? '1' : '0'); } catch (e) {}
-      syncCorridorUI();
-      if (corridorMode && !(activeRoute && routeCoordsLine && routeCoordsLine.length >= 2)) {
-        if (typeof showErr === 'function') showErr('Corridor on — start a route to search along it');
-      }
-    }
     function setSheetMode(on, labelText) {
       var panel = document.getElementById('routePanel'), btn = document.getElementById('sheetToggleBtn'), tag = document.getElementById('activePoiLabel');
       panel.classList.toggle('sheet-mode', on); btn.textContent = on ? 'Full' : 'Map';
@@ -5433,13 +5474,14 @@ CastleSplash.play();
       var listEl = document.getElementById('poiList');
       var mapCenter = map.getCenter();
       var lon = mapCenter.lng, lat = mapCenter.lat;
-      var refLon = userCoords ? userCoords.lon : lon;
-      var refLat = userCoords ? userCoords.lat : lat;
+      var alongRoute = hasSearchRoute();
+      var refLon = alongRoute && userCoords ? userCoords.lon : lon;
+      var refLat = alongRoute && userCoords ? userCoords.lat : lat;
 
       clearPoiMarkers();
       var searchToken = poiSearchToken;
       listEl.classList.add('show');
-      listEl.innerHTML = '<div class="poi-card"><span class="poi-name">Searching ' + label + (corridorMode && routeCoordsLine ? ' along route...' : ' in this area...') + '</span></div>';
+      listEl.innerHTML = '<div class="poi-card"><span class="poi-name">Searching ' + label + (alongRoute ? ' along route...' : ' in this area...') + '</span></div>';
 
       var selector =
         category === 'fuel' ? '["amenity"="fuel"]' :
@@ -5447,9 +5489,9 @@ CastleSplash.play();
         category === 'food' ? '["amenity"~"restaurant|fast_food|pub|bar|biergarten"]' :
         '["tourism"~"hotel|motel|guest_house|hostel|alpine_hut"]';
 
-      var radiusMeters = corridorMode ? 6500 : 3200;
+      var radiusMeters = alongRoute ? 6500 : 3200;
       var clauses = [];
-      if (corridorMode && routeCoordsLine && routeCoordsLine.length >= 2) {
+      if (alongRoute) {
         var samples = sampleCorridorRoute(routeCoordsLine);
         radiusMeters = samples.radius;
         samples.points.forEach(function(pt) {
@@ -5504,7 +5546,7 @@ CastleSplash.play();
 
       if (searchToken !== poiSearchToken) return;
       items.sort(function(a, b) {
-        if (corridorMode && a.onRoute !== b.onRoute) return a.onRoute ? -1 : 1;
+        if (alongRoute && a.onRoute !== b.onRoute) return a.onRoute ? -1 : 1;
         return a.distMi - b.distMi;
       });
       items = items.slice(0, 8);
@@ -5536,7 +5578,7 @@ CastleSplash.play();
         listEl.appendChild(card);
       });
 
-      if (corridorMode && routeCoordsLine) {
+      if (alongRoute) {
         map.fitBounds(bounds, {
           padding: { top: 130, bottom: Math.round(window.innerHeight * 0.42), left: 45, right: 45 },
           pitch: 60,
@@ -7508,6 +7550,7 @@ CastleSplash.play();
 
     function updateFuelSettings() {
       saveTripState();
+      if (typeof syncTripSettingsSummary === 'function') syncTripSettingsSummary();
       if (activeRoute) {
         var mpg = parseFloat(document.getElementById('mpgInput').value);
         var range = parseFloat(document.getElementById('rangeInput').value);
@@ -8742,6 +8785,7 @@ CastleSplash.play();
     geolocate.on('geolocate', function(pos) {
       var lon = pos.coords.longitude, lat = pos.coords.latitude;
       userCoords = { lon: lon, lat: lat }; saveLastCoords(lon, lat); updateSunBox(lon, lat);
+      if (window.CastleWeather) window.CastleWeather.check();
       currentHeading = pos.coords.heading;
       routeTrimAccuracy = typeof pos.coords.accuracy === 'number' && isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null;
       currentMph = pos.coords.speed && pos.coords.speed > 0 ? Math.round(pos.coords.speed * 2.23694) : 0;
@@ -8825,6 +8869,7 @@ CastleSplash.play();
       syncRouteActionButton();
     }
     function syncRouteActionButton() {
+      if (typeof syncTripSettingsSummary === 'function') syncTripSettingsSummary();
       var btn = document.getElementById('routeActionBtn');
       if (!btn) return;
       if (typeof routeEditRetry !== 'undefined' && routeEditRetry) {
@@ -8850,7 +8895,8 @@ CastleSplash.play();
       var list = getHistory().slice(0, 3), sec = document.getElementById('historySection'), c = document.getElementById('historyList');
       if (!sec || !c) return;
       c.innerHTML = '';
-      var shouldShow = list.length > 0 && (!!forceShow || !activeRoute || isStopInputFocused());
+      var interacting = typeof historyPointerActive !== 'undefined' && historyPointerActive;
+      var shouldShow = list.length > 0 && !activeRoute && (isStopInputFocused() || interacting);
       sec.classList.toggle('show', shouldShow);
       if (!shouldShow) return;
       list.forEach(function(item) {
@@ -8902,8 +8948,11 @@ CastleSplash.play();
       if (backdrop) backdrop.classList.add('open');
       document.getElementById('routeToggleBtn').classList.add('active-tool');
       renderHistory(); renderPresets(); renderAltRoutePills(); syncRouteActionButton();
+      if (typeof syncTripSettingsSummary === 'function') syncTripSettingsSummary();
     }
     function closeRoutePanel() {
+      if (typeof closeMainMenu === 'function') closeMainMenu();
+      document.querySelectorAll('.stop-wrapper.actions-open').forEach(function(w) { w.classList.remove('actions-open'); });
       setTimeout(function() { if (typeof resetAutoRecenterCountdown === 'function' && !isFollowing && (hudNavigating || wasFollowingBeforePan)) resetAutoRecenterCountdown(); }, 50);
       closeAllStopMenus();
       var panel = document.getElementById('routePanel');
@@ -9166,7 +9215,11 @@ CastleSplash.play();
         lpStartX = e.clientX; lpStartY = e.clientY;
         var pid = e.pointerId;
         clearTimeout(lpTimer);
-        lpTimer = setTimeout(function() { startStopDrag(wrapper, pid, lpStartY); }, 320);
+        lpTimer = setTimeout(function() {
+          document.querySelectorAll('.stop-wrapper.actions-open').forEach(function(w) { if (w !== wrapper) w.classList.remove('actions-open'); });
+          wrapper.classList.add('actions-open');
+          startStopDrag(wrapper, pid, lpStartY);
+        }, 320);
       });
       row.addEventListener('pointermove', function(e) {
         if (!lpTimer) return;
@@ -9210,7 +9263,7 @@ CastleSplash.play();
     async function loadStopSuggestions(query, input, sugBox) {
       var cat = detectCategoryQuery(query);
       var seq = input._searchSeq = (input._searchSeq || 0) + 1;
-      var ref = searchReference();
+      var ref = cat ? automaticSearchReference() : searchReference();
       var address = isAddressSearch(query);
       var normal = [], nearby = [], categoryItems = [], globalItems = [];
       var pending = 0, failed = 0, finished = false;
@@ -9477,7 +9530,7 @@ CastleSplash.play();
       var category = detectCategoryQuery(q);
       if (category && category.match === 'exact') {
         try {
-          var nearbyPlaces = await findCategoryPlaces(category, searchReference());
+          var nearbyPlaces = await findCategoryPlaces(category, automaticSearchReference());
           if (nearbyPlaces.length) {
             var nearest = nearbyPlaces[0];
             if (input.value.trim() === q) {
@@ -10855,7 +10908,7 @@ CastleSplash.play();
         // Ensure the app shell itself is available even on the first visit.
         try {
           var reg = await navigator.serviceWorker.getRegistration('./');
-          if (!reg) await navigator.serviceWorker.register('./sw.js', { scope: './' });
+          if (!reg) await navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' });
         } catch (e) {}
       } catch (e) {
         if (!job.cancelled) {
@@ -10916,9 +10969,6 @@ CastleSplash.play();
       cxShow('cxOfflineBtn', !!(g && !(cxTrip && cxTrip.completed)));
       cx$('cxOfflineDetail').textContent = g || cxOffline ? detail : 'Set a route to save its map.';
       if (!g && cxOffline) cx$('cxOfflineDetail').textContent = 'Previous route map is stored on this device.';
-      var settingsBtn = cx$('cxOfflineSettingsBtn');
-      settingsBtn.textContent = cxOfflineJob ? 'Pause' : current && current.state === 'saved' ? 'Saved' : current && current.state === 'partial' ? 'Save ahead' : 'Save';
-      settingsBtn.disabled = !g || !!(current && current.state === 'saved' && !cxOfflineJob);
       cxShow('cxOfflineRemove', !!cxOffline);
       cx$('cxAutoOfflineToggle').setAttribute('aria-checked', cxAutoOffline() ? 'true' : 'false');
     }
@@ -11207,17 +11257,19 @@ CastleSplash.play();
       var has = !!(activeRoute && routeCoordsLine && routeCoordsLine.length > 1);
       var completed = !!(cxTrip && cxTrip.completed);
       cxShow('cxHudTools', has && !completed);
-      cxShow('cxSheetTools', has && !completed);
       cxRenderFuel();
       cxRenderOffline();
       cxSyncOfflineMirror();
     }
     function cxSyncOfflineMirror() {
-      var mirror = cx$('cxSheetOfflineBtn'), btn = cx$('cxOfflineBtn');
-      if (!mirror || !btn) return;
-      mirror.textContent = btn.querySelector('.cx-offline-label').textContent;
+      var status = cx$('sheetOfflineStatus'), btn = cx$('cxOfflineBtn');
+      if (!status || !btn) return;
+      var saved = !!(activeRoute && btn.dataset.state === 'saved');
+      cxShow('sheetOfflineStatus', saved);
+      if (typeof syncTripSettingsSummary === 'function') syncTripSettingsSummary();
     }
     function cxRouteChanged(restored) {
+      if (window.CastleWeather) window.CastleWeather.syncRoute();
       try {
         cxClosePanels();
         cxBeginTrip(restored);
@@ -11225,10 +11277,11 @@ CastleSplash.play();
         cxLoadFuel(restored ? 1800 : 1200);
         if (!(cxTrip && cxTrip.completed)) cxScheduleOffline(isRerouting ? 5000 : 1800);
         cxRenderHud();
-        if (typeof syncCorridorUI === 'function') syncCorridorUI();
+        if (typeof syncSearchScopeUI === 'function') syncSearchScopeUI();
       } catch (e) { console.error(e); }
     }
     function cxRouteCleared() {
+      if (window.CastleWeather) window.CastleWeather.syncRoute();
       cxCancelOffline();
       clearTimeout(cxFuelTimer); cxFuelToken++; cxFuel = null;
       cxClosePanels();
@@ -11236,7 +11289,7 @@ CastleSplash.play();
       try { localStorage.removeItem(CX_TRIP_KEY); } catch (e) {}
       cxOfflineStatus = '';
       cxRenderHud();
-      if (typeof syncCorridorUI === 'function') syncCorridorUI();
+      if (typeof syncSearchScopeUI === 'function') syncSearchScopeUI();
     }
 
     var cxOriginalRenderOffline = cxRenderOffline;
@@ -11253,7 +11306,7 @@ CastleSplash.play();
 
     syncAutoRecenterToggle();
     loadTimingPref();
-    if (typeof syncCorridorUI === 'function') syncCorridorUI();
+    if (typeof syncSearchScopeUI === 'function') syncSearchScopeUI();
     renderSpeedBox(currentHeading);
     syncHud();
     showHudSun();
@@ -11540,7 +11593,7 @@ CastleSplash.play();
         clearTimeout(msDebounce);
         msDebounce = setTimeout(async function() {
           if (token !== msSuggestToken) return;
-          var ref = searchReference();
+          var ref = automaticSearchReference();
           try {
             var places;
             if (isAddressSearch(q)) {
@@ -11636,7 +11689,12 @@ CastleSplash.play();
         var minAlong = Math.max(0, startAlong - 250);
         var m = cxProject(g, lon, lat, minAlong, g.total, 4828);
         if (!m) return null;
-        return { along: m.along, ahead: Math.max(0, m.along - startAlong), off: m.dist };
+        var behind = m.along < startAlong - 30;
+        if (!behind && startAlong > 0) {
+          var previous = cxProject(g, lon, lat, 0, startAlong, 4828);
+          if (previous && previous.along < startAlong - 30 && previous.dist + 30 < m.dist) behind = true;
+        }
+        return { along: m.along, ahead: Math.max(0, m.along - startAlong), off: m.dist, behind: behind };
       }
 
       function msSampleRouteAhead(maxCount) {
@@ -11665,6 +11723,7 @@ CastleSplash.play();
       }
 
       function msRouteBadgeText(place) {
+        if (place && place.nearbyFallback) return 'Nearby · not ahead on route';
         if (!place || !place.onRoute) return '';
         var parts = [];
         if (isFinite(place.routeAhead)) parts.push(searchDistanceLabel(place.routeAhead) + ' ahead');
@@ -11692,7 +11751,7 @@ CastleSplash.play();
         if (catText) metaParts.push('<span>' + msEsc(catText) + '</span>');
         if (distText) metaParts.push('<span>' + msEsc(distText) + '</span>');
         var metaHtml = metaParts.join('<span>·</span>');
-        if (place.onRoute) metaHtml += '<span class="ms-badge on-route">' + msEsc(msRouteBadgeText(place)) + '</span>';
+        if (place.onRoute || place.nearbyFallback) metaHtml += '<span class="ms-badge on-route">' + msEsc(msRouteBadgeText(place)) + '</span>';
         if (openInfo) metaHtml += '<span class="ms-badge ' + (openInfo.open ? 'open' : 'closed') + '">' + msEsc(openInfo.label) + '</span>';
 
         var details = [];
@@ -11906,6 +11965,9 @@ CastleSplash.play();
         input.blur();
 
         if (!msResults.length) {
+          var emptyCenter = map.getCenter();
+          msOriginCenter = { lon: emptyCenter.lng, lat: emptyCenter.lat };
+          msOriginZoom = map.getZoom();
           stripWrap.classList.remove('show');
           msHidePlaceCard(false);
           document.body.classList.remove('map-search-active');
@@ -11959,7 +12021,7 @@ CastleSplash.play();
               '</div>' +
               '<div class="ms-card-meta">' +
                 meta.join('<span>·</span>') +
-                (place.onRoute ? '<span class="ms-badge on-route">' + msEsc(msRouteBadgeText(place)) + '</span>' : '') +
+                ((place.onRoute || place.nearbyFallback) ? '<span class="ms-badge on-route">' + msEsc(msRouteBadgeText(place)) + '</span>' : '') +
                 (openInfo ? '<span class="ms-badge ' + (openInfo.open ? 'open' : 'closed') + '">' + msEsc(openInfo.label) + '</span>' : '') +
               '</div>' +
               (place.address ? '<div class="ms-card-addr">' + msEsc(place.address) + '</div>' : '') +
@@ -11968,6 +12030,9 @@ CastleSplash.play();
         }).join('');
 
         if (msSingleResult) {
+          var single = msResults[0];
+          msOriginCenter = { lon: single.lon, lat: single.lat };
+          msOriginZoom = map.getZoom();
           msOpenPlaceCard(0, true);
           return;
         }
@@ -11980,7 +12045,7 @@ CastleSplash.play();
         var bounds = new maplibregl.LngLatBounds();
         var fitList = msResults.slice(0, 14);
         fitList.forEach(function(p) { bounds.extend([p.lon, p.lat]); });
-        if (!opts.forceArea && userCoords) {
+        if (!opts.forceArea && userCoords && hasSearchRoute()) {
           var uDist = haversineMeters(userCoords.lon, userCoords.lat, fitList[0].lon, fitList[0].lat);
           if (uDist < 50000) bounds.extend([userCoords.lon, userCoords.lat]);
         }
@@ -12011,9 +12076,15 @@ CastleSplash.play();
         input.value = opts.category ? opts.category.label : q;
         msSyncClearBtn();
 
-        var hasRouteLine = !!(routeCoordsLine && routeCoordsLine.length >= 2);
-        var useCorridor = !!(corridorMode && hasRouteLine && !opts.forceArea);
-        var ref = opts.ref || searchReference();
+        var useCorridor = !!(hasSearchRoute() && !opts.forceArea);
+        var ref = opts.ref || automaticSearchReference();
+        if (useCorridor && !opts.ref) {
+          var searchGeometry = getNavGeometry();
+          if (searchGeometry && (!userCoords || !cxProject(searchGeometry, ref.lon, ref.lat, 0, searchGeometry.total, 2500))) {
+            var routeStart = cxPoint(searchGeometry, 0);
+            if (routeStart) ref = { lat: routeStart[1], lon: routeStart[0] };
+          }
+        }
         var cat = opts.category || detectCategoryQuery(q);
         msCategory = cat;
 
@@ -12076,11 +12147,13 @@ CastleSplash.play();
             var onRoutePlaces = [];
             places.forEach(function(p) {
               var info = msPointToRouteInfo(p.lon, p.lat);
-              if (info && info.off <= 4828) {
+              p.nearbyFallback = false;
+              p.areaResult = false;
+              if (info && info.off <= 4828 && !info.behind) {
                 p.onRoute = true;
                 p.routeAhead = info.ahead;
                 p.routeOff = info.off;
-                p._routeScore = info.ahead + info.off * 2.5;
+                p._routeScore = info.ahead;
                 onRoutePlaces.push(p);
               } else {
                 p.onRoute = false;
@@ -12089,18 +12162,62 @@ CastleSplash.play();
                 p._routeScore = 1e9 + p.distance;
               }
             });
-            if (onRoutePlaces.length) {
-              onRoutePlaces.sort(function(a, b) { return a._routeScore - b._routeScore; });
-              places = onRoutePlaces;
+            onRoutePlaces.sort(function(a, b) {
+              return (a.routeAhead - b.routeAhead) || (a.routeOff - b.routeOff);
+            });
+            if (onRoutePlaces.length < 3) {
+              var nearbyRef = searchReference();
+              var nearbyPlaces = places.slice();
+              function nearbyCandidates(list) {
+                return list.filter(function(p) {
+                  return !onRoutePlaces.some(function(r) { return r === p || sameSearchPlace(r, p); }) &&
+                    haversineMeters(nearbyRef.lon, nearbyRef.lat, p.lon, p.lat) <= 30000;
+                }).sort(function(a, b) {
+                  return haversineMeters(nearbyRef.lon, nearbyRef.lat, a.lon, a.lat) -
+                    haversineMeters(nearbyRef.lon, nearbyRef.lat, b.lon, b.lat);
+                });
+              }
+              var fallback = nearbyCandidates(nearbyPlaces);
+              if (fallback.length < 3 - onRoutePlaces.length) {
+                try {
+                  var extraNearby = cat ? await findCategoryPlaces(cat, nearbyRef) : await findNearbyFreeText(q, nearbyRef);
+                  nearbyPlaces = mergeSearchPlaces(nearbyPlaces, extraNearby);
+                  fallback = nearbyCandidates(nearbyPlaces);
+                } catch (e) {}
+                if (token !== msSearchToken) return;
+              }
+              fallback = fallback.slice(0, onRoutePlaces.length ? 5 - onRoutePlaces.length : 5);
+              fallback.forEach(function(p) {
+                p.onRoute = false;
+                p.routeAhead = null;
+                p.routeOff = null;
+                p.nearbyFallback = true;
+                p.areaResult = false;
+                p.distance = haversineMeters(nearbyRef.lon, nearbyRef.lat, p.lon, p.lat);
+              });
+              places = onRoutePlaces.concat(fallback);
+              // Keep distant named places discoverable when nothing matching is nearby.
+              if (!places.length && !cat) places = nearbyPlaces;
             } else {
-              places.sort(function(a, b) { return a._routeScore - b._routeScore; });
+              places = onRoutePlaces;
             }
           } else {
             places.forEach(function(p) {
               p.onRoute = false;
               p.routeAhead = null;
               p.routeOff = null;
+              p.nearbyFallback = false;
+              p.areaResult = !!opts.forceArea;
             });
+            if (cat && !useCorridor) {
+              // Prefer places in the area currently on screen, then nearby places around its center.
+              var view = map.getBounds();
+              places.sort(function(a, b) {
+                var av = view.contains([a.lon, a.lat]) ? 0 : 1;
+                var bv = view.contains([b.lon, b.lat]) ? 0 : 1;
+                return (av - bv) || (a.distance - b.distance);
+              });
+            }
           }
 
           msShowResults(places, cat ? cat.label : q, opts);
@@ -12278,7 +12395,7 @@ CastleSplash.play();
       });
 
       map.on('moveend', function() {
-        if (msProgrammaticMove || !msResults.length || msSingleResult || !msOriginCenter) return;
+        if (msProgrammaticMove || !msQuery || !msOriginCenter) return;
         var c = map.getCenter();
         var moved = haversineMeters(msOriginCenter.lon, msOriginCenter.lat, c.lng, c.lat);
         var zDiff = Math.abs(map.getZoom() - (msOriginZoom || map.getZoom()));
@@ -12397,7 +12514,7 @@ CastleSplash.play();
       var cancelBtn = document.getElementById('favModalCancel');
       var saveBtn = document.getElementById('favModalSave');
       var favListEl = document.getElementById('favoritesList');
-      var favCountEl = document.getElementById('favoritesCount');
+      
 
       function favEsc(s) {
         return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -12516,37 +12633,52 @@ CastleSplash.play();
       function favRenderList() {
         if (!favListEl) return;
         var items = favLoadStore();
-        if (favCountEl) favCountEl.textContent = items.length ? (items.length + ' saved') : '';
-        if (!items.length) {
-          favListEl.innerHTML = '<div class="fav-empty">Tap Save on any place or long-press the map to bookmark a spot.</div>';
-          return;
-        }
-        var ref = searchReference();
+        var section = document.getElementById('favoritesSection');
+        if (section) section.classList.toggle('hidden', !items.length);
         favListEl.innerHTML = items.map(function(fav) {
-          var dist = isFinite(fav.lat) && isFinite(fav.lon) ? searchDistanceLabel(haversineMeters(ref.lon, ref.lat, fav.lon, fav.lat)) : '';
-          var sub = [fav.category, dist, fav.address].filter(Boolean).join(' · ');
-          return (
-            '<button type="button" class="fav-item" data-fav-list-id="' + favEsc(fav.id) + '">' +
-              '<span class="fav-item-star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9L12 3z"/></svg></span>' +
-              '<span class="fav-item-copy">' +
-                '<span class="fav-item-name">' + favEsc(fav.name) + '</span>' +
-                (sub ? '<span class="fav-item-sub">' + favEsc(sub) + '</span>' : '') +
-              '</span>' +
-            '</button>'
-          );
+          return '<button type="button" role="listitem" class="fav-item" data-fav-list-id="' + favEsc(fav.id) + '" title="' + favEsc(fav.name) + '">' +
+            '<span class="fav-item-star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9L12 3z"/></svg></span>' +
+            '<span class="fav-item-name">' + favEsc(fav.name) + '</span></button>';
         }).join('');
       }
 
       if (favListEl) {
+        favListEl.addEventListener('pointerdown', function(e) {
+          if (e.target.closest('[data-fav-list-id]')) {
+            favListEl._target = isStopInputFocused() ? document.activeElement : null;
+          }
+        });
         favListEl.addEventListener('click', function(e) {
           var btn = e.target.closest('[data-fav-list-id]');
           if (!btn) return;
           var fav = favFindById(btn.dataset.favListId);
           if (!fav) return;
-          if (typeof closeRoutePanel === 'function') closeRoutePanel();
-          if (window.CastleMapSearch && typeof window.CastleMapSearch.openFavorite === 'function') {
-            window.CastleMapSearch.openFavorite(fav, true);
+          var inputs = Array.from(stopsContainer.querySelectorAll('.stop-input'));
+          var target = favListEl._target;
+          favListEl._target = null;
+          if (!target || !target.isConnected) {
+            target = inputs.slice(1).find(function(el) { return !el.value.trim(); }) || null;
           }
+          if (!target) {
+            addStop('', false);
+            target = stopsContainer.lastElementChild.querySelector('.stop-input');
+          }
+          var first = stopsContainer.querySelector('.stop-input');
+          if (first && first !== target && !first.value.trim()) first.value = 'Current location';
+          target.value = fav.name;
+          target.dataset.lon = String(fav.lon);
+          target.dataset.lat = String(fav.lat);
+          target.classList.remove('done');
+          target._searchSeq = (target._searchSeq || 0) + 1;
+          var wrapper = target.closest('.stop-wrapper');
+          var suggestions = wrapper && wrapper.querySelector('.suggestions');
+          if (suggestions) suggestions.classList.remove('show');
+          if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+          renumberStops();
+          markStopsDirty();
+          saveTripState();
+          renderHistory();
+          if (activeRoute || routeCalcPending) calculateRoute();
         });
       }
 
@@ -12694,31 +12826,772 @@ CastleSplash.play();
     })();
 
 
+
+    /* Itinerary summary, main menu and stop-row gestures */
+    var historyPointerActive = false;
+    function syncTripSettingsSummary() {
+      var summary = document.getElementById('tripSettingsSummary');
+      if (!summary) return;
+      var timing = 'Leave now';
+      if (timingMode === 'leave' || timingMode === 'arrive') {
+        timing = timingMode === 'leave' ? 'Leave at' : 'Arrive by';
+        var value = document.getElementById('timingDatetimeInput').value;
+        if (value) {
+          var date = new Date(value);
+          if (!isNaN(date.getTime())) timing += ' ' + date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        }
+      }
+      var mpg = document.getElementById('mpgInput').value || '13.4';
+      var range = document.getElementById('rangeInput').value || '250';
+      var text = timing + ' · ' + mpg + ' mpg · ' + range + ' mi range';
+      if (summary.textContent !== text) summary.textContent = text;
+    }
+
+    function openMainMenu() {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      closeAllStopMenus();
+      var menu = document.getElementById('mainMenuPanel');
+      menu.classList.add('open');
+      menu.setAttribute('aria-hidden', 'false');
+    }
+    function closeMainMenu() {
+      var menu = document.getElementById('mainMenuPanel');
+      if (!menu) return;
+      menu.classList.remove('open');
+      menu.setAttribute('aria-hidden', 'true');
+      syncTripSettingsSummary();
+    }
+
+    (function initItineraryGestures() {
+      var history = document.getElementById('historySection');
+      if (history) {
+        history.addEventListener('pointerdown', function() { historyPointerActive = true; });
+        function endHistoryPointer() {
+          if (!historyPointerActive) return;
+          setTimeout(function() { historyPointerActive = false; renderHistory(); }, 350);
+        }
+        document.addEventListener('pointerup', endHistoryPointer);
+        document.addEventListener('pointercancel', endHistoryPointer);
+      }
+      stopsContainer.addEventListener('input', function(e) {
+        if (e.target.classList.contains('stop-input')) renderHistory();
+      });
+      ['mpgInput', 'rangeInput', 'timingDatetimeInput'].forEach(function(id) {
+        var input = document.getElementById(id);
+        input.addEventListener('input', syncTripSettingsSummary);
+        input.addEventListener('change', syncTripSettingsSummary);
+      });
+
+      function reveal(wrapper) {
+        document.querySelectorAll('.stop-wrapper.actions-open').forEach(function(w) {
+          if (w !== wrapper) w.classList.remove('actions-open');
+        });
+        if (wrapper) wrapper.classList.add('actions-open');
+      }
+
+      var gesture = null;
+      var suppressUntil = 0;
+      var longPressWrapper = null;
+      var longPressUntil = 0;
+      function clearLongPress() {
+        if (gesture && gesture.timer) clearTimeout(gesture.timer);
+      }
+      stopsContainer.addEventListener('pointerdown', function(e) {
+        clearLongPress();
+        longPressWrapper = null;
+        var row = e.target.closest('.stop-row');
+        if (!row || e.button > 0 || e.target.closest('.stop-drag-handle') || e.target.closest('.stop-row-actions')) { gesture = null; return; }
+        var g = { wrapper: row.closest('.stop-wrapper'), x: e.clientX, y: e.clientY, id: e.pointerId, done: false, timer: null };
+        gesture = g;
+        g.timer = setTimeout(function() {
+          if (gesture !== g || g.done) return;
+          longPressWrapper = g.wrapper;
+          longPressUntil = Date.now() + 1500;
+          var active = document.activeElement;
+          if (active && g.wrapper.contains(active)) active.blur();
+          reveal(g.wrapper);
+        }, 320);
+      });
+      document.addEventListener('pointermove', function(e) {
+        if (!gesture || gesture.done || e.pointerId !== gesture.id) return;
+        var dx = e.clientX - gesture.x, dy = e.clientY - gesture.y;
+        if (Math.abs(dx) > 8 || Math.abs(dy) > 8) clearLongPress();
+        if (Math.abs(dy) > 18 && Math.abs(dy) > Math.abs(dx)) { clearLongPress(); gesture = null; return; }
+        if (Math.abs(dx) >= 36 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          var w = gesture.wrapper;
+          gesture.done = true;
+          longPressWrapper = null;
+          suppressUntil = Date.now() + 700;
+          if (stopDragState && stopDragState.wrapper === w && !stopDragState.moved) {
+            stopDragState = null;
+            w.classList.remove('dragging');
+            document.body.style.userSelect = '';
+          }
+          if (dx < 0) {
+            if (document.activeElement && w.contains(document.activeElement)) document.activeElement.blur();
+            reveal(w);
+          } else {
+            w.classList.remove('actions-open');
+          }
+        }
+      }, true);
+      function finishGesture() {
+        clearLongPress();
+        gesture = null;
+        if (longPressWrapper && Date.now() < longPressUntil) {
+          var w = longPressWrapper;
+          longPressUntil = Date.now() + 700;
+          suppressUntil = Date.now() + 700;
+          setTimeout(function() {
+            if (longPressWrapper === w && Date.now() <= longPressUntil && w.isConnected) {
+              if (document.activeElement && w.contains(document.activeElement)) document.activeElement.blur();
+              reveal(w);
+            }
+          }, 0);
+        }
+      }
+      document.addEventListener('pointerup', finishGesture, true);
+      document.addEventListener('pointercancel', finishGesture, true);
+
+      stopsContainer.addEventListener('click', function(e) {
+        if (Date.now() < suppressUntil && e.target.closest('.stop-row') && !e.target.closest('.stop-row-actions')) {
+          e.preventDefault();
+          e.stopPropagation();
+          suppressUntil = 0;
+        }
+      }, true);
+
+      stopsContainer.addEventListener('contextmenu', function(e) {
+        var row = e.target.closest('.stop-row');
+        if (!row) return;
+        e.preventDefault();
+        reveal(row.closest('.stop-wrapper'));
+      });
+
+      document.addEventListener('pointerdown', function(e) {
+        var w = e.target.closest && e.target.closest('.stop-wrapper');
+        document.querySelectorAll('.stop-wrapper.actions-open').forEach(function(open) {
+          if (open !== w) open.classList.remove('actions-open');
+        });
+      }, true);
+
+      stopsContainer.addEventListener('focusin', function(e) {
+        if (e.target.classList.contains('stop-input')) {
+          var w = e.target.closest('.stop-wrapper');
+          if (w && w === longPressWrapper && Date.now() <= longPressUntil) {
+            e.target.blur();
+            return;
+          }
+          if (w) w.classList.remove('actions-open');
+        }
+      });
+
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+          closeMainMenu();
+          reveal(null);
+        }
+        if ((e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) && e.target.classList && e.target.classList.contains('stop-input')) {
+          e.preventDefault();
+          reveal(e.target.closest('.stop-wrapper'));
+          var menu = e.target.closest('.stop-wrapper').querySelector('.stop-menu-btn');
+          if (menu) menu.focus();
+        }
+      });
+
+      document.getElementById('routeBackdrop').addEventListener('click', closeMainMenu);
+      window.addEventListener('online', function() {
+        if (activeRoute && cxAutoOffline()) {
+          if (cxOffline && (cxOffline.state === 'error' || cxOffline.state === 'partial')) cxOffline = null;
+          cxScheduleOffline(1000);
+        }
+      });
+      syncTripSettingsSummary();
+    })();
+
   </script>
   <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
-        navigator.serviceWorker.ready.then(function () {
-          return caches.keys().then(function (keys) {
-            if (keys.indexOf('castle-maps-v14') === -1) return;
-            return caches.open('castle-maps-v14').then(function (cache) {
-              return Promise.all([
-                'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js',
-                'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'
-              ].map(function (url) {
-                return cache.match(url).then(function (cached) {
-                  if (cached) return;
-                  return fetch(url, { mode: 'cors', credentials: 'omit' }).then(function (response) {
-                    if (response && response.ok) return cache.put(url, response);
-                  });
-                }).catch(function () {});
-              }));
-            });
-          });
-        }).catch(function () {});
+    /* Current weather in the existing sunrise/sunset pill. */
+    (function () {
+      var pill = document.getElementById('sunBox');
+      if (!pill) return;
+      var KEY = 'castle_maps_weather_v1';
+      var INTERVAL = 10 * 60 * 1000;
+      var MOVE_METERS = 5 * 1609.344;
+      var cloud = '<path d="M7 18h10.5a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.4 8.7 4.7 4.7 0 0 0 7 18z"/>';
+      var smallCloud = '<path d="M6.5 15h11a3.5 3.5 0 0 0 .5-6.96A5 5 0 0 0 8.2 6.6 4.2 4.2 0 0 0 6.5 15z"/>';
+      var icons = {
+        'clear-day': '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+        'clear-night': '<path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/>',
+        'partly-cloudy': '<path d="M8 3v1.5M3 8h1.5M4.5 4.5l1 1m5-1-1 1M4.6 11.5A3.5 3.5 0 0 1 11.4 7"/><path d="M8 20h9.5a3.5 3.5 0 0 0 .5-6.96A5 5 0 0 0 8.2 11.6 4.2 4.2 0 0 0 8 20z"/>',
+        'cloudy': cloud,
+        'fog': '<path d="M4 8h16M3 12h18M5 16h14M7 20h10"/>',
+        'rain': smallCloud + '<path d="m8 18-1 3m5-3-1 3m5-3-1 3"/>',
+        'snow': smallCloud + '<path d="M8 18v3m-1.5-1.5h3M16 18v3m-1.5-1.5h3M12 20v2"/>',
+        'thunder': smallCloud + '<path d="m12.5 15-2 3.5h3L11.5 22"/>'
+      };
+      var labels = {
+        'clear-day': 'Clear', 'clear-night': 'Clear night', 'partly-cloudy': 'Partly cloudy',
+        'cloudy': 'Cloudy', 'fog': 'Fog', 'rain': 'Rain', 'snow': 'Snow', 'thunder': 'Thunderstorm'
+      };
+      var sunText = pill.textContent;
+      var current = null, hidden = true;
+      var started = false, lastAttempt = 0, lastPosition = null, lastSource = '';
+      var request = null, sequence = 0;
+      var destination = null, destCache = null, destTimer = null, destRequest = null, destSequence = 0;
+      var initialTimer = null;
+
+      function kind(code, isDay) {
+        code = Number(code);
+        if (code === 95 || code === 96 || code === 99) return 'thunder';
+        if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+        if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
+        if (code === 45 || code === 48) return 'fog';
+        if (code === 3) return 'cloudy';
+        if (code === 1 || code === 2) return 'partly-cloudy';
+        if (code === 0) return Number(isDay) === 0 ? 'clear-night' : 'clear-day';
+        return 'cloudy';
+      }
+      function valid(p) {
+        return !!p && p.lat !== null && p.lon !== null && p.lat !== '' && p.lon !== '' &&
+          isFinite(Number(p.lat)) && isFinite(Number(p.lon)) &&
+          Math.abs(Number(p.lat)) <= 90 && Math.abs(Number(p.lon)) <= 180;
+      }
+      function validWeather(w) {
+        return !!w && typeof w.temperature === 'number' && isFinite(w.temperature) &&
+          typeof w.code === 'number' && isFinite(w.code);
+      }
+      function location() {
+        if (typeof userCoords !== 'undefined' && valid(userCoords)) {
+          return { lat: Number(userCoords.lat), lon: Number(userCoords.lon), source: 'gps' };
+        }
+        try {
+          var c = map.getCenter();
+          if (c && isFinite(c.lat) && isFinite(c.lng)) return { lat: c.lat, lon: c.lng, source: 'map' };
+        } catch (e) {}
+        return null;
+      }
+      function distance(a, b) {
+        return haversineMeters(a.lon, a.lat, b.lon, b.lat);
+      }
+      function icon(w) {
+        var k = kind(w.code, w.isDay);
+        var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('class', 'weather-icon');
+        svg.setAttribute('data-weather', k);
+        svg.setAttribute('role', 'img');
+        svg.setAttribute('aria-label', labels[k]);
+        svg.innerHTML = icons[k];
+        return svg;
+      }
+      function temp(w) {
+        var n = Math.round(w.temperature);
+        return (n === 0 ? 0 : n) + '°';
+      }
+      function render() {
+        pill.textContent = '';
+        var route = typeof activeRoute !== 'undefined' && !!activeRoute;
+        if (route) {
+          pill.setAttribute('role', 'button');
+          pill.setAttribute('tabindex', '0');
+          pill.title = 'Show destination weather';
+        } else {
+          pill.removeAttribute('role');
+          pill.removeAttribute('tabindex');
+          pill.removeAttribute('title');
+        }
+        pill.classList.toggle('weather-route', route);
+        if (destination && route) {
+          var d = document.createElement('span');
+          d.className = 'weather-current weather-destination';
+          d.appendChild(document.createTextNode('Dest ' + temp(destination) + ' '));
+          d.appendChild(icon(destination));
+          pill.appendChild(d);
+        } else {
+          if (!hidden && validWeather(current)) {
+            var w = document.createElement('span');
+            w.className = 'weather-current';
+            w.appendChild(icon(current));
+            w.appendChild(document.createTextNode(temp(current)));
+            pill.appendChild(w);
+            var sep = document.createElement('span');
+            sep.className = 'weather-separator';
+            sep.textContent = ' · ';
+            pill.appendChild(sep);
+          }
+          var sun = document.createElement('span');
+          sun.className = 'weather-sun';
+          sun.textContent = sunText;
+          pill.appendChild(sun);
+        }
+        if (typeof layoutHud === 'function') {
+          try { layoutHud(); } catch (e) {}
+        }
+      }
+
+      function fetchWeather(p, controller) {
+        if (navigator.onLine === false) return Promise.reject(new Error('offline'));
+        var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(p.lat.toFixed(4)) +
+          '&longitude=' + encodeURIComponent(p.lon.toFixed(4)) +
+          '&current=temperature_2m,weather_code,is_day&temperature_unit=fahrenheit';
+        var timer = setTimeout(function () { controller.abort(); }, 10000);
+        return fetch(url, { signal: controller.signal, cache: 'no-store' }).then(function (r) {
+          if (!r.ok) throw new Error('weather unavailable');
+          return r.json();
+        }).then(function (data) {
+          var c = data && data.current;
+          var w = c && { temperature: c.temperature_2m, code: c.weather_code, isDay: c.is_day, lat: p.lat, lon: p.lon, time: Date.now() };
+          if (!validWeather(w)) throw new Error('invalid weather');
+          return w;
+        }).finally(function () { clearTimeout(timer); });
+      }
+
+      function refresh() {
+        clearTimeout(initialTimer);
+        initialTimer = null;
+        started = true;
+        var p = location();
+        if (!p) return;
+        if (request) request.abort();
+        var seq = ++sequence;
+        lastAttempt = Date.now();
+        lastPosition = p;
+        lastSource = p.source;
+        if (navigator.onLine === false) {
+          request = null;
+          hidden = true;
+          render();
+          return;
+        }
+        var controller = new AbortController();
+        request = controller;
+        fetchWeather(p, controller).then(function (w) {
+          if (seq !== sequence) return;
+          request = null;
+          if (navigator.onLine === false) { hidden = true; render(); return; }
+          current = w;
+          hidden = false;
+          try { localStorage.setItem(KEY, JSON.stringify(w)); } catch (e) {}
+          render();
+        }).catch(function () {
+          if (seq !== sequence) return;
+          request = null;
+          hidden = true;
+          render();
+        });
+      }
+
+      function check(force) {
+        if (!started) return;
+        var p = location();
+        if (!p) return;
+        var now = Date.now();
+        if (force || now - lastAttempt >= INTERVAL) { refresh(); return; }
+        if (lastPosition && distance(lastPosition, p) > MOVE_METERS) {
+          // Avoid repeated requests for every GPS update while the service is failing.
+          if (hidden && !request && now - lastAttempt < 15000 && lastSource === p.source) return;
+          refresh();
+          return;
+        }
+        if (p.source === 'gps' && lastSource === 'map') lastSource = 'gps';
+        if (hidden && !request && navigator.onLine !== false && now - lastAttempt >= 60000) refresh();
+      }
+
+      function destinationPosition() {
+        if (typeof activeRoute === 'undefined' || !activeRoute) return null;
+        if (typeof routeCoordsLine !== 'undefined' && routeCoordsLine && routeCoordsLine.length) {
+          var end = routeCoordsLine[routeCoordsLine.length - 1];
+          var p = { lon: Number(end[0]), lat: Number(end[1]) };
+          if (valid(p)) return p;
+        }
+        var stops = activeRoute.routeStops || [];
+        var last = stops[stops.length - 1];
+        return valid(last) ? { lat: Number(last.lat), lon: Number(last.lon) } : null;
+      }
+      function resetDestination() {
+        clearTimeout(destTimer);
+        destTimer = null;
+        destSequence++;
+        if (destRequest) destRequest.abort();
+        destRequest = null;
+        destination = null;
+      }
+      function showDestination(w) {
+        destination = w;
+        render();
+        if (typeof showHudSun === 'function') showHudSun();
+        clearTimeout(destTimer);
+        destTimer = setTimeout(function () {
+          destination = null;
+          destTimer = null;
+          render();
+        }, 4000);
+      }
+      function tap() {
+        var p = destinationPosition();
+        if (!p) return;
+        resetDestination();
+        if (navigator.onLine === false) {
+          hidden = true;
+          render();
+          return;
+        }
+        if (destCache && Date.now() - destCache.time < INTERVAL && distance(destCache, p) < 100) {
+          showDestination(destCache);
+          return;
+        }
+        render();
+        var seq = destSequence;
+        var controller = new AbortController();
+        destRequest = controller;
+        var route = activeRoute;
+        fetchWeather(p, controller).then(function (w) {
+          if (seq !== destSequence) return;
+          destRequest = null;
+          var now = destinationPosition();
+          if (!activeRoute || !now || distance(now, p) > 100) { render(); return; }
+          destCache = w;
+          showDestination(w);
+        }).catch(function () {
+          if (seq !== destSequence) return;
+          destRequest = null;
+          destination = null;
+          render();
+        });
+      }
+
+      try {
+        var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+        if (validWeather(saved)) {
+          current = saved;
+          hidden = navigator.onLine === false;
+        }
+      } catch (e) {}
+
+      window.CastleWeather = {
+        setSun: function (text) { sunText = text; render(); },
+        check: function () {
+          if (!started && typeof userCoords !== 'undefined' && valid(userCoords)) refresh();
+          else check(false);
+        },
+        kind: kind,
+        syncRoute: function () {
+          if (typeof activeRoute === 'undefined' || !activeRoute) resetDestination();
+          else if (destination || destRequest) {
+            var p = destinationPosition();
+            var shown = destination || destCache;
+            if (!p || !shown || distance(shown, p) > 100) resetDestination();
+          }
+          render();
+        }
+      };
+
+      pill.addEventListener('click', function (e) {
+        if (typeof activeRoute !== 'undefined' && activeRoute) {
+          e.stopPropagation();
+          tap();
+        }
       });
-    }
+      pill.addEventListener('keydown', function (e) {
+        if ((e.key === 'Enter' || e.key === ' ') && typeof activeRoute !== 'undefined' && activeRoute) {
+          e.preventDefault();
+          tap();
+        }
+      });
+      window.addEventListener('offline', function () {
+        sequence++;
+        if (request) request.abort();
+        request = null;
+        hidden = true;
+        resetDestination();
+        render();
+      });
+      window.addEventListener('online', function () { refresh(); });
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') check(false);
+      });
+      window.addEventListener('pageshow', function (e) {
+        if (e.persisted) refresh();
+      });
+      setInterval(function () { refresh(); }, INTERVAL);
+      // Mobile browsers can suspend timers; catch up after the page resumes.
+      setInterval(function () { check(false); }, 30000);
+      try {
+        map.on('moveend', function () {
+          if (typeof userCoords === 'undefined' || !userCoords) check(false);
+        });
+      } catch (e) {}
+
+      render();
+      if (typeof userCoords !== 'undefined' && valid(userCoords)) refresh();
+      else initialTimer = setTimeout(refresh, 3500);
+    })();
+  </script>
+  <script>
+    /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
+    (function () {
+      var VERSION = 'castle-maps-v23';
+      var GUARD_KEY = 'castle_maps_update_reloads_v1';
+      var pending = null;
+      var reloading = false;
+      var registration = null;
+      var checking = null;
+      var lastCheck = 0;
+      var lastInteraction = 0;
+      var pointerDown = false;
+      var querySeq = 0;
+      var sw = navigator.serviceWorker;
+
+      function el(id) { return document.getElementById(id); }
+      function visible(node) {
+        if (!node || node.classList.contains('hidden')) return false;
+        var st = getComputedStyle(node);
+        return st.display !== 'none' && st.visibility !== 'hidden';
+      }
+
+      function routeActive() {
+        try {
+          if (typeof routeCalcPending !== 'undefined' && routeCalcPending) return true;
+          if (typeof isRerouting !== 'undefined' && isRerouting) return true;
+          if (typeof itineraryReroute !== 'undefined' && itineraryReroute) return true;
+          var completed = typeof cxTrip !== 'undefined' && cxTrip && cxTrip.completed;
+          if (completed) return false;
+          if (typeof activeRoute !== 'undefined' && activeRoute) return true;
+          if (typeof itineraryNavigating !== 'undefined' && itineraryNavigating) return true;
+          if (document.body.classList.contains('navigating')) return true;
+          var banner = el('turnBanner');
+          return !!(banner && banner.classList.contains('active'));
+        } catch (e) { return true; }
+      }
+
+      function interactionBusy() {
+        try {
+          if (pointerDown) return true;
+          if (Date.now() - lastInteraction < 2500) return true;
+          if (typeof isDrawMode !== 'undefined' && isDrawMode) return true;
+          if (typeof stopDragState !== 'undefined' && stopDragState) return true;
+          var fav = el('favModalBackdrop');
+          if (fav && fav.classList.contains('show')) return true;
+          if (visible(el('tripRecap'))) return true;
+          var a = document.activeElement;
+          if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable)) {
+            if (a.value && String(a.value).trim()) return true;
+          }
+          var search = el('mapSearchInput');
+          if (search && search.value && document.body.classList.contains('map-search-active')) return true;
+          return false;
+        } catch (e) { return true; }
+      }
+
+      function showPill() {
+        var pill = el('castleUpdatePill');
+        if (!pill) {
+          pill = document.createElement('button');
+          pill.id = 'castleUpdatePill';
+          pill.type = 'button';
+          pill.textContent = 'Updated — tap to refresh';
+          pill.addEventListener('click', function () { applyUpdate(true); });
+          document.body.appendChild(pill);
+        }
+        pill.hidden = false;
+      }
+      function hidePill() {
+        var pill = el('castleUpdatePill');
+        if (pill) pill.hidden = true;
+      }
+
+      function readGuard() {
+        var raw = sessionStorage.getItem(GUARD_KEY);
+        var list = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(list)) list = [];
+        var now = Date.now();
+        return list.filter(function (x) { return x && now - x.time < 10 * 60 * 1000 && x.time <= now + 60000; });
+      }
+
+      function saveBeforeUpdate() {
+        try {
+          var stops = document.querySelectorAll('.stop-wrapper .stop-input');
+          if (stops.length) {
+            saveTripState();
+            var saved = JSON.parse(localStorage.getItem(TRIP_STATE_KEY) || 'null');
+            if (!saved || !Array.isArray(saved.stops) || saved.stops.length !== stops.length) return false;
+            for (var i = 0; i < stops.length; i++) {
+              if (saved.stops[i].value !== stops[i].value) return false;
+            }
+          }
+          if (activeRoute && routeCoordsLine) {
+            saveRouteCache({ type: 'LineString', coordinates: routeCoordsLine }, activeRoute, routeSteps);
+          }
+          if (routeTrim && routeTrim.along > 0) saveRouteTrim(routeTrim, true);
+        } catch (e) { return false; }
+        try { cxSaveTrip(true); } catch (e) {}
+        try { etaSavePaceProfile(true); } catch (e) {}
+        try { if (typeof strokes !== 'undefined' && (strokes.length || localStorage.getItem(INK_CACHE_KEY))) saveInkCache(); } catch (e) {}
+        return true;
+      }
+
+      function applyUpdate(manual) {
+        if (!pending || reloading) return;
+        if (!manual) {
+          if (routeActive()) { showPill(); return; }
+          if (interactionBusy()) {
+            if (pointerDown || Date.now() - lastInteraction >= 2500) showPill();
+            return;
+          }
+          if (navigator.onLine === false) return;
+        }
+        var guard;
+        try {
+          guard = readGuard();
+        } catch (e) {
+          if (!manual) { showPill(); return; }
+          guard = [];
+        }
+        var now = Date.now();
+        var repeated = guard.some(function (x) { return x.to === pending && x.from === VERSION; });
+        var recent = guard.filter(function (x) { return now - x.time < 60000; }).length;
+        if (!manual && (repeated || recent >= 2)) { showPill(); return; }
+
+        if (!saveBeforeUpdate() && !manual) { showPill(); return; }
+        try {
+          guard.push({ from: VERSION, to: pending, time: now });
+          sessionStorage.setItem(GUARD_KEY, JSON.stringify(guard.slice(-10)));
+          sessionStorage.setItem('castle_maps_update_skip_splash', '1');
+        } catch (e) {
+          if (!manual) { showPill(); return; }
+        }
+        reloading = true;
+        location.reload();
+      }
+
+      function receiveVersion(version) {
+        if (!version || typeof version !== 'string') return;
+        if (version === VERSION) {
+          pending = null;
+          hidePill();
+          return;
+        }
+        pending = version;
+        applyUpdate(false);
+      }
+
+      function askController() {
+        return new Promise(function (resolve) {
+          var controller = sw && sw.controller;
+          if (!controller) { resolve(null); return; }
+          var done = false;
+          var channel = new MessageChannel();
+          var timer = setTimeout(function () { finish(null); }, 1500);
+          function finish(value) {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            channel.port1.close();
+            resolve(value);
+          }
+          channel.port1.onmessage = function (e) {
+            finish(e.data && e.data.version ? e.data.version : null);
+          };
+          try { controller.postMessage({ type: 'CASTLE_GET_VERSION' }, [channel.port2]); }
+          catch (e) { finish(null); }
+        });
+      }
+
+      async function compareController(fromChange) {
+        var seq = ++querySeq;
+        var version = await askController();
+        if (seq !== querySeq || !version) return;
+        if (version === VERSION) { receiveVersion(version); return; }
+        // The page may have loaded fresh HTML before its new service worker activated.
+        // Give an in-progress installation a chance to finish before reloading.
+        if (!fromChange && registration && (registration.installing || registration.waiting)) return;
+        if (!fromChange) {
+          var pageNum = Number(VERSION.replace('castle-maps-v', ''));
+          var workerNum = Number(version.replace('castle-maps-v', ''));
+          if (workerNum < pageNum) return;
+        }
+        receiveVersion(version);
+      }
+
+      function checkForUpdate(force) {
+        if (!registration) return Promise.resolve();
+        if (checking) return checking;
+        var now = Date.now();
+        if (!force && now - lastCheck < 1500) return Promise.resolve();
+        lastCheck = now;
+        if (navigator.onLine === false) return Promise.resolve();
+        checking = Promise.resolve().then(function () {
+          return registration.update();
+        }).catch(function () {}).then(function () {
+          return compareController(false);
+        }).catch(function () {}).then(function () {
+          checking = null;
+          if (pending) applyUpdate(false);
+        });
+        return checking;
+      }
+
+      if (sw) {
+        sw.addEventListener('controllerchange', function () {
+          compareController(true);
+        });
+        sw.addEventListener('message', function (event) {
+          if (event.data && event.data.type === 'CASTLE_VERSION') compareController(true);
+        });
+
+        function start() {
+          sw.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(function (reg) {
+            registration = reg;
+            checkForUpdate(true);
+          }).catch(function () {});
+          sw.ready.then(function () {
+            return caches.keys().then(function (keys) {
+              if (keys.indexOf('castle-maps-v14') === -1) return;
+              return caches.open('castle-maps-v14').then(function (cache) {
+                return Promise.all([
+                  'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js',
+                  'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'
+                ].map(function (url) {
+                  return cache.match(url).then(function (cached) {
+                    if (cached) return;
+                    return fetch(url, { mode: 'cors', credentials: 'omit' }).then(function (response) {
+                      if (response && response.ok) return cache.put(url, response);
+                    }).catch(function () {});
+                  }).catch(function () {});
+                }));
+              });
+            });
+          }).catch(function () {});
+        }
+        if (document.readyState === 'complete') start();
+        else window.addEventListener('load', start);
+
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible') {
+            checkForUpdate(true);
+            if (pending) applyUpdate(false);
+          }
+        });
+        window.addEventListener('focus', function () { checkForUpdate(false); });
+        window.addEventListener('online', function () { checkForUpdate(true); });
+        window.addEventListener('pageshow', function (e) {
+          if (e.persisted) {
+            reloading = false;
+            checkForUpdate(true);
+          }
+        });
+        setInterval(function () { checkForUpdate(true); }, 30 * 60 * 1000);
+        setInterval(function () { if (pending && !reloading) applyUpdate(false); }, 1000);
+
+        document.addEventListener('pointerdown', function () { pointerDown = true; lastInteraction = Date.now(); }, true);
+        function release() { pointerDown = false; }
+        document.addEventListener('pointerup', function () { lastInteraction = Date.now(); release(); }, true);
+        document.addEventListener('pointercancel', release, true);
+        window.addEventListener('blur', release);
+        document.addEventListener('keydown', function () { lastInteraction = Date.now(); }, true);
+      }
+    })();
   </script>
 </body>
 </html>

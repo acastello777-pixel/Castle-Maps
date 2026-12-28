@@ -1,4 +1,5 @@
-var CACHE_VERSION = 'castle-maps-v22';
+var CACHE_VERSION = 'castle-maps-v23';
+var NETWORK_TIMEOUT_MS = 3000;
 var APP_SCOPE = self.registration.scope;
 
 function appUrl(path) {
@@ -9,6 +10,7 @@ var APP_SHELL = [
   appUrl('./'),
   appUrl('./index.html'),
   appUrl('./manifest.json'),
+  appUrl('./sw.js'),
   appUrl('./icon-192.png'),
   appUrl('./icon-512.png'),
   appUrl('./icon-maskable-512.png')
@@ -31,17 +33,48 @@ self.addEventListener('install', function(event) {
   );
 });
 
+function isVersionCache(key) {
+  return /^castle-maps-v\d+$/.test(key);
+}
+
 self.addEventListener('activate', function(event) {
   event.waitUntil(
-    caches.keys().then(function(keys) {
-      return Promise.all(keys.map(function(key) {
-        if (key.indexOf('castle-maps-') === 0 && key !== CACHE_VERSION && key !== MAP_CACHE) return caches.delete(key);
-        return Promise.resolve(false);
-      }));
-    }).then(function() {
-      return self.clients.claim();
+    caches.keys().then(async function(keys) {
+      var oldKeys = keys.filter(function(key) {
+        return key.indexOf('castle-maps-') === 0 && key !== CACHE_VERSION && key !== MAP_CACHE;
+      });
+      // Carry the map library and fonts forward so an update doesn't break offline maps.
+      var current = await caches.open(CACHE_VERSION);
+      for (var i = 0; i < oldKeys.length; i++) {
+        try {
+          var old = await caches.open(oldKeys[i]);
+          var requests = await old.keys();
+          for (var j = 0; j < requests.length; j++) {
+            var req = requests[j];
+            if (MAP_LIBRARY.indexOf(req.url) !== -1 || FONT_ORIGINS.indexOf(new URL(req.url).origin) !== -1) {
+              if (!(await current.match(req))) {
+                var saved = await old.match(req);
+                if (saved) await current.put(req, saved);
+              }
+            }
+          }
+        } catch (e) {}
+      }
+      await Promise.all(oldKeys.map(function(key) { return caches.delete(key); }));
+      await self.clients.claim();
+      var windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      windows.forEach(function(client) {
+        client.postMessage({ type: 'CASTLE_VERSION', version: CACHE_VERSION });
+      });
     })
   );
+});
+
+self.addEventListener('message', function(event) {
+  if (!event.data || event.data.type !== 'CASTLE_GET_VERSION') return;
+  var reply = { type: 'CASTLE_VERSION', version: CACHE_VERSION };
+  if (event.ports && event.ports[0]) event.ports[0].postMessage(reply);
+  else if (event.source) event.source.postMessage(reply);
 });
 
 var MAP_CACHE = 'castle-maps-offline-v1';
@@ -150,6 +183,83 @@ function cacheableFont(response) {
   return response && (response.ok || response.type === 'opaque');
 }
 
+var shellRequestSeq = 0;
+var shellStoredSeq = {};
+
+async function cachedShell(key, isIndex) {
+  var cache = await caches.open(CACHE_VERSION);
+  var found = await cache.match(key);
+  if (!found && isIndex) found = await cache.match(appUrl('./'));
+  if (found) return found;
+  var keys = await caches.keys();
+  for (var i = keys.length - 1; i >= 0; i--) {
+    if (!isVersionCache(keys[i]) || keys[i] === CACHE_VERSION) continue;
+    var other = await caches.open(keys[i]);
+    found = await other.match(key);
+    if (!found && isIndex) found = await other.match(appUrl('./'));
+    if (found) return found;
+  }
+  return null;
+}
+
+function networkFirst(event, key, isIndex) {
+  var request = event.request;
+  var seq = ++shellRequestSeq;
+
+  var network = (async function() {
+    // Revalidate with the server: GitHub Pages otherwise allows 10 minutes of HTTP caching.
+    var response = await fetch(request.url, { cache: 'no-cache', credentials: 'same-origin' });
+    if (!cacheable(response)) return response;
+    var body = await response.clone().arrayBuffer();
+    function copy() {
+      var headers = new Headers(response.headers);
+      headers.delete('Content-Encoding');
+      headers.delete('Content-Length');
+      return new Response(body, { status: response.status, statusText: response.statusText, headers: headers });
+    }
+    try {
+      if (!shellStoredSeq[key] || shellStoredSeq[key] < seq) {
+        shellStoredSeq[key] = seq;
+        var cache = await caches.open(CACHE_VERSION);
+        if (isIndex) {
+          await Promise.all([cache.put(appUrl('./index.html'), copy()), cache.put(appUrl('./'), copy())]);
+        } else {
+          await cache.put(key, copy());
+        }
+      }
+    } catch (e) {}
+    return response.redirected ? copy() : response;
+  })();
+  network.catch(function() {});
+
+  var handled = (async function() {
+    var timer;
+    var timeout = new Promise(function(resolve) {
+      timer = setTimeout(function() { resolve({ timedOut: true }); }, NETWORK_TIMEOUT_MS);
+    });
+    try {
+      var result = await Promise.race([
+        network.then(function(response) { return { response: response }; }, function() { return { failed: true }; }),
+        timeout
+      ]);
+      clearTimeout(timer);
+      if (result.response && result.response.ok) return result.response;
+      var cached = await cachedShell(key, isIndex).catch(function() { return null; });
+      if (cached) return cached;
+      if (result.response) return result.response;
+      if (result.timedOut) {
+        try { return await network; } catch (e) {}
+      }
+      return Response.error();
+    } finally {
+      clearTimeout(timer);
+    }
+  })();
+
+  event.respondWith(handled);
+  event.waitUntil(network.then(function() {}, function() {}));
+}
+
 self.addEventListener('fetch', function(event) {
   var request = event.request;
   if (request.method !== 'GET') return;
@@ -187,31 +297,10 @@ self.addEventListener('fetch', function(event) {
   var cleanUrl = url.origin + url.pathname;
   var isIndex = cleanUrl === appUrl('./') || cleanUrl === appUrl('./index.html');
 
-  if (request.mode === 'navigate' || isIndex) {
-    if (!isIndex) return;
-    var network = fetch(request);
-    var handled = caches.open(CACHE_VERSION).then(function(cache) {
-      return network.then(function(response) {
-        if (cacheable(response)) {
-          return cache.put(appUrl('./index.html'), response.clone()).catch(function() {}).then(function() {
-            return response;
-          });
-        }
-        if (response.status >= 500) {
-          return cache.match(appUrl('./index.html')).then(function(cached) {
-            return cached || response;
-          });
-        }
-        return response;
-      }).catch(function() {
-        return cache.match(appUrl('./index.html')).then(function(cached) {
-          return cached || cache.match(appUrl('./'));
-        }).then(function(cached) {
-          return cached || Response.error();
-        });
-      });
-    });
-    event.respondWith(handled);
+  if (request.mode === 'navigate' && !isIndex) return;
+
+  if (isIndex || cleanUrl === appUrl('./manifest.json') || cleanUrl === appUrl('./sw.js')) {
+    networkFirst(event, isIndex ? appUrl('./index.html') : cleanUrl, isIndex);
     return;
   }
 
