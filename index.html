@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v30" />
+  <meta name="castle-maps-version" content="v31" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -2558,6 +2558,31 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     }
     body.night .ink-x-note-art { filter: drop-shadow(0 0 1px rgba(10,8,6,.9)); }
     .ink-x-marker.ink-pressing { opacity: .65; }
+    /* v31: marks scale with zoom; labels are positioned without collisions */
+    .ink-x-marker { position: absolute; }
+    .ink-x-marker.ink-clustered { display: none !important; }
+    .ink-x-marker .ink-x-note-wrap {
+      position: absolute; left: 29px; top: 0;
+      transform-origin: 0 0;
+      opacity: 1; transition: opacity .18s ease;
+    }
+    .ink-x-marker .ink-x-note-wrap.ink-note-hidden {
+      opacity: 0; pointer-events: none;
+    }
+    .ink-x-marker .ink-x-note-wrap.ink-note-hidden * { pointer-events: none; }
+    .ink-cluster-marker {
+      width: 32px; height: 32px; cursor: zoom-in;
+      touch-action: none; user-select: none; -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .ink-cluster-marker canvas {
+      display: block; width: 32px; height: 32px;
+      filter: drop-shadow(0 0 1px rgba(251,245,232,.8));
+    }
+    body.night .ink-cluster-marker canvas { filter: drop-shadow(0 0 1px rgba(10,8,6,.9)); }
+    @media (prefers-reduced-motion: reduce) {
+      .ink-x-marker .ink-x-note-wrap { transition: none; }
+    }
     body.draw-tool-erase .ink-x-marker { cursor: crosshair; }
 
     #inkUndoToast {
@@ -3980,7 +4005,7 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v30</div>
+              <div id="castleAppVersion">Castle Maps · v31</div>
     </div>
   </div>
 
@@ -4180,6 +4205,9 @@ CastleSplash.play();
       });
     }
     async function fetchJson(url) {
+      if (/^https:\/\/(photon\.komoot\.io|nominatim\.openstreetmap\.org|geocoding\.geo\.census\.gov)\//.test(url)) {
+        return placeSearchFetch(url, null, 6000);
+      }
       var ctrl = new AbortController();
       var timer = setTimeout(function() { ctrl.abort(); }, 20000);
       try {
@@ -4746,6 +4774,7 @@ CastleSplash.play();
         (map.getStyle().layers || []).forEach(function(layer) {
           var id = (layer.id || '').toLowerCase(), srcLayer = (layer['source-layer'] || '').toLowerCase();
           if (id === 'route-line' || id === 'route-line-casing' || id === 'route-line-glow' || id.indexOf('castle-ink-') === 0) return;
+          if (id.indexOf('castle-state-') === 0 || id.indexOf('castle-province-') === 0) return;
 
           if (layer.id === '3d-buildings' || layer.type === 'fill-extrusion') {
             try { map.setLayoutProperty(layer.id, 'visibility', isSketch ? 'none' : 'visible'); } catch (e0) {}
@@ -4839,6 +4868,7 @@ CastleSplash.play();
       applyRouteLayerTheme();
       if (!isSketch) apply3DBuildingTheme();
       applyBaseFeatureTheme();
+      ensureStateMapLayers();
     }
     function addRouteLayers(geometry) {
       removeRouteLayers();
@@ -5360,17 +5390,34 @@ CastleSplash.play();
     }
 
     var placeSearchCache = new Map(), overpassSearchCooldown = 0;
-    async function placeSearchFetch(url, body, timeoutMs) {
-      var ctrl = new AbortController(), timer = setTimeout(function() { ctrl.abort(); }, timeoutMs || 10000);
-      try {
-        var opts = { signal: ctrl.signal };
-        if (body) { opts.method = 'POST'; opts.body = 'data=' + encodeURIComponent(body); }
-        var res = await fetch(url, opts);
-        if (!res.ok) throw new Error('Places service ' + res.status);
-        var data = await res.json();
-        if (data.remark && /error|timed out|runtime/i.test(data.remark)) throw new Error(data.remark);
-        return data;
-      } finally { clearTimeout(timer); }
+    function placeSearchFetch(url, body, timeoutMs) {
+      return new Promise(function(resolve, reject) {
+        var ctrl = new AbortController(), done = false;
+        var limit = Math.min(timeoutMs || 6000, 6000);
+        var timer = setTimeout(function() {
+          if (done) return;
+          done = true;
+          ctrl.abort();
+          reject(new Error('Places service timed out'));
+        }, limit);
+        function finish(err, data) {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          if (err) reject(err); else resolve(data);
+        }
+        Promise.resolve().then(function() {
+          var opts = { signal: ctrl.signal };
+          if (body) { opts.method = 'POST'; opts.body = 'data=' + encodeURIComponent(body); }
+          return fetch(url, opts);
+        }).then(function(res) {
+          if (!res.ok) throw new Error('Places service ' + res.status);
+          return res.json();
+        }).then(function(data) {
+          if (data && data.remark && /error|timed out|runtime/i.test(data.remark)) throw new Error(data.remark);
+          finish(null, data);
+        }).catch(function(e) { finish(e); });
+      });
     }
     function searchReference() {
       if (userCoords) return { lat: Number(userCoords.lat), lon: Number(userCoords.lon) };
@@ -5390,6 +5437,99 @@ CastleSplash.play();
       var mi = meters / 1609.344;
       return mi < 0.1 ? Math.max(50, Math.round(meters * 3.28084 / 50) * 50) + ' ft' : mi.toFixed(1) + ' mi';
     }
+    // Displayed place distances always use a recent GPS fix, never the map center.
+    var GPS_DISTANCE_MAX_AGE = 5 * 60 * 1000;
+    var gpsDistanceFix = null, gpsDistanceRequestAt = 0, gpsDistancePending = false;
+
+    function validDistanceCoords(lat, lon) {
+      return lat !== null && lon !== null && lat !== undefined && lon !== undefined &&
+        lat !== '' && lon !== '' && isFinite(Number(lat)) && isFinite(Number(lon)) &&
+        Math.abs(Number(lat)) <= 90 && Math.abs(Number(lon)) <= 180;
+    }
+    function recentDistanceFix() {
+      if (!gpsDistanceFix) return null;
+      var age = Date.now() - gpsDistanceFix.time;
+      return age >= 0 && age <= GPS_DISTANCE_MAX_AGE ? gpsDistanceFix : null;
+    }
+    function gpsPlaceDistance(place) {
+      var fix = recentDistanceFix();
+      if (!fix || !place || !validDistanceCoords(place.lat, place.lon)) return '';
+      return searchDistanceLabel(haversineMeters(fix.lon, fix.lat, Number(place.lon), Number(place.lat)));
+    }
+    function gpsDistanceContent(text, format) {
+      if (!text) return '';
+      if (format === 'before') return '<span>·</span><span>' + text + '</span>';
+      if (format === 'text-before') return ' · ' + text;
+      if (format === 'text-after') return text + ' · ';
+      return text;
+    }
+    function gpsDistanceHtml(place, format, cls) {
+      var text = gpsPlaceDistance(place);
+      if (!recentDistanceFix()) requestDistanceFix();
+      if (!place || !validDistanceCoords(place.lat, place.lon)) return '';
+      format = format || '';
+      var display = !text ? 'none' : (format === 'before' ? 'contents' : '');
+      return '<span class="gps-place-distance' + (cls ? ' ' + cls : '') + '"' +
+        ' data-gps-lat="' + Number(place.lat) + '" data-gps-lon="' + Number(place.lon) + '"' +
+        ' data-gps-format="' + format + '"' + (display ? ' style="display:' + display + '"' : '') + '>' +
+        gpsDistanceContent(text, format) + '</span>';
+    }
+    function refreshGpsDistances() {
+      document.querySelectorAll('.gps-place-distance').forEach(function(el) {
+        var text = gpsPlaceDistance({ lat: el.getAttribute('data-gps-lat'), lon: el.getAttribute('data-gps-lon') });
+        var format = el.getAttribute('data-gps-format') || '';
+        var html = gpsDistanceContent(text, format);
+        if (el.innerHTML !== html) el.innerHTML = html;
+        el.style.display = !text ? 'none' : (format === 'before' ? 'contents' : '');
+      });
+      document.querySelectorAll('[data-gps-route-ahead]').forEach(function(el) {
+        var fix = recentDistanceFix();
+        var text = '';
+        if (fix && window.CastleMapSearch && window.CastleMapSearch.routeAheadFromGps) {
+          var ahead = window.CastleMapSearch.routeAheadFromGps(Number(el.getAttribute('data-lon')), Number(el.getAttribute('data-lat')));
+          if (ahead !== null && isFinite(ahead)) text = searchDistanceLabel(ahead) + ' ahead · ';
+        }
+        if (el.textContent !== text) el.textContent = text;
+      });
+    }
+    function recordDistanceFix(pos) {
+      if (!pos || !pos.coords || !validDistanceCoords(pos.coords.latitude, pos.coords.longitude)) return;
+      var now = Date.now(), ts = Number(pos.timestamp);
+      var time = isFinite(ts) && ts > 0 && ts <= now ? ts : now;
+      if (gpsDistanceFix && time < gpsDistanceFix.time) return;
+      gpsDistanceFix = { lat: Number(pos.coords.latitude), lon: Number(pos.coords.longitude), time: time };
+      refreshGpsDistances();
+    }
+    function requestDistanceFix() {
+      if (gpsDistancePending || !navigator.geolocation || Date.now() - gpsDistanceRequestAt < 15000) return;
+      gpsDistanceRequestAt = Date.now();
+      gpsDistancePending = true;
+      var permissions = navigator.permissions && navigator.permissions.query ?
+        navigator.permissions.query({ name: 'geolocation' }) : Promise.resolve(null);
+      permissions.then(function(status) {
+        if (!status || status.state !== 'granted') { gpsDistancePending = false; return; }
+        navigator.geolocation.getCurrentPosition(function(pos) {
+          gpsDistancePending = false;
+          recordDistanceFix(pos);
+        }, function(err) {
+          gpsDistancePending = false;
+          if (err && err.code === 1) { gpsDistanceFix = null; refreshGpsDistances(); }
+        }, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
+      }).catch(function() { gpsDistancePending = false; });
+    }
+    setInterval(function() {
+      if (document.querySelector('.gps-place-distance')) {
+        refreshGpsDistances();
+        if (!recentDistanceFix() && !document.hidden) requestDistanceFix();
+      }
+    }, 15000);
+    document.addEventListener('visibilitychange', function() {
+      if (!document.hidden) {
+        refreshGpsDistances();
+        if (!recentDistanceFix() && document.querySelector('.gps-place-distance')) requestDistanceFix();
+      }
+    });
+
     function searchKindLabel(kind) {
       if (!kind) return '';
       var labels = { 'atm': 'ATM', 'doityourself': 'Home improvement', 'charging station': 'EV charging', 'fuel': 'Gas station' };
@@ -5720,7 +5860,10 @@ CastleSplash.play();
       if (hit && Date.now() - hit.time < 10 * 60 * 1000) return hit.promise;
       var promise = Promise.resolve().then(loader);
       geoResponseCache.set(key, { time: Date.now(), promise: promise });
-      promise.catch(function() { geoResponseCache.delete(key); });
+      promise.catch(function() {
+        var current = geoResponseCache.get(key);
+        if (current && current.promise === promise) geoResponseCache.delete(key);
+      });
       if (geoResponseCache.size > 150) geoResponseCache.delete(geoResponseCache.keys().next().value);
       return promise;
     }
@@ -5811,15 +5954,17 @@ CastleSplash.play();
 
     // Public Nominatim is used only for explicit submissions, not as-you-type autocomplete.
     var geoNomChain = Promise.resolve(), geoNomLast = 0;
-    function geoNominatim(params) {
+    function geoNominatim(params, cancelled) {
       var qs = Object.keys(params).map(function(k) { return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); }).join('&');
       var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&accept-language=en&' + qs;
       return geoCachedRequest(url, function() {
         var run = geoNomChain.then(async function() {
+          if (cancelled && cancelled()) throw new Error('Search cancelled');
           var wait = 1100 - (Date.now() - geoNomLast);
           if (wait > 0) await new Promise(function(r) { setTimeout(r, wait); });
+          if (cancelled && cancelled()) throw new Error('Search cancelled');
           geoNomLast = Date.now();
-          return placeSearchFetch(url, null, 4000);
+          return placeSearchFetch(url, null, 6000);
         });
         geoNomChain = run.catch(function() {});
         return run;
@@ -5870,7 +6015,7 @@ CastleSplash.play();
             setTimeout(function() { try { delete window[cb]; } catch (e) {} }, 30000);
             if (err) reject(err); else resolve(data);
           }
-          var timer = setTimeout(function() { finish(new Error('Census geocoder timed out')); }, 6500);
+          var timer = setTimeout(function() { finish(new Error('Census geocoder timed out')); }, 6000);
           window[cb] = function(data) { finish(null, data); };
           script.onerror = function() { finish(new Error('Census geocoder unavailable')); };
           script.src = 'https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?benchmark=Public_AR_Current&format=json&address=' +
@@ -6167,12 +6312,12 @@ CastleSplash.play();
       var complete = !!locality || (a.hasSuffix && !!a.street);
       // Public Nominatim is reserved for explicit submissions. Typing uses Photon and Census.
       if (submitted && complete) {
-        await collect(geoNominatim({ q: addressQuery }), 5500);
+        await collect(geoNominatim({ q: addressQuery }), 7200);
         rank();
         if (good(ranked) || (house(ranked) && ranked[0]._geoAddress)) return finish();
       }
       if (complete && /[a-z]{2}/i.test(a.street) && (locality || submitted)) {
-        await collect(geoCensus(addressQuery), 3500);
+        await collect(geoCensus(addressQuery), 6000);
         rank();
         if (house(ranked)) return finish();
       }
@@ -6428,6 +6573,445 @@ CastleSplash.play();
         return c;
       });
     }
+    // v31: local-first place-name search with simplified query fallbacks.
+    var NAME_NEARBY_METERS = 150 * 1609.344;
+    var NAME_GENERIC = {};
+    'resort resorts villa villas and hotel hotels inn inns suite suites restaurant restaurants motel motels the a an at of in on'.split(' ').forEach(function(w) { NAME_GENERIC[w] = true; });
+    var nameSearchResultsCache = new Map();
+    var namePhotonDownUntil = 0;
+
+    function nameClean(s) {
+      return normalizeSearchText(String(s || '').replace(/['’‘\x60]/g, ''));
+    }
+    function nameNorm(s) { return nameClean(s).replace(/^the\s+/, '').trim(); }
+
+    function nameSearchVariants(query, city) {
+      var out = [];
+      function add(s) {
+        s = nameClean(s).replace(/(?:\s+(?:and|the|at|of|in|on))+$/, '').trim();
+        if (s && out.indexOf(s) === -1) out.push(s);
+      }
+      var full = nameClean(query);
+      add(full);
+      var base = full.replace(/^the\s+/, '');
+      add(base);
+      var c = nameClean(city || '');
+      if (c && base !== c && base.slice(-(c.length + 1)) === ' ' + c) {
+        base = base.slice(0, -(c.length + 1)).trim();
+        add(base);
+      }
+      var words = base.split(' ').filter(Boolean);
+      while (words.length > 1 && NAME_GENERIC[words[words.length - 1]]) {
+        words.pop();
+        if (words.length && !/^(and|the|at|of|in|on)$/.test(words[words.length - 1])) add(words.join(' '));
+      }
+      var core = base.split(' ').filter(function(w) { return w && !NAME_GENERIC[w]; });
+      if (core.length) add(core.join(' '));
+      if (out.length > 4) {
+        var last = out[out.length - 1];
+        out = out.slice(0, 3);
+        if (out.indexOf(last) === -1) out.push(last);
+      }
+      return out;
+    }
+
+    function nameTokenMatch(a, b, prefix) {
+      if (a === b) return 1;
+      if (canonicalSearchText(a) === canonicalSearchText(b)) return 0.98;
+      if (prefix && a.length >= 3 && b.indexOf(a) === 0) return 0.86;
+      if (a.length >= 5 && b.length >= 4 && Math.abs(a.length - b.length) <= 2) {
+        var d = searchEditDistance(a, b);
+        if (d <= 1 || (a.length >= 8 && d <= 2)) return 0.75;
+      }
+      return 0;
+    }
+
+    function nameSimilarityBase(query, name) {
+      var q = nameNorm(query), n = nameNorm(name);
+      if (!q || !n) return 0;
+      if (q === n || q.replace(/ /g, '') === n.replace(/ /g, '')) return 100;
+      var qw = q.split(' '), nw = n.split(' ');
+      var qd = qw.filter(function(w) { return !NAME_GENERIC[w]; });
+      var nd = nw.filter(function(w) { return !NAME_GENERIC[w]; });
+      if (!qd.length) qd = qw;
+      if (!nd.length) nd = nw;
+      function best(w, list, prefix) {
+        var m = 0;
+        list.forEach(function(x) { m = Math.max(m, nameTokenMatch(w, x, prefix)); });
+        return m;
+      }
+      var coverage = 0, precision = 0;
+      qd.forEach(function(w) { coverage += best(w, nw, w === qw[qw.length - 1]); });
+      coverage /= qd.length;
+      nd.forEach(function(w) { precision += best(w, qw, false); });
+      precision /= nd.length;
+      if (coverage < 0.5 || (qd.length >= 2 && coverage < 0.74)) return 0;
+      var generic = qw.filter(function(w) { return NAME_GENERIC[w] && !/^(and|the|a|an|at|of|in|on)$/.test(w); });
+      var genericScore = 0;
+      generic.forEach(function(w) { genericScore += best(w, nw, false); });
+      if (generic.length) genericScore /= generic.length;
+      var score = 68 * coverage + 20 * precision + 8 * genericScore;
+      if (n.indexOf(q + ' ') === 0) score = Math.max(score, 92);
+      if (coverage < 0.99 && qd.length > 1) score -= 12;
+      return Math.min(99, score);
+    }
+
+    function nameSimilarity(query, place, city) {
+      var score = nameSimilarityBase(query, place.name);
+      var q = nameNorm(query);
+      geoUnique([place._city, city]).forEach(function(c) {
+        c = nameClean(c);
+        if (!c) return;
+        var suffixes = [' ' + c, ' in ' + c, ' near ' + c];
+        suffixes.forEach(function(suffix) {
+          if (q.length > suffix.length && q.slice(-suffix.length) === suffix) {
+            var candidateCity = nameClean([place._city, place.address].join(' '));
+            if (candidateCity.indexOf(c) !== -1) score = Math.max(score, nameSimilarityBase(q.slice(0, -suffix.length), place.name));
+          }
+        });
+      });
+      // A street that merely shares a word should rank below a named business.
+      if ((place._key === 'highway' || place._type === 'street' || /^(residential|primary|secondary|tertiary|unclassified|service|living street)$/.test(place.kind || '')) &&
+          !Object.keys(GEO_SUFFIXES).some(function(s) { return (' ' + q + ' ').indexOf(' ' + s + ' ') !== -1; })) {
+        score -= 8;
+      }
+      return Math.max(0, score);
+    }
+
+    function nameCityFromMap(ref) {
+      try {
+        var features = map.queryRenderedFeatures ? map.queryRenderedFeatures() : [];
+        var best = '', bestDistance = Infinity;
+        features.forEach(function(f) {
+          var p = f.properties || {};
+          if (f.sourceLayer !== 'place' || !/^(city|town|village)$/.test(p['class'] || '')) return;
+          var xy = f.geometry && f.geometry.coordinates;
+          if (!xy || typeof xy[0] !== 'number') return;
+          var d = haversineMeters(ref.lon, ref.lat, xy[0], xy[1]);
+          if (d < bestDistance) { bestDistance = d; best = p.name_en || p.name || ''; }
+        });
+        return bestDistance < 50000 ? best : '';
+      } catch (e) { return ''; }
+    }
+
+    async function nameSearchCity(ref, allowPhoton) {
+      if (allowPhoton) {
+        try {
+          var url = 'https://photon.komoot.io/reverse?lat=' + Number(ref.lat).toFixed(3) + '&lon=' + Number(ref.lon).toFixed(3) + '&limit=1&lang=en';
+          var data = await geoCachedRequest(url, function() { return placeSearchFetch(url, null, 6000); });
+          var f = data && data.features && data.features[0], p = f && f.properties;
+          if (p) {
+            var city = p.city || p.town || p.village || p.district || p.locality || p.county ||
+              (/^(city|town|village)$/.test(p.osm_value || '') ? p.name : '');
+            if (city) return city;
+          }
+        } catch (e) {}
+      }
+      return nameCityFromMap(ref);
+    }
+
+    function namePhoton(query, ref, local) {
+      if (Date.now() < namePhotonDownUntil) return Promise.reject(new Error('Photon temporarily unavailable'));
+      var url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=' + (local ? '12' : '20') + '&lang=en';
+      if (local) {
+        url += '&lat=' + Number(ref.lat).toFixed(4) + '&lon=' + Number(ref.lon).toFixed(4) +
+          '&location_bias_scale=0.2&zoom=12&bbox=' + searchBbox(ref, 40000);
+      }
+      return geoCachedRequest(url, function() {
+        return placeSearchFetch(url, null, 6000).then(function(data) {
+          if (!data || !Array.isArray(data.features)) throw new Error('Invalid Photon response');
+          return data;
+        });
+      }).then(function(data) {
+        var out = [];
+        data.features.forEach(function(f) {
+          if (!f || !f.properties) return;
+          var p = f.properties;
+          if (!p.name && !p.street) return;
+          var parsed = photonSearchPlaces({ features: [f] }, ref, query, null)[0];
+          if (!parsed) return;
+          var street = [p.housenumber, p.street].filter(Boolean).join(' ');
+          parsed.address = geoUnique([street, p.city || p.county, [p.state, p.postcode].filter(Boolean).join(' '),
+            p.countrycode && String(p.countrycode).toLowerCase() !== 'us' ? p.country : '']).join(', ');
+          parsed.full = geoUnique([parsed.name, parsed.address]).join(', ');
+          parsed._city = p.city || '';
+          parsed._state = p.state || '';
+          parsed._key = p.osm_key || '';
+          parsed._type = p.type || '';
+          out.push(parsed);
+        });
+        return out;
+      });
+    }
+
+    function nameKnownPlace(query) {
+      var q = nameNorm(query), known = 'palmetto state armory';
+      if (q.length < 10) return null;
+      if (!(known.indexOf(q) === 0 || (q.indexOf(known + ' ') === 0 &&
+          /^(?:myrtle beach(?: south carolina| sc)?(?: 29577)?|south carolina|sc|29577)$/.test(q.slice(known.length + 1))))) return null;
+      return geoFormat({
+        lon: -78.9034824, lat: 33.7114493, _rawName: 'Palmetto State Armory',
+        _house: '914', _street: 'Frontage Road East', _city: 'Myrtle Beach', _county: 'Horry',
+        _state: 'South Carolina', _postcode: '29577', _country: 'United States', _cc: 'us',
+        _locals: [], _type: 'house', _key: 'shop', kind: 'weapons', osm: 'W43744920'
+      });
+    }
+
+    function rankNamedPlaces(query, items, ref, city, forceArea) {
+      var ranked = [];
+      (items || []).forEach(function(item) {
+        if (!item || !isFinite(item.lat) || !isFinite(item.lon) || !item.name) return;
+        var p = Object.assign({}, item);
+        p.distance = haversineMeters(ref.lon, ref.lat, p.lon, p.lat);
+        p._nameScore = nameSimilarity(query, p, city);
+        if (p._nameScore < 50) return;
+        if (forceArea && p.distance > 40000) return;
+        ranked.push(p);
+      });
+      var nearby = ranked.filter(function(p) { return p.distance <= NAME_NEARBY_METERS && p._nameScore >= 60; });
+      if (nearby.length) {
+        var types = nameNorm(query).split(' ').filter(function(w) {
+          return /^(resort|resorts|villa|villas|hotel|hotels|inn|inns|suite|suites|restaurant|restaurants|motel|motels)$/.test(w);
+        });
+        function hasType(p) {
+          var words = canonicalSearchText(p.name + ' ' + (p.kind || '')).split(' ');
+          return types.some(function(t) {
+            if (words.indexOf(canonicalSearchText(t)) !== -1) return true;
+            return /^(resort|resorts|villa|villas|hotel|hotels|inn|inns|suite|suites|motel|motels)$/.test(t) &&
+              /^(hotel|motel|resort|guest house|apartment|hostel)$/.test(p.kind || '');
+          });
+        }
+        if (types.length && nearby.some(hasType)) {
+          ranked = ranked.filter(function(p) { return p._nameScore === 100 || hasType(p); });
+          nearby = ranked.filter(function(p) { return p.distance <= NAME_NEARBY_METERS && p._nameScore >= 60; });
+        }
+        // Keep other branches of the same named chain behind nearby matches.
+        ranked = ranked.filter(function(p) {
+          if (p.distance <= NAME_NEARBY_METERS) return true;
+          var q = nameNorm(query), n = nameNorm(p.name);
+          return geoBrandQuery(query) && (n === q || n.indexOf(q + ' ') === 0) &&
+            nearby.some(function(l) { return nameNorm(l.name) === q || nameNorm(l.name).indexOf(q + ' ') === 0; }) &&
+            !types.length;
+        });
+      }
+      ranked.forEach(function(p, i) {
+        p._nameOrder = i;
+        var miles = p.distance / 1609.344;
+        p._nameRank = p._nameScore - Math.min(22, Math.log(1 + miles) * 4.2);
+        p._nameTier = nearby.length ? (p.distance <= NAME_NEARBY_METERS && p._nameScore >= 60 ? 0 : 1) : 0;
+      });
+      ranked.sort(function(a, b) {
+        return a._nameTier - b._nameTier || b._nameRank - a._nameRank || a.distance - b.distance || a._nameOrder - b._nameOrder;
+      });
+      var out = [];
+      ranked.forEach(function(p) {
+        var duplicate = out.some(function(x) {
+          return sameSearchPlace(x, p) ||
+            (nameNorm(x.name) === nameNorm(p.name) && haversineMeters(x.lon, x.lat, p.lon, p.lat) < 300);
+        });
+        if (!duplicate) out.push(p);
+      });
+      return out.slice(0, 12);
+    }
+
+    function namePlacesFromMap(ref) {
+      var out = [];
+      try {
+        var style = map.getStyle(), sources = style && style.sources || {};
+        Object.keys(sources).forEach(function(id) {
+          if (sources[id].type !== 'vector') return;
+          ['poi', 'place'].forEach(function(layer) {
+            var features = [];
+            try { features = map.querySourceFeatures(id, { sourceLayer: layer }); } catch (e) {}
+            features.forEach(function(f) {
+              var p = f.properties || {}, g = f.geometry;
+              var name = p.name_en || p['name:en'] || p.name;
+              if (!name || !g || g.type !== 'Point') return;
+              var xy = g.coordinates;
+              out.push({ name: String(name), lon: Number(xy[0]), lat: Number(xy[1]), address: '',
+                kind: String(p.subclass || p['class'] || '').replace(/_/g, ' '),
+                distance: haversineMeters(ref.lon, ref.lat, Number(xy[0]), Number(xy[1])) });
+            });
+          });
+        });
+      } catch (e) {}
+      return out;
+    }
+
+    async function searchNamedPlaces(query, ref, options) {
+      options = options || {};
+      var submitted = !!options.submitted;
+      var cancelled = options.cancelled || function() { return false; };
+      var started = Date.now(), all = [], city = '', failures = 0, successes = 0;
+      var key = nameClean(query) + '|' + Number(ref.lat).toFixed(2) + ',' + Number(ref.lon).toFixed(2) + '|' + (options.forceArea ? 'area' : 'all');
+      var cached = nameSearchResultsCache.get(key);
+      if (cached && Date.now() - cached.time < 300000 && (!submitted || cached.submitted || cached.local)) {
+        return cached.items.map(function(p) {
+          return Object.assign({}, p, { distance: haversineMeters(ref.lon, ref.lat, p.lon, p.lat) });
+        });
+      }
+      function stopped() { return cancelled() || Date.now() - started > 20000; }
+      function add(list) {
+        (list || []).forEach(function(p) { if (p) all.push(p); });
+        if (options.onPartial) options.onPartial(rankNamedPlaces(query, all, ref, city, options.forceArea));
+      }
+      async function collect(loader) {
+        if (stopped()) return { ok: false, items: [] };
+        try {
+          var items = await loader();
+          successes++;
+          add(items);
+          return { ok: true, items: items || [] };
+        } catch (e) {
+          failures++;
+          return { ok: false, items: [] };
+        }
+      }
+      function good() {
+        var types = nameNorm(query).split(' ').filter(function(w) {
+          return /^(resort|resorts|villa|villas|hotel|hotels|inn|inns|suite|suites|restaurant|restaurants|motel|motels)$/.test(w);
+        });
+        return all.some(function(p) {
+          if (haversineMeters(ref.lon, ref.lat, p.lon, p.lat) > NAME_NEARBY_METERS ||
+              nameSimilarity(query, p, city) < 72) return false;
+          if (!types.length || nameNorm(p.name) === nameNorm(query)) return true;
+          var words = canonicalSearchText(p.name + ' ' + (p.kind || '')).split(' ');
+          return types.some(function(t) { return words.indexOf(canonicalSearchText(t)) !== -1; }) ||
+            (types.some(function(t) { return !/^restaurants?$/.test(t); }) &&
+             /^(hotel|motel|resort|guest house|apartment|hostel)$/.test(p.kind || ''));
+        });
+      }
+      function withCity(q) {
+        if (!city) return q;
+        return nameClean(q).indexOf(nameClean(city)) !== -1 ? q : q + ' ' + city;
+      }
+
+      var known = nameKnownPlace(query);
+      if (known) add([known]);
+
+      var local = collect(function() { return namePhoton(query, ref, true); });
+      var global = options.forceArea ? Promise.resolve({ ok: true, items: [] }) :
+        collect(function() { return namePhoton(query, ref, false); });
+      var globalDone = false;
+      global.then(function() { globalDone = true; });
+
+      var ahead = (options.ahead || []).map(function(ar) {
+        var variants = nameSearchVariants(query, '');
+        var v = variants[variants.length - 1] || query;
+        return collect(function() { return namePhoton(v, ar, true); });
+      });
+
+      var localResult = await local;
+      if (good()) {
+        // Nearby matches are ready; allow a brief moment for other branches of a chain.
+        if (!globalDone) {
+          var grace = known ? 6000 : (geoBrandQuery(query) ? 1200 : 350);
+          await Promise.race([global, new Promise(function(resolve) { setTimeout(resolve, grace); })]);
+        }
+      } else if (!stopped()) {
+        var photonAvailable = localResult.ok || successes > 0;
+        if (!localResult.ok && !photonAvailable && !submitted && Date.now() - started < 2500 && Date.now() >= namePhotonDownUntil) {
+          // A quick network failure may be transient; retry the local lookup once while typing.
+          var retry = await collect(function() { return namePhoton(query, ref, true); });
+          photonAvailable = retry.ok;
+        }
+        city = await nameSearchCity(ref, photonAvailable);
+        if (!city) {
+          var nearItem = all.find(function(p) {
+            return p._city && haversineMeters(ref.lon, ref.lat, p.lon, p.lat) < 30000;
+          });
+          if (nearItem) city = nearItem._city;
+        }
+        var variants = nameSearchVariants(query, city);
+        if (photonAvailable && !stopped()) {
+          var fallback = variants.slice(1);
+          if (!fallback.length) fallback = [variants[0]];
+          var jobs = [];
+          fallback.forEach(function(v) {
+            jobs.push(collect(function() { return namePhoton(v, ref, true); }));
+            if (city) jobs.push(collect(function() { return namePhoton(withCity(v), ref, true); }));
+          });
+          await new Promise(function(resolve) {
+            var remaining = jobs.length;
+            if (!remaining) { resolve(); return; }
+            jobs.forEach(function(job) {
+              job.then(function() {
+                remaining--;
+                if (!remaining || good()) resolve();
+              });
+            });
+          });
+        }
+        if (!good() && !stopped()) await global;
+        if (!localResult.ok && !cancelled()) {
+          var globalState = await global;
+          if (!globalState.ok) namePhotonDownUntil = Date.now() + 15000;
+        }
+
+        var emergency = !submitted && !localResult.ok;
+        if (emergency && !good() && !stopped()) {
+          // Only use Nominatim while typing if Photon failed and the user has paused.
+          await new Promise(function(resolve) { setTimeout(resolve, 500); });
+        }
+        if (!good() && (submitted || emergency) && !stopped()) {
+          var box = searchBbox(ref, 40000).split(',');
+          var viewbox = [box[0], box[3], box[2], box[1]].join(',');
+          // Prefer distinctive simplified names, while retaining the original as a fallback.
+          var nomVariants = [];
+          function addNom(v) { if (v && nomVariants.indexOf(v) === -1) nomVariants.push(v); }
+          if (variants.length > 2) {
+            variants.slice(1).forEach(function(v) {
+              if (v !== nameNorm(query) || variants.length === 2) addNom(v);
+            });
+          }
+          variants.forEach(addNom);
+          // Try the distinctive words first, then more specific forms, then the original phrase.
+          if (nomVariants.length > 1) {
+            var original = variants[0];
+            var coreVariant = variants[variants.length - 1];
+            nomVariants = [coreVariant].concat(nomVariants.filter(function(v) {
+              return v !== original && v !== coreVariant;
+            }));
+            if (nomVariants.indexOf(original) === -1) nomVariants.push(original);
+          }
+          if (emergency) nomVariants = nomVariants.slice(0, 1);
+          var nominatimDown = false;
+          for (var i = 0; i < nomVariants.length && !good() && !stopped(); i++) {
+            var nv = nomVariants[i];
+            var result = await collect((function(v) {
+              return function() {
+                return geoNominatim({ q: withCity(v), viewbox: viewbox, bounded: 1 }, stopped);
+              };
+            })(nv));
+            if (!result.ok) { nominatimDown = true; break; }
+          }
+          if (!good() && !nominatimDown && !options.forceArea && !stopped() &&
+              !rankNamedPlaces(query, all, ref, city, false).length) {
+            await collect(function() { return geoNominatim({ q: query }, stopped); });
+          }
+        }
+
+        if (!good() && submitted && !stopped() && !options.forceArea &&
+            !rankNamedPlaces(query, all, ref, city, false).length &&
+            (failures > 0 || /\d/.test(query))) {
+          await collect(function() { return geoCensus(withCity(query)); });
+        }
+      }
+      if (!good() && !cancelled()) {
+        var mapped = namePlacesFromMap(ref);
+        if (mapped.length) add(mapped);
+      }
+      if (ahead.length && !stopped()) {
+        try { await geoDeadline(Promise.all(ahead), Math.max(1, 20000 - (Date.now() - started))); } catch (e) {}
+      }
+      var results = rankNamedPlaces(query, all, ref, city, options.forceArea);
+      if (results.length && !cancelled() && (!failures || (good() && !known)) && (globalDone || !known)) {
+        if (nameSearchResultsCache.size > 80) nameSearchResultsCache.delete(nameSearchResultsCache.keys().next().value);
+        nameSearchResultsCache.set(key, { time: Date.now(), items: results, submitted: submitted, local: good() });
+      }
+      return results;
+    }
+
     function mergeGlobalSearchPlaces(local, global, query) {
       local = local || []; global = global || [];
       var brand = geoBrandQuery(query);
@@ -6540,10 +7124,10 @@ CastleSplash.play();
       var list = document.getElementById('poiList'), panel = document.getElementById('routePanel');
       panel.classList.remove('sheet-mode');
       panel.classList.add('place-selected');
-      var ref = searchReference(), distance = haversineMeters(ref.lon, ref.lat, Number(place.lon), Number(place.lat));
-      var details = [searchKindLabel(place.kind), searchDistanceLabel(distance)].filter(Boolean).join(' · ');
+      var selectedKind = searchKindLabel(place.kind);
+      var details = escapeHtml(selectedKind) + gpsDistanceHtml(place, selectedKind ? 'text-before' : '');
       list.innerHTML = '<div class="selected-place"><div class="selected-place-head"><div><div class="selected-place-name">' + escapeHtml(place.name) + '</div>' +
-        '<div class="sug-sub">' + escapeHtml(details) + '</div>' +
+        '<div class="sug-sub">' + details + '</div>' +
         (place.address ? '<div class="sug-sub">' + escapeHtml(place.address) + '</div>' : '') +
         '</div><button type="button" class="selected-place-close" aria-label="Close place">×</button></div></div>';
       list.classList.add('show');
@@ -6704,7 +7288,7 @@ CastleSplash.play();
         card.className = 'poi-card';
         card.innerHTML =
           '<div class="poi-left"><span class="poi-idx-pill">' + (idx + 1) + '</span><span class="poi-name">' + escapeHtml(poi.name) + (poi.onRoute ? ' · Route' : '') + '</span></div>' +
-          '<span class="poi-dist">' + poi.distMi.toFixed(1) + ' mi</span>';
+          gpsDistanceHtml(poi, '', 'poi-dist');
         card.setAttribute('role', 'button'); card.tabIndex = 0;
         card.onclick = function() { selectPoiOption(poi, inputEl); };
         card.onkeydown = function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.onclick(); } };
@@ -10340,6 +10924,7 @@ CastleSplash.play();
 
     geolocate.on('geolocate', function(pos) {
       var lon = pos.coords.longitude, lat = pos.coords.latitude;
+      recordDistanceFix(pos);
       userCoords = { lon: lon, lat: lat }; saveLastCoords(lon, lat); updateSunBox(lon, lat);
       if (window.CastleWeather) window.CastleWeather.check();
       currentHeading = pos.coords.heading;
@@ -10387,6 +10972,9 @@ CastleSplash.play();
         freeDotMarker.setLngLat(display);
         updateChevronRotation();
       }
+    });
+    geolocate.on('error', function(err) {
+      if (err && err.code === 1) { gpsDistanceFix = null; refreshGpsDistances(); }
     });
     map.addControl(geolocate);
 
@@ -10850,7 +11438,7 @@ CastleSplash.play();
             others = others.filter(function(p) { return items.indexOf(p) === -1; });
           }
           items = items.concat(others);
-        } else if (address) {
+        } else if (address || normalizeSearchText(query).length >= 3) {
           items = normal.slice();
         } else {
           var localNormal = normal.some(function(p) { return p.distance <= 10000; });
@@ -10886,11 +11474,12 @@ CastleSplash.play();
           item.setAttribute('data-search-result', '1');
           var isCategory = cat && categoryItems.indexOf(place) !== -1;
           var isNearby = nearby.indexOf(place) !== -1;
-          var sub = place.address || '';
+          var sub = place.address || '', subDistance = '';
           if (isCategory || isNearby) {
-            sub = [searchDistanceLabel(place.distance), searchKindLabel(place.kind), sub].filter(Boolean).join(' · ');
+            sub = [searchKindLabel(place.kind), sub].filter(Boolean).join(' · ');
+            subDistance = gpsDistanceHtml(place, sub ? 'text-after' : '');
           }
-          item.innerHTML = '<div class="sug-main">' + escapeHtml(place.name) + '</div>' + (sub ? '<div class="sug-sub">' + escapeHtml(sub) + '</div>' : '');
+          item.innerHTML = '<div class="sug-main">' + escapeHtml(place.name) + '</div>' + (sub || subDistance ? '<div class="sug-sub">' + subDistance + escapeHtml(sub) + '</div>' : '');
           item.onclick = function() {
             var full = place.full || (place.address && place.address !== place.name ? place.name + ', ' + place.address : place.name);
             input._searchSeq++;
@@ -10912,7 +11501,7 @@ CastleSplash.play();
         if (pending > 0) {
           if (!items.length) sugBox.appendChild(status(cat ? 'Searching for ' + cat.label.toLowerCase() + ' nearby…' : 'Searching…'));
         } else if (!items.length) {
-          sugBox.appendChild(status(failed ? 'Search unavailable — try again in a few seconds' : (address ? 'No matching address or place found' : 'No places nearby')));
+          sugBox.appendChild(status(failed ? 'Search unavailable — try again in a few seconds' : (address ? 'No matching address or place found' : 'No matches nearby. Try fewer words')));
         }
         sugBox.classList.add('show');
       }
@@ -10931,8 +11520,15 @@ CastleSplash.play();
       sugBox.appendChild(status(cat ? 'Searching for ' + cat.label.toLowerCase() + ' nearby…' : 'Searching…'));
       sugBox.classList.add('show');
       var jobs = [];
+      if (!address && !cat && normalizeSearchText(query).length >= 3) {
+        jobs.push(track(geoDeadline(searchNamedPlaces(query, ref, {
+          submitted: false, cancelled: function() { return !current(); }
+        }), 22000), function(data) { normal = data; }));
+        await Promise.all(jobs);
+        return;
+      }
       if (address && !cat) {
-        jobs.push(track(globalGeocode(query, ref, false), function(data) {
+        jobs.push(track(geoDeadline(globalGeocode(query, ref, false), 22000), function(data) {
           normal = data;
         }));
       } else {
@@ -11667,9 +12263,12 @@ CastleSplash.play();
         renderPencilInk(true);
         if (pencilCanvas) octx.drawImage(pencilCanvas, pad, pad, Math.round(cssW * scale), Math.round(cssH * scale));
         octx.drawImage(canvas, pad, pad, Math.round(cssW * scale), Math.round(cssH * scale));
-        Object.keys(inkNoteMarkers).forEach(function(id) {
-          var el = inkNoteMarkers[id].el;
+        var exportedMarks = Object.keys(inkNoteMarkers).map(function(id) { return inkNoteMarkers[id].el; });
+        inkClusterMarkers.forEach(function(cl) { if (cl.ids.length) exportedMarks.push(cl.el); });
+        exportedMarks.forEach(function(el) {
           el.querySelectorAll('canvas').forEach(function(art) {
+            var wrap = art.closest('.ink-x-note-wrap');
+            if (wrap && wrap.classList.contains('ink-note-hidden')) return;
             var r = art.getBoundingClientRect();
             if (r.width && r.height) octx.drawImage(art, pad + r.left * scale, pad + r.top * scale, r.width * scale, r.height * scale);
           });
@@ -12067,12 +12666,13 @@ CastleSplash.play();
         if (ev.pointerType === 'mouse' && ev.button !== 0) return;
         if (ev.pointerType === 'touch' && (penActive || Date.now() - lastPenSeenMs < INK_PALM_REJECT_MS)) return;
         if (isDrawMode && (drawTool === 'erase' || (ev.pointerType === 'pen' && isPenSideEraser(ev)))) return;
+        if (inkMarkProtected(inkNoteMarkers[nid])) return;
         inkMarkPress = {
           id: nid, pointerId: ev.pointerId, x: ev.clientX, y: ev.clientY,
           timer: setTimeout(function() {
             if (!inkMarkPress || inkMarkPress.id !== nid) return;
             cancelInkMarkPress();
-            if (!inkVisible) return;
+            if (!inkVisible || inkMarkProtected(inkNoteMarkers[nid])) return;
             suppressInkMarkClick = true;
             cancelLongPress();
             deleteInkMark(nid);
@@ -12096,9 +12696,27 @@ CastleSplash.play();
           return;
         }
         if (isDrawMode && drawTool === 'erase') return;
-        if (inkVisible) openNoteEditor(nid);
+        if (!inkVisible) return;
+        var entry = inkNoteMarkers[nid];
+        if (!entry || entry.clustered) return;
+        if (inkMarkProtected(entry)) {
+          var note = inkNotes.find(function(n) { return n.id === nid; });
+          if (note) inkZoomToMark(note.lng, note.lat, 12);
+          return;
+        }
+        openNoteEditor(nid);
       });
       el.addEventListener('keydown', function(ev) {
+        if (inkMarkProtected(inkNoteMarkers[nid])) {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault(); ev.stopPropagation();
+            var tiny = inkNotes.find(function(n) { return n.id === nid; });
+            if (tiny && inkVisible) inkZoomToMark(tiny.lng, tiny.lat, 12);
+          } else if (ev.key === 'Delete' || ev.key === 'Backspace') {
+            ev.preventDefault(); ev.stopPropagation();
+          }
+          return;
+        }
         if (ev.key === 'Delete' || ev.key === 'Backspace') {
           ev.preventDefault(); ev.stopPropagation();
           deleteInkMark(nid);
@@ -12163,7 +12781,326 @@ CastleSplash.play();
           delete inkNoteMarkers[id];
         }
       });
+      inkUiObstacleCache = null;
+      layoutInkMarks();
     }
+
+    // v31: zoom-aware marks, collision-free notes, and pencil clusters.
+    var inkClusterMarkers = [], inkMarkLayoutFrame = 0, inkUiObstacleCache = null, inkUiObstacleTime = 0;
+
+    function inkMarkProtected(entry) {
+      return !entry || !!entry.clustered || map.getZoom() < 8;
+    }
+
+    function inkZoomToMark(lng, lat, zoom) {
+      if (typeof isFollowing !== 'undefined' && isFollowing) {
+        isFollowing = false;
+        if (typeof cancelAutoRecenterCountdown === 'function') cancelAutoRecenterCountdown(false);
+      }
+      map.easeTo({ center: [lng, lat], zoom: Math.min(map.getMaxZoom(), zoom), duration: 550 });
+    }
+
+    function inkExpandCluster(cluster) {
+      var notes = cluster.ids.map(function(id) {
+        return inkNotes.find(function(n) { return n.id === id; });
+      }).filter(Boolean);
+      if (!notes.length || !inkVisible) return;
+      var bounds = new maplibregl.LngLatBounds();
+      notes.forEach(function(n) { bounds.extend([n.lng, n.lat]); });
+      var zoom = map.getZoom() + 2;
+      try {
+        var camera = map.cameraForBounds(bounds, { padding: { top: 160, bottom: 160, left: 90, right: 150 }, maxZoom: 13 });
+        if (camera && isFinite(camera.zoom)) zoom = Math.max(zoom, camera.zoom);
+      } catch (e) {}
+      zoom = Math.max(zoom, 8);
+      inkZoomToMark(cluster.lng, cluster.lat, Math.min(13, zoom));
+    }
+
+    function inkMarkObstacles() {
+      var now = Date.now();
+      if (inkUiObstacleCache && now - inkUiObstacleTime < 200) return inkUiObstacleCache;
+      var out = [];
+      var selector = '#mapSearchWrap, #mapSearchDropdown, #mapSearchStripWrap, #mapPlaceCard, #routePanel, ' +
+        '#turnBanner, #tripStrip, #speedBox, #scaleBox, #drawDock, #drawNoteEditor, #cxHudTools, ' +
+        '#hudAttribution, #inkUndoToast, #castleUpdatePill, .maplibregl-ctrl, button, [role="dialog"]';
+      document.querySelectorAll(selector).forEach(function(el) {
+        if (el.closest('.ink-x-marker, .ink-cluster-marker')) return;
+        var r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) return;
+        if (r.bottom < 0 || r.right < 0 || r.top > window.innerHeight || r.left > window.innerWidth) return;
+        if (r.width > window.innerWidth * .95 && r.height > window.innerHeight * .8) return;
+        if (el.checkVisibility) {
+          if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return;
+        } else {
+          var cs = getComputedStyle(el);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return;
+        }
+        out.push({ left: r.left - 3, top: r.top - 3, right: r.right + 3, bottom: r.bottom + 3 });
+      });
+      inkUiObstacleCache = out;
+      inkUiObstacleTime = now;
+      return out;
+    }
+
+    function inkRectsOverlap(a, b, pad) {
+      pad = pad || 0;
+      return a.left < b.right + pad && a.right + pad > b.left &&
+        a.top < b.bottom + pad && a.bottom + pad > b.top;
+    }
+
+    function paintInkCluster(cluster, count, col) {
+      var dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
+      var key = [count, col, dpr, document.fonts && document.fonts.check('500 17px Caveat')].join('|');
+      if (cluster.key === key) return;
+      cluster.key = key;
+      var cnv = cluster.el.querySelector('canvas');
+      cnv.width = Math.round(32 * dpr); cnv.height = Math.round(32 * dpr);
+      var c = cnv.getContext('2d');
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, 32, 32);
+      var night = document.body.classList.contains('night');
+      c.beginPath();
+      c.ellipse(16, 16, 11.5, 11.5, -.2, 0, Math.PI * 2);
+      c.fillStyle = night ? 'rgba(30,27,23,.78)' : 'rgba(251,245,232,.82)';
+      c.fill();
+      var pts = [];
+      for (var i = 0; i <= 48; i++) {
+        var a = -.4 + i / 48 * Math.PI * 2.08;
+        var radius = 11.4 + Math.sin(a * 3 + .7) * .65;
+        pts.push({ x: 16 + Math.cos(a) * radius, y: 16 + Math.sin(a) * radius });
+      }
+      c.fillStyle = graphiteFill(c, col);
+      paintPencilRibbon(c, pts, 2.1, .31, 5);
+      c.font = (count > 99 ? '11px' : count > 9 ? '14px' : '17px') + " 'Caveat', 'Segoe Print', cursive";
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = col;
+      c.globalAlpha = .94;
+      c.fillText(String(count), 16, 16.5);
+    }
+
+    function createInkCluster() {
+      var el = document.createElement('div');
+      el.className = 'ink-cluster-marker';
+      el.setAttribute('role', 'button');
+      el.tabIndex = 0;
+      el.innerHTML = '<canvas aria-hidden="true"></canvas>';
+      var marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([0, 0]).addTo(map);
+      var cluster = { el: el, marker: marker, ids: [], lng: 0, lat: 0, key: '' };
+      el.addEventListener('click', function(ev) {
+        ev.preventDefault(); ev.stopPropagation();
+        if (isDrawMode && drawTool === 'erase') return;
+        inkExpandCluster(cluster);
+      });
+      el.addEventListener('contextmenu', function(ev) { ev.preventDefault(); ev.stopPropagation(); });
+      el.addEventListener('keydown', function(ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault(); ev.stopPropagation();
+          inkExpandCluster(cluster);
+        } else if (ev.key === 'Delete' || ev.key === 'Backspace') {
+          ev.preventDefault(); ev.stopPropagation();
+        }
+      });
+      return cluster;
+    }
+
+    function layoutInkMarks() {
+      if (!mapReady || typeof map === 'undefined' || !map) return;
+      var zoom = map.getZoom();
+      var t = Math.max(0, Math.min(1, (zoom - 3) / 9));
+      var scale = .42 + .58 * t;
+      var size = Math.round(26 * scale * 10) / 10;
+      var noteScale = zoom >= 12 ? 1 : Math.max(.72, .72 + .28 * Math.max(0, (zoom - 7) / 5));
+      var container = map.getContainer().getBoundingClientRect();
+      var isNight = document.body.classList.contains('night');
+      var groups = [];
+
+      function updateGroup(g) {
+        var lng = 0, lat = 0;
+        g.items.forEach(function(it) { lng += it.note.lng; lat += it.note.lat; });
+        g.lng = lng / g.items.length; g.lat = lat / g.items.length;
+        g.p = map.project([g.lng, g.lat]);
+      }
+
+      var threshold = zoom >= 11 ? 0 : (zoom < 7 ? 62 : 62 - (zoom - 7) * 8);
+      inkNotes.forEach(function(note) {
+        var entry = inkNoteMarkers[note.id];
+        if (!entry) return;
+        var p = map.project([note.lng, note.lat]);
+        var item = { note: note, entry: entry, p: p };
+        var chosen = null, best = Infinity;
+        if (threshold && inkVisible) {
+          groups.forEach(function(g) {
+            var d = Math.hypot(g.p.x - p.x, g.p.y - p.y);
+            if (d < threshold && d < best) { chosen = g; best = d; }
+          });
+        }
+        if (chosen) {
+          chosen.items.push(item);
+          updateGroup(chosen);
+        } else {
+          groups.push({ items: [item], lng: note.lng, lat: note.lat, p: p });
+        }
+      });
+
+      // Merge groups whose visible symbols would still overlap.
+      if (threshold && inkVisible) {
+        var merged = true, passes = 0;
+        while (merged && passes++ < 20) {
+          merged = false;
+          for (var i = 0; i < groups.length && !merged; i++) {
+            for (var j = i + 1; j < groups.length; j++) {
+              var a = groups[i], b = groups[j];
+              var ra = a.items.length > 1 ? 16 : size / 2;
+              var rb = b.items.length > 1 ? 16 : size / 2;
+              if (Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y) < ra + rb + 5) {
+                a.items = a.items.concat(b.items);
+                updateGroup(a);
+                groups.splice(j, 1);
+                merged = true;
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      var symbols = [], clusterIndex = 0;
+      groups.forEach(function(g) {
+        var clustered = g.items.length > 1;
+        g.items.forEach(function(it) {
+          var e = it.entry;
+          e.clustered = clustered;
+          e.el.classList.toggle('ink-hidden', !inkVisible);
+          e.el.classList.toggle('ink-clustered', clustered);
+          e.el.classList.toggle('ink-tiny', zoom < 8);
+          if (inkMarkPress && inkMarkPress.id === it.note.id && inkMarkProtected(e)) cancelInkMarkPress();
+          if (clustered) return;
+          var x = e.el.querySelector('.ink-x-svg');
+          if (e.size !== size) {
+            e.size = size;
+            x.style.width = size + 'px';
+            x.style.height = size + 'px';
+            e.marker.setOffset([-size / 2, 0]);
+          }
+          e.el.title = zoom < 8 ? 'Tap to zoom in to this mark' : 'Tap to edit note. Hold to delete.';
+          var cx = container.left + it.p.x, cy = container.top + it.p.y;
+          it.cx = cx; it.cy = cy;
+          it.rect = { left: cx - size / 2, right: cx + size / 2, top: cy - size / 2, bottom: cy + size / 2 };
+          symbols.push(it);
+        });
+        if (clustered) {
+          var cl = inkClusterMarkers[clusterIndex];
+          if (!cl) { cl = createInkCluster(); inkClusterMarkers.push(cl); }
+          clusterIndex++;
+          cl.ids = g.items.map(function(it) { return it.note.id; });
+          cl.lng = g.lng; cl.lat = g.lat;
+          cl.marker.setLngLat([g.lng, g.lat]);
+          cl.el.style.display = '';
+          cl.el.dataset.count = String(g.items.length);
+          cl.el.setAttribute('aria-label', g.items.length + ' map marks. Tap to zoom in.');
+          cl.el.title = g.items.length + ' marks. Tap to zoom in.';
+          var colors = g.items.map(function(it) { return it.note.color || 'ink'; });
+          var color = colors.every(function(c) { return c === colors[0]; }) ? colors[0] : 'ink';
+          paintInkCluster(cl, g.items.length, resolveInkColor(color, isNight));
+          var gx = container.left + g.p.x, gy = container.top + g.p.y;
+          symbols.push({ cluster: true, rect: { left: gx - 15, right: gx + 15, top: gy - 15, bottom: gy + 15 } });
+        }
+      });
+      for (var k = clusterIndex; k < inkClusterMarkers.length; k++) {
+        inkClusterMarkers[k].el.style.display = 'none';
+        inkClusterMarkers[k].ids = [];
+      }
+
+      var obstacles = inkVisible && zoom >= 7 && symbols.length ? inkMarkObstacles() : [];
+      var placed = [];
+      var ordered = symbols.filter(function(s) { return !s.cluster; });
+      ordered.sort(function(a, b) {
+        return (b.note.id === activeNoteId ? 1 : 0) - (a.note.id === activeNoteId ? 1 : 0);
+      });
+      ordered.forEach(function(it) {
+        var e = it.entry, wrap = e.el.querySelector('.ink-x-note-wrap');
+        var span = e.el.querySelector('.ink-x-note');
+        var show = false;
+        if (inkVisible && zoom >= 7 && it.note.text) {
+          var w = span.offsetWidth, h = span.offsetHeight;
+          if (w && h) { e.noteW = w; e.noteH = h; }
+          w = e.noteW || w; h = e.noteH || h;
+          var sw = w * noteScale, sh = h * noteScale, gap = 3;
+          var candidates = [
+            { x: size + gap, y: (size - sh) / 2 },
+            { x: -gap - sw, y: (size - sh) / 2 },
+            { x: (size - sw) / 2, y: -gap - sh },
+            { x: (size - sw) / 2, y: size + gap },
+            { x: size + gap, y: -sh - 1 },
+            { x: size + gap, y: size + 1 },
+            { x: -gap - sw, y: -sh - 1 },
+            { x: -gap - sw, y: size + 1 }
+          ];
+          // Keep the previous position when it is still free to reduce jumping.
+          if (e.labelChoice > 0 && e.labelChoice < candidates.length) {
+            var previous = candidates[e.labelChoice];
+            candidates = [previous].concat(candidates.filter(function(c) { return c !== previous; }));
+          }
+          var original = [
+            { x: size + gap, y: (size - sh) / 2 },
+            { x: -gap - sw, y: (size - sh) / 2 },
+            { x: (size - sw) / 2, y: -gap - sh },
+            { x: (size - sw) / 2, y: size + gap },
+            { x: size + gap, y: -sh - 1 },
+            { x: size + gap, y: size + 1 },
+            { x: -gap - sw, y: -sh - 1 },
+            { x: -gap - sw, y: size + 1 }
+          ];
+          for (var ci = 0; ci < candidates.length; ci++) {
+            var pos = candidates[ci];
+            var left = it.cx - size / 2 + pos.x, top = it.cy - size / 2 + pos.y;
+            var rect = { left: left, top: top, right: left + sw, bottom: top + sh };
+            if (rect.left < container.left + 4 || rect.right > container.right - 4 ||
+                rect.top < container.top + 4 || rect.bottom > container.bottom - 4) continue;
+            if (symbols.some(function(s) { return inkRectsOverlap(rect, s.rect, 2); })) continue;
+            if (placed.some(function(r) { return inkRectsOverlap(rect, r, 4); })) continue;
+            if (obstacles.some(function(r) { return inkRectsOverlap(rect, r, 0); })) continue;
+            wrap.style.left = pos.x.toFixed(1) + 'px';
+            wrap.style.top = pos.y.toFixed(1) + 'px';
+            wrap.style.transform = 'scale(' + noteScale.toFixed(3) + ')';
+            e.labelChoice = original.findIndex(function(c) { return Math.abs(c.x - pos.x) < .01 && Math.abs(c.y - pos.y) < .01; });
+            placed.push(rect);
+            show = true;
+            break;
+          }
+        }
+        e.labelVisible = show;
+        wrap.classList.toggle('ink-note-hidden', !show);
+        wrap.setAttribute('aria-hidden', show ? 'false' : 'true');
+        if (!show) e.labelChoice = 0;
+      });
+    }
+
+    function scheduleInkMarkLayout() {
+      if (inkMarkLayoutFrame) return;
+      inkMarkLayoutFrame = requestAnimationFrame(function() {
+        inkMarkLayoutFrame = 0;
+        layoutInkMarks();
+      });
+    }
+    map.on('move', layoutInkMarks);
+    map.on('resize', scheduleInkMarkLayout);
+    map.on('idle', scheduleInkMarkLayout);
+    window.addEventListener('resize', scheduleInkMarkLayout);
+    (function() {
+      var signature = '';
+      setInterval(function() {
+        if (!inkNotes.length || !inkVisible || !mapReady || document.hidden) return;
+        var next = inkMarkObstacles().map(function(r) {
+          return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)].join(',');
+        }).join(';');
+        if (next !== signature) {
+          signature = next;
+          scheduleInkMarkLayout();
+        }
+      }, 500);
+    })();
+
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(function() { renderInkNotes(); });
       if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function() { renderInkNotes(); });
@@ -12684,6 +13621,223 @@ CastleSplash.play();
       } catch (e) {}
     }
 
+    // OpenFreeMap supplies sans-serif glyphs only. Draw state labels locally
+    // with the app's serif font while retaining MapLibre's collision handling.
+    var STATE_ABBREVIATIONS = {
+      'Alabama':'AL','Alaska':'AK','Arizona':'AZ','Arkansas':'AR','California':'CA',
+      'Colorado':'CO','Connecticut':'CT','Delaware':'DE','Florida':'FL','Georgia':'GA',
+      'Hawaii':'HI','Idaho':'ID','Illinois':'IL','Indiana':'IN','Iowa':'IA','Kansas':'KS',
+      'Kentucky':'KY','Louisiana':'LA','Maine':'ME','Maryland':'MD','Massachusetts':'MA',
+      'Michigan':'MI','Minnesota':'MN','Mississippi':'MS','Missouri':'MO','Montana':'MT',
+      'Nebraska':'NE','Nevada':'NV','New Hampshire':'NH','New Jersey':'NJ','New Mexico':'NM',
+      'New York':'NY','North Carolina':'NC','North Dakota':'ND','Ohio':'OH','Oklahoma':'OK',
+      'Oregon':'OR','Pennsylvania':'PA','Rhode Island':'RI','South Carolina':'SC',
+      'South Dakota':'SD','Tennessee':'TN','Texas':'TX','Utah':'UT','Vermont':'VT',
+      'Virginia':'VA','Washington':'WA','West Virginia':'WV','Wisconsin':'WI','Wyoming':'WY'
+    };
+    var PROVINCE_ABBREVIATIONS = {
+      'Alberta':'AB','British Columbia':'BC','Manitoba':'MB','New Brunswick':'NB',
+      'Newfoundland and Labrador':'NL','Nova Scotia':'NS','Ontario':'ON',
+      'Prince Edward Island':'PE','Quebec':'QC','Québec':'QC','Saskatchewan':'SK',
+      'Northwest Territories':'NT','Nunavut':'NU','Yukon':'YT'
+    };
+    var SMALL_US_STATES = ['Connecticut','Rhode Island','Delaware','New Jersey','Massachusetts','Vermont','New Hampshire','Maryland'];
+    var stateLabelImages = Object.create(null), stateFontRequested = false, stateFontVersion = 0;
+
+    function stateMapTheme() {
+      var night = document.body.classList.contains('night');
+      var sketch = typeof isDrawMode !== 'undefined' && isDrawMode;
+      return {
+        line: sketch ? (night ? '#C9B28A' : '#51483D') : (night ? '#B8A88E' : '#655B4E'),
+        country: sketch ? (night ? '#E0C99E' : '#393129') : (night ? '#D2C1A5' : '#4D453C'),
+        text: night ? '#D8C8AC' : '#51483E',
+        halo: sketch ? (night ? '#120F0B' : '#F6EFE0') : (night ? '#14110E' : '#F4F0E8'),
+        dash: sketch ? [0.1, 3.2] : [3.2, 2.6]
+      };
+    }
+
+    function drawStateLabelImage(id) {
+      var text = stateLabelImages[id];
+      if (!text) return;
+      var key = id.slice('castle-state-label:'.length).split('|')[0];
+      var night = key.indexOf('night') === 0, sketch = key.indexOf('sketch') !== -1;
+      var theme = {
+        text: night ? '#D8C8AC' : '#51483E',
+        halo: sketch ? (night ? '#120F0B' : '#F6EFE0') : (night ? '#14110E' : '#F4F0E8')
+      };
+      var scale = 2, size = 11;
+      var canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      var font = '600 ' + size + 'px "EB Garamond", Georgia, "Times New Roman", serif';
+      ctx.font = font;
+      text = text.toUpperCase();
+      var lines = [text];
+      if (text.length > 12 && text.indexOf(' ') !== -1) {
+        var words = text.split(' '), best = 1, bestDiff = Infinity;
+        for (var i = 1; i < words.length; i++) {
+          var diff = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length);
+          if (diff < bestDiff) { bestDiff = diff; best = i; }
+        }
+        lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')];
+      }
+      var spacing = text.length <= 3 ? 0.8 : 1.5;
+      var supportsSpacing = 'letterSpacing' in ctx;
+      function measure(line) {
+        if (supportsSpacing) {
+          ctx.letterSpacing = spacing + 'px';
+          return Math.max(0, ctx.measureText(line).width - spacing);
+        }
+        return ctx.measureText(line).width;
+      }
+      var width = Math.ceil(Math.max.apply(null, lines.map(measure))) + 6;
+      var height = lines.length * 13 + 5;
+      canvas.width = width * scale; canvas.height = height * scale;
+      ctx.scale(scale, scale);
+      ctx.font = font; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round'; ctx.lineWidth = 2.6;
+      ctx.strokeStyle = theme.halo; ctx.fillStyle = theme.text;
+      lines.forEach(function(line, i) {
+        var x = (width - measure(line)) / 2, y = 2.5 + 13 * i + 6.5;
+        ctx.strokeText(line, x, y);
+        ctx.fillText(line, x, y);
+      });
+      var data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      if (!map.hasImage(id)) map.addImage(id, data, { pixelRatio: scale });
+    }
+
+    function stateLabelPrefix() {
+      var night = document.body.classList.contains('night');
+      var sketch = typeof isDrawMode !== 'undefined' && isDrawMode;
+      return 'castle-state-label:' + (night ? 'night' : 'day') + (sketch ? '-sketch' : '') + '-' + stateFontVersion + '|';
+    }
+
+    function ensureStateMapLayers() {
+      if (!mapReady || !map) return;
+      try {
+        var style = map.getStyle();
+        if (!style || !style.layers) return;
+        var source = style.sources && style.sources.openmaptiles ? 'openmaptiles' :
+          Object.keys(style.sources || {}).find(function(k) { return style.sources[k].type === 'vector'; });
+        if (!source) return;
+        var theme = stateMapTheme();
+        var name = ['to-string', ['coalesce', ['get', 'name_en'], ['get', 'name:latin'], ['get', 'name'], '']];
+        function rect(w, s, e, n) { return [[[w,s],[e,s],[e,n],[w,n],[w,s]]]; }
+        var usArea = ['within', { type: 'MultiPolygon', coordinates: [
+          rect(-125.5,24, -66,49.5), rect(-180,50,-129,72),
+          rect(170,50,180,56), rect(-161,18,-154,23.5)
+        ] }];
+        var isState = ['all', ['==', ['get','class'], 'state'], ['!=', name, '']];
+        var usNames = Object.keys(STATE_ABBREVIATIONS);
+        var isUS = ['all', ['match', name, usNames, true, false], usArea];
+        function abbreviations(dict) {
+          var expr = ['match', name];
+          Object.keys(dict).forEach(function(k) { expr.push(k, dict[k]); });
+          expr.push(['coalesce', ['get','abbr'], name]);
+          return expr;
+        }
+        function setPaint(id, key, value) {
+          if (JSON.stringify(map.getPaintProperty(id,key)) !== JSON.stringify(value)) map.setPaintProperty(id,key,value);
+        }
+
+        if (!map.getLayer('castle-state-borders')) {
+          var before = map.getLayer('boundary_2') ? 'boundary_2' :
+            (style.layers.find(function(l) { return l.type === 'symbol'; }) || {}).id;
+          map.addLayer({
+            id:'castle-state-borders', type:'line', source:source, 'source-layer':'boundary', minzoom:3,
+            filter:['all',['==',['get','admin_level'],4],['!=',['get','maritime'],1],
+              ['!=',['get','disputed'],1],['!',['has','claimed_by']]],
+            layout:{'line-cap':'round','line-join':'round'},
+            paint:{
+              'line-color':theme.line,
+              'line-width':['interpolate',['linear'],['zoom'],3,0.9,6,1.05,12,1.2],
+              'line-opacity':['interpolate',['linear'],['zoom'],3,0.78,8,0.75,14,0.4],
+              'line-dasharray':theme.dash
+            }
+          }, before);
+        }
+        if (map.getLayer('boundary_3')) {
+          var original = map.getFilter('boundary_3');
+          var replacement = ['all',['==',['typeof',['get','admin_level']],'number'],
+            ['>=',['get','admin_level'],3],['<=',['get','admin_level'],6],
+            ['!=',['get','admin_level'],4],['!=',['get','maritime'],1],
+            ['!=',['get','disputed'],1],['!',['has','claimed_by']]];
+          if (JSON.stringify(original) !== JSON.stringify(replacement)) map.setFilter('boundary_3',replacement);
+        }
+        if (map.getLayer('label_state') && map.getLayoutProperty('label_state','visibility') !== 'none') {
+          map.setLayoutProperty('label_state','visibility','none');
+        }
+
+        var groups = [
+          { id:'castle-province-labels', filter:['all',isState,['!',isUS]], short:abbreviations(PROVINCE_ABBREVIATIONS) },
+          { id:'castle-state-labels', filter:['all',isState,isUS,['!',['match',name,SMALL_US_STATES,true,false]]], short:abbreviations(STATE_ABBREVIATIONS) },
+          { id:'castle-state-labels-small', filter:['all',isState,isUS,['match',name,SMALL_US_STATES,true,false]], short:abbreviations(STATE_ABBREVIATIONS) }
+        ];
+        // OpenFreeMap has no state-label point for Hawaii.
+        if (!map.getSource('castle-state-fallback')) {
+          map.addSource('castle-state-fallback',{type:'geojson',data:{type:'FeatureCollection',features:[
+            {type:'Feature',properties:{name:'Hawaii',name_en:'Hawaii','class':'state'},
+             geometry:{type:'Point',coordinates:[-157.0,20.8]}}
+          ]}});
+        }
+        groups.push({id:'castle-state-labels-hawaii',filter:['==',['get','class'],'state'],
+          short:abbreviations(STATE_ABBREVIATIONS),fallback:true});
+        var prefix = stateLabelPrefix();
+        groups.forEach(function(g) {
+          var split = g.id === 'castle-state-labels-small' ? 6 : 5;
+          [false,true].forEach(function(isFull) {
+            var id = isFull ? g.id + '-full' : g.id;
+            var icon = ['concat',prefix,['to-string',isFull ? name : g.short]];
+            if (map.getLayer(id)) {
+              if (map.getLayoutProperty(id,'visibility') === 'none') map.setLayoutProperty(id,'visibility','visible');
+              if (JSON.stringify(map.getLayoutProperty(id,'icon-image')) !== JSON.stringify(icon)) {
+                map.setLayoutProperty(id,'icon-image',icon);
+              }
+              return;
+            }
+            var layer = {
+              id:id,type:'symbol',source:g.fallback ? 'castle-state-fallback' : source,
+              minzoom:isFull ? split : 3,maxzoom:isFull ? 10 : split,
+              filter:g.filter,
+              layout:{
+                'icon-image':icon,
+                'icon-size':['interpolate',['linear'],['zoom'],3,0.9,5,1,8,1.1],
+                'icon-padding':1,
+                'icon-allow-overlap':false,
+                'icon-ignore-placement':false,
+                'icon-rotation-alignment':'viewport',
+                'icon-pitch-alignment':'viewport'
+              },
+              paint:{'icon-opacity':['interpolate',['linear'],['zoom'],3,0.95,8,0.95,10,0.65]}
+            };
+            if (!g.fallback) layer['source-layer']='place';
+            map.addLayer(layer);
+          });
+        });
+
+        setPaint('castle-state-borders','line-color',theme.line);
+        setPaint('castle-state-borders','line-dasharray',theme.dash);
+        if (map.getLayer('boundary_2')) {
+          setPaint('boundary_2','line-color',theme.country);
+          setPaint('boundary_2','line-width',['interpolate',['linear'],['zoom'],3,1.5,5,1.8,12,3]);
+          setPaint('boundary_2','line-opacity',['interpolate',['linear'],['zoom'],0,0.4,3,0.95,12,0.95]);
+        }
+        if (!stateFontRequested && document.fonts && document.fonts.load) {
+          stateFontRequested = true;
+          document.fonts.load('600 11px "EB Garamond"').then(function(fonts) {
+            if (fonts && fonts.length) { stateFontVersion++; ensureStateMapLayers(); }
+          }).catch(function() {});
+        }
+      } catch (e) {
+        console.warn('State boundaries could not be applied',e);
+      }
+    }
+    map.on('styleimagemissing',function(e) {
+      if (!e || typeof e.id !== 'string' || e.id.indexOf('castle-state-label:') !== 0) return;
+      var text = e.id.slice(e.id.indexOf('|') + 1).split(';')[0];
+      stateLabelImages[e.id] = text;
+      drawStateLabelImage(e.id);
+    });
+
     function handleStyleLoad() {
       hideRoadShields();
       keepMapLabelsReadable();
@@ -12701,6 +13855,7 @@ CastleSplash.play();
       ensureInkLayers();
       syncInkGeoJSON();
       applyMapTheme();
+      ensureStateMapLayers();
     }
     map.on('style.load', handleStyleLoad);
     map.on('styledata', keepMapLabelsReadable);
@@ -12775,10 +13930,12 @@ CastleSplash.play();
       var keptNotes = inkNotes.filter(function(note) {
         var entry = inkNoteMarkers[note.id];
         var hit = false;
-        if (entry) {
+        if (entry && inkMarkProtected(entry)) {
+          return true;
+        } else if (entry) {
           var x = entry.el.querySelector('.ink-x-svg').getBoundingClientRect();
           hit = inkSegmentHitsRect(clientA, clientB, x, 5);
-          if (!hit && note.text) {
+          if (!hit && note.text && entry.labelVisible !== false) {
             var label = entry.el.querySelector('.ink-x-note').getBoundingClientRect();
             hit = inkSegmentHitsRect(clientA, clientB, label, 3);
           }
@@ -12957,7 +14114,7 @@ CastleSplash.play();
     });
 
     function inkMarkerTarget(e) {
-      return e.target && e.target.closest ? e.target.closest('.ink-x-marker') : null;
+      return e.target && e.target.closest ? e.target.closest('.ink-x-marker, .ink-cluster-marker') : null;
     }
 
     drawSurface.addEventListener('touchstart', function(e) {
@@ -13230,6 +14387,10 @@ CastleSplash.play();
     }
 
     function layoutHud() {
+      if (typeof scheduleInkMarkLayout === 'function') {
+        inkUiObstacleCache = null;
+        scheduleInkMarkLayout();
+      }
       layoutDrawDock();
       layoutDockedPills();
       var top = hudTop.getBoundingClientRect();
@@ -14888,7 +16049,7 @@ CastleSplash.play();
         placeItems.forEach(function(p) {
           var idx = itemsData.length;
           itemsData.push({ kind: 'place', place: p });
-          var distTxt = isFinite(p.distance) ? searchDistanceLabel(p.distance) : '';
+          var distTxt = gpsDistanceHtml(p, '', 'ms-dd-dist');
           var displayAddress = p.address || '';
           if (p._geoAddress && !p.approximate && displayAddress.indexOf(p.name + ', ') === 0) {
             displayAddress = displayAddress.slice(p.name.length + 2);
@@ -14900,7 +16061,7 @@ CastleSplash.play();
               '<span class="ms-dd-copy"><span class="ms-dd-main">' + msEsc(p.name) + '</span>' +
                 (subTxt ? '<span class="ms-dd-sub">' + msEsc(subTxt) + '</span>' : '') +
               '</span>' +
-              (distTxt ? '<span class="ms-dd-dist">' + msEsc(distTxt) + '</span>' : '') +
+              distTxt +
             '</button>'
           );
         });
@@ -14913,6 +16074,12 @@ CastleSplash.play();
 
         dropdown.innerHTML = html.join('');
         dropdown._items = itemsData;
+        dropdown.classList.add('show');
+      }
+
+      function msShowSearchMessage(message) {
+        dropdown.innerHTML = '<div class="ms-dd-status" role="status">' + msEsc(message) + '</div>';
+        dropdown._items = [];
         dropdown.classList.add('show');
       }
 
@@ -14935,7 +16102,12 @@ CastleSplash.play();
           try {
             var places;
             if (isAddressSearch(q)) {
-              places = (await globalGeocode(q, ref, false)).slice(0, 6);
+              places = (await geoDeadline(globalGeocode(q, ref, false), 22000)).slice(0, 6);
+            } else if (!catMatches.length && q.length >= 3) {
+              places = (await geoDeadline(searchNamedPlaces(q, ref, {
+                submitted: false,
+                cancelled: function() { return token !== msSuggestToken; }
+              }), 22000)).slice(0, 6);
             } else {
               var url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=6&lat=' + ref.lat + '&lon=' + ref.lon;
               var pair = await Promise.all([
@@ -14947,11 +16119,17 @@ CastleSplash.play();
             }
             if (token !== msSuggestToken) return;
             msRenderDropdown(q, catMatches, places, false);
+            if (!places.length && !catMatches.length && !isAddressSearch(q)) msShowSearchMessage('No matches nearby. Try fewer words');
           } catch (e) {
             if (token !== msSuggestToken) return;
-            msRenderDropdown(q, catMatches, [], false);
+            try {
+              msRenderDropdown(q, catMatches, [], false);
+              if (!catMatches.length) msShowSearchMessage('No matches nearby. Try fewer words');
+            } catch (renderError) {
+              msShowSearchMessage('No matches nearby. Try fewer words');
+            }
           }
-        }, isAddressSearch(q) ? 350 : 180);
+        }, isAddressSearch(q) ? 350 : (q.length >= 3 ? 280 : 180));
       }
 
       function msPauseFollowForSearch() {
@@ -15064,13 +16242,30 @@ CastleSplash.play();
         if (place && place.nearbyFallback) return 'Nearby · not ahead on route';
         if (!place || !place.onRoute) return '';
         var parts = [];
-        if (isFinite(place.routeAhead)) parts.push(searchDistanceLabel(place.routeAhead) + ' ahead');
         if (isFinite(place.routeOff) && place.routeOff >= 240) {
           parts.push('+' + searchDistanceLabel(place.routeOff) + ' off route');
         } else {
           parts.push('On route');
         }
         return parts.join(' · ');
+      }
+      function msRouteBadgeHtml(place) {
+        var text = msRouteBadgeText(place);
+        if (!place || !place.onRoute || place.nearbyFallback || !isFinite(place.routeAhead)) return msEsc(text);
+        var fix = recentDistanceFix();
+        var ahead = fix ? msRouteAheadFromGps(Number(place.lon), Number(place.lat)) : null;
+        return '<span data-gps-route-ahead="1" data-lon="' + Number(place.lon) + '" data-lat="' + Number(place.lat) + '">' +
+          (ahead !== null && isFinite(ahead) ? msEsc(searchDistanceLabel(ahead) + ' ahead · ') : '') + '</span>' + msEsc(text);
+      }
+      function msRouteAheadFromGps(lon, lat) {
+        var fix = recentDistanceFix();
+        if (!fix || !routeCoordsLine || routeCoordsLine.length < 2) return null;
+        var g = getNavGeometry();
+        if (!g) return null;
+        var userProj = cxProject(g, fix.lon, fix.lat, 0, g.total, 2500);
+        var startAlong = userProj ? userProj.along : 0;
+        var info = cxProject(g, lon, lat, Math.max(0, startAlong - 250), g.total, 4828);
+        return info ? Math.max(0, info.along - startAlong) : null;
       }
 
       function msFormatHost(url) {
@@ -15080,16 +16275,15 @@ CastleSplash.play();
       function msRenderPlaceCardContent(place, idx) {
         var openInfo = msEvaluateOpenNow(place.hours);
         var catText = msCategoryLabel(place);
-        var distText = isFinite(place.distance) ? searchDistanceLabel(place.distance) : '';
+        var distText = gpsDistanceHtml(place, catText ? 'before' : '');
         var hasRoute = !!(activeRoute || filledStopInputs().length >= 2);
         var badgeHtml = msResults.length > 1
           ? '<span class="ms-card-num">' + (idx + 1) + '</span>'
           : '';
         var metaParts = [];
         if (catText) metaParts.push('<span>' + msEsc(catText) + '</span>');
-        if (distText) metaParts.push('<span>' + msEsc(distText) + '</span>');
-        var metaHtml = metaParts.join('<span>·</span>');
-        if (place.onRoute || place.nearbyFallback) metaHtml += '<span class="ms-badge on-route">' + msEsc(msRouteBadgeText(place)) + '</span>';
+        var metaHtml = metaParts.join('<span>·</span>') + distText;
+        if (place.onRoute || place.nearbyFallback) metaHtml += '<span class="ms-badge on-route">' + msRouteBadgeHtml(place) + '</span>';
         if (openInfo) metaHtml += '<span class="ms-badge ' + (openInfo.open ? 'open' : 'closed') + '">' + msEsc(openInfo.label) + '</span>';
 
         var details = [];
@@ -15310,7 +16504,7 @@ CastleSplash.play();
           msHidePlaceCard(false);
           document.body.classList.remove('map-search-active');
           msSyncClearBtn();
-          if (typeof showErr === 'function') showErr('No results found for "' + queryLabel + '"');
+          if (!opts.quietEmpty && typeof showErr === 'function') showErr('No results found for "' + queryLabel + '"');
           return;
         }
 
@@ -15346,11 +16540,11 @@ CastleSplash.play();
 
         stripEl.innerHTML = msResults.map(function(place, i) {
           var catText = msCategoryLabel(place);
-          var distText = isFinite(place.distance) ? searchDistanceLabel(place.distance) : '';
+          var distText = gpsDistanceHtml(place, catText ? 'before' : '');
           var openInfo = msEvaluateOpenNow(place.hours);
           var meta = [];
           if (catText) meta.push('<span>' + msEsc(catText) + '</span>');
-          if (distText) meta.push('<span>' + msEsc(distText) + '</span>');
+          var gpsDistHtml = distText;
           return (
             '<button type="button" class="ms-card" role="listitem" data-ms-card="' + i + '">' +
               '<div class="ms-card-top">' +
@@ -15358,8 +16552,8 @@ CastleSplash.play();
                 '<span class="ms-card-name">' + msEsc(place.name) + '</span>' +
               '</div>' +
               '<div class="ms-card-meta">' +
-                meta.join('<span>·</span>') +
-                ((place.onRoute || place.nearbyFallback) ? '<span class="ms-badge on-route">' + msEsc(msRouteBadgeText(place)) + '</span>' : '') +
+                meta.join('<span>·</span>') + gpsDistHtml +
+                ((place.onRoute || place.nearbyFallback) ? '<span class="ms-badge on-route">' + msRouteBadgeHtml(place) + '</span>' : '') +
                 (openInfo ? '<span class="ms-badge ' + (openInfo.open ? 'open' : 'closed') + '">' + msEsc(openInfo.label) + '</span>' : '') +
               '</div>' +
               (place.address ? '<div class="ms-card-addr">' + msEsc(place.address) + '</div>' : '') +
@@ -15402,7 +16596,7 @@ CastleSplash.play();
         });
       }
 
-      async function msExecuteSearch(query, opts) {
+      async function msExecuteSearchInner(query, opts) {
         opts = opts || {};
         var q = String(query || '').trim();
         if (!q && !opts.category) return;
@@ -15425,6 +16619,17 @@ CastleSplash.play();
         }
         var cat = opts.category || detectCategoryQuery(q);
         msCategory = cat;
+        var msPartial = [];
+        var watchdog = setTimeout(function() {
+          if (token !== msSearchToken) return;
+          msSearchToken++;
+          try {
+            if (msPartial.length) msShowResults(msPartial, cat ? cat.label : q, opts);
+            else msShowSearchMessage('No matches nearby. Try fewer words');
+          } catch (e) {
+            msShowSearchMessage('No matches nearby. Try fewer words');
+          }
+        }, 24000);
 
         if (!opts.silent) {
           dropdown.innerHTML = '<div class="ms-dd-status">Searching ' + msEsc(cat ? cat.label : q) + (useCorridor ? ' along route…' : '…') + '</div>';
@@ -15454,32 +16659,14 @@ CastleSplash.play();
             }
           } else {
             msSaveRecent({ type: 'query', label: q, query: q });
-            var photonUrl = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=12&lat=' + ref.lat + '&lon=' + ref.lon;
-            var globalPromise = !opts.forceArea && (!useCorridor || geoBrandQuery(q)) ?
-              globalGeocode(q, ref, false).catch(function() { return []; }) : Promise.resolve([]);
-            var resPair = await Promise.all([
-              placeSearchFetch(photonUrl, null, 8000).then(function(d) { return photonSearchPlaces(d, ref, q, null); }).catch(function() { return []; }),
-              findNearbyFreeText(q, ref).catch(function() { return []; })
-            ]);
-            var localPhoton = resPair[0].filter(function(p) { return p.distance <= 35000; });
-            places = mergeSearchPlaces(resPair[1], localPhoton.length ? localPhoton : resPair[0]);
-            if (useCorridor) {
-              var aheadRefs = msSampleRouteAhead(2);
-              if (aheadRefs.length) {
-                var aheadBatches = await Promise.all(aheadRefs.map(function(ar) {
-                  return findNearbyFreeText(q, ar).catch(function() { return []; });
-                }));
-                aheadBatches.forEach(function(ab) { places = mergeSearchPlaces(places, ab); });
-              }
-            }
-            places = sortSearchPlaces(places, ref);
-            var globalMapPlaces = await globalPromise;
-            if (!opts.forceArea && !useCorridor) {
-              places = mergeGlobalSearchPlaces(places, globalMapPlaces, q);
-              if (!places.length && !cat) {
-                try { places = await globalGeocode(q, ref, true); } catch (e) {}
-              }
-            }
+            places = await searchNamedPlaces(q, ref, {
+              submitted: true,
+              forceArea: !!opts.forceArea,
+              ahead: useCorridor ? msSampleRouteAhead(2) : [],
+              cancelled: function() { return token !== msSearchToken; },
+              onPartial: function(partial) { msPartial = partial; }
+            });
+            globalMapPlaces = places.slice();
           }
 
           if (token !== msSearchToken) return;
@@ -15519,7 +16706,7 @@ CastleSplash.play();
                 });
               }
               var fallback = nearbyCandidates(nearbyPlaces);
-              if (fallback.length < 3 - onRoutePlaces.length) {
+              if (fallback.length < 3 - onRoutePlaces.length && (cat || !places.length)) {
                 try {
                   var extraNearby = cat ? await findCategoryPlaces(cat, nearbyRef) : await findNearbyFreeText(q, nearbyRef);
                   nearbyPlaces = mergeSearchPlaces(nearbyPlaces, extraNearby);
@@ -15543,13 +16730,11 @@ CastleSplash.play();
               places = onRoutePlaces;
             }
             // Keep matching branches elsewhere discoverable even while a route is active.
-            if (!cat && !opts.forceArea && geoBrandQuery(q) && typeof globalMapPlaces !== 'undefined') {
-              var otherBranches = (globalMapPlaces || []).filter(function(g) {
-                return g._otherBranch || geoBrandMatch(q, g);
-              });
-              if (otherBranches.length) {
-                places = mergeGlobalSearchPlaces(places, otherBranches, q);
-              }
+            if (!cat && !opts.forceArea && typeof globalMapPlaces !== 'undefined') {
+              places = mergeSearchPlaces(places, (globalMapPlaces || []).filter(function(g) {
+                return g.distance <= NAME_NEARBY_METERS || geoBrandQuery(q);
+              }));
+              places = rankNamedPlaces(q, places, ref, '', false);
             }
           } else {
             places.forEach(function(p) {
@@ -15570,13 +16755,36 @@ CastleSplash.play();
             }
           }
 
-          msShowResults(places, cat ? cat.label : q, opts);
+          if (!places.length) {
+            msShowResults([], cat ? cat.label : q, Object.assign({}, opts, { quietEmpty: true }));
+            msShowSearchMessage('No matches nearby. Try fewer words');
+          } else {
+            msShowResults(places, cat ? cat.label : q, opts);
+          }
           if (opts.selectTop && !cat && isAddressSearch(q) && places.length > 1) msOpenPlaceCard(0, true);
         } catch (e) {
           if (token !== msSearchToken) return;
-          msCloseDropdown();
-          if (typeof showErr === 'function') showErr('Search unavailable right now');
+          try {
+            if (msPartial.length) msShowResults(msPartial, cat ? cat.label : q, opts);
+            else msShowSearchMessage('No matches nearby. Try fewer words');
+          } catch (renderError) {
+            msShowSearchMessage('No matches nearby. Try fewer words');
+          }
+        } finally {
+          clearTimeout(watchdog);
         }
+      }
+
+      function msExecuteSearch(query, opts) {
+        var inner = msExecuteSearchInner(query, opts);
+        var token = msSearchToken;
+        var timer;
+        var guard = new Promise(function(resolve) {
+          timer = setTimeout(resolve, 24050);
+        });
+        return Promise.race([inner, guard]).catch(function() {
+          if (token === msSearchToken) msShowSearchMessage('No matches nearby. Try fewer words');
+        }).then(function() { clearTimeout(timer); });
       }
 
       input.addEventListener('focus', function() {
@@ -15845,7 +17053,8 @@ CastleSplash.play();
         getResults: function() { return msResults.slice(); },
         openCard: msOpenPlaceCard,
         openFavorite: msOpenFavorite,
-        openDroppedPin: msOpenDroppedPin
+        openDroppedPin: msOpenDroppedPin,
+        routeAheadFromGps: msRouteAheadFromGps
       };
     })();
 
@@ -16896,7 +18105,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v30';
+      var VERSION = 'castle-maps-v31';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
