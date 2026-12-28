@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v23" />
+  <meta name="castle-maps-version" content="v24" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -3340,7 +3340,7 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v23</div>
+              <div id="castleAppVersion">Castle Maps · v24</div>
     </div>
   </div>
 
@@ -11161,11 +11161,45 @@ CastleSplash.play();
         var toEnd = haversineMeters(lon, lat, end[0], end[1]);
         var toDest = haversineMeters(lon, lat, t.destination.lon, t.destination.lat);
         var progress = cxProgress();
-        var nearEnd = g.total - progress <= Math.max(150, accuracy * 2);
-        if ((toEnd <= Math.max(45, Math.min(80, accuracy)) || toDest <= 35) && nearEnd) {
+        var remaining = g.total - progress;
+        // Near the end of the route, allowing for a parking spot off the road.
+        var nearEnd = remaining <= Math.max(300, accuracy * 2);
+        // A reroute can replace the line with a short stub whose end is not the destination.
+        // Only trust the route end when it still sits at the destination pin.
+        var endIsDest = haversineMeters(end[0], end[1], t.destination.lon, t.destination.lat) <= 120;
+        // Measure arrival from the destination pin. After a reroute near the end, the
+        // line can be re-snapped so its end sits closer to a parked car than the pin does.
+        var closeEnough = toDest <= 100 || (endIsDest && toEnd <= 100 && toDest <= 110);
+        var nearDest = toDest <= 200 || (endIsDest && toEnd <= 200);
+        var blocked = cxArrivalBlockedByStop(lon, lat, progress);
+        var mph = speed !== null ? speed * 2.23694 : null;
+        var crawling;
+        if (mph !== null) {
+          crawling = mph < 5;
+        } else {
+          // No speed from the device: treat small movement since the previous fix as stopped or crawling.
+          crawling = true;
+          if (t.arrivePrev && now > t.arrivePrev.time) {
+            var gap = (now - t.arrivePrev.time) / 1000;
+            var movedSince = haversineMeters(t.arrivePrev.lon, t.arrivePrev.lat, lon, lat);
+            var estMph = gap > 0 ? (movedSince / gap) * 2.23694 : 0;
+            var settled = !!(t.stationarySince && now - t.stationarySince >= 3000);
+            crawling = estMph < 5 || settled || movedSince < Math.max(12, accuracy);
+          }
+        }
+        t.arrivePrev = { lon: lon, lat: lat, time: now };
+        if (nearDest && nearEnd && crawling && !blocked) {
+          if (!t.arriveStillSince) t.arriveStillSince = now;
+        } else {
+          t.arriveStillSince = null;
+        }
+        var stoppedLongEnough = !!(t.arriveStillSince && now - t.arriveStillSince >= 20000);
+        if (!blocked && nearEnd && (closeEnough || (nearDest && stoppedLongEnough))) {
           cxFinishTrip();
           return;
         }
+      } else {
+        t.arriveStillSince = null;
       }
       cxSaveTrip(false);
       if (now - cxLastRender > 1000) {
@@ -11183,6 +11217,21 @@ CastleSplash.play();
     function cxDuration(sec) {
       if (sec < 60) return '<1 min';
       return formatDurationCompact(sec);
+    }
+    function cxArrivalBlockedByStop(lon, lat, progress) {
+      var stops = ensureRouteStops();
+      if (!stops || stops.length < 3) return false;
+      var g = getNavGeometry();
+      var positions = g ? getNavStopPositions(g) : [];
+      for (var i = 1; i < stops.length - 1; i++) {
+        var stop = stops[i];
+        if (stop.reached) continue;
+        var at = positions[i];
+        if (at !== null && at !== undefined && progress >= at - 15) continue;
+        if (at !== null && at !== undefined && progress < at - 15) return true;
+        if (stop.lon !== null && stop.lat !== null && haversineMeters(lon, lat, stop.lon, stop.lat) <= 80) return true;
+      }
+      return false;
     }
     function cxFinishTrip() {
       if (!cxTrip || cxTrip.completed) return;
@@ -11206,6 +11255,10 @@ CastleSplash.play();
       cxShowRecap(recap, false);
       cxRenderHistory();
       cxRenderHud();
+      // End navigation the same way the End button does, then keep the recap visible.
+      if (typeof clearRoute === 'function') clearRoute();
+      if (typeof syncHud === 'function') syncHud();
+      cxShow('tripRecap', true);
     }
     function cxShowRecap(r, historical) {
       cx$('cxRecapDestination').textContent = r.destination || 'Destination';
@@ -13331,7 +13384,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v23';
+      var VERSION = 'castle-maps-v24';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
