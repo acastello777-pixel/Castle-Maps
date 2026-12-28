@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v28" />
+  <meta name="castle-maps-version" content="v29" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -146,6 +146,8 @@ body.night #splashScreen .splash-sub {color:inherit;}
       opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility .3s;
     }
     .nav-facing-cone.visible { opacity: 1; visibility: visible; }
+    .nav-facing-cone.visible.uncertain { opacity: .62; }
+    .nav-facing-cone.visible.unreliable { opacity: .34; }
     .nav-facing-cone .cone-stop { stop-color: #8E352D; }
     .nav-facing-cone .cone-edge { stroke: #F4F0E8; }
     body.night .nav-facing-cone .cone-stop { stop-color: #E9A63B; }
@@ -3632,7 +3634,7 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v28</div>
+              <div id="castleAppVersion">Castle Maps · v29</div>
     </div>
   </div>
 
@@ -4258,9 +4260,21 @@ CastleSplash.play();
       var visible = orientFinite(o.compass) && o.permission !== 'denied' && !o.compassInvalid && !moving;
       facingCone.classList.toggle('visible', visible);
       if (!orientFinite(o.compass)) return;
-      var deg = projectedHeadingAngle(o.compass);
+      var view = typeof compassConeView === 'function' ? compassConeView() : { heading: o.compass, level: 'high' };
+      var deg = projectedHeadingAngle(view.heading);
       var transform = 'rotate(' + deg.toFixed(2) + 'deg)';
       if (facingCone.style.transform !== transform) facingCone.style.transform = transform;
+      facingCone.classList.toggle('uncertain', view.level === 'medium');
+      facingCone.classList.toggle('unreliable', view.level === 'low');
+      facingCone.setAttribute('data-confidence', view.level);
+      var half = view.level === 'low' ? 75 : view.level === 'medium' ? 50 : 30;
+      if (facingCone.getAttribute('data-spread') !== String(half * 2)) {
+        var rad = half * Math.PI / 180;
+        var x = (76 * Math.sin(rad)).toFixed(2), y = (-76 * Math.cos(rad)).toFixed(2);
+        facingCone.querySelector('.cone-edge').setAttribute('d',
+          'M0 0 L-' + x + ' ' + y + ' A76 76 0 0 1 ' + x + ' ' + y + ' Z');
+        facingCone.setAttribute('data-spread', String(half * 2));
+      }
     }
 
     function animateFacingCone(now) {
@@ -7455,8 +7469,20 @@ CastleSplash.play();
         var o = mapOrientation, angle = orientationScreenAngle();
         if (orientFinite(o.compassScreen)) {
           var delta = shortestAngleDelta(o.compassScreen, angle);
+          // Recompute from the sensor: an upright phone's back still faces
+          // forward when the screen rotates between portrait and landscape.
+          if (delta !== 0 && o.compassSensor && orientFinite(o.compassRaw)) {
+            var sensor = o.compassSensor;
+            var next = sensor.webkit ? orientNorm(sensor.webkitHeading + angle) : orientationFromAbsolute(sensor);
+            delta = shortestAngleDelta(o.compassRaw, next);
+          }
           if (orientFinite(o.compass)) o.compass = orientNorm(o.compass + delta);
           if (orientFinite(o.compassRaw)) o.compassRaw = orientNorm(o.compassRaw + delta);
+          if (delta !== 0) {
+            compassQuality.samples.forEach(function(sample) { sample.h = orientNorm(sample.h + delta); });
+            compassCalibration.candidates = [];
+            compassCalibration.previous = null;
+          }
           o.compassScreen = angle;
         }
         updateChevronRotation();
@@ -7741,8 +7767,6 @@ CastleSplash.play();
       var a = e.alpha, screenAngle = orientationScreenAngle();
       var simple = orientNorm(360 - a + screenAngle);
       if (!orientFinite(e.beta) || !orientFinite(e.gamma)) return simple;
-      // Combine the top of the screen with the direction behind the phone so
-      // the compass remains stable when the phone is upright in a car mount.
       var rad = Math.PI / 180;
       function toEarth(x, y, z) {
         var al = a * rad, be = e.beta * rad, ga = e.gamma * rad, t;
@@ -7752,13 +7776,203 @@ CastleSplash.play();
         z = Math.sin(be) * y + Math.cos(be) * z; y = t;
         t = Math.cos(al) * x - Math.sin(al) * y;
         y = Math.sin(al) * x + Math.cos(al) * y; x = t;
-        return [x, y];
+        return [x, y, z];
       }
       var top = toEarth(Math.sin(screenAngle * rad), Math.cos(screenAngle * rad), 0);
       var back = toEarth(0, 0, -1);
+      var right = toEarth(Math.cos(screenAngle * rad), -Math.sin(screenAngle * rad), 0);
       var x = top[0] + back[0], y = top[1] + back[1];
+      // Forward is perpendicular to the horizontal projection of the screen's
+      // right edge. Unlike adding top and back, this does not swing sideways
+      // when a flat phone leans sideways or an upright mounted phone is rolled.
+      var fx = -right[1], fy = right[0];
+      if (Math.hypot(fx, fy) >= .35 && (fx * x + fy * y) > 0) {
+        return orientNorm(Math.atan2(fx, fy) / rad);
+      }
       if (Math.hypot(x, y) < 0.25) return simple;
       return orientNorm(Math.atan2(x, y) / rad);
+    }
+
+    var COMPASS_CAL_KEY = 'castle_maps_compass_calibration_v1';
+    var COMPASS_CAL_TTL = 10 * 60 * 1000;
+    var compassQuality = {
+      samples: [], noisyUntil: 0, relativeTime: 0, source: null, accuracy: null
+    };
+    var compassCalibration = {
+      saved: null, candidates: [], previous: null, conflict: false,
+      lastCourse: null, lastDriveTime: 0, lastCompassSample: 0
+    };
+
+    function compassCircular(samples, key) {
+      var x = 0, y = 0;
+      samples.forEach(function(v) {
+        var a = (key ? v[key] : v) * Math.PI / 180;
+        x += Math.cos(a); y += Math.sin(a);
+      });
+      var n = samples.length || 1;
+      var r = Math.min(1, Math.hypot(x, y) / n);
+      return {
+        angle: orientNorm(Math.atan2(y, x) * 180 / Math.PI),
+        spread: r > 0 ? Math.sqrt(-2 * Math.log(r)) * 180 / Math.PI : 180
+      };
+    }
+
+    function compassCalibrationValid() {
+      var c = compassCalibration.saved, now = Date.now();
+      if (!c || !orientFinite(c.offset) || !orientFinite(c.time)) return false;
+      if (now < c.time - 60000 || now - c.time > COMPASS_CAL_TTL) return false;
+      if (c.source && compassQuality.source && c.source !== compassQuality.source) return false;
+      return c.stable === true;
+    }
+
+    (function restoreCompassCalibration() {
+      try {
+        var c = JSON.parse(sessionStorage.getItem(COMPASS_CAL_KEY) || 'null');
+        if (c && orientFinite(c.offset) && orientFinite(c.time) && c.stable === true &&
+            Date.now() - c.time <= COMPASS_CAL_TTL && Date.now() >= c.time - 60000) {
+          compassCalibration.saved = c;
+        }
+      } catch (e) {}
+    })();
+
+    function saveCompassCalibration() {
+      try { sessionStorage.setItem(COMPASS_CAL_KEY, JSON.stringify(compassCalibration.saved)); }
+      catch (e) {}
+    }
+
+    function recordCompassQuality(h, now, source, accuracy) {
+      var q = compassQuality, o = mapOrientation;
+      if (q.source && q.source !== source || now - o.compassTime > ORIENT.compassStaleMs) {
+        q.samples = [];
+        q.noisyUntil = 0;
+        compassCalibration.candidates = [];
+      }
+      q.source = source;
+      q.accuracy = orientFinite(accuracy) ? accuracy : null;
+      q.samples = q.samples.filter(function(v) { return now - v.t <= 2500; });
+      q.samples.push({ h: h, t: now });
+      if (q.samples.length > 160) q.samples.shift();
+
+      var path = 0, net = 0, reversals = 0, previousSign = 0;
+      for (var i = 1; i < q.samples.length; i++) {
+        var d = shortestAngleDelta(q.samples[i - 1].h, q.samples[i].h);
+        path += Math.abs(d);
+        net += d;
+        if (Math.abs(d) >= 8) {
+          var sign = d > 0 ? 1 : -1;
+          if (previousSign && sign !== previousSign) reversals++;
+          previousSign = sign;
+        }
+      }
+      // A deliberate turn mostly travels in one direction. Sensor noise and
+      // jumps repeatedly reverse direction, leaving much more travel than net change.
+      var excess = path - Math.abs(net);
+      if (reversals >= 2 && excess >= 40) {
+        q.noisyUntil = now + 1500;
+      }
+    }
+
+    function compassIsNoisy() {
+      return performance.now() < compassQuality.noisyUntil;
+    }
+
+    function calibrateCompassFromGps(pos, derived, mph) {
+      var o = mapOrientation, c = pos.coords, cal = compassCalibration;
+      var now = performance.now();
+      var course = orientFinite(c.heading) && c.heading >= 0 ? orientNorm(c.heading) :
+        (orientFinite(derived) ? derived : null);
+      var goodAccuracy = orientFinite(c.accuracy) && c.accuracy >= 0 && c.accuracy <= 25;
+      var freshGps = !orientFinite(pos.timestamp) || Math.abs(Date.now() - pos.timestamp) <= 10000;
+
+      if (mph >= 10 && orientFinite(course) && goodAccuracy && freshGps) {
+        cal.lastCourse = course;
+        cal.lastDriveTime = now;
+      }
+      if (mph < 10 || !orientFinite(course) || !goodAccuracy || !freshGps) {
+        cal.previous = null;
+        cal.candidates = [];
+        return;
+      }
+      var prev = cal.previous;
+      cal.previous = { course: course, time: now };
+      if (!prev || now - prev.time > 5000 || Math.abs(shortestAngleDelta(prev.course, course)) > 12) {
+        cal.candidates = [];
+        return;
+      }
+      if (!orientFinite(o.compassRaw) || o.compassInvalid || o.permission === 'denied' ||
+          now - o.compassTime > 1500 || compassIsNoisy() ||
+          (orientFinite(compassQuality.accuracy) && compassQuality.accuracy > 25)) return;
+      if (o.compassTime === cal.lastCompassSample) return;
+      cal.lastCompassSample = o.compassTime;
+
+      var recent = compassQuality.samples.filter(function(v) { return now - v.t <= 1000; });
+      var compass = recent.length ? compassCircular(recent, 'h').angle : o.compassRaw;
+      var offset = shortestAngleDelta(compass, course);
+
+      if (cal.saved && !compassCalibrationValid()) {
+        cal.saved = null;
+        cal.conflict = false;
+      }
+      cal.candidates = cal.candidates.filter(function(v) { return now - v.t <= 12000; });
+      cal.candidates.push({ offset: offset, t: now });
+      if (cal.candidates.length > 10) cal.candidates.shift();
+
+      var mean = compassCircular(cal.candidates, 'offset');
+      var span = cal.candidates.length ? now - cal.candidates[0].t : 0;
+      var consistent = cal.candidates.every(function(v) {
+        return Math.abs(shortestAngleDelta(mean.angle, v.offset)) <= 20;
+      });
+      var stable = cal.candidates.length >= 4 && span >= 1500 && mean.spread <= 12 && consistent;
+
+      if (cal.saved && Math.abs(shortestAngleDelta(cal.saved.offset, offset)) > 25) {
+        cal.conflict = true;
+      }
+      if (!stable) return;
+
+      var learned = shortestAngleDelta(0, mean.angle);
+      if (cal.saved && !cal.conflict) {
+        learned = shortestAngleDelta(0, lerpAngle(cal.saved.offset, learned, .35));
+      }
+      cal.saved = {
+        offset: learned, time: Date.now(), stable: true,
+        source: compassQuality.source, spread: mean.spread
+      };
+      cal.conflict = false;
+      saveCompassCalibration();
+    }
+
+    function compassConeView() {
+      var o = mapOrientation, now = performance.now();
+      var calibrated = compassCalibrationValid() && !compassCalibration.conflict;
+      var heading = o.compass;
+      var level = calibrated ? 'high' : 'medium';
+      var stale = now - o.compassTime > ORIENT.compassStaleMs;
+      var relativeOnly = compassQuality.relativeTime > o.compassTime &&
+        now - compassQuality.relativeTime < 1500 && now - o.compassTime > 1500;
+      var noisy = compassIsNoisy();
+      var poorAccuracy = orientFinite(compassQuality.accuracy) && compassQuality.accuracy > 25;
+      var recentDrive = orientFinite(compassCalibration.lastCourse) &&
+        now - compassCalibration.lastDriveTime <= 120000;
+
+      if (calibrated) heading = orientNorm(heading + compassCalibration.saved.offset);
+      if (noisy) {
+        var recent = compassQuality.samples.filter(function(v) { return now - v.t <= 2500; });
+        if (recent.length) {
+          var mean = compassCircular(recent, 'h');
+          if (mean.spread < 80) {
+            heading = orientNorm(mean.angle + (calibrated ? compassCalibration.saved.offset : 0));
+          }
+        }
+      }
+      if (noisy || stale || relativeOnly || poorAccuracy || compassCalibration.conflict) {
+        level = 'low';
+        // If the sensor becomes unreliable just after a drive, the last GPS
+        // course is a better indication than a jumping or outdated compass.
+        if (recentDrive && (stale || relativeOnly || (noisy && calibrated))) {
+          heading = compassCalibration.lastCourse;
+        }
+      }
+      return { heading: heading, level: level };
     }
 
     function orientationTravelFresh() {
@@ -7846,6 +8060,7 @@ CastleSplash.play();
         o.anchor = { lon: lon, lat: lat, time: now };
       }
       o.gpsTime = now;
+      calibrateCompassFromGps(pos, derived, mph);
       if (o.moving && o.courseFresh) o.manualAlign = false;
       if (!orientationTravelFresh() && !o.manualAlign && o.mode === 'heading-up') {
         o.turning = false;
@@ -7869,15 +8084,19 @@ CastleSplash.play();
       o.compassInvalid = true;
       o.compass = null;
       o.compassRaw = null;
+      o.compassSensor = null;
+      compassQuality.samples = [];
       updateFacingCone();
     }
 
     function receiveOrientation(e) {
       var o = mapOrientation, now = performance.now(), h = null;
-      if (e.type === 'deviceorientationabsolute') {
+      var source = null, accuracy = null, sensor = null;
+      if (e.type === 'deviceorientationabsolute' && e.absolute !== false) {
         if (!orientFinite(e.alpha)) return;
         o.absoluteTime = now;
         h = orientationFromAbsolute(e);
+        source = 'android';
       } else if (orientFinite(e.webkitCompassHeading) && e.webkitCompassHeading >= 0) {
         if (orientFinite(e.webkitCompassAccuracy) &&
             (e.webkitCompassAccuracy < 0 || e.webkitCompassAccuracy > 45)) {
@@ -7885,12 +8104,25 @@ CastleSplash.play();
           return;
         }
         h = orientNorm(e.webkitCompassHeading + orientationScreenAngle());
-      } else if (e.absolute === true && orientFinite(e.alpha)) {
+        source = 'ios';
+        accuracy = e.webkitCompassAccuracy;
+        sensor = { webkit: true, webkitHeading: e.webkitCompassHeading };
+      } else if (e.type === 'deviceorientation' && e.absolute === true && orientFinite(e.alpha)) {
         if (o.absoluteTime && now - o.absoluteTime < 1500) return;
         h = orientationFromAbsolute(e);
+        source = 'android';
+      } else if (orientFinite(e.alpha)) {
+        // Relative orientation has no north reference. Android also sends it
+        // alongside valid absolute events, so it must not override those.
+        compassQuality.relativeTime = now;
+        if (orientFinite(o.compass) && now - o.compassTime > 1500) updateFacingCone();
+        return;
       }
+      if (source === 'android') sensor = { alpha: e.alpha, beta: e.beta, gamma: e.gamma };
       if (!orientFinite(h)) return;
       o.compassInvalid = false;
+      recordCompassQuality(h, now, source, accuracy);
+      o.compassSensor = sensor;
       // A valid reading means the browser is still providing compass data.
       if (o.permission === 'denied') o.permission = 'granted';
       if (!orientFinite(o.compass) || now - o.compassTime > ORIENT.compassStaleMs) {
@@ -7913,9 +8145,14 @@ CastleSplash.play();
         window.addEventListener('deviceorientationabsolute', receiveOrientation, true);
         window.addEventListener('deviceorientation', receiveOrientation, true);
         o.listening = true;
+        o.compassConfidenceTimer = setInterval(function() {
+          if (orientFinite(o.compass)) updateFacingCone();
+        }, 1000);
       } else if (!want && o.listening) {
         window.removeEventListener('deviceorientationabsolute', receiveOrientation, true);
         window.removeEventListener('deviceorientation', receiveOrientation, true);
+        clearInterval(o.compassConfidenceTimer);
+        o.compassConfidenceTimer = null;
         o.listening = false;
       }
     }
@@ -14516,7 +14753,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v28';
+      var VERSION = 'castle-maps-v29';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
