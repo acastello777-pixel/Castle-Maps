@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v32" />
+  <meta name="castle-maps-version" content="v33" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -348,6 +348,8 @@ body.night #splashScreen .splash-sub {color:inherit;}
       width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
       pointer-events: none;
     }
+    /* v33: keep the location arrow above the map and pencil canvases */
+    .nav-chevron-wrap.maplibregl-marker { z-index: 6; }
     .nav-chevron-svg { filter: drop-shadow(0 2px 4px rgba(0,0,0,0.35)); }
     body.night .nav-chevron-svg { filter: drop-shadow(0 0 5px rgba(233,166,59,0.6)) drop-shadow(0 2px 6px rgba(0,0,0,0.85)); }
     .nav-facing-cone {
@@ -2530,7 +2532,9 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       box-shadow: 0 1px 3px rgba(46,41,36,.2);
     }
     body.night #drawDock button.draw-style-btn.active-tool { background: #FFC24A; color: #16110D; }
-    #drawDock button.draw-style-btn:disabled, #drawDock .draw-swatch:disabled { opacity: .32; cursor: default; }
+    #drawDock button.draw-style-btn:disabled { opacity: .32; cursor: default; }
+    /* v33: disabled swatches keep their real ink color readable */
+    #drawDock .draw-swatch:disabled { opacity: .72; cursor: default; }
     #drawDock button:focus { outline: none; }
     #drawDock button:focus-visible { outline: 2px solid #A62B22; outline-offset: 1px; }
     body.night #drawDock button:focus-visible { outline-color: #FFC24A; }
@@ -4077,7 +4081,7 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v32</div>
+              <div id="castleAppVersion">Castle Maps · v33</div>
     </div>
   </div>
 
@@ -4945,7 +4949,63 @@ CastleSplash.play();
       if (!isSketch) apply3DBuildingTheme();
       applyBaseFeatureTheme();
       ensureStateMapLayers();
+      applyInkRoadDim();
     }
+
+    // v33: at low zoom, fade the base road network while ink is visible so drawn
+    // routes stand out from the roads. Theme code resets road paint first, so this
+    // runs at the end of applyMapTheme and stores the undimmed opacity once.
+    var inkRoadDimBase = Object.create(null);
+    var inkRoadDimApplied = Object.create(null);
+    function inkRoadLayerIsBase(layer) {
+      if (!layer || layer.type !== 'line') return false;
+      var id = (layer.id || '').toLowerCase();
+      if (id === 'route-line' || id === 'route-line-casing' || id === 'route-line-glow' || id.indexOf('castle-ink-') === 0) return false;
+      var src = layer['source-layer'] || '';
+      return src === 'transportation' || src === 'boundary' || id.indexOf('road') !== -1 || id.indexOf('highway') !== -1 ||
+        id.indexOf('street') !== -1 || id.indexOf('motorway') !== -1 || id.indexOf('trunk') !== -1 || id.indexOf('boundary') !== -1 ||
+        id.indexOf('castle-state-borders') === 0;
+    }
+    function applyInkRoadDim() {
+      if (!mapReady || typeof map === 'undefined' || !map) return;
+      try {
+        var style = map.getStyle();
+        if (!style || !style.layers) return;
+        var hasInk = typeof inkVisible !== 'undefined' && inkVisible &&
+          ((typeof strokes !== 'undefined' && strokes && strokes.length > 0) || (typeof inkNotes !== 'undefined' && inkNotes && inkNotes.length > 0));
+        style.layers.forEach(function(layer) {
+          if (!inkRoadLayerIsBase(layer)) return;
+          var id = layer.id;
+          var current;
+          try { current = map.getPaintProperty(id, 'line-opacity'); } catch (e0) { return; }
+          if (current === undefined) current = 1;
+          var ours = inkRoadDimApplied[id];
+          if (ours !== undefined && JSON.stringify(current) === JSON.stringify(ours)) current = inkRoadDimBase[id];
+          else inkRoadDimBase[id] = current;
+          var base = inkRoadDimBase[id];
+          if (!hasInk) {
+            if (ours !== undefined) {
+              try { map.setPaintProperty(id, 'line-opacity', base); } catch (e1) {}
+              delete inkRoadDimApplied[id];
+            }
+            return;
+          }
+          var dim;
+          if (typeof base === 'number') {
+            dim = ['interpolate', ['linear'], ['zoom'], 3, base * 0.30, 6, base * 0.36, 8.5, base * 0.62, 10.5, base];
+          } else if (Array.isArray(base)) {
+            dim = ['interpolate', ['linear'], ['zoom'], 3, ['*', 0.30, base], 6, ['*', 0.36, base], 8.5, ['*', 0.62, base], 10.5, base];
+          } else {
+            return;
+          }
+          if (JSON.stringify(current) !== JSON.stringify(dim) || ours === undefined || JSON.stringify(map.getPaintProperty(id, 'line-opacity')) !== JSON.stringify(dim)) {
+            try { map.setPaintProperty(id, 'line-opacity', dim); } catch (e2) { return; }
+          }
+          inkRoadDimApplied[id] = dim;
+        });
+      } catch (e) {}
+    }
+
     function addRouteLayers(geometry) {
       removeRouteLayers();
       map.addSource('route', { type: 'geojson', data: { type: 'Feature', geometry: geometry } });
@@ -11099,20 +11159,46 @@ CastleSplash.play();
       if (typeof renderTripStrip === 'function') renderTripStrip(totalSec, live ? live.miles : activeRoute.miles);
     }
 
+    // v33: the location arrow must appear whenever a GPS fix arrives, even if an
+    // unrelated update (distance labels, weather, ETA, orientation) throws first.
+    function ensureUserArrow(snapped) {
+      if (!freeDotMarker) {
+        var el = document.createElement('div');
+        el.className = 'nav-chevron-wrap';
+        freeDotSvg = createChevronSvg();
+        facingCone = createFacingCone();
+        el.appendChild(facingCone);
+        el.appendChild(freeDotSvg);
+        freeDotMarker = new maplibregl.Marker({ element: el, anchor: 'center', pitchAlignment: 'viewport', rotationAlignment: 'viewport', subpixelPositioning: true }).setLngLat(snapped).addTo(map);
+      } else if (!freeDotMarker.getElement().isConnected) {
+        freeDotMarker.addTo(map);
+      }
+      var markerEl = freeDotMarker.getElement();
+      markerEl.style.display = 'flex';
+      markerEl.style.visibility = 'visible';
+      markerEl.style.opacity = '1';
+      try {
+        var parent = map.getCanvasContainer();
+        if (markerEl.parentElement === parent && parent.lastElementChild !== markerEl) parent.appendChild(markerEl);
+      } catch (e) {}
+      syncDotMode();
+    }
+
     geolocate.on('geolocate', function(pos) {
       var lon = pos.coords.longitude, lat = pos.coords.latitude;
-      recordDistanceFix(pos);
-      userCoords = { lon: lon, lat: lat }; saveLastCoords(lon, lat); updateSunBox(lon, lat);
-      if (window.CastleWeather) window.CastleWeather.check();
+      try { recordDistanceFix(pos); } catch (e) { console.error(e); }
+      userCoords = { lon: lon, lat: lat };
+      try { saveLastCoords(lon, lat); updateSunBox(lon, lat); } catch (e) { console.error(e); }
+      try { if (window.CastleWeather) window.CastleWeather.check(); } catch (e) { console.error(e); }
       currentHeading = pos.coords.heading;
       routeTrimAccuracy = typeof pos.coords.accuracy === 'number' && isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null;
       currentMph = pos.coords.speed && pos.coords.speed > 0 ? Math.round(pos.coords.speed * 2.23694) : 0;
-      updateFollowCourse(lon, lat, pos.coords.speed === null || pos.coords.speed === undefined);
-      onOrientationGps(pos);
-      recordEtaSpeed(pos.coords.speed && pos.coords.speed > 0 ? pos.coords.speed * 2.23694 : 0);
-      getEtaProgress();
-      renderSpeedBox(pos.coords.heading);
-      updateSpeedLimitTint();
+      try { updateFollowCourse(lon, lat, pos.coords.speed === null || pos.coords.speed === undefined); } catch (e) { console.error(e); }
+      try { onOrientationGps(pos); } catch (e) { console.error(e); }
+      try { recordEtaSpeed(pos.coords.speed && pos.coords.speed > 0 ? pos.coords.speed * 2.23694 : 0); } catch (e) { console.error(e); }
+      try { getEtaProgress(); } catch (e) { console.error(e); }
+      try { renderSpeedBox(pos.coords.heading); } catch (e) { console.error(e); }
+      try { updateSpeedLimitTint(); } catch (e) { console.error(e); }
       // Keep the camera and directions working even if another navigation update fails.
       try { pollNearbySpeedLimit(lon, lat); } catch (e) { console.error(e); }
       try { maybeReroute(lon, lat); } catch (e) { console.error(e); }
@@ -11120,13 +11206,10 @@ CastleSplash.play();
       try { updateTurnBanner(); } catch (e) { console.error(e); }
       try { updateRouteTrim(); } catch (e) { console.error(e); }
       try { if (typeof cxOnGps === 'function') cxOnGps(pos); } catch (e) { console.error(e); }
-      var snapped = snapToRouteIfClose(lon, lat);
-      if (!freeDotMarker) {
-        var el = document.createElement('div'); el.className = 'nav-chevron-wrap';
-        freeDotSvg = createChevronSvg(); facingCone = createFacingCone(); el.appendChild(facingCone); el.appendChild(freeDotSvg);
-        freeDotMarker = new maplibregl.Marker({ element: el, anchor: 'center', pitchAlignment: 'viewport', rotationAlignment: 'viewport', subpixelPositioning: true }).setLngLat(snapped).addTo(map);
-        syncDotMode();
-      }
+      var snapped = [lon, lat];
+      try { snapped = snapToRouteIfClose(lon, lat); } catch (e) { console.error(e); }
+      if (!Array.isArray(snapped) || !isFinite(snapped[0]) || !isFinite(snapped[1])) snapped = [lon, lat];
+      ensureUserArrow(snapped);
       var wasFirstFix = !hasInitialFix;
       if (wasFirstFix && !isFollowing && !routeFitting && !mapOrientation.interacted) {
         isFollowing = true;
@@ -13604,20 +13687,22 @@ CastleSplash.play();
 
     function pencilDashLength(width) { return [8 + Math.min(width, 6) * 0.65, 5 + Math.min(width, 6) * 0.35]; }
 
-    function paintPencilStroke(c, pts, st, isNight) {
-      if (!pts || !pts.length) return;
-      var col = resolveInkColor(st.color, isNight);
-      var width = Math.max(0.6, Math.min(12, st.width || 1.1));
-      var seed = inkSeed(st.id);
-      c.save();
-      c.fillStyle = graphiteFill(c, col);
-      c.strokeStyle = c.fillStyle;
-      c.globalAlpha = isNight ? 0.94 : 0.90;
+    // v33: ink stays readable at every zoom. Strokes get a soft halo and grow
+    // heavier as the map zooms out, while keeping the graphite pencil texture.
+    function inkZoomWidthScale() {
+      var z = (typeof map !== 'undefined' && map && mapReady) ? map.getZoom() : 14;
+      if (!isFinite(z) || z >= 12) return 1;
+      if (z <= 4) return 2.6;
+      return 1 + (12 - z) * (1.6 / 8);
+    }
+    function inkHaloColor(isNight) {
+      return isNight ? 'rgba(10,8,6,0.78)' : 'rgba(255,251,242,0.94)';
+    }
+    function drawPencilShape(c, pts, st, width, seed) {
       if (pts.length === 1) {
         c.beginPath();
         c.ellipse(pts[0].x, pts[0].y, width * 0.65, width * 0.5, seed * 3, 0, Math.PI * 2);
         c.fill();
-        c.restore();
         return;
       }
       if (!st.dashed) {
@@ -13650,6 +13735,25 @@ CastleSplash.play();
         }
         if (drawing && dash.length > 1) paintPencilRibbon(c, dash, width, seed, 1.8);
       }
+    }
+    function paintPencilStroke(c, pts, st, isNight) {
+      if (!pts || !pts.length) return;
+      var col = resolveInkColor(st.color, isNight);
+      var width = Math.max(0.6, Math.min(12, st.width || 1.1)) * inkZoomWidthScale();
+      var seed = inkSeed(st.id);
+      var zoom = (typeof map !== 'undefined' && map && mapReady) ? map.getZoom() : 14;
+      var haloPad = zoom < 9 ? 3.2 : 2.4;
+      c.save();
+      // Soft halo / casing so the line separates from roads and labels.
+      c.fillStyle = inkHaloColor(isNight);
+      c.strokeStyle = c.fillStyle;
+      c.globalAlpha = 1;
+      drawPencilShape(c, pts, st, width + haloPad, seed);
+      c.fillStyle = graphiteFill(c, col);
+      c.strokeStyle = c.fillStyle;
+      c.globalAlpha = isNight ? 0.96 : 0.95;
+      drawPencilShape(c, pts, st, width, seed);
+      if (zoom < 10) drawPencilShape(c, pts, st, width, seed);
       c.restore();
     }
 
@@ -13664,9 +13768,6 @@ CastleSplash.play();
       var c = x.getContext('2d');
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.clearRect(0, 0, 26, 26);
-      c.fillStyle = graphiteFill(c, col);
-      c.globalAlpha = 0.94;
-
       function stroke(x0, y0, cx, cy, x1, y1, width, phase) {
         var pts = [];
         for (var j = 0; j <= 16; j++) {
@@ -13678,8 +13779,16 @@ CastleSplash.play();
         }
         paintPencilRibbon(c, pts, width, phase, 6);
       }
-      stroke(4.5, 4.8 + seed, 12.2 + seed, 11.5, 21.2, 21.0 - seed * 0.7, 2.25, seed);
-      stroke(20.5 - seed * 0.6, 4.3, 13.4, 13.8, 5.0, 20.7 + seed * 0.6, 1.95, seed + 0.37);
+      // v33: cream (day) or dark (night) halo behind the X so it stands out from roads.
+      var markNight = document.body.classList.contains('night');
+      c.fillStyle = inkHaloColor(markNight);
+      c.globalAlpha = 1;
+      stroke(4.5, 4.8 + seed, 12.2 + seed, 11.5, 21.2, 21.0 - seed * 0.7, 5.2, seed);
+      stroke(20.5 - seed * 0.6, 4.3, 13.4, 13.8, 5.0, 20.7 + seed * 0.6, 4.9, seed + 0.37);
+      c.fillStyle = graphiteFill(c, col);
+      c.globalAlpha = 0.96;
+      stroke(4.5, 4.8 + seed, 12.2 + seed, 11.5, 21.2, 21.0 - seed * 0.7, 2.7, seed);
+      stroke(20.5 - seed * 0.6, 4.3, 13.4, 13.8, 5.0, 20.7 + seed * 0.6, 2.4, seed + 0.37);
       c.globalAlpha = 0.25;
       stroke(5.0, 5.2 + seed, 12.8, 12.0, 20.7, 20.5, 0.65, seed + 0.7);
 
@@ -13922,9 +14031,14 @@ CastleSplash.play();
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.clearRect(0, 0, 32, 32);
       var night = document.body.classList.contains('night');
+      // v33: solid backing plus a soft halo ring so the count bubble stands out.
       c.beginPath();
-      c.ellipse(16, 16, 11.5, 11.5, -.2, 0, Math.PI * 2);
-      c.fillStyle = night ? 'rgba(30,27,23,.78)' : 'rgba(251,245,232,.82)';
+      c.ellipse(16, 16, 15.2, 15.2, 0, 0, Math.PI * 2);
+      c.fillStyle = night ? 'rgba(10,8,6,.55)' : 'rgba(255,251,242,.9)';
+      c.fill();
+      c.beginPath();
+      c.ellipse(16, 16, 12.6, 12.6, -.2, 0, Math.PI * 2);
+      c.fillStyle = night ? 'rgba(24,20,16,.96)' : 'rgba(255,251,242,.98)';
       c.fill();
       var pts = [];
       for (var i = 0; i <= 48; i++) {
@@ -13932,8 +14046,13 @@ CastleSplash.play();
         var radius = 11.4 + Math.sin(a * 3 + .7) * .65;
         pts.push({ x: 16 + Math.cos(a) * radius, y: 16 + Math.sin(a) * radius });
       }
+      c.strokeStyle = inkHaloColor(night);
+      c.lineWidth = 4.2;
+      c.beginPath();
+      pts.forEach(function(pt, idx) { if (idx) c.lineTo(pt.x, pt.y); else c.moveTo(pt.x, pt.y); });
+      c.stroke();
       c.fillStyle = graphiteFill(c, col);
-      paintPencilRibbon(c, pts, 2.1, .31, 5);
+      paintPencilRibbon(c, pts, 2.6, .31, 5);
       c.font = (count > 99 ? '11px' : count > 9 ? '14px' : '17px') + " 'Caveat', 'Segoe Print', cursive";
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillStyle = col;
@@ -13970,7 +14089,8 @@ CastleSplash.play();
       if (!mapReady || typeof map === 'undefined' || !map) return;
       var zoom = map.getZoom();
       var t = Math.max(0, Math.min(1, (zoom - 3) / 9));
-      var scale = .42 + .58 * t;
+      // v33: keep X marks large enough to read when zoomed out.
+      var scale = .82 + .18 * t;
       var size = Math.round(26 * scale * 10) / 10;
       var noteScale = zoom >= 12 ? 1 : Math.max(.72, .72 + .28 * Math.max(0, (zoom - 7) / 5));
       var container = map.getContainer().getBoundingClientRect();
@@ -14290,6 +14410,7 @@ CastleSplash.play();
       }
       renderInkNotes();
       renderPencilInk(true);
+      if (typeof applyInkRoadDim === 'function') applyInkRoadDim();
     }
     function ensureInkLayers() {
       if (!mapReady || typeof map === 'undefined' || !map) return;
@@ -14585,6 +14706,7 @@ CastleSplash.play();
     }
 
     function renderStrokes() {
+      if (typeof applyInkRoadDim === 'function') applyInkRoadDim();
       canvas.classList.toggle('ink-hidden', !inkVisible);
       syncInkGeoJSON();
       renderInkNotes();
@@ -19174,7 +19296,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v32';
+      var VERSION = 'castle-maps-v33';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
