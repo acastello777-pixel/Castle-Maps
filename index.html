@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v33" />
+  <meta name="castle-maps-version" content="v34" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -353,8 +353,8 @@ body.night #splashScreen .splash-sub {color:inherit;}
     .nav-chevron-svg { filter: drop-shadow(0 2px 4px rgba(0,0,0,0.35)); }
     body.night .nav-chevron-svg { filter: drop-shadow(0 0 5px rgba(233,166,59,0.6)) drop-shadow(0 2px 6px rgba(0,0,0,0.85)); }
     .nav-facing-cone {
-      position: absolute; left: 50%; top: 50%; width: 160px; height: 160px;
-      margin-left: -80px; margin-top: -80px; overflow: visible; pointer-events: none;
+      position: absolute; left: 50%; top: 50%; width: 100px; height: 100px;
+      margin-left: -50px; margin-top: -50px; overflow: visible; pointer-events: none;
       transform-origin: 50% 50%; transform-box: view-box; z-index: 0;
       opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility .3s;
     }
@@ -1708,6 +1708,26 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
 #splashScreen[data-camp][data-period="night"] .splash-title {color:#E8DEC8;}
 #splashScreen[data-camp] .splash-caption {background:radial-gradient(ellipse at center,var(--camp-bg) 15%,transparent 72%);}
 #cm-emblem [id^="camp-flame"] {transform-box:fill-box;transform-origin:50% 100%;}
+#splashScreen[data-camp] {--camp-mountain:#E5D3B9;}
+#splashScreen[data-camp][data-period="night"] {--camp-mountain:#302820;}
+#splashScreen[data-camp][data-weather="rain"],#splashScreen[data-camp][data-weather="storm"] {--camp-mountain:#C9BDAA;}
+#splashScreen[data-camp][data-weather="snow"] {--camp-mountain:#E3DDD1;}
+#splashScreen[data-camp][data-weather="fog"] {--camp-mountain:#E4DACA;}
+#splashScreen[data-camp][data-period="night"][data-weather="rain"],#splashScreen[data-camp][data-period="night"][data-weather="storm"] {--camp-mountain:#282620;}
+#splashScreen[data-camp][data-period="night"][data-weather="cloudy"],#splashScreen[data-camp][data-period="night"][data-weather="snow"],#splashScreen[data-camp][data-period="night"][data-weather="fog"] {--camp-mountain:#302820;}
+#cm-emblem .camp-twinkle {transform-box:fill-box;transform-origin:50% 50%;animation:campTwinkle 3.5s ease-in-out infinite;}
+@keyframes campTwinkle {0%,100% {opacity:1;transform:scale(1);}50% {opacity:.48;transform:scale(.8);}}
+#cm-emblem .camp-shooting-star {opacity:0;transform-box:view-box;transform-origin:0 0;animation:campShootingStar 1.15s cubic-bezier(.25,.35,.55,1) both;}
+@keyframes campShootingStar {
+ 0% {opacity:0;transform:translateX(0) scaleX(.35);}
+ 18% {opacity:1;transform:translateX(25px) scaleX(1);}
+ 65% {opacity:.9;transform:translateX(100px) scaleX(.9);}
+ 100% {opacity:0;transform:translateX(155px) scaleX(.2);}
+}
+@media(prefers-reduced-motion:reduce){
+ #cm-emblem .camp-twinkle {animation:none!important;opacity:1;transform:none;}
+ #cm-emblem .camp-shooting-star {animation:none!important;display:none;}
+}
 @media(prefers-reduced-motion:reduce){#splashScreen[data-camp] *{animation:none!important;}}
 #splashScreen[data-camp][data-period="night"][data-weather="snow"] {--camp-sky:#191510;}
 #splashScreen[data-camp][data-period="night"][data-weather="fog"] {--camp-sky:#211C16;--camp-hill:#29231C;}
@@ -2498,6 +2518,42 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       #topHud #sunBox { font-size: 10px; letter-spacing: 0; padding: 4px 8px; }
     }
 
+    /* v34: weather and sun times share the top toolbar. */
+    #topHud #hudToolbar { align-items: center; flex-wrap: nowrap; }
+    #topHud .top-right { flex-wrap: nowrap; min-width: 0; }
+    #topHud #sunBox {
+      box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+      flex: 0 0 auto; width: max-content; height: 40px; min-height: 40px;
+      padding: 0 10px; border-radius: 10px; line-height: 1;
+      background: rgba(244, 240, 232, 0.86);
+      border: 1px solid rgba(46, 41, 36, 0.14);
+      box-shadow: 0 2px 10px rgba(46, 41, 36, 0.08);
+      white-space: nowrap; pointer-events: auto;
+    }
+    body.night #topHud #sunBox {
+      background: rgba(22, 17, 13, 0.82);
+      border-color: rgba(233, 166, 59, 0.20);
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.32);
+    }
+    #topHud #sunBox.sun-faded, body.map-search-active #topHud #sunBox { pointer-events: none; }
+    #topHud #sunBox.sun-collapsed { display: none; }
+    #sunBox .weather-sun { display: inline-flex; align-items: center; white-space: pre; }
+    #sunBox .weather-separator { white-space: pre; }
+    #topHud #sunBox[data-compact="1"],
+    #topHud #sunBox[data-compact="2"],
+    #topHud #sunBox[data-compact="3"] {
+      padding: 0 6px; gap: 5px; font-size: 10px; letter-spacing: 0;
+    }
+    #sunBox[data-compact="1"] .weather-sun,
+    #sunBox[data-compact="2"] .weather-sun,
+    #sunBox[data-compact="3"] .weather-sun { gap: 5px; }
+    #sunBox[data-compact="1"] .weather-separator,
+    #sunBox[data-compact="2"] .weather-separator,
+    #sunBox[data-compact="3"] .weather-separator,
+    #sunBox[data-compact="2"] .weather-set,
+    #sunBox[data-compact="3"] .weather-set,
+    #sunBox.has-weather[data-compact="3"] .weather-rise { display: none; }
+
     /* v30: consistent pencil rendering and an exclusive line-style choice */
     #pencilInkCanvas {
       position: absolute; left: 0; top: 0; width: 100%; height: 100%;
@@ -2749,12 +2805,14 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
   <rect x="-1500" y="-1500" width="3360" height="3760" fill="#fff" stroke="none"/>
   <g id="camp-occlusion" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round"></g>
  </mask>
+ <linearGradient id="camp-shooting-tail" gradientUnits="userSpaceOnUse" x1="-78" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#FFC24A" stop-opacity="0"/><stop offset=".65" stop-color="#FFE3A3" stop-opacity=".5"/><stop offset="1" stop-color="#FFF8E8" stop-opacity=".95"/></linearGradient>
 </defs>
 <g fill="none" stroke="var(--camp-line)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">
 <rect x="-1500" y="-1500" width="3360" height="3760" fill="url(#camp-sky)" stroke="none"/>
 <g id="camp-background" mask="url(#camp-occlusion-mask)">
 <g id="camp-sky-effects"></g>
 <g id="camp-landscape">
+ <path id="camp-mountains" d="M-1200 287 L-500 270 L-180 282 L-60 265 L-10 277 L35 248 L58 260 L91 231 L117 250 L139 244 L177 272 L211 253 L247 265 L283 229 L309 247 L329 241 L369 270 L420 252 L650 270 L1500 250 L1500 400 L-1200 400 Z" style="fill:var(--camp-mountain)" stroke="none"/>
  <path class="camp-draw" d="M-1200 287 L-500 270 L-180 282 L-60 265 L-10 277 L35 248 L58 260 L91 231 L117 250 L139 244 L177 272 L211 253 L247 265 L283 229 L309 247 L329 241 L369 270 L420 252 L650 270 L1500 250" style="stroke:var(--camp-fine)" opacity=".65"/>
  <path class="camp-draw" d="M91 231 L84 246 L93 242 L89 253 M283 229 L276 244 L285 240 L281 251 M35 248 L31 259" style="stroke:var(--camp-fine)" stroke-width=".8"/>
  <path class="camp-draw" d="M-1200 309 C-600 296 -200 310 -40 300 C10 296 30 283 65 289 C105 296 130 303 174 294 C219 284 253 291 290 286 C330 280 360 294 410 291 C700 280 1000 300 1500 290 L1500 1500 L-1200 1500 Z" style="fill:var(--camp-hill);stroke:var(--camp-fine)"/>
@@ -3272,6 +3330,17 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       '<path d="M-29 3 Q-19 0 -10 2 M0 -1 Q12 -4 23 -1 M30 4 L43 3 M-20 7 l5 -3 M-12 7 l5 -3 M-4 7 l5 -3" style="stroke:var(--camp-fine)" stroke-width=".65"/>'+
       '</g></g>';
   }
+  const mountainCoords=$('camp-mountains').getAttribute('d').match(/-?\d+(?:\.\d+)?/g).map(Number);
+  function mountainY(x){
+    for(let i=2;i<mountainCoords.length-4;i+=2){
+      const x0=mountainCoords[i-2],y0=mountainCoords[i-1],x1=mountainCoords[i],y1=mountainCoords[i+1];
+      if(x<=x1)return mix(y0,y1,clamp((x-x0)/(x1-x0)));
+    }
+    return 250;
+  }
+  // Decide once, when the splash first appears. Unknown weather defaults to a
+  // clear-looking scene, but must not trigger a shooting star.
+  let shootingPlan=null;
   let state=null,clouds=[],rainPath=null,snowEls=[],fogEls=[],lightning=null;
   function buildWeather(next){
     state=next;
@@ -3288,18 +3357,28 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     const q=showSun?clamp((state.time-state.rise)/(state.set-state.rise)):clamp((state.time-state.nightStart)/(state.nightEnd-state.nightStart));
     const height=Math.sin(Math.PI*q);
     const cx=mix(62,298,q);
-    const cy=280-(showSun?174:158)*height;
+    const originalCy=280-(showSun?174:158)*height;
+    const lowScale=showSun?1+.38*(1-smooth(clamp(height/.65))):1;
+    const lowRadius=(showSun?25:22)*lowScale;
+    let ridgeAverage=0;
+    for(let i=-4;i<=4;i++)ridgeAverage+=mountainY(cx+i*lowRadius/4);
+    ridgeAverage/=9;
+    // Keep rising and setting bodies peeking out from behind the mountains.
+    const cy=Math.min(originalCy,ridgeAverage-lowRadius*.05);
     const visibility={clear:1,'partly-cloudy':.95,cloudy:.78,rain:.50,storm:.38,snow:.65,fog:.55}[weather];
 
     if(sky.stars>0){
       back+='<g id="camp-stars" opacity="'+fmt(sky.stars*(weather==='clear'?1:weather==='partly-cloudy'?.8:.25))+'">';
       particles.slice(0,34).forEach((p,i)=>{
         const x=12+p.x*336,y=35+p.y*215;
-        if(Math.hypot(x-cx,y-cy)<40)return;
+        if(Math.hypot(x-cx,y-originalCy)<40)return;
         const first=i%4===0;
         const opacity=sky.phase==='night'?1:(first?1:smooth(seg(sky.stars,.25,.9)));
+        const twinkle='<g class="camp-twinkle" style="animation-duration:'+(2.4+Math.random()*3.4).toFixed(2)+'s;animation-delay:'+(-Math.random()*6).toFixed(2)+'s">';
+        back+=twinkle;
         if(i%6===0)back+='<path opacity="'+fmt(opacity)+'" d="M'+fmt(x-2.5)+' '+fmt(y)+' h5 M'+fmt(x)+' '+fmt(y-2.5)+' v5" stroke="#FFC24A" stroke-width=".8"/>';
         else back+='<circle cx="'+fmt(x)+'" cy="'+fmt(y)+'" r="'+fmt(.6+p.s*.8)+'" fill="#F2DFB8" opacity="'+fmt((.45+p.s*.5)*opacity)+'" stroke="none"/>';
+        back+='</g>';
       });
       back+='</g>';
     }
@@ -3423,6 +3502,25 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     }else if(weather==='fog'){
       back+='<g class="camp-fog"><ellipse cx="100" cy="285" rx="230" ry="65" fill="url(#camp-fog)" stroke="none"/><ellipse cx="280" cy="325" rx="240" ry="70" fill="url(#camp-fog)" stroke="none"/></g>';
       front='<g class="camp-fog"><ellipse cx="70" cy="455" rx="210" ry="42" fill="url(#camp-fog)" stroke="none"/><ellipse cx="300" cy="490" rx="220" ry="38" fill="url(#camp-fog)" stroke="none"/><path d="M-20 350 Q80 343 170 350 T380 347 M-10 365 Q70 360 135 365 M220 337 Q280 332 370 337 M-20 600 Q65 594 145 600 M235 610 Q300 604 380 609" style="stroke:var(--camp-fine)" stroke-width="1" opacity=".35"/></g>';
+    }
+    if(shootingPlan===null){
+      const known=state.source==='cache'||state.source==='debug';
+      shootingPlan=[];
+      if(!day&&!showSun&&known&&weather==='clear'&&sky.stars>0){
+        shootingPlan.push(.9+Math.random()*.5);
+        if(Math.random()<.2)shootingPlan.push(2.85+Math.random()*.25);
+      }
+    }
+    if(!day&&weather==='clear'&&!media.matches&&shootingPlan.length){
+      shootingPlan.forEach((delay,i)=>{
+        const fromRight=i===0?cx<180:cx>=180;
+        const sx=fromRight?340-i*35:20+i*35;
+        const sy=i===0?78:112;
+        const angle=fromRight?153:27;
+        back+='<g transform="translate('+sx+' '+sy+') rotate('+angle+')"><g class="camp-shooting-star" data-delay="'+fmt(delay)+'" style="animation-delay:'+fmt(delay)+'s">'+
+          '<path d="M-78 0 Q-32 -1.8 0 -1 Q2 0 0 1 Q-32 1.8 -78 0Z" fill="url(#camp-shooting-tail)" stroke="none"/>'+
+          '<circle r="1.15" fill="#FFF8E8" stroke="none"/></g></g>';
+      });
     }
     $('camp-sky-effects').innerHTML=back;
     $('camp-weather-front').innerHTML=front;
@@ -3597,6 +3695,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
   function render(ms){
     lastMs=ms;
     const reduced=media.matches;
+    if(reduced)svg.querySelectorAll('.camp-shooting-star').forEach(e=>e.remove());
     const t=reduced?DURATION/1000:Math.max(0,Math.min(DURATION,ms))/1000;
     const a=reduced?1.2:Math.max(0,ms)/1000;
     draws.forEach((e,i)=>{
@@ -3766,6 +3865,9 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
   function stopAnimation(){cancelAnimationFrame(raf);raf=0;window.removeEventListener('resize',layoutScene);}
   function play(callback){
     cancelAnimationFrame(raf);
+    svg.querySelectorAll('.camp-shooting-star').forEach(e=>{
+      if(e.getAnimations)e.getAnimations().forEach(animation=>{animation.currentTime=0;});
+    });
     onDone=typeof callback==='function'?callback:null;
     if(media.matches){finish();if(onDone){const cb=onDone;onDone=null;cb();}return;}
     render(0);
@@ -3853,6 +3955,7 @@ CastleSplash.play();
   </div>
 
   <div class="top-right">
+    <div id="sunBox" class="sun-box">☀ --:-- · ☾ --:--</div>
     <div class="telemetry-row">
       <button id="northBtn" class="north-btn visible" type="button" title="Heading up. Switch to north up" aria-label="Heading up. Switch to north up" aria-pressed="true" onclick="resetNorth()"><span id="northCompass" class="north-compass" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M16 2.5 L18.4 6.5 H13.6 Z" fill="currentColor"/><text x="16" y="21.5" text-anchor="middle">N</text><path d="M16 25.5 V28.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".55"/></svg></span></button>
     </div>
@@ -3875,7 +3978,6 @@ CastleSplash.play();
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
       <span>Search this area</span>
     </button>
-    <div id="sunBox" class="sun-box">☀ --:-- · ☾ --:--</div>
   </div>
 
   <div id="mapSearchStripWrap" aria-label="Search results">
@@ -4081,7 +4183,7 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v33</div>
+              <div id="castleAppVersion">Castle Maps · v34</div>
     </div>
   </div>
 
@@ -4754,14 +4856,14 @@ CastleSplash.play();
       var svg = document.createElementNS(ns, 'svg');
       svg.setAttribute('id', 'facingCone');
       svg.setAttribute('class', 'nav-facing-cone');
-      svg.setAttribute('viewBox', '-80 -80 160 160');
+      svg.setAttribute('viewBox', '-50 -50 100 100');
       svg.setAttribute('aria-hidden', 'true');
-      svg.innerHTML = '<defs><radialGradient id="facingConeGradient" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="76">' +
+      svg.innerHTML = '<defs><radialGradient id="facingConeGradient" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="46">' +
         '<stop class="cone-stop" offset="0" stop-opacity=".38"/>' +
         '<stop class="cone-stop" offset=".45" stop-opacity=".25"/>' +
         '<stop class="cone-stop" offset="1" stop-opacity="0"/>' +
         '</radialGradient></defs>' +
-        '<path class="cone-edge" d="M0 0 L-38 -65.82 A76 76 0 0 1 38 -65.82 Z" fill="url(#facingConeGradient)" stroke-opacity=".35" stroke-width="1"/>';
+        '<path class="cone-edge" d="M0 0 L-23 -39.84 A46 46 0 0 1 23 -39.84 Z" fill="url(#facingConeGradient)" stroke-opacity=".28" stroke-width=".8"/>';
       return svg;
     }
 
@@ -4779,12 +4881,12 @@ CastleSplash.play();
       facingCone.classList.toggle('uncertain', view.level === 'medium');
       facingCone.classList.toggle('unreliable', view.level === 'low');
       facingCone.setAttribute('data-confidence', view.level);
-      var half = view.level === 'low' ? 75 : view.level === 'medium' ? 50 : 30;
+      var half = view.level === 'low' ? 40 : view.level === 'medium' ? 35 : 30;
       if (facingCone.getAttribute('data-spread') !== String(half * 2)) {
         var rad = half * Math.PI / 180;
-        var x = (76 * Math.sin(rad)).toFixed(2), y = (-76 * Math.cos(rad)).toFixed(2);
+        var x = (46 * Math.sin(rad)).toFixed(2), y = (-46 * Math.cos(rad)).toFixed(2);
         facingCone.querySelector('.cone-edge').setAttribute('d',
-          'M0 0 L-' + x + ' ' + y + ' A76 76 0 0 1 ' + x + ' ' + y + ' Z');
+          'M0 0 L-' + x + ' ' + y + ' A46 46 0 0 1 ' + x + ' ' + y + ' Z');
         facingCone.setAttribute('data-spread', String(half * 2));
       }
     }
@@ -15571,7 +15673,32 @@ CastleSplash.play();
       }
     }
 
+    function fitHudSun() {
+      if (!hudSun || getComputedStyle(hudSun).display === 'none') return;
+      var available;
+      if (hudSun.parentElement === hudRight) {
+        var toolbar = hudToolbar.getBoundingClientRect();
+        if (!toolbar.width) return;
+        var ts = getComputedStyle(hudToolbar), rs = getComputedStyle(hudRight);
+        available = toolbar.width - hudLeft.getBoundingClientRect().width - (parseFloat(ts.columnGap) || 0);
+        Array.from(hudRight.children).forEach(function (child) {
+          if (child === hudSun) return;
+          var w = child.getBoundingClientRect().width;
+          if (w > 0) available -= w + (parseFloat(rs.columnGap) || 0);
+        });
+      } else {
+        available = hudTop.getBoundingClientRect().width;
+      }
+      if (available <= 0) return;
+      for (var level = 0; level <= 3; level++) {
+        var value = String(level);
+        if (hudSun.dataset.compact !== value) hudSun.dataset.compact = value;
+        if (hudSun.getBoundingClientRect().width <= available + .5) break;
+      }
+    }
+
     function layoutHud() {
+      fitHudSun();
       if (typeof scheduleInkMarkLayout === 'function') {
         inkUiObstacleCache = null;
         scheduleInkMarkLayout();
@@ -15620,6 +15747,8 @@ CastleSplash.play();
         hudNavigating = navigating;
         document.body.classList.toggle('navigating', navigating);
         if (navigating) {
+          // The toolbar is hidden during navigation; keep the weather pill below the turn banner.
+          hudTop.appendChild(hudSun);
           document.getElementById('tripMenuSlot').appendChild(hudMenu);
           document.getElementById('tripEtaSlot').appendChild(etaBox);
           hudBottomLeft.insertBefore(hudLeft, hudBottomLeft.firstChild);
@@ -15631,6 +15760,7 @@ CastleSplash.play();
           if (etaBox.dataset.compactEta) etaBox.textContent = etaBox.dataset.compactEta;
         } else {
           hudLeft.insertBefore(hudMenu, hudLeft.firstChild);
+          hudRight.insertBefore(hudSun, hudRight.firstChild);
           hudRight.appendChild(etaBox);
           hudToolbar.insertBefore(hudLeft, hudRight);
           hudTelemetry.appendChild(hudNorth);
@@ -15730,6 +15860,11 @@ CastleSplash.play();
       });
       splashObserver.observe(hudSplash, { attributes: true, attributeFilter: ['class'] });
     }
+    var hudSunControlsObserver = new MutationObserver(fitHudSun);
+    hudSunControlsObserver.observe(hudNorth, { attributes: true, attributeFilter: ['class', 'style'] });
+    hudSunControlsObserver.observe(etaBox, { attributes: true, childList: true, characterData: true, subtree: true, attributeFilter: ['class', 'style'] });
+    window.addEventListener('resize', fitHudSun);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHudSun);
     if (window.ResizeObserver) {
       var hudResize = new ResizeObserver(layoutHud);
       hudResize.observe(hudTop); hudResize.observe(hudBottom); hudResize.observe(hudTrip);
@@ -18872,9 +19007,22 @@ CastleSplash.play();
           }
           var sun = document.createElement('span');
           sun.className = 'weather-sun';
-          sun.textContent = sunText;
+          sunText.split(' · ').forEach(function (part, i) {
+            if (i > 0) {
+              var divider = document.createElement('span');
+              divider.className = 'weather-separator';
+              divider.textContent = ' · ';
+              sun.appendChild(divider);
+            }
+            var time = document.createElement('span');
+            time.className = i === 0 ? 'weather-rise' : 'weather-set';
+            time.textContent = part;
+            sun.appendChild(time);
+          });
           pill.appendChild(sun);
         }
+        pill.classList.toggle('has-weather', !!pill.querySelector('.weather-current'));
+        pill.setAttribute('aria-label', pill.textContent);
         if (window.CastleMapWeather) window.CastleMapWeather.refresh();
         if (typeof layoutHud === 'function') {
           try { layoutHud(); } catch (e) {}
@@ -19296,7 +19444,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v33';
+      var VERSION = 'castle-maps-v34';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
