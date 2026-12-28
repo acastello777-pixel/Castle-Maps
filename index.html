@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v31" />
+  <meta name="castle-maps-version" content="v32" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -2654,7 +2654,78 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       #drawDock .draw-seg-btn { padding: 0 9px; }
       #drawDock .draw-history-group button.icon-btn { width: 28px; }
     }
-  </style>
+  
+    /* v32: saved trips, parchment export, Home/Work, single location button */
+    #drawTripBar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 1px; min-height: 22px; }
+    #drawTripName { font-family: var(--font-ui); font-size: 11.5px; font-weight: 400; letter-spacing: .04em; color: rgba(46,41,36,.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    body.night #drawTripName { color: rgba(237,228,211,.62); }
+    #tripsBtn { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 12px; border: 1px solid rgba(46,41,36,.16); background: transparent; color: #2E2924; font-family: var(--font-ui); font-size: 11.5px; font-weight: 400; letter-spacing: .03em; cursor: pointer; flex-shrink: 0; }
+    #tripsBtn svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    body.night #tripsBtn { color: #EDE4D3; border-color: rgba(255,194,74,.28); }
+    .cm-sheet-backdrop { display: none; position: fixed; inset: 0; z-index: 70; background: rgba(14,11,8,.42); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); align-items: flex-end; justify-content: center; }
+    .cm-sheet-backdrop.show { display: flex; }
+    .cm-sheet { width: 100%; max-width: 440px; max-height: 82dvh; overflow-y: auto; border-radius: 20px 20px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); background: rgba(251,245,232,.99); color: #2E2924; border: 1px solid rgba(46,41,36,.12); box-shadow: 0 -12px 40px rgba(46,41,36,.22); font-family: var(--font-ui); }
+    body.night .cm-sheet { background: rgba(22,17,13,.99); color: #EDE4D3; border-color: rgba(255,194,74,.22); box-shadow: 0 -12px 40px rgba(0,0,0,.6); }
+    .cm-sheet h3 { margin: 0; font-family: "Cinzel", Georgia, serif; font-size: 16px; font-weight: 600; letter-spacing: .06em; }
+    .cm-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .cm-sheet-close { width: 32px; height: 32px; border: 0; background: transparent; color: inherit; font-size: 22px; line-height: 1; opacity: .6; cursor: pointer; }
+    .cm-sheet-actions { display: flex; gap: 8px; margin-bottom: 12px; }
+    .cm-btn { flex: 1; height: 40px; border-radius: 12px; border: 1px solid rgba(46,41,36,.16); background: transparent; color: inherit; font-family: var(--font-ui); font-size: 13px; font-weight: 400; letter-spacing: .02em; cursor: pointer; }
+    body.night .cm-btn { border-color: rgba(255,194,74,.26); }
+    .cm-btn.primary { background: #A62B22; border-color: #A62B22; color: #FBF5E8; }
+    body.night .cm-btn.primary { background: #FFC24A; border-color: #FFC24A; color: #16110D; }
+    .cm-btn.danger { color: #A62B22; }
+    body.night .cm-btn.danger { color: #E85D4A; }
+    .cm-btn:disabled { opacity: .4; }
+    #tripsList { display: flex; flex-direction: column; gap: 6px; }
+    .trip-row { display: flex; align-items: center; gap: 6px; border-radius: 13px; border: 1px solid rgba(46,41,36,.10); padding: 4px 4px 4px 6px; }
+    body.night .trip-row { border-color: rgba(255,194,74,.14); }
+    .trip-row.active { border-color: rgba(166,43,34,.45); background: rgba(166,43,34,.05); }
+    body.night .trip-row.active { border-color: rgba(255,194,74,.5); background: rgba(255,194,74,.06); }
+    .trip-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; font-family: var(--font-ui); }
+    .trip-open-name { font-size: 14px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .trip-open-sub { font-size: 11px; font-weight: 300; opacity: .6; }
+    .trip-mini { width: 34px; height: 34px; border: 0; border-radius: 10px; background: transparent; color: inherit; opacity: .62; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+    .trip-mini svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .trip-mini.danger { color: #A62B22; }
+    body.night .trip-mini.danger { color: #E85D4A; }
+    .trip-confirm { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 6px; font-size: 12.5px; font-weight: 300; }
+    .trip-confirm span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .trip-confirm button { height: 32px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(46,41,36,.16); background: transparent; color: inherit; font-family: var(--font-ui); font-size: 12.5px; cursor: pointer; }
+    .trip-confirm button.danger { background: #A62B22; border-color: #A62B22; color: #FBF5E8; }
+    body.night .trip-confirm button.danger { background: #E85D4A; border-color: #E85D4A; color: #16110D; }
+    .cm-input { width: 100%; height: 42px; padding: 0 12px; border-radius: 11px; border: 1px solid rgba(46,41,36,.16); background: transparent; color: inherit; font-family: var(--font-ui); font-size: 14px; outline: none; box-sizing: border-box; }
+    body.night .cm-input { border-color: rgba(255,194,74,.26); }
+    .cm-dialog { align-self: center; border-radius: 18px; margin: 18px; max-width: 360px; }
+    .cm-label { display: block; margin: 0 0 6px; font-size: 12px; font-weight: 300; opacity: .7; }
+    #parchmentPreviewWrap { margin: 12px 0 0; display: flex; justify-content: center; }
+    #parchmentPreview { max-width: 100%; max-height: 46dvh; border-radius: 6px; box-shadow: 0 8px 24px rgba(46,41,36,.28); }
+    #parchmentStatus { margin-top: 8px; font-size: 12px; font-weight: 300; opacity: .7; text-align: center; min-height: 15px; }
+    #homeWorkChips { display: none; gap: 8px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; padding: 1px 2px; }
+    #homeWorkChips.show { display: flex; }
+    #homeWorkChips::-webkit-scrollbar { display: none; }
+    .hw-chip { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px 0 11px; border-radius: 17px; border: 1px solid rgba(46,41,36,.12); background: rgba(251,245,232,.94); color: #2E2924; font-family: var(--font-ui); font-size: 12.5px; font-weight: 400; letter-spacing: .01em; cursor: pointer; box-shadow: 0 4px 14px rgba(46,41,36,.10); white-space: nowrap; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+    body.night .hw-chip { background: rgba(22,17,13,.94); color: #EDE4D3; border-color: rgba(255,194,74,.22); box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+    .hw-chip svg { width: 16px; height: 16px; fill: none; stroke: #A62B22; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    body.night .hw-chip svg { stroke: #FFC24A; }
+    .hw-chip.unset { opacity: .78; border-style: dashed; box-shadow: none; }
+    .hw-chip .hw-sub { font-weight: 300; opacity: .6; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+    body.draw-mode #homeWorkChips, body.navigating #homeWorkChips { display: none !important; }
+    .mpc-hw-actions { margin-top: 8px; display: flex; gap: 8px; }
+    .mpc-hw-actions .mpc-btn { flex: 1; font-size: 12.5px; }
+    .mpc-hw-actions .mpc-btn.is-set { border-color: rgba(166,43,34,.5); color: #A62B22; }
+    body.night .mpc-hw-actions .mpc-btn.is-set { border-color: rgba(255,194,74,.55); color: #FFC24A; }
+    .mpc-hw-actions svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    #gpsBtn { display: none !important; }
+    #followBtn { padding: 0; }
+    #followBtn svg { width: 21px; height: 21px; display: block; }
+    #followBtn[data-loc-state="idle"] svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+    #followBtn[data-loc-state="follow"] svg, #followBtn[data-loc-state="heading"] svg { fill: currentColor; stroke: none; }
+    #followBtn[data-loc-state="follow"], #followBtn[data-loc-state="heading"] { color: #A62B22; }
+    body.night #followBtn[data-loc-state="follow"], body.night #followBtn[data-loc-state="heading"] { color: #FFC24A; }
+    #followBtn .loc-beam { fill: currentColor; opacity: .38; stroke: none; }
+    #followBtn.loc-waiting { opacity: .55; }
+</style>
 </head>
 <body>
   <div id="splashScreen" onclick="dismissSplash(true)">
@@ -3794,6 +3865,7 @@ CastleSplash.play();
         </button>
       </div>
       <div id="mapSearchDropdown" role="listbox" aria-label="Search suggestions"></div>
+      <div id="homeWorkChips" aria-label="Home and Work"></div>
     </div>
     <button id="searchThisAreaBtn" type="button" aria-label="Search this area">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
@@ -4005,7 +4077,7 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v31</div>
+              <div id="castleAppVersion">Castle Maps · v32</div>
     </div>
   </div>
 
@@ -4053,6 +4125,10 @@ CastleSplash.play();
       </div>
   <div class="draw-controls">
     <div id="drawDock" class="hidden" role="toolbar" aria-label="Drawing tools">
+      <div id="drawTripBar">
+        <span id="drawTripName" aria-live="polite"></span>
+        <button type="button" id="tripsBtn" title="Saved trips" aria-label="Saved trips" onclick="openTripsPanel()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5A1.5 1.5 0 0 1 5.5 5H9l2 2h7.5A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/></svg><span>Trips</span></button>
+      </div>
       <div class="draw-dock-row">
         <div class="draw-seg" role="group" aria-label="Drawing mode">
           <button type="button" id="drawPenBtn" class="draw-seg-btn active-tool" title="Draw with one finger" onclick="setDrawTool('draw')">
@@ -4106,7 +4182,7 @@ CastleSplash.play();
           <button type="button" id="inkVisBtn" class="icon-btn hidden" title="Show/Hide Drawings" onclick="toggleInkVisibility()">
             <svg id="inkVisIcon" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
-          <button type="button" id="exportInkBtn" class="icon-btn hidden" title="Save Screenshot" onclick="exportInkPng()">
+          <button type="button" id="exportInkBtn" class="icon-btn hidden" title="Export parchment map" aria-label="Export parchment map" onclick="exportInkPng()">
             <svg viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>
           </button>
           <button type="button" id="clearBtn" class="icon-btn hidden" title="Clear All" onclick="clearCanvas()">
@@ -4143,7 +4219,7 @@ CastleSplash.play();
     <button id="navSearchBtn" class="icon-btn" type="button" title="Search along route" aria-label="Search along route">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
     </button>
-    <button id="followBtn" class="icon-btn" title="Follow Mode" onclick="toggleFollow()">➤</button>
+    <button id="followBtn" class="icon-btn" data-loc-state="idle" title="Your location" aria-label="Your location" onclick="locationButtonTap()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 19.6 20.2 12 16.4 4.4 20.2 Z"/></svg></button>
     <button id="gpsBtn" class="icon-btn" title="Recenter GPS" onclick="geolocate.trigger()">◎</button>
     <button id="recenterBtn" class="icon-btn" title="Recenter on route" aria-label="Recenter on route" onclick="resumeNavigation(800)"><span class="recenter-ring-wrap"><svg class="recenter-ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="recenter-ring-bg" cx="10" cy="10" r="8"/><circle id="recenterRingFg" class="recenter-ring-fg" cx="10" cy="10" r="8"/></svg><span class="recenter-arrow">➤</span></span><span>Recenter</span></button>
   </div>
@@ -9304,6 +9380,107 @@ CastleSplash.play();
       syncOrientationSensors();
     }
 
+    // ===== v32: one location button + compass only when rotated =====
+    var locationState = 'idle';
+    var LOC_ICONS = {
+      idle: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.2 19.6 20.2 12 16.4 4.4 20.2 Z"/></svg>',
+      follow: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 3.2 19.6 20.2 12 16.4 4.4 20.2 Z"/></svg>',
+      heading: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="loc-beam" d="M12 13 L2.2 2.2 A14 14 0 0 1 21.8 2.2 Z"/><path d="M12 4.6 18.8 20.4 12 16.9 5.2 20.4 Z"/></svg>'
+    };
+    function locationCurrentState() {
+      if (!isFollowing) return 'idle';
+      return mapOrientation.mode === 'heading-up' ? 'heading' : 'follow';
+    }
+    function syncLocationButton() {
+      var btn = document.getElementById('followBtn');
+      if (!btn) return;
+      var st = locationCurrentState();
+      if (btn.dataset.locState !== st) {
+        btn.dataset.locState = st;
+        btn.innerHTML = LOC_ICONS[st];
+      }
+      var label = st === 'idle' ? 'Your location' : (st === 'follow' ? 'Following. Switch to heading up' : 'Heading up. Switch to north up');
+      if (btn.getAttribute('aria-label') !== label) { btn.setAttribute('aria-label', label); btn.title = label; }
+      btn.classList.toggle('active-tool', st !== 'idle');
+      locationState = st;
+      syncCompassVisibility();
+    }
+    function setOrientationMode(mode) {
+      var o = mapOrientation;
+      if (o.mode === mode) return;
+      o.mode = mode;
+      try { localStorage.setItem(ORIENTATION_KEY, mode); } catch (e) {}
+      o.manualAlign = mode === 'heading-up' && !orientationTravelFresh() && orientFinite(orientationLastCourse());
+      requestOrientationPermission();
+      syncOrientationSensors();
+    }
+    function locationButtonTap() {
+      if (!mapReady) return;
+      var st = locationCurrentState();
+      if (!userCoords) {
+        try { geolocate.trigger(); } catch (e) {}
+      }
+      if (st === 'idle') {
+        // Center on you and follow, north-up.
+        setOrientationMode('north-up');
+        if (!isFollowing) toggleFollow();
+        if (userCoords) { orientationResumeSafe(); }
+        if (!userCoords) map.easeTo({ bearing: 0, duration: 300 });
+      } else if (st === 'follow') {
+        setOrientationMode('heading-up');
+        orientationResume(false);
+        wakeOrientation();
+        updateChevronRotation();
+      } else {
+        setOrientationMode('north-up');
+        if (userCoords) orientationResumeSafe();
+        else map.easeTo({ bearing: 0, duration: 400 });
+        updateChevronRotation();
+      }
+      syncNorthButton();
+      syncLocationButton();
+    }
+    function orientationResumeSafe() {
+      try { orientationResume(false); } catch (e) {}
+    }
+    function syncCompassVisibility() {
+      var btn = document.getElementById('northBtn');
+      if (!btn || !mapReady) return;
+      var b = ((map.getBearing() % 360) + 360) % 360;
+      var rotated = b > 0.5 && b < 359.5;
+      var heading = mapOrientation.mode === 'heading-up' && isFollowing;
+      var show = rotated || heading;
+      btn.classList.toggle('visible', show);
+      btn.setAttribute('aria-hidden', show ? 'false' : 'true');
+    }
+    function compassTapNorthUp() {
+      if (!mapReady) return;
+      setOrientationMode('north-up');
+      if (isFollowing && userCoords) orientationResumeSafe();
+      map.easeTo({ bearing: 0, duration: 400 });
+      updateChevronRotation();
+      syncNorthButton();
+      syncLocationButton();
+    }
+    (function hookLocationButton() {
+      var originalSyncNorth = syncNorthButton;
+      syncNorthButton = function() {
+        originalSyncNorth();
+        var btn = document.getElementById('northBtn');
+        if (btn) {
+          var label = 'Compass. Tap to face north';
+          if (btn.getAttribute('aria-label') !== label) { btn.setAttribute('aria-label', label); btn.title = label; }
+        }
+        syncLocationButton();
+      };
+      resetNorth = function() { compassTapNorthUp(); };
+      var originalDot = syncDotMode;
+      syncDotMode = function() { originalDot(); syncLocationButton(); };
+      map.on('rotate', syncCompassVisibility);
+      map.on('moveend', syncLocationButton);
+      map.on('move', syncCompassVisibility);
+      setTimeout(syncLocationButton, 0);
+    })();
     function suspendOrientationForUser() {
       if (!isFollowing) return;
       isFollowing = false;
@@ -11986,7 +12163,14 @@ CastleSplash.play();
     function saveInkCache() {
       inkRevision = Math.max(Date.now(), inkRevision + 1);
       inkChangedSinceLoad = true;
-      var payload = { v: 2, updatedAt: inkRevision, strokes: strokes, notes: inkNotes };
+      var payload = { v: 2, updatedAt: inkRevision, tripId: (typeof tripsState !== 'undefined' && tripsState) ? tripsState.activeId : null, strokes: strokes, notes: inkNotes };
+      if (typeof tripsReady !== 'undefined' && tripsReady) {
+        tripSyncActiveFromInk();
+        tripsState.mirrorUpdatedAt = inkRevision;
+        persistTrips();
+      } else if (typeof tripPendingInkSave !== 'undefined') {
+        tripPendingInkSave = true;
+      }
       try { localStorage.setItem(INK_CACHE_KEY, JSON.stringify(payload)); } catch (e) {}
       writeInkIdb(payload);
     }
@@ -11998,6 +12182,7 @@ CastleSplash.play();
         return true;
       });
     }
+    var tripPendingInkSave = false;
     function loadInkCache() {
       var localParsed = null, migrated = false;
       try {
@@ -12016,19 +12201,381 @@ CastleSplash.play();
         inkChangedSinceLoad = false;
       }
       readInkIdb().then(function(idbData) {
-        if (!idbData || inkChangedSinceLoad) return;
-        var localTs = localParsed && !Array.isArray(localParsed) && typeof localParsed.updatedAt === 'number' ? localParsed.updatedAt : 0;
-        var idbTs = typeof idbData.updatedAt === 'number' ? idbData.updatedAt : 0;
-        if (!localParsed || idbTs > localTs) {
-          strokes = uniqueInkItems(parseInkPayload(idbData));
-          inkNotes = uniqueInkItems(normalizeInkNotes(idbData));
-          inkRevision = Math.max(inkRevision, idbTs);
-          try { localStorage.setItem(INK_CACHE_KEY, JSON.stringify({ v: 2, updatedAt: idbTs || Date.now(), strokes: strokes, notes: inkNotes })); } catch (e) {}
-          renderStrokes();
-          syncDrawIcons();
+        if (idbData && !inkChangedSinceLoad) {
+          var localTs = localParsed && !Array.isArray(localParsed) && typeof localParsed.updatedAt === 'number' ? localParsed.updatedAt : 0;
+          var idbTs = typeof idbData.updatedAt === 'number' ? idbData.updatedAt : 0;
+          if (!localParsed || idbTs > localTs) {
+            strokes = uniqueInkItems(parseInkPayload(idbData));
+            inkNotes = uniqueInkItems(normalizeInkNotes(idbData));
+            inkRevision = Math.max(inkRevision, idbTs);
+            try { localStorage.setItem(INK_CACHE_KEY, JSON.stringify({ v: 2, updatedAt: idbTs || Date.now(), strokes: strokes, notes: inkNotes })); } catch (e) {}
+          }
+        }
+        var editedBeforeTrips = inkChangedSinceLoad || tripPendingInkSave;
+        var edited = editedBeforeTrips ? { strokes: tripCloneSafe(strokes), notes: tripCloneSafe(inkNotes) } : null;
+        tripsInit(idbData);
+        if (edited) {
+          // The user drew before trips finished loading: keep those edits.
+          var wait = setInterval(function() {
+            if (!tripsReady) return;
+            clearInterval(wait);
+            strokes = edited.strokes; inkNotes = edited.notes;
+            saveInkCache();
+            renderStrokes();
+          }, 30);
         }
       });
     }
+    function tripCloneSafe(list) { return (list || []).map(function(x) { return JSON.parse(JSON.stringify(x)); }); }
+
+    // ===== v32: saved trips (multiple drawn maps) =====
+    var TRIPS_KEY = 'castle_maps_trips_v1';
+    var TRIPS_IDB_KEY = 'trips_v1';
+    var TRIPS_BACKUP_KEY = 'castle_maps_ink_premigration_backup_v32';
+    var tripsState = null, tripsReady = false, tripsConfirmDeleteId = null, tripNameDialogState = null;
+    var tripLegacySeenTs = 0;
+
+    function tripClone(list) { return (list || []).map(function(x) { return JSON.parse(JSON.stringify(x)); }); }
+    function tripNewId() { return 'trip_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7); }
+    function tripCleanName(name, fallback) {
+      var n = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      return n || fallback || 'Untitled trip';
+    }
+    function tripMake(name, strokesList, notesList) {
+      var now = Date.now();
+      return { id: tripNewId(), name: tripCleanName(name, 'Untitled trip'), createdAt: now, updatedAt: now,
+        strokes: tripClone(strokesList), notes: tripClone(notesList) };
+    }
+    function tripValidStore(raw) {
+      return raw && raw.v === 1 && Array.isArray(raw.trips) && raw.trips.length > 0;
+    }
+    function readTripsIdb() {
+      return openInkDb().then(function(db) {
+        if (!db) return null;
+        return new Promise(function(resolve) {
+          try {
+            var tx = db.transaction(INK_IDB_STORE, 'readonly');
+            var req = tx.objectStore(INK_IDB_STORE).get(TRIPS_IDB_KEY);
+            req.onsuccess = function() { resolve(req.result || null); };
+            req.onerror = function() { resolve(null); };
+          } catch (e) { resolve(null); }
+        });
+      });
+    }
+    function writeTripsIdb(store) {
+      openInkDb().then(function(db) {
+        if (!db) return;
+        try {
+          var tx = db.transaction(INK_IDB_STORE, 'readwrite');
+          tx.objectStore(INK_IDB_STORE).put(store, TRIPS_IDB_KEY);
+        } catch (e) {}
+      });
+    }
+    function persistTrips() {
+      if (!tripsState) return;
+      tripsState.savedAt = Date.now();
+      try { localStorage.setItem(TRIPS_KEY, JSON.stringify(tripsState)); } catch (e) {}
+      writeTripsIdb(JSON.parse(JSON.stringify(tripsState)));
+    }
+    function tripActive() {
+      if (!tripsState) return null;
+      var t = tripsState.trips.find(function(x) { return x.id === tripsState.activeId; });
+      return t || tripsState.trips[0];
+    }
+    function tripSyncActiveFromInk() {
+      var t = tripActive();
+      if (!t) return;
+      var a = JSON.stringify([t.strokes, t.notes]), b = JSON.stringify([strokes, inkNotes]);
+      if (a !== b) {
+        t.strokes = tripClone(strokes);
+        t.notes = tripClone(inkNotes);
+        t.updatedAt = Date.now();
+      }
+    }
+    function tripLoadIntoInk(t) {
+      strokes = uniqueInkItems(parseInkPayload({ strokes: tripClone(t.strokes) }));
+      inkNotes = uniqueInkItems(normalizeInkNotes({ notes: tripClone(t.notes) }));
+      undoStack = [];
+      redoStack = [];
+      if (typeof hideInkUndoToast === 'function') hideInkUndoToast();
+      closeNoteEditor();
+      cancelClearConfirm();
+    }
+    function tripWriteLegacyMirror() {
+      inkRevision = Math.max(Date.now(), inkRevision + 1);
+      var payload = { v: 2, updatedAt: inkRevision, tripId: tripsState ? tripsState.activeId : null, strokes: strokes, notes: inkNotes };
+      try { localStorage.setItem(INK_CACHE_KEY, JSON.stringify(payload)); } catch (e) {}
+      writeInkIdb(payload);
+      if (tripsState) tripsState.mirrorUpdatedAt = inkRevision;
+      tripLegacySeenTs = inkRevision;
+    }
+    function tripLegacyCandidate(localRaw, idbRaw) {
+      var localTs = localRaw && !Array.isArray(localRaw) && typeof localRaw.updatedAt === 'number' ? localRaw.updatedAt : 0;
+      var idbTs = idbRaw && typeof idbRaw.updatedAt === 'number' ? idbRaw.updatedAt : 0;
+      if (idbRaw && (!localRaw || idbTs > localTs)) return { raw: idbRaw, ts: idbTs };
+      if (localRaw) return { raw: localRaw, ts: localTs };
+      return null;
+    }
+    function tripsInit(legacy) {
+      var localStore = null, localInk = null;
+      try { localStore = JSON.parse(localStorage.getItem(TRIPS_KEY) || 'null'); } catch (e) {}
+      try { localInk = JSON.parse(localStorage.getItem(INK_CACHE_KEY) || 'null'); } catch (e) {}
+      readTripsIdb().then(function(idbStore) {
+        var store = null;
+        if (tripValidStore(localStore) && tripValidStore(idbStore)) {
+          store = (idbStore.savedAt || 0) > (localStore.savedAt || 0) ? idbStore : localStore;
+        } else store = tripValidStore(localStore) ? localStore : (tripValidStore(idbStore) ? idbStore : null);
+        var legacyBest = tripLegacyCandidate(localInk, legacy);
+        if (!store) {
+          var migStrokes = strokes, migNotes = inkNotes;
+          if (legacyBest) {
+            var ls = uniqueInkItems(parseInkPayload(legacyBest.raw));
+            var ln = uniqueInkItems(normalizeInkNotes(legacyBest.raw));
+            if (ls.length + ln.length > migStrokes.length + migNotes.length) { migStrokes = ls; migNotes = ln; }
+          }
+          try {
+            if ((localInk || legacy) && !localStorage.getItem(TRIPS_BACKUP_KEY)) {
+              localStorage.setItem(TRIPS_BACKUP_KEY, JSON.stringify({ at: Date.now(), local: localInk, idb: legacy || null }));
+            }
+          } catch (e) {}
+          var first = tripMake('My first trip', migStrokes, migNotes);
+          tripsState = { v: 1, activeId: first.id, trips: [first], mirrorUpdatedAt: 0, migratedAt: Date.now() };
+          strokes = migStrokes; inkNotes = migNotes;
+          tripLegacySeenTs = legacyBest ? legacyBest.ts : 0;
+          tripsState.mirrorUpdatedAt = tripLegacySeenTs;
+          tripsReady = true;
+          persistTrips();
+        } else {
+          tripsState = store;
+          if (!tripsState.trips.some(function(x) { return x.id === tripsState.activeId; })) tripsState.activeId = tripsState.trips[0].id;
+          var t = tripActive();
+          tripLoadIntoInk(t);
+          if (legacyBest && legacyBest.ts > (tripsState.mirrorUpdatedAt || 0)) {
+            var target = t;
+            if (legacyBest.raw && legacyBest.raw.tripId) {
+              target = tripsState.trips.find(function(x) { return x.id === legacyBest.raw.tripId; }) || t;
+            }
+            target.strokes = uniqueInkItems(parseInkPayload(legacyBest.raw));
+            target.notes = uniqueInkItems(normalizeInkNotes(legacyBest.raw));
+            target.updatedAt = Date.now();
+            if (target === t) tripLoadIntoInk(t);
+            tripsState.mirrorUpdatedAt = legacyBest.ts;
+            persistTrips();
+          }
+          tripLegacySeenTs = Math.max(legacyBest ? legacyBest.ts : 0, tripsState.mirrorUpdatedAt || 0);
+          tripsReady = true;
+        }
+        inkChangedSinceLoad = false;
+        renderStrokes();
+        syncDrawIcons();
+        updateTripLabel();
+        renderTripsList();
+      });
+    }
+    function tripFlushPending() {
+      if (typeof isDrawing !== 'undefined' && isDrawing) commitLiveStroke();
+      if (activeNoteId) saveActiveNote();
+    }
+    function tripSwitchTo(id) {
+      if (!tripsReady) return false;
+      var t = tripsState.trips.find(function(x) { return x.id === id; });
+      if (!t) return false;
+      tripFlushPending();
+      if (id === tripsState.activeId) { closeTripsPanel(); return true; }
+      tripSyncActiveFromInk();
+      tripsState.activeId = id;
+      tripLoadIntoInk(t);
+      tripWriteLegacyMirror();
+      persistTrips();
+      renderStrokes();
+      updateTripLabel();
+      renderTripsList();
+      closeTripsPanel();
+      return true;
+    }
+    function tripCreateBlank(name) {
+      if (!tripsReady) return null;
+      tripFlushPending();
+      tripSyncActiveFromInk();
+      var t = tripMake(tripCleanName(name, 'Trip ' + (tripsState.trips.length + 1)), [], []);
+      tripsState.trips.push(t);
+      tripsState.activeId = t.id;
+      tripLoadIntoInk(t);
+      tripWriteLegacyMirror();
+      persistTrips();
+      renderStrokes();
+      updateTripLabel();
+      renderTripsList();
+      return t;
+    }
+    function tripRename(id, name) {
+      if (!tripsReady) return false;
+      var t = tripsState.trips.find(function(x) { return x.id === id; });
+      if (!t) return false;
+      t.name = tripCleanName(name, t.name);
+      persistTrips();
+      updateTripLabel();
+      renderTripsList();
+      return true;
+    }
+    function tripDelete(id) {
+      if (!tripsReady) return false;
+      var idx = tripsState.trips.findIndex(function(x) { return x.id === id; });
+      if (idx < 0) return false;
+      tripFlushPending();
+      tripSyncActiveFromInk();
+      var wasActive = tripsState.activeId === id;
+      tripsState.trips.splice(idx, 1);
+      if (!tripsState.trips.length) {
+        var fresh = tripMake('My first trip', [], []);
+        tripsState.trips.push(fresh);
+      }
+      if (wasActive) {
+        var next = tripsState.trips[Math.min(idx, tripsState.trips.length - 1)];
+        tripsState.activeId = next.id;
+        tripLoadIntoInk(next);
+        tripWriteLegacyMirror();
+        renderStrokes();
+      }
+      tripsConfirmDeleteId = null;
+      persistTrips();
+      updateTripLabel();
+      renderTripsList();
+      return true;
+    }
+    function updateTripLabel() {
+      var el = document.getElementById('drawTripName');
+      if (!el) return;
+      var t = tripsReady ? tripActive() : null;
+      el.textContent = t ? t.name : '';
+    }
+    function tripEsc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function tripCountText(t) {
+      var lines = (t.strokes || []).length, marks = (t.notes || []).length;
+      if (t.id === (tripsState && tripsState.activeId)) { lines = strokes.length; marks = inkNotes.length; }
+      return lines + (lines === 1 ? ' line' : ' lines') + ' · ' + marks + (marks === 1 ? ' mark' : ' marks');
+    }
+    function renderTripsList() {
+      var list = document.getElementById('tripsList');
+      if (!list || !tripsReady) return;
+      var trips = tripsState.trips.slice().sort(function(a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+      list.innerHTML = trips.map(function(t) {
+        var active = t.id === tripsState.activeId;
+        if (tripsConfirmDeleteId === t.id) {
+          return '<div class="trip-row" role="listitem" data-trip-id="' + tripEsc(t.id) + '"><div class="trip-confirm"><span>Delete “' + tripEsc(t.name) + '”?</span>' +
+            '<button type="button" data-trip-cancel="1">Cancel</button><button type="button" class="danger" data-trip-delete-ok="1">Delete</button></div></div>';
+        }
+        return '<div class="trip-row' + (active ? ' active' : '') + '" role="listitem" data-trip-id="' + tripEsc(t.id) + '">' +
+          '<button type="button" class="trip-open" data-trip-open="1" aria-label="' + (active ? 'Current trip: ' : 'Open trip: ') + tripEsc(t.name) + '">' +
+            '<span class="trip-open-name">' + tripEsc(t.name) + '</span>' +
+            '<span class="trip-open-sub">' + (active ? 'Current · ' : '') + tripCountText(t) + '</span></button>' +
+          '<button type="button" class="trip-mini" data-trip-export="1" title="Export parchment map" aria-label="Export ' + tripEsc(t.name) + ' as parchment"><svg viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg></button>' +
+          '<button type="button" class="trip-mini" data-trip-rename="1" title="Rename" aria-label="Rename ' + tripEsc(t.name) + '"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg></button>' +
+          '<button type="button" class="trip-mini danger" data-trip-delete="1" title="Delete" aria-label="Delete ' + tripEsc(t.name) + '"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg></button>' +
+        '</div>';
+      }).join('');
+    }
+    function openTripsPanel() {
+      var bd = document.getElementById('tripsBackdrop');
+      if (!bd) return;
+      if (tripsReady) { tripFlushPending(); tripSyncActiveFromInk(); persistTrips(); }
+      tripsConfirmDeleteId = null;
+      renderTripsList();
+      bd.classList.add('show');
+      bd.setAttribute('aria-hidden', 'false');
+    }
+    function closeTripsPanel() {
+      var bd = document.getElementById('tripsBackdrop');
+      if (!bd) return;
+      bd.classList.remove('show');
+      bd.setAttribute('aria-hidden', 'true');
+      tripsConfirmDeleteId = null;
+    }
+    function openTripNameDialog(opts) {
+      tripNameDialogState = opts;
+      var bd = document.getElementById('tripNameBackdrop');
+      document.getElementById('tripNameTitle').textContent = opts.title;
+      document.getElementById('tripNameOkBtn').textContent = opts.ok || 'Save';
+      var inp = document.getElementById('tripNameInput');
+      inp.value = opts.value || '';
+      inp.placeholder = opts.placeholder || 'Trip name';
+      bd.classList.add('show');
+      bd.setAttribute('aria-hidden', 'false');
+      setTimeout(function() { inp.focus(); inp.select(); }, 40);
+    }
+    function closeTripNameDialog() {
+      var bd = document.getElementById('tripNameBackdrop');
+      bd.classList.remove('show');
+      bd.setAttribute('aria-hidden', 'true');
+      tripNameDialogState = null;
+    }
+    function submitTripNameDialog() {
+      if (!tripNameDialogState) return;
+      var st = tripNameDialogState;
+      var val = document.getElementById('tripNameInput').value;
+      closeTripNameDialog();
+      st.onDone(val);
+    }
+    function promptTripSave() {
+      if (!tripsReady) return;
+      var t = tripActive();
+      openTripNameDialog({ title: 'Save trip as', value: t ? t.name : '', ok: 'Save', onDone: function(val) {
+        tripFlushPending();
+        var a = tripActive();
+        tripRename(a.id, tripCleanName(val, a.name));
+        tripSyncActiveFromInk();
+        persistTrips();
+        renderTripsList();
+      } });
+    }
+    function promptTripNew() {
+      if (!tripsReady) return;
+      openTripNameDialog({ title: 'New trip', value: '', placeholder: 'Trip ' + (tripsState.trips.length + 1), ok: 'Start', onDone: function(val) {
+        tripCreateBlank(val);
+        closeTripsPanel();
+        if (!isDrawMode) setDrawMode(true);
+      } });
+    }
+    function bindTripsUi() {
+      var list = document.getElementById('tripsList');
+      if (list) list.addEventListener('click', function(e) {
+        var row = e.target.closest('[data-trip-id]');
+        if (!row) return;
+        var id = row.getAttribute('data-trip-id');
+        if (e.target.closest('[data-trip-open]')) tripSwitchTo(id);
+        else if (e.target.closest('[data-trip-rename]')) {
+          var t = tripsState.trips.find(function(x) { return x.id === id; });
+          openTripNameDialog({ title: 'Rename trip', value: t ? t.name : '', ok: 'Rename', onDone: function(val) { if (String(val).trim()) tripRename(id, val); } });
+        } else if (e.target.closest('[data-trip-delete]')) { tripsConfirmDeleteId = id; renderTripsList(); }
+        else if (e.target.closest('[data-trip-cancel]')) { tripsConfirmDeleteId = null; renderTripsList(); }
+        else if (e.target.closest('[data-trip-delete-ok]')) tripDelete(id);
+        else if (e.target.closest('[data-trip-export]')) { closeTripsPanel(); openParchmentExport(id); }
+      });
+      var bd = document.getElementById('tripsBackdrop');
+      if (bd) bd.addEventListener('click', function(e) { if (e.target === bd) closeTripsPanel(); });
+      var nb = document.getElementById('tripNameBackdrop');
+      if (nb) nb.addEventListener('click', function(e) { if (e.target === nb) closeTripNameDialog(); });
+      var inp = document.getElementById('tripNameInput');
+      if (inp) inp.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { e.preventDefault(); submitTripNameDialog(); }
+        else if (e.key === 'Escape') { e.preventDefault(); closeTripNameDialog(); }
+      });
+      var pb = document.getElementById('parchmentBackdrop');
+      if (pb) pb.addEventListener('click', function(e) { if (e.target === pb) closeParchmentExport(); });
+      var pi = document.getElementById('parchmentTitleInput');
+      if (pi) pi.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); renderParchmentPreview(); } });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindTripsUi); else bindTripsUi();
+    window.CastleTrips = {
+      list: function() { return tripsState ? tripClone(tripsState.trips) : []; },
+      activeId: function() { return tripsState ? tripsState.activeId : null; },
+      activeName: function() { var t = tripActive(); return t ? t.name : null; },
+      ready: function() { return tripsReady; },
+      switchTo: tripSwitchTo, create: tripCreateBlank, rename: tripRename, remove: tripDelete,
+      save: function() { if (!tripsReady) return; tripFlushPending(); tripSyncActiveFromInk(); persistTrips(); }
+    };
     function resizeCanvas() {
       var container = (typeof map !== 'undefined' && map && map.getContainer) ? map.getContainer() : null;
       var rect = container ? container.getBoundingClientRect() : null;
@@ -12240,89 +12787,605 @@ CastleSplash.play();
         map.once('idle', function() { if (!done) { done = true; clearTimeout(t); resolve(true); } });
       });
     }
-    async function exportInkPng() {
-      var tilesOk = await waitForMapIdle(900);
-      var isNight = document.body.classList.contains('night');
-      var mapCanvas = mapReady ? map.getCanvas() : null;
-      var cssW = window.innerWidth, cssH = window.innerHeight;
-      var scale = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2.5);
-      if (mapCanvas && mapCanvas.width && cssW) scale = Math.max(scale, mapCanvas.width / cssW);
+    // ===== v32: 1800s parchment export =====
+    var parchmentState = { tripId: null, canvas: null, blob: null, busy: false, token: 0 };
 
-      var pad = Math.round(14 * scale), footerH = Math.round(34 * scale);
-      var out = document.createElement('canvas');
-      out.width = Math.round(cssW * scale) + pad * 2;
-      out.height = Math.round(cssH * scale) + pad * 2 + footerH;
-      var octx = out.getContext('2d');
-      octx.fillStyle = isNight ? '#14110E' : '#F4F0E8';
-      octx.fillRect(0, 0, out.width, out.height);
-
-      if (mapCanvas && mapCanvas.width && mapCanvas.height) {
-        try { octx.drawImage(mapCanvas, pad, pad, Math.round(cssW * scale), Math.round(cssH * scale)); } catch (e) {}
+    function parchmentTripData(tripId) {
+      if (tripsReady) {
+        tripFlushPending();
+        tripSyncActiveFromInk();
+        var t = tripsState.trips.find(function(x) { return x.id === tripId; }) || tripActive();
+        if (t.id === tripsState.activeId) return { name: t.name, strokes: tripClone(strokes), notes: tripClone(inkNotes) };
+        return { name: t.name, strokes: tripClone(t.strokes), notes: tripClone(t.notes) };
       }
-      if (inkVisible) {
-        renderPencilInk(true);
-        if (pencilCanvas) octx.drawImage(pencilCanvas, pad, pad, Math.round(cssW * scale), Math.round(cssH * scale));
-        octx.drawImage(canvas, pad, pad, Math.round(cssW * scale), Math.round(cssH * scale));
-        var exportedMarks = Object.keys(inkNoteMarkers).map(function(id) { return inkNoteMarkers[id].el; });
-        inkClusterMarkers.forEach(function(cl) { if (cl.ids.length) exportedMarks.push(cl.el); });
-        exportedMarks.forEach(function(el) {
-          el.querySelectorAll('canvas').forEach(function(art) {
-            var wrap = art.closest('.ink-x-note-wrap');
-            if (wrap && wrap.classList.contains('ink-note-hidden')) return;
-            var r = art.getBoundingClientRect();
-            if (r.width && r.height) octx.drawImage(art, pad + r.left * scale, pad + r.top * scale, r.width * scale, r.height * scale);
-          });
-        });
-      }
-
-      if (mapReady) {
-        routeMarkers.forEach(function(m) {
-          if (m.getElement().classList.contains('route-pin-passed')) return;
-          var p = map.project(m.getLngLat());
-          var txt = (m.getElement() && m.getElement().textContent) || '•';
-          drawMarkerBadge(octx, pad + p.x * scale, pad + p.y * scale, scale, txt, isNight ? '#D99432' : '#2E2924', isNight ? '#16110D' : '#F4F0E8', isNight ? '#16110D' : '#F4F0E8');
-        });
-        poiMarkers.forEach(function(m) {
-          var p = map.project(m.getLngLat());
-          var txt = (m.getElement() && m.getElement().textContent) || '•';
-          drawMarkerBadge(octx, pad + p.x * scale, pad + p.y * scale, scale, txt, '#8E352D', '#F4F0E8', '#F4F0E8');
-        });
-        if (pendingPin) {
-          var pp = map.project([pendingPin.lon, pendingPin.lat]);
-          drawMarkerBadge(octx, pad + pp.x * scale, pad + pp.y * scale, scale, '★', isNight ? '#D99432' : '#2E2924', isNight ? '#16110D' : '#F4F0E8', isNight ? '#16110D' : '#F4F0E8');
-        }
-        var bearing = map.getBearing();
-        var deg = (currentHeading !== null && !isNaN(currentHeading) && currentMph >= 5) ? (currentHeading - bearing) : 0;
-        if (isFollowing) drawArrowBadge(octx, pad + cssW * 0.5 * scale, pad + cssH * 0.65 * scale, scale, 0, isNight);
-        else if (userCoords) {
-          var up = map.project(snapToRouteIfClose(userCoords.lon, userCoords.lat));
-          drawArrowBadge(octx, pad + up.x * scale, pad + up.y * scale, scale, deg, isNight);
-        }
-      }
-
-      octx.strokeStyle = isNight ? '#9A6E38' : '#2E2924';
-      octx.lineWidth = Math.max(1.5, scale);
-      octx.strokeRect(pad * 0.5, pad * 0.5, out.width - pad, out.height - pad);
-
-      var c = mapReady ? map.getCenter() : getLastCoords();
-      var stamp = new Date().toLocaleString() + ' · ' + c.lat.toFixed(4) + ', ' + c.lng.toFixed(4);
-      octx.fillStyle = isNight ? '#E8DEC8' : '#2E2924';
-      octx.font = Math.round(11 * scale) + 'px Cinzel, Georgia, serif';
-      octx.textBaseline = 'middle';
-      octx.fillText('CASTLE MAPS · ' + stamp, pad, out.height - footerH * 0.5);
-
-      if (!tilesOk) {
-        octx.fillStyle = 'rgba(142,53,45,0.88)';
-        octx.fillRect(pad, pad, Math.round(148 * scale), Math.round(24 * scale));
-        octx.fillStyle = '#F4F0E8';
-        octx.fillText('PARTIAL TILES', pad + Math.round(10 * scale), pad + Math.round(12 * scale));
-      }
-
-      var a = document.createElement('a');
-      a.download = 'castle-maps-snapshot-' + Date.now() + '.png';
-      a.href = out.toDataURL('image/png');
-      a.click();
+      return { name: 'My trip', strokes: tripClone(strokes), notes: tripClone(inkNotes) };
     }
+    function openParchmentExport(tripId) {
+      var data = parchmentTripData(tripId || (tripsState && tripsState.activeId));
+      parchmentState.tripId = tripId || (tripsState && tripsState.activeId) || null;
+      var bd = document.getElementById('parchmentBackdrop');
+      var inp = document.getElementById('parchmentTitleInput');
+      inp.value = data.name || '';
+      document.getElementById('parchmentStatus').textContent = '';
+      bd.classList.add('show');
+      bd.setAttribute('aria-hidden', 'false');
+      renderParchmentPreview();
+    }
+    function closeParchmentExport() {
+      var bd = document.getElementById('parchmentBackdrop');
+      bd.classList.remove('show');
+      bd.setAttribute('aria-hidden', 'true');
+      parchmentState.token++;
+    }
+    async function exportInkPng() { openParchmentExport(tripsState && tripsState.activeId); }
+
+    function parchmentRand(seed) {
+      var s = seed >>> 0;
+      return function() {
+        s = (s + 0x6D2B79F5) >>> 0;
+        var t = s;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function parchmentNoise(w, h, cell, rand) {
+      var gw = Math.ceil(w / cell) + 2, gh = Math.ceil(h / cell) + 2;
+      var g = new Float32Array(gw * gh);
+      for (var i = 0; i < g.length; i++) g[i] = rand();
+      var small = document.createElement('canvas');
+      small.width = gw; small.height = gh;
+      var sc = small.getContext('2d');
+      var img = sc.createImageData(gw, gh);
+      for (var k = 0; k < g.length; k++) {
+        var v = Math.round(g[k] * 255);
+        img.data[k * 4] = v; img.data[k * 4 + 1] = v; img.data[k * 4 + 2] = v; img.data[k * 4 + 3] = 255;
+      }
+      sc.putImageData(img, 0, 0);
+      var big = document.createElement('canvas');
+      big.width = w; big.height = h;
+      var bc = big.getContext('2d');
+      bc.imageSmoothingEnabled = true;
+      bc.imageSmoothingQuality = 'high';
+      bc.drawImage(small, 0, 0, gw, gh, -cell, -cell, gw * cell, gh * cell);
+      return bc;
+    }
+
+    function parchmentBounds(data) {
+      var minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity, n = 0;
+      function add(lng, lat) {
+        if (!isFinite(lng) || !isFinite(lat)) return;
+        minLng = Math.min(minLng, lng); maxLng = Math.max(maxLng, lng);
+        minLat = Math.min(minLat, lat); maxLat = Math.max(maxLat, lat);
+        n++;
+      }
+      data.strokes.forEach(function(st) { (st.pts || []).forEach(function(p) { add(Number(p[0]), Number(p[1])); }); });
+      data.notes.forEach(function(nt) { add(Number(nt.lng), Number(nt.lat)); });
+      if (!n) {
+        var c = mapReady ? map.getCenter() : { lng: -78.88, lat: 33.69 };
+        return { empty: true, bounds: [[c.lng - 0.05, c.lat - 0.04], [c.lng + 0.05, c.lat + 0.04]] };
+      }
+      if (maxLng - minLng < 0.004) { var cx = (maxLng + minLng) / 2; minLng = cx - 0.002; maxLng = cx + 0.002; }
+      if (maxLat - minLat < 0.003) { var cy = (maxLat + minLat) / 2; minLat = cy - 0.0015; maxLat = cy + 0.0015; }
+      return { empty: false, bounds: [[minLng, minLat], [maxLng, maxLat]] };
+    }
+
+    function parchmentStyleSketch(m) {
+      try {
+        (m.getStyle().layers || []).forEach(function(layer) {
+          var id = (layer.id || '').toLowerCase(), srcLayer = (layer['source-layer'] || '').toLowerCase();
+          try {
+            if (layer.type === 'background') { m.setPaintProperty(layer.id, 'background-color', '#EFE2C2'); return; }
+            if (layer.type === 'fill-extrusion' || layer.id === '3d-buildings') { m.setLayoutProperty(layer.id, 'visibility', 'none'); return; }
+            if (layer.type === 'fill' && (srcLayer === 'water' || id.indexOf('water') !== -1)) {
+              m.setPaintProperty(layer.id, 'fill-color', '#DCCBA4');
+              try { m.setPaintProperty(layer.id, 'fill-outline-color', '#8A7350'); } catch (e) {}
+              return;
+            }
+            if (layer.type === 'line' && (srcLayer === 'waterway' || id.indexOf('waterway') !== -1)) { m.setPaintProperty(layer.id, 'line-color', '#9A8460'); return; }
+            if (layer.type === 'fill' && (srcLayer === 'building' || id.indexOf('building') !== -1 || srcLayer === 'park' || srcLayer === 'landcover' || srcLayer === 'landuse')) {
+              m.setLayoutProperty(layer.id, 'visibility', 'none'); return;
+            }
+            if (layer.type === 'line' && srcLayer === 'boundary') {
+              m.setPaintProperty(layer.id, 'line-color', '#6B5436');
+              return;
+            }
+            if (layer.type === 'line' && (srcLayer === 'transportation' || id.indexOf('road') !== -1 || id.indexOf('highway') !== -1 || id.indexOf('motorway') !== -1 || id.indexOf('street') !== -1)) {
+              if (id.indexOf('casing') !== -1) { m.setPaintProperty(layer.id, 'line-opacity', 0); return; }
+              var minor = id.indexOf('minor') !== -1 || id.indexOf('service') !== -1 || id.indexOf('path') !== -1;
+              var major = id.indexOf('motorway') !== -1 || id.indexOf('trunk') !== -1;
+              m.setPaintProperty(layer.id, 'line-color', major ? '#4A3822' : (minor ? '#8A7554' : '#5E4A30'));
+              m.setPaintProperty(layer.id, 'line-opacity', minor ? 0.5 : 0.8);
+              try { m.setPaintProperty(layer.id, 'line-width', major ? 2.0 : (minor ? 0.8 : 1.25)); } catch (e) {}
+              return;
+            }
+            if (layer.type === 'symbol') {
+              var hasText = !!(layer.layout && layer.layout['text-field']);
+              var hide = !hasText || srcLayer === 'poi' || id.indexOf('poi') !== -1 || id.indexOf('housenumber') !== -1 || id.indexOf('shield') !== -1;
+              if (hide) { m.setLayoutProperty(layer.id, 'visibility', 'none'); return; }
+              m.setPaintProperty(layer.id, 'text-color', '#4A3822');
+              m.setPaintProperty(layer.id, 'text-halo-color', '#EFE2C2');
+              m.setPaintProperty(layer.id, 'text-halo-width', 1.2);
+            }
+          } catch (e) {}
+        });
+        // State lines drawn by the app, if present in the style.
+        (m.getStyle().layers || []).forEach(function(layer) {
+          if ((layer.id || '').indexOf('castle-state-') === 0 && layer.type === 'line') {
+            try { m.setPaintProperty(layer.id, 'line-color', '#6B5436'); } catch (e) {}
+          }
+        });
+      } catch (e) {}
+    }
+
+    function parchmentRenderBasemap(bounds, w, h) {
+      return new Promise(function(resolve) {
+        var host = document.createElement('div');
+        host.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + w + 'px;height:' + h + 'px;pointer-events:none;';
+        document.body.appendChild(host);
+        var m = null, finished = false;
+        function done(result) {
+          if (finished) return;
+          finished = true;
+          try { if (m) m.remove(); } catch (e) {}
+          try { host.remove(); } catch (e) {}
+          resolve(result);
+        }
+        try {
+          m = new maplibregl.Map({
+            container: host, style: map.getStyle() && map.isStyleLoaded() ? JSON.parse(JSON.stringify(map.getStyle())) : 'https://tiles.openfreemap.org/styles/positron',
+            bounds: bounds, fitBoundsOptions: { padding: Math.round(Math.min(w, h) * 0.14) },
+            interactive: false, attributionControl: false, preserveDrawingBuffer: true,
+            pitch: 0, bearing: 0, fadeDuration: 0, pixelRatio: 1
+          });
+        } catch (e) { done(null); return; }
+        var timer = setTimeout(function() {
+          try { parchmentStyleSketch(m); var snapT = copyCanvas(m.getCanvas()); done({ snapshot: snapT, projection: parchmentProjection(m), partial: true }); } catch (e2) { done(null); }
+        }, 14000);
+        m.on('load', function() {
+          parchmentStyleSketch(m);
+          m.fitBounds(bounds, { padding: Math.round(Math.min(w, h) * 0.14), duration: 0, maxZoom: 15 });
+        });
+        m.once('idle', function() {
+          if (finished) return;
+          clearTimeout(timer);
+          parchmentStyleSketch(m);
+          // one more frame after restyle
+          setTimeout(function() {
+            if (finished) return;
+            var snap = copyCanvas(m.getCanvas());
+            var view = { zoom: m.getZoom(), center: m.getCenter(), project: null };
+            var projection = parchmentProjection(m);
+            done({ snapshot: snap, projection: projection, partial: false });
+          }, 250);
+        });
+      });
+    }
+    function copyCanvas(src) {
+      var c = document.createElement('canvas');
+      c.width = src.width; c.height = src.height;
+      c.getContext('2d').drawImage(src, 0, 0);
+      return c;
+    }
+    function parchmentProjection(m) {
+      // Capture the transform so projection survives map removal.
+      var tr = m.transform;
+      var pm = tr && tr.pixelMatrix ? Array.from(tr.pixelMatrix) : null;
+      var ws = tr ? tr.worldSize : null;
+      return function(lng, lat) {
+        if (pm && ws) {
+          var la = Math.max(-85.051129, Math.min(85.051129, lat));
+          var sin = Math.sin(la * Math.PI / 180);
+          var x = (lng + 180) / 360 * ws;
+          var y = (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * ws;
+          var wv = pm[3] * x + pm[7] * y + pm[15];
+          return { x: (pm[0] * x + pm[4] * y + pm[12]) / wv, y: (pm[1] * x + pm[5] * y + pm[13]) / wv };
+        }
+        return { x: 0, y: 0 };
+      };
+    }
+
+    function parchmentEdgePath(ctx, x, y, w, h, rand, amp) {
+      // Worn, slightly wavy deckled edge (smooth, no saw teeth).
+      var ph = [rand() * 6.28, rand() * 6.28, rand() * 6.28, rand() * 6.28];
+      var pts = [];
+      function edge(x0, y0, x1, y1, nx, ny, p0) {
+        var len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(8, Math.round(len / 6));
+        for (var i = 0; i < n; i++) {
+          var t = i / n;
+          var wob = Math.sin(t * 9 + p0) * amp * 0.35 + Math.sin(t * 23 + p0 * 2.1) * amp * 0.18 + Math.sin(t * 47 + p0 * 0.7) * amp * 0.08;
+          // corners curl inward a little, like a handled sheet
+          var corner = Math.pow(Math.max(0, 1 - Math.min(t, 1 - t) * 8), 2) * amp * 0.9;
+          var d = wob + corner;
+          pts.push([x0 + (x1 - x0) * t + nx * d, y0 + (y1 - y0) * t + ny * d]);
+        }
+      }
+      edge(x, y, x + w, y, 0, 1, ph[0]);
+      edge(x + w, y, x + w, y + h, -1, 0, ph[1]);
+      edge(x + w, y + h, x, y + h, 0, -1, ph[2]);
+      edge(x, y + h, x, y, 1, 0, ph[3]);
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (var k = 1; k < pts.length; k++) {
+        var mx = (pts[k][0] + pts[k - 1][0]) / 2, my = (pts[k][1] + pts[k - 1][1]) / 2;
+        ctx.quadraticCurveTo(pts[k - 1][0], pts[k - 1][1], mx, my);
+      }
+      ctx.closePath();
+    }
+
+    function drawParchmentPaper(ctx, W, H, rand) {
+      ctx.save();
+      ctx.fillStyle = '#E9D7AE';
+      ctx.fillRect(0, 0, W, H);
+      // broad tonal variation
+      var n1 = parchmentNoise(W, H, Math.round(W / 9), rand);
+      ctx.globalAlpha = 0.22;
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.drawImage(n1.canvas, 0, 0);
+      ctx.globalCompositeOperation = 'source-over';
+      // warm stains
+      for (var i = 0; i < 16; i++) {
+        var sx = rand() * W, sy = rand() * H, sr = (0.06 + rand() * 0.16) * W;
+        var g = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr);
+        g.addColorStop(0, 'rgba(150,105,50,' + (0.05 + rand() * 0.08).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(150,105,50,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
+      }
+      // fine grain
+      var grain = ctx.createImageData(W, H);
+      var d = grain.data;
+      for (var p = 0; p < W * H; p++) {
+        var v = rand();
+        d[p * 4] = 90; d[p * 4 + 1] = 62; d[p * 4 + 2] = 30;
+        d[p * 4 + 3] = v > 0.5 ? Math.round((v - 0.5) * 46) : 0;
+      }
+      var gc = document.createElement('canvas'); gc.width = W; gc.height = H;
+      gc.getContext('2d').putImageData(grain, 0, 0);
+      ctx.drawImage(gc, 0, 0);
+      // fibres
+      ctx.lineWidth = 1;
+      for (var f = 0; f < Math.round(W * H / 9000); f++) {
+        var fx = rand() * W, fy = rand() * H, fl = 6 + rand() * 26, fa = rand() * Math.PI;
+        ctx.strokeStyle = rand() < 0.5 ? 'rgba(120,86,44,0.07)' : 'rgba(255,246,220,0.16)';
+        ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + Math.cos(fa) * fl, fy + Math.sin(fa) * fl); ctx.stroke();
+      }
+      // vignette
+      var vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.55);
+      vg.addColorStop(0, 'rgba(92,60,26,0)');
+      vg.addColorStop(1, 'rgba(92,60,26,0.34)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    function drawBurnedEdges(ctx, W, H, rand) {
+      var m = Math.round(W * 0.018);
+      ctx.save();
+      // darken toward edges
+      var layers = [
+        { inset: 0, width: W * 0.05, color: 'rgba(58,32,12,0.55)' },
+        { inset: 0, width: W * 0.022, color: 'rgba(40,20,8,0.55)' },
+        { inset: 0, width: W * 0.008, color: 'rgba(24,12,5,0.7)' }
+      ];
+      layers.forEach(function(L) {
+        ctx.save();
+        parchmentEdgePath(ctx, m * 0.4, m * 0.4, W - m * 0.8, H - m * 0.8, rand, m * 0.9);
+        ctx.clip();
+        ctx.strokeStyle = L.color;
+        ctx.lineWidth = L.width;
+        ctx.filter = 'blur(' + Math.round(L.width * 0.45) + 'px)';
+        parchmentEdgePath(ctx, m * 0.4, m * 0.4, W - m * 0.8, H - m * 0.8, rand, m * 0.9);
+        ctx.stroke();
+        ctx.restore();
+      });
+      // scorched spots along the border
+      for (var i = 0; i < 26; i++) {
+        var side = Math.floor(rand() * 4), t = rand();
+        var x = side === 0 || side === 2 ? t * W : (side === 1 ? W - m * 0.5 : m * 0.5);
+        var y = side === 1 || side === 3 ? t * H : (side === 2 ? H - m * 0.5 : m * 0.5);
+        var r = m * (0.8 + rand() * 2.2);
+        var g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, 'rgba(46,24,9,' + (0.25 + rand() * 0.3).toFixed(2) + ')');
+        g.addColorStop(1, 'rgba(46,24,9,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      ctx.restore();
+    }
+
+    function drawCartouche(ctx, cx, cy, w, h, title, scale) {
+      ctx.save();
+      var x = cx - w / 2, y = cy - h / 2;
+      ctx.fillStyle = 'rgba(236,220,184,0.82)';
+      ctx.strokeStyle = '#4A3420';
+      ctx.lineWidth = 2.2 * scale;
+      // scroll-like outline with curled ends
+      var r = h * 0.18;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.lineWidth = 0.9 * scale;
+      var inset = 6 * scale;
+      ctx.strokeRect(x + inset, y + inset, w - inset * 2, h - inset * 2);
+      // corner flourishes
+      ctx.lineWidth = 1.1 * scale;
+      [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]].forEach(function(c) {
+        ctx.beginPath();
+        ctx.moveTo(c[0] + c[2] * 4 * scale, c[1] + c[3] * 22 * scale);
+        ctx.quadraticCurveTo(c[0] + c[2] * 4 * scale, c[1] + c[3] * 4 * scale, c[0] + c[2] * 22 * scale, c[1] + c[3] * 4 * scale);
+        ctx.stroke();
+      });
+      var size = Math.round(h * 0.40);
+      ctx.fillStyle = '#3B2916';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      var text = String(title || 'My trip').toUpperCase();
+      do {
+        ctx.font = '600 ' + size + 'px Cinzel, "EB Garamond", Georgia, serif';
+        if (ctx.measureText(text).width <= w - 40 * scale) break;
+        size -= 2;
+      } while (size > 12);
+      try { ctx.letterSpacing = Math.round(2 * scale) + 'px'; } catch (e) {}
+      ctx.fillText(text, cx, cy + 1 * scale);
+      try { ctx.letterSpacing = '0px'; } catch (e) {}
+      ctx.restore();
+    }
+
+    function drawCompassRose(ctx, cx, cy, R, scale) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.strokeStyle = '#4A3420';
+      ctx.fillStyle = '#4A3420';
+      ctx.lineWidth = 1.1 * scale;
+      ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, R * 0.86, 0, Math.PI * 2); ctx.stroke();
+      for (var i = 0; i < 32; i++) {
+        var a = i * Math.PI / 16;
+        var inner = i % 4 === 0 ? R * 0.72 : (i % 2 === 0 ? R * 0.78 : R * 0.81);
+        ctx.beginPath();
+        ctx.moveTo(Math.sin(a) * inner, -Math.cos(a) * inner);
+        ctx.lineTo(Math.sin(a) * R * 0.86, -Math.cos(a) * R * 0.86);
+        ctx.stroke();
+      }
+      function point(angle, len, wid, dark) {
+        ctx.save();
+        ctx.rotate(angle);
+        ctx.beginPath();
+        ctx.moveTo(0, -len); ctx.lineTo(wid, 0); ctx.lineTo(0, 0); ctx.closePath();
+        ctx.fillStyle = dark ? '#3B2916' : '#E9D7AE'; ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, -len); ctx.lineTo(-wid, 0); ctx.lineTo(0, 0); ctx.closePath();
+        ctx.fillStyle = dark ? '#7A5A34' : '#CDB68A'; ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      for (var k = 0; k < 4; k++) point(Math.PI / 4 + k * Math.PI / 2, R * 0.42, R * 0.07, false);
+      for (var j = 0; j < 4; j++) point(j * Math.PI / 2, R * 0.70, R * 0.10, true);
+      ctx.beginPath(); ctx.arc(0, 0, R * 0.07, 0, Math.PI * 2); ctx.fillStyle = '#3B2916'; ctx.fill();
+      ctx.font = '600 ' + Math.round(R * 0.30) + 'px Cinzel, Georgia, serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#3B2916';
+      ctx.fillText('N', 0, -R * 1.2);
+      ctx.restore();
+    }
+
+    function parchmentDrawInk(ctx, data, project, scale, ox, oy) {
+      data.strokes.forEach(function(st) {
+        if (!st || !st.pts || !st.pts.length) return;
+        var pts = st.pts.map(function(p) { var q = project(p[0], p[1]); return { x: ox + q.x * scale, y: oy + q.y * scale }; });
+        var copy = Object.assign({}, st, { width: Math.max(0.8, (st.width || 1.1) * scale * 0.9) });
+        paintPencilStroke(ctx, pts, copy, false);
+      });
+      var placed = [];
+      data.notes.forEach(function(nt) {
+        var q = project(nt.lng, nt.lat);
+        var x = ox + q.x * scale, y = oy + q.y * scale;
+        var col = resolveInkColor(nt.color, false);
+        var seed = inkSeed(nt.id);
+        var s = scale * 1.05;
+        ctx.save();
+        ctx.translate(x - 13 * s, y - 13 * s);
+        ctx.fillStyle = graphiteFill(ctx, col);
+        ctx.globalAlpha = 0.94;
+        var stroke = function(x0, y0, cx, cy, x1, y1, width, phase) {
+          var arr = [];
+          for (var j = 0; j <= 16; j++) {
+            var t = j / 16, u = 1 - t;
+            arr.push({ x: (u * u * x0 + 2 * u * t * cx + t * t * x1) * s, y: (u * u * y0 + 2 * u * t * cy + t * t * y1) * s });
+          }
+          paintPencilRibbon(ctx, arr, width * s, phase, 6);
+        };
+        stroke(4.5, 4.8 + seed, 12.2 + seed, 11.5, 21.2, 21.0 - seed * 0.7, 2.25, seed);
+        stroke(20.5 - seed * 0.6, 4.3, 13.4, 13.8, 5.0, 20.7 + seed * 0.6, 1.95, seed + 0.37);
+        ctx.restore();
+        if (nt.text) {
+          ctx.save();
+          var fs = Math.round(21 * s);
+          ctx.font = '500 ' + fs + 'px Caveat, "Segoe Script", cursive';
+          var tw = ctx.measureText(nt.text).width;
+          var lx = x + 15 * s, ly = y;
+          // simple collision avoidance: nudge label vertically if overlapping a previous one
+          for (var tries = 0; tries < 8; tries++) {
+            var box = { l: lx, r: lx + tw, t: ly - fs * 0.6, b: ly + fs * 0.6 };
+            var hit = placed.some(function(b) { return box.l < b.r && box.r > b.l && box.t < b.b && box.b > b.t; });
+            if (!hit) break;
+            ly += (tries % 2 === 0 ? 1 : -1) * fs * (Math.floor(tries / 2) + 1) * 0.9;
+          }
+          placed.push({ l: lx, r: lx + tw, t: ly - fs * 0.6, b: ly + fs * 0.6 });
+          ctx.fillStyle = graphiteFill(ctx, col);
+          ctx.textBaseline = 'middle';
+          ctx.translate(lx, ly);
+          ctx.rotate((seed - 0.5) * 0.035);
+          ctx.fillText(nt.text, 0, 0);
+          ctx.restore();
+        }
+      });
+    }
+
+    async function buildParchment(data, title) {
+      try { if (document.fonts && document.fonts.load) { await Promise.all([document.fonts.load('600 40px Cinzel'), document.fonts.load('500 24px Caveat'), document.fonts.load('italic 20px "EB Garamond"')]); } } catch (e) {}
+      var b = parchmentBounds(data);
+      var bb = b.bounds;
+      // choose orientation from bounds aspect in mercator
+      function mercY(lat) { var s = Math.sin(lat * Math.PI / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); }
+      var spanX = (bb[1][0] - bb[0][0]) / 360;
+      var spanY = Math.abs(mercY(bb[0][1]) - mercY(bb[1][1]));
+      var landscape = spanX > spanY * 1.15;
+      var MW = landscape ? 1100 : 850, MH = landscape ? 850 : 1100;
+      var base = await parchmentRenderBasemap(bb, MW, MH);
+      var S = 2;
+      var border = Math.round(MW * 0.075);
+      var W = (MW + border * 2) * S, H = (MH + border * 2 + Math.round(MW * 0.02)) * S;
+      var out = document.createElement('canvas');
+      out.width = W; out.height = H;
+      var ctx = out.getContext('2d');
+      var rand = parchmentRand(0x5EED1234);
+      // outside the sheet: dark table tone
+      ctx.fillStyle = '#2A1C10';
+      ctx.fillRect(0, 0, W, H);
+      var m = Math.round(W * 0.018);
+      ctx.save();
+      parchmentEdgePath(ctx, m, m, W - 2 * m, H - 2 * m, parchmentRand(77), m * 0.8);
+      ctx.clip();
+      drawParchmentPaper(ctx, W, H, rand);
+      var ox = border * S, oy = border * S;
+      if (base && base.snapshot) {
+        // sepia basemap multiplied onto paper, faded toward edges
+        var layer = document.createElement('canvas');
+        layer.width = MW * S; layer.height = MH * S;
+        var lc = layer.getContext('2d');
+        lc.drawImage(base.snapshot, 0, 0, MW * S, MH * S);
+        try {
+          var img = lc.getImageData(0, 0, layer.width, layer.height), dd = img.data;
+          for (var i = 0; i < dd.length; i += 4) {
+            var lum = (dd[i] * 0.3 + dd[i + 1] * 0.59 + dd[i + 2] * 0.11) / 255;
+            // map luminance to sepia ink: dark lines stay dark brown, light paper becomes near-white so multiply keeps paper tone
+            var k = Math.pow(lum, 0.9);
+            dd[i] = Math.round(70 + 185 * k);
+            dd[i + 1] = Math.round(50 + 200 * k);
+            dd[i + 2] = Math.round(28 + 205 * k);
+          }
+          lc.putImageData(img, 0, 0);
+        } catch (e) {}
+        // feather edges
+        lc.globalCompositeOperation = 'destination-in';
+        var fw = MW * S, fh = MH * S, feather = Math.round(MW * 0.05) * S;
+        var gx = lc.createLinearGradient(0, 0, fw, 0);
+        gx.addColorStop(0, 'rgba(0,0,0,0)'); gx.addColorStop(feather / fw, 'rgba(0,0,0,1)'); gx.addColorStop(1 - feather / fw, 'rgba(0,0,0,1)'); gx.addColorStop(1, 'rgba(0,0,0,0)');
+        lc.fillStyle = gx; lc.fillRect(0, 0, fw, fh);
+        var gy = lc.createLinearGradient(0, 0, 0, fh);
+        gy.addColorStop(0, 'rgba(0,0,0,0)'); gy.addColorStop(feather / fh, 'rgba(0,0,0,1)'); gy.addColorStop(1 - feather / fh, 'rgba(0,0,0,1)'); gy.addColorStop(1, 'rgba(0,0,0,0)');
+        lc.fillStyle = gy; lc.fillRect(0, 0, fw, fh);
+        lc.globalCompositeOperation = 'source-over';
+        ctx.save();
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.globalAlpha = 0.92;
+        ctx.drawImage(layer, ox, oy);
+        ctx.restore();
+        if (base.projection) parchmentDrawInk(ctx, data, base.projection, S, ox, oy);
+      }
+      // neat line frame around the map area
+      ctx.save();
+      ctx.strokeStyle = 'rgba(62,42,22,0.85)';
+      ctx.lineWidth = 2.4 * S;
+      ctx.strokeRect(ox - 8 * S, oy - 8 * S, MW * S + 16 * S, MH * S + 16 * S);
+      ctx.lineWidth = 0.9 * S;
+      ctx.strokeRect(ox - 13 * S, oy - 13 * S, MW * S + 26 * S, MH * S + 26 * S);
+      ctx.restore();
+
+      // title cartouche
+      var cw = Math.min(MW * 0.62, Math.max(MW * 0.36, String(title || '').length * MW * 0.022 + MW * 0.12)) * S;
+      var ch = MW * 0.085 * S;
+      drawCartouche(ctx, ox + cw / 2 + 14 * S, oy + ch / 2 + 14 * S, cw, ch, title, S);
+
+      // compass rose bottom-right of map area
+      var R = MW * 0.055 * S;
+      drawCompassRose(ctx, ox + MW * S - R * 1.7, oy + MH * S - R * 1.9, R, S);
+
+      // date, bottom margin, engraved italic
+      var dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+      ctx.save();
+      ctx.fillStyle = '#3E2A16';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'italic 500 ' + Math.round(MW * 0.024 * S) + 'px "EB Garamond", Georgia, serif';
+      ctx.fillText(dateStr, W / 2, oy + MH * S + (border * S) * 0.52);
+      ctx.font = '500 ' + Math.round(MW * 0.013 * S) + 'px Cinzel, Georgia, serif';
+      ctx.globalAlpha = 0.7;
+      try { ctx.letterSpacing = '3px'; } catch (e) {}
+      ctx.fillText('CASTLE MAPS', W / 2, oy + MH * S + (border * S) * 0.82);
+      ctx.restore();
+
+      drawBurnedEdges(ctx, W, H, parchmentRand(4242));
+      ctx.restore();
+      return { canvas: out, partial: !base || base.partial, hasBase: !!(base && base.snapshot) };
+    }
+
+    async function renderParchmentPreview() {
+      var token = ++parchmentState.token;
+      var status = document.getElementById('parchmentStatus');
+      var btn = document.getElementById('parchmentShareBtn');
+      status.textContent = 'Drawing your parchment map…';
+      btn.disabled = true;
+      var data = parchmentTripData(parchmentState.tripId);
+      var title = document.getElementById('parchmentTitleInput').value.trim() || data.name || 'My trip';
+      try {
+        var res = await buildParchment(data, title);
+        if (token !== parchmentState.token) return;
+        parchmentState.canvas = res.canvas;
+        parchmentState.title = title;
+        var img = document.getElementById('parchmentPreview');
+        img.src = res.canvas.toDataURL('image/png');
+        parchmentState.blob = await new Promise(function(resolve) { res.canvas.toBlob(resolve, 'image/png'); });
+        if (token !== parchmentState.token) return;
+        status.textContent = res.hasBase ? (res.partial ? 'Some map detail may be missing (slow connection).' : (res.canvas.width + ' × ' + res.canvas.height + ' px')) : 'Map detail could not load. Your markings are still drawn.';
+        btn.disabled = false;
+      } catch (e) {
+        if (token !== parchmentState.token) return;
+        status.textContent = 'Could not draw the map. Try Redraw.';
+      }
+    }
+
+    function parchmentFileName(title) {
+      var base = String(title || 'castle-maps-trip').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 50) || 'castle-maps-trip';
+      return base + '-parchment.png';
+    }
+    async function shareParchment() {
+      if (!parchmentState.blob) return;
+      var status = document.getElementById('parchmentStatus');
+      var name = parchmentFileName(parchmentState.title);
+      var file = null;
+      try { file = new File([parchmentState.blob], name, { type: 'image/png' }); } catch (e) {}
+      if (file && navigator.share && navigator.canShare) {
+        try {
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: parchmentState.title || 'Castle Maps' });
+            status.textContent = 'Shared.';
+            return;
+          }
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;
+        }
+      }
+      var url = URL.createObjectURL(parchmentState.blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function() { URL.revokeObjectURL(url); a.remove(); }, 1500);
+      status.textContent = 'Saved to downloads.';
+    }
+
     function toggleLead() {
       inkWidthIdx = (inkWidthIdx + 1) % INK_WIDTHS.length;
       heavyLead = (inkWidthIdx >= 2);
@@ -16368,6 +17431,7 @@ CastleSplash.play();
               : '') +
           '</div>' +
           favActionsHtml;
+        try { if (window.CastleHomeWork) window.CastleHomeWork.decorateCard(place); } catch (eHW) {}
       }
 
       async function msEnrichOsmDetails(place, idx) {
@@ -17053,6 +18117,7 @@ CastleSplash.play();
         getResults: function() { return msResults.slice(); },
         openCard: msOpenPlaceCard,
         openFavorite: msOpenFavorite,
+        directionsTo: msActionDirections,
         openDroppedPin: msOpenDroppedPin,
         routeAheadFromGps: msRouteAheadFromGps
       };
@@ -17089,7 +18154,11 @@ CastleSplash.play();
 
       function favSaveStore(items) {
         try {
-          localStorage.setItem(FAV_STORAGE_KEY, JSON.stringify({ version: 1, items: items }));
+          var keep = {};
+          try { keep = JSON.parse(localStorage.getItem(FAV_STORAGE_KEY) || 'null') || {}; } catch (eK) {}
+          var next = { version: 1, items: items };
+          ['home', 'work', 'homeCleared', 'workCleared'].forEach(function(k) { if (keep[k] !== undefined) next[k] = keep[k]; });
+          localStorage.setItem(FAV_STORAGE_KEY, JSON.stringify(next));
         } catch (e) {}
       }
 
@@ -18105,7 +19174,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v31';
+      var VERSION = 'castle-maps-v32';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
@@ -18365,6 +19434,203 @@ CastleSplash.play();
         window.addEventListener('blur', release);
         document.addEventListener('keydown', function () { lastInteraction = Date.now(); }, true);
       }
+    })();
+  </script>
+  <div id="tripsBackdrop" class="cm-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="tripsTitle" aria-hidden="true">
+    <div class="cm-sheet" id="tripsSheet">
+      <div class="cm-sheet-head"><h3 id="tripsTitle">Trips</h3><button type="button" class="cm-sheet-close" aria-label="Close trips" onclick="closeTripsPanel()">×</button></div>
+      <div class="cm-sheet-actions">
+        <button type="button" class="cm-btn" id="tripSaveBtn" onclick="promptTripSave()">Save as…</button>
+        <button type="button" class="cm-btn primary" id="tripNewBtn" onclick="promptTripNew()">New trip</button>
+      </div>
+      <div id="tripsList" role="list"></div>
+    </div>
+  </div>
+  <div id="tripNameBackdrop" class="cm-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="tripNameTitle" aria-hidden="true">
+    <div class="cm-sheet cm-dialog">
+      <div class="cm-sheet-head"><h3 id="tripNameTitle">Name this trip</h3><button type="button" class="cm-sheet-close" aria-label="Cancel" onclick="closeTripNameDialog()">×</button></div>
+      <input id="tripNameInput" class="cm-input" type="text" maxlength="60" autocomplete="off" aria-label="Trip name" />
+      <div class="cm-sheet-actions" style="margin:14px 0 0"><button type="button" class="cm-btn" onclick="closeTripNameDialog()">Cancel</button><button type="button" class="cm-btn primary" id="tripNameOkBtn" onclick="submitTripNameDialog()">Save</button></div>
+    </div>
+  </div>
+  <div id="parchmentBackdrop" class="cm-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="parchmentTitle" aria-hidden="true">
+    <div class="cm-sheet cm-dialog" style="max-width:400px">
+      <div class="cm-sheet-head"><h3 id="parchmentTitle">Parchment map</h3><button type="button" class="cm-sheet-close" aria-label="Close" onclick="closeParchmentExport()">×</button></div>
+      <label class="cm-label" for="parchmentTitleInput">Title</label>
+      <input id="parchmentTitleInput" class="cm-input" type="text" maxlength="60" autocomplete="off" />
+      <div id="parchmentPreviewWrap"><img id="parchmentPreview" alt="Parchment map preview" /></div>
+      <div id="parchmentStatus" role="status"></div>
+      <div class="cm-sheet-actions" style="margin:12px 0 0"><button type="button" class="cm-btn" id="parchmentRedrawBtn" onclick="renderParchmentPreview()">Redraw</button><button type="button" class="cm-btn primary" id="parchmentShareBtn" onclick="shareParchment()">Save / Share</button></div>
+    </div>
+  </div>
+  <script>
+    // ===== v32: Home and Work =====
+    (function initHomeWork() {
+      var FAV_KEY = 'castle_maps_favorites_v1';
+      var HW_PENDING_KEY = null;
+      var pendingSlot = null;
+      var chips = document.getElementById('homeWorkChips');
+      if (!chips) return;
+      var ICONS = {
+        home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.2 12 4l8.5 7.2"/><path d="M5.8 9.6V20h12.4V9.6"/><path d="M10 20v-5.5h4V20"/></svg>',
+        work: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="7.5" width="17.6" height="12" rx="2"/><path d="M8.5 7.5V5.8A1.8 1.8 0 0 1 10.3 4h3.4a1.8 1.8 0 0 1 1.8 1.8v1.7"/><path d="M3.2 12.5h17.6"/></svg>'
+      };
+      function readStore() {
+        try { var raw = JSON.parse(localStorage.getItem(FAV_KEY) || 'null'); if (raw && typeof raw === 'object') return raw; } catch (e) {}
+        return { version: 1, items: [] };
+      }
+      function writeStore(raw) { try { localStorage.setItem(FAV_KEY, JSON.stringify(raw)); } catch (e) {} }
+      function clean(p) {
+        if (!p || !isFinite(Number(p.lat)) || !isFinite(Number(p.lon))) return null;
+        return { name: String(p.name || ''), lat: Number(p.lat), lon: Number(p.lon), address: String(p.address || ''), favId: p.favId || null };
+      }
+      function adopt() {
+        var raw = readStore();
+        var items = Array.isArray(raw.items) ? raw.items : [];
+        var changed = false;
+        ['home', 'work'].forEach(function(slot) {
+          if (raw[slot]) return;
+          var f = items.find(function(x) { return x && String(x.name || '').trim().toLowerCase() === slot; });
+          if (f) { raw[slot] = { name: f.name, lat: f.lat, lon: f.lon, address: f.address || '', favId: f.id }; changed = true; }
+        });
+        if (changed) writeStore(raw);
+      }
+      function get(slot) { adopt(); return clean(readStore()[slot]); }
+      function set(slot, place) {
+        if (slot !== 'home' && slot !== 'work') return;
+        var raw = readStore();
+        raw.version = raw.version || 1;
+        if (!Array.isArray(raw.items)) raw.items = [];
+        var c = clean(place);
+        if (c) raw[slot] = c; else delete raw[slot];
+        raw[slot + 'Cleared'] = !c;
+        writeStore(raw);
+        renderChips();
+      }
+      function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+      function label(slot) { return slot === 'home' ? 'Home' : 'Work'; }
+      function renderChips() {
+        adopt();
+        var html = ['home', 'work'].map(function(slot) {
+          var p = clean(readStore()[slot]);
+          if (p) {
+            var sub = p.address && p.address !== p.name ? p.address : '';
+            return '<button type="button" class="hw-chip" data-hw="' + slot + '" aria-label="' + label(slot) + ': directions. Hold to change.">' + ICONS[slot] + '<span>' + label(slot) + '</span></button>';
+          }
+          return '<button type="button" class="hw-chip unset" data-hw="' + slot + '" data-hw-unset="1" aria-label="Set ' + label(slot) + '">' + ICONS[slot] + '<span>Set ' + label(slot) + '</span></button>';
+        }).join('');
+        chips.innerHTML = html;
+        updateChipVisibility();
+      }
+      function updateChipVisibility() {
+        var input = document.getElementById('mapSearchInput');
+        var busy = document.body.classList.contains('navigating') || document.body.classList.contains('draw-mode');
+        var typing = input && input.value.trim().length > 0;
+        chips.classList.toggle('show', !busy && !typing);
+      }
+      function startDirections(slot) {
+        var p = get(slot);
+        if (!p) return;
+        var place = { name: label(slot), lon: p.lon, lat: p.lat, address: p.address || p.name || '' };
+        if (window.CastleMapSearch && typeof window.CastleMapSearch.directionsTo === 'function') window.CastleMapSearch.directionsTo(place);
+      }
+      function beginSet(slot) {
+        pendingSlot = slot;
+        var input = document.getElementById('mapSearchInput');
+        if (input) {
+          input.placeholder = 'Search to set ' + label(slot) + '…';
+          input.focus();
+        }
+        renderChips();
+        chips.querySelectorAll('.hw-chip').forEach(function(c) { if (c.dataset.hw === slot) c.classList.add('unset'); });
+      }
+      function cancelSet() {
+        if (!pendingSlot) return;
+        pendingSlot = null;
+        var input = document.getElementById('mapSearchInput');
+        if (input) input.placeholder = 'Search places, food, gas...';
+        renderChips();
+      }
+      var press = null, suppressClick = false;
+      chips.addEventListener('pointerdown', function(e) {
+        var chip = e.target.closest('[data-hw]');
+        if (!chip) return;
+        clearTimeout(press);
+        var slot = chip.dataset.hw;
+        press = setTimeout(function() {
+          suppressClick = true;
+          if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) {}
+          beginSet(slot);
+        }, 550);
+      });
+      ['pointerup', 'pointercancel', 'pointerleave', 'pointermove'].forEach(function(ev) {
+        chips.addEventListener(ev, function(e) {
+          if (ev === 'pointermove' && press && e.movementX === 0 && e.movementY === 0) return;
+          clearTimeout(press);
+        });
+      });
+      chips.addEventListener('contextmenu', function(e) { if (e.target.closest('[data-hw]')) e.preventDefault(); });
+      chips.addEventListener('click', function(e) {
+        var chip = e.target.closest('[data-hw]');
+        if (!chip) return;
+        if (suppressClick) { suppressClick = false; return; }
+        var slot = chip.dataset.hw;
+        if (pendingSlot === slot) { cancelSet(); return; }
+        if (chip.dataset.hwUnset) beginSet(slot);
+        else startDirections(slot);
+      });
+
+      // Place card buttons
+      function decorateCard(place) {
+        var card = document.getElementById('mapPlaceCard');
+        if (!card || !place || !isFinite(place.lat) || !isFinite(place.lon)) return;
+        var old = card.querySelector('.mpc-hw-actions');
+        if (old) old.remove();
+        var row = document.createElement('div');
+        row.className = 'mpc-hw-actions';
+        row.innerHTML = ['home', 'work'].map(function(slot) {
+          var cur = get(slot);
+          var isSet = cur && Math.abs(cur.lat - place.lat) < 1e-5 && Math.abs(cur.lon - place.lon) < 1e-5;
+          var pending = pendingSlot === slot;
+          var txt = isSet ? label(slot) + ' ✓' : (cur && !pending ? 'Change ' + label(slot) : 'Set ' + label(slot));
+          return '<button type="button" class="mpc-btn subtle' + (isSet ? ' is-set' : '') + '" data-hw-set="' + slot + '">' + ICONS[slot] + '<span>' + txt + '</span></button>';
+        }).join('');
+        var anchor = card.querySelector('.mpc-actions');
+        if (anchor) anchor.insertAdjacentElement('afterend', row); else card.appendChild(row);
+        row.addEventListener('click', function(e) {
+          var btn = e.target.closest('[data-hw-set]');
+          if (!btn) return;
+          e.stopPropagation();
+          var slot = btn.dataset.hwSet;
+          set(slot, { name: place.name, lat: place.lat, lon: place.lon, address: place.address || '', favId: place._favId || null });
+          pendingSlot = null;
+          var input = document.getElementById('mapSearchInput');
+          if (input) input.placeholder = 'Search places, food, gas...';
+          decorateCard(place);
+        });
+      }
+      window.CastleHomeWork = {
+        get: get, set: set, render: renderChips, decorateCard: decorateCard,
+        pending: function() { return pendingSlot; },
+        consumePending: function(place) {
+          if (!pendingSlot || !place) return false;
+          var slot = pendingSlot;
+          set(slot, { name: place.name, lat: place.lat, lon: place.lon, address: place.address || '', favId: place._favId || null });
+          pendingSlot = null;
+          var input = document.getElementById('mapSearchInput');
+          if (input) input.placeholder = 'Search places, food, gas...';
+          return slot;
+        },
+        updateVisibility: updateChipVisibility
+      };
+      var input = document.getElementById('mapSearchInput');
+      if (input) {
+        input.addEventListener('input', updateChipVisibility);
+        input.addEventListener('focus', updateChipVisibility);
+      }
+      new MutationObserver(updateChipVisibility).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      adopt();
+      renderChips();
     })();
   </script>
 </body>
