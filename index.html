@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v24" />
+  <meta name="castle-maps-version" content="v25" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -118,6 +118,10 @@ body.night #splashScreen .splash-sub {color:inherit;}
       background: radial-gradient(circle at center, rgba(233,166,59,0.015) 52%, rgba(10,8,6,0.32) 100%);
     }
 
+    #mapWeatherCanvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      z-index: 1; pointer-events: none; display: none;
+    }
     #drawCanvas {
       position: fixed; top: 0; left: 0; width: 100%; height: 100dvh;
       z-index: 2; pointer-events: none; touch-action: none;
@@ -134,7 +138,7 @@ body.night #splashScreen .splash-sub {color:inherit;}
       pointer-events: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.35));
     }
     body.night .nav-chevron-wrap { filter: drop-shadow(0 0 5px rgba(233,166,59,0.6)) drop-shadow(0 2px 6px rgba(0,0,0,0.85)); }
-    .nav-chevron-svg { width: 30px; height: 30px; overflow: visible; transform-origin: center center; will-change: transform; }
+    .nav-chevron-svg { display: block; flex: none; width: 30px; height: 30px; overflow: visible; transform-origin: 50% 50%; transform-box: view-box; transition: none; shape-rendering: geometricPrecision; }
     .nav-chevron-path { fill: #8E352D; stroke: #F4F0E8; stroke-width: 2.2; stroke-linejoin: miter; }
     body.night .nav-chevron-path { fill: #E9A63B; stroke: #18130F; }
 
@@ -207,8 +211,11 @@ body.night #splashScreen .splash-sub {color:inherit;}
       letter-spacing: 0.5px; line-height: 1.25;
     }
     body.night #scaleBox { background: rgba(27,21,16,0.92); color: #DFD2BA; border-color: #8A6434; }
-    .scale-bar-mi { height: 6px; border-left: 1.5px solid currentColor; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; margin-bottom: 2px; min-width: 36px; }
-    .scale-bar-km { height: 4px; border-left: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; opacity: 0.82; margin-top: 2px; min-width: 28px; }
+    .scale-bar-mi { height: 6px; border-left: 1.5px solid currentColor; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; margin-bottom: 2px; min-width: 0; }
+    .scale-bar-km { height: 4px; border-left: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; opacity: 0.82; margin-top: 2px; min-width: 0; }
+    .scale-bar-mi, .scale-bar-km { box-sizing: border-box; max-width: 100%; transition: none; }
+    #scaleBox .scale-row { overflow: hidden; }
+    #bottomHud #scaleBox { box-sizing: border-box; max-width: 100%; overflow: hidden; }
     .scale-row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; white-space: nowrap; }
 
     #turnBanner {
@@ -2276,9 +2283,14 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
  <radialGradient id="camp-fog"><stop offset="0" style="stop-color:var(--camp-fog);stop-opacity:.88"/><stop offset=".55" style="stop-color:var(--camp-fog);stop-opacity:.55"/><stop offset="1" style="stop-color:var(--camp-fog);stop-opacity:0"/></radialGradient>
  <clipPath id="camp-dog-a-clip"><path d="M-30 -5 C-34 -15 -29 -25 -18 -26 C-6 -28 5 -25 13 -23 L21 -17 C23 -9 20 -3 12 -2 L-23 -1 Q-29 -1 -30 -5 Z"/></clipPath>
  <clipPath id="camp-dog-b-clip"><path d="M-17 -2 C-25 -5 -24 -20 -16 -26 C-10 -31 -7 -37 -5 -43 L10 -43 C13 -31 16 -21 15 -10 L15 -1 Z"/></clipPath>
+ <mask id="camp-occlusion-mask" maskUnits="userSpaceOnUse" x="-1500" y="-1500" width="3360" height="3760" style="mask-type:luminance">
+  <rect x="-1500" y="-1500" width="3360" height="3760" fill="#fff" stroke="none"/>
+  <g id="camp-occlusion" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round"></g>
+ </mask>
 </defs>
 <g fill="none" stroke="var(--camp-line)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">
 <rect x="-1500" y="-1500" width="3360" height="3760" fill="url(#camp-sky)" stroke="none"/>
+<g id="camp-background" mask="url(#camp-occlusion-mask)">
 <g id="camp-sky-effects"></g>
 <g id="camp-landscape">
  <path class="camp-draw" d="M-1200 287 L-500 270 L-180 282 L-60 265 L-10 277 L35 248 L58 260 L91 231 L117 250 L139 244 L177 272 L211 253 L247 265 L283 229 L309 247 L329 241 L369 270 L420 252 L650 270 L1500 250" style="stroke:var(--camp-fine)" opacity=".65"/>
@@ -2298,6 +2310,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
 <g id="camp-puddles" pointer-events="none" style="display:none"></g>
 <ellipse id="camp-fire-glow" cx="180" cy="510" rx="145" ry="120" fill="url(#camp-glow)" stroke="none"/>
 
+</g>
 <g id="camp-tent" class="camp-reveal" data-delay=".12">
  <ellipse cx="185" cy="444" rx="126" ry="9" style="fill:var(--camp-shadow)" stroke="none" opacity=".12"/>
  <!-- guy ropes and stakes -->
@@ -2865,6 +2878,14 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     }
     $('camp-sky-effects').innerHTML=back;
     $('camp-weather-front').innerHTML=front;
+    // Fog lines are part of the landscape; keep them behind the camp as well.
+    $('camp-weather-front').querySelectorAll('.camp-fog').forEach(e=>{
+      // The wrapper stays fixed while the fog drifts inside it.
+      const wrap=document.createElementNS(ns,'g');
+      wrap.setAttribute('mask','url(#camp-occlusion-mask)');
+      e.parentNode.insertBefore(wrap,e);
+      wrap.appendChild(e);
+    });
     $('camp-tent-snow').style.display=weather==='snow'?'':'none';
     if(typeof puddleLayer!=='undefined')puddleLayer.style.display=(weather==='rain'||weather==='storm')?'':'none';
     clouds=Array.from(svg.querySelectorAll('.camp-cloud'));
@@ -2892,6 +2913,70 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       const c=$('camp-cuddle').cloneNode(true);
       c.removeAttribute('id');
       mask.appendChild(c);
+    }
+  }
+
+  // Cut solid foreground silhouettes out of the background, even while the
+  // foreground is fading in. Shadows and atmospheric glow do not occlude it.
+  let occlusionPairs=[];
+  function buildOcclusionMask(){
+    const target=$('camp-occlusion');
+    target.textContent='';
+    occlusionPairs=[];
+    const read=(e,name)=>e.style.getPropertyValue(name)||e.getAttribute(name);
+    function copy(e,inherited){
+      const tag=e.localName;
+      if(tag==='defs'||tag==='clipPath')return null;
+      const fill=read(e,'fill')??inherited.fill;
+      const stroke=read(e,'stroke')??inherited.stroke;
+      const width=read(e,'stroke-width')??inherited.width;
+      if(fill==='var(--camp-shadow)')return null;
+      const c=document.createElementNS(ns,tag);
+      for(const name of ['d','cx','cy','r','rx','ry','x','y','width','height','transform','clip-path','fill-rule']){
+        if(e.hasAttribute(name))c.setAttribute(name,e.getAttribute(name));
+      }
+      if(tag!=='g'){
+        c.setAttribute('fill',fill&&fill!=='none'?'#000':'none');
+        c.setAttribute('stroke',stroke&&stroke!=='none'?'#000':'none');
+        // A small overlap covers antialiased edges of the foreground.
+        c.setAttribute('stroke-width',String(Number(width)+.6));
+      }
+      if(e.id.startsWith('camp-flame')){
+        c.style.transformBox='fill-box';
+        c.style.transformOrigin='50% 100%';
+      }
+      for(const child of Array.from(e.children)){
+        const cc=copy(child,{fill,stroke,width});
+        if(cc)c.appendChild(cc);
+      }
+      if(e.hasAttribute('transform')||e.id||e.style.display||e.hasAttribute('style')&&e.style.display){
+        occlusionPairs.push({e,c});
+      }
+      return c;
+    }
+    for(const id of ['camp-tent','camp-night-log','cm-cowboy','cm-wife','camp-cuddle','camp-fire','cm-dog-left','cm-dog-right','camp-tug']){
+      const el=$(id),parent=el.parentNode;
+      const c=copy(el,{fill:'none',stroke:'var(--camp-line)',width:'1.15'});
+      const wrap=document.createElementNS(ns,'g');
+      if(parent.hasAttribute('transform'))wrap.setAttribute('transform',parent.getAttribute('transform'));
+      wrap.setAttribute('data-occluder',id);
+      wrap.appendChild(c);
+      target.appendChild(wrap);
+    }
+    syncOcclusionMask();
+  }
+  function syncOcclusionMask(){
+    for(const {e,c} of occlusionPairs){
+      for(const name of ['transform','cx','cy']){
+        const v=e.getAttribute(name);
+        if(c.getAttribute(name)!==v){
+          if(v===null)c.removeAttribute(name);else c.setAttribute(name,v);
+        }
+      }
+      let display=e.style.display;
+      if(e.classList.contains('camp-reveal')&&e.style.opacity!==''&&Number(e.style.opacity)<=0)display='none';
+      if(e.id==='camp-sparks')display='none';
+      if(c.style.display!==display)c.style.display=display;
     }
   }
 
@@ -2934,6 +3019,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       'A cowboy and his wife beside a campfire and a canvas tent, with two pitbulls playing tug-of-war':
       'A cowboy and his wife cuddled beside a campfire and a canvas tent, with two sleeping pitbulls');
     buildLightMask();
+    buildOcclusionMask();
   }
 
   const puddles=[
@@ -3063,6 +3149,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       const flash=reduced?0:phase>=1.35&&phase<1.95?Math.sin(Math.PI*(phase-1.35)/.6):0;
       lightning.setAttribute('opacity',fmt(flash));
     }
+    syncOcclusionMask();
     const title=screen.querySelector('.splash-title');
     title.style.opacity=String(smooth(seg(t,.35,1.15)));
     title.style.transform='translateY('+fmt(6*(1-smooth(seg(t,.35,1.15))))+'px)';
@@ -3173,6 +3260,7 @@ CastleSplash.play();
   <div id="map"></div>
   <div id="parchmentOverlay"></div>
   <div id="fixedCenterDot" class="nav-chevron-wrap"></div>
+  <canvas id="mapWeatherCanvas" aria-hidden="true"></canvas>
   <canvas id="drawCanvas"></canvas>
   <div id="err" role="status" aria-live="polite"></div>
 
@@ -3402,6 +3490,14 @@ CastleSplash.play();
                 <button id="autoRecenterToggle" type="button" class="sheet-switch" role="switch" aria-checked="true" aria-label="Auto-recenter" onclick="toggleAutoRecenter()"></button>
               </div>
 
+              <div class="sheet-toggle-row">
+                <div class="sheet-toggle-copy">
+                  <span class="sheet-toggle-title">Weather effects</span>
+                  <span class="sheet-toggle-sub">Subtle rain, snow and fog on the map</span>
+                </div>
+                <button id="mapWeatherToggle" type="button" class="sheet-switch" role="switch" aria-checked="true" aria-label="Weather effects"></button>
+              </div>
+
               <div class="cx-setting" id="cxOfflineSettings">
                 <div class="cx-setting-row">
                   <div class="sheet-toggle-copy">
@@ -3425,7 +3521,7 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v24</div>
+              <div id="castleAppVersion">Castle Maps · v25</div>
     </div>
   </div>
 
@@ -3848,24 +3944,74 @@ CastleSplash.play();
     }
     checkAutoNight();
 
-    function niceRoundScale(meters, maxPx, metersPerPx) {
-      var steps = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000], chosen = steps[0];
-      for (var i = 0; i < steps.length; i++) if (steps[i] / metersPerPx <= maxPx) chosen = steps[i];
-      return { meters: chosen, px: Math.max(24, Math.round(chosen / metersPerPx)) };
+    var scaleSteps = (function() {
+      var imperial = [], metric = [];
+      function add(list, unit, meters, values) {
+        values.forEach(function(v) { list.push({ meters: v * meters, label: v + ' ' + unit }); });
+      }
+      function series(from, to) {
+        var out = [];
+        for (var e = from; e <= to; e++) [1, 2, 5].forEach(function(n) {
+          out.push(Number((n * Math.pow(10, e)).toPrecision(12)));
+        });
+        return out;
+      }
+      add(imperial, 'in', .0254, series(-4, 0).concat([2, 5, 10]));
+      add(imperial, 'ft', .3048, series(0, 3).concat([2000]));
+      add(imperial, 'mi', 1609.344, [.5].concat(series(0, 4)));
+      add(metric, 'mm', .001, series(-3, 0).concat([2, 5]));
+      add(metric, 'cm', .01, [1, 2, 5, 10, 20, 50]);
+      add(metric, 'm', 1, series(0, 2));
+      add(metric, 'km', 1000, series(0, 4));
+      return { imperial: imperial, metric: metric };
+    })();
+    function chooseScale(steps, maxPx, metersPerPx) {
+      var chosen = steps[0];
+      for (var i = 0; i < steps.length; i++) {
+        if (steps[i].meters / metersPerPx <= maxPx + 1e-9) chosen = steps[i];
+        else break;
+      }
+      return { label: chosen.label, px: Math.max(0, Math.min(maxPx, chosen.meters / metersPerPx)) };
     }
+    function setScale(barId, labelId, value) {
+      var bar = document.getElementById(barId), label = document.getElementById(labelId);
+      var width = (Math.floor(value.px * 100) / 100) + 'px';
+      if (bar.style.width !== width) bar.style.width = width;
+      if (label.textContent !== value.label) label.textContent = value.label;
+    }
+    var scaleLayout = null, scaleSpeedWidth = 0;
     function updateScaleBar() {
       if (!mapReady) return;
       var center = map.getCenter(), metersPerPx = (156543.03392 / 2 * Math.cos(center.lat * Math.PI / 180)) / Math.pow(2, map.getZoom());
+      if (!isFinite(metersPerPx) || metersPerPx <= 0) return;
+      var box = document.getElementById('scaleBox');
+      var mapEl = document.getElementById('map');
+      var hud = document.getElementById('bottomHud');
+      var viewport = Math.min(window.innerWidth, mapEl && mapEl.clientWidth || window.innerWidth);
+      var layoutKey = window.innerWidth + 'x' + window.innerHeight;
+      if (!scaleLayout || scaleLayout.key !== layoutKey) {
+        var hudStyle = hud ? getComputedStyle(hud) : null;
+        var cs = getComputedStyle(box);
+        scaleLayout = {
+          key: layoutKey,
+          hudPad: hudStyle ? (parseFloat(hudStyle.paddingLeft) || 0) + (parseFloat(hudStyle.paddingRight) || 0) : 0,
+          extra: (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) +
+            (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0)
+        };
+      }
+      var hudPad = scaleLayout.hudPad, extra = scaleLayout.extra;
       var maxWidth = Math.min(110, Math.max(60, Math.round(window.innerWidth * 0.2)));
-      var miMeters = [152.4, 304.8, 804.672, 1609.344, 3218.688, 8046.72, 16093.44, 32186.88, 80467.2, 160934.4];
-      var miLabels = ['500 ft', '1000 ft', '0.5 mi', '1 mi', '2 mi', '5 mi', '10 mi', '20 mi', '50 mi', '100 mi'];
-      var miIdx = 0;
-      for (var i = 0; i < miMeters.length; i++) if (miMeters[i] / metersPerPx <= maxWidth) miIdx = i;
-      var km = niceRoundScale(maxWidth * metersPerPx, maxWidth, metersPerPx);
-      document.getElementById('scaleBarMi').style.width = Math.max(26, Math.round(miMeters[miIdx] / metersPerPx)) + 'px';
-      document.getElementById('scaleLabelMi').textContent = miLabels[miIdx];
-      document.getElementById('scaleBarKm').style.width = km.px + 'px';
-      document.getElementById('scaleLabelKm').textContent = km.meters >= 1000 ? (km.meters / 1000) + ' km' : km.meters + ' m';
+      // Leave room beside the scale for the speed and limit readout.
+      maxWidth = Math.min(maxWidth, Math.floor((viewport - hudPad) * .45 - extra));
+      if (scaleSpeedWidth > 0) {
+        maxWidth = Math.min(maxWidth, Math.floor(viewport - hudPad - scaleSpeedWidth - 10 - extra));
+      }
+      maxWidth = Math.max(0, maxWidth);
+      // A stable container keeps the control from shifting as the bars change.
+      var boxWidth = (maxWidth + extra) + 'px';
+      if (box.style.width !== boxWidth) box.style.width = boxWidth;
+      setScale('scaleBarMi', 'scaleLabelMi', chooseScale(scaleSteps.imperial, maxWidth, metersPerPx));
+      setScale('scaleBarKm', 'scaleLabelKm', chooseScale(scaleSteps.metric, maxWidth, metersPerPx));
     }
 
     var mapReady = false, hasInitialFix = false, routeFitting = false, userCoords = null;
@@ -3879,7 +4025,7 @@ CastleSplash.play();
       var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('viewBox', '0 0 28 28'); svg.setAttribute('class', 'nav-chevron-svg');
       var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      path.setAttribute('class', 'nav-chevron-path'); path.setAttribute('d', 'M14 2 L24.5 24.5 L14 19.2 L3.5 24.5 Z');
+      path.setAttribute('class', 'nav-chevron-path'); path.setAttribute('d', 'M14 2.75 L24.5 25.25 L14 19.95 L3.5 25.25 Z');
       svg.appendChild(path); return svg;
     }
     var fixedCenterSvg = createChevronSvg(); fixedCenterDot.appendChild(fixedCenterSvg);
@@ -3905,26 +4051,69 @@ CastleSplash.play();
     }
     function resetNorth() { toggleOrientation(); }
 
+    // The arrow keeps its own travel course. The phone compass never rotates it.
+    var arrowCourse = { heading: null, moving: false };
+    var arrowInitialRoute = { line: null, heading: null };
+
+    function updateArrowCourse(pos) {
+      var o = mapOrientation, c = pos.coords;
+      arrowCourse.moving = o.moving;
+      if (!o.moving) return;
+      var gps = orientFinite(c.heading) && c.heading >= 0 ? orientNorm(c.heading) :
+        (orientFinite(o.gpsHeading) ? o.gpsHeading : null);
+      var road = null;
+      if (navMotion.routeLine && navMotion.routeLine === routeCoordsLine && routeStartsNearUser &&
+          !navMotion.rawOffRoute && navMotion.toAlong !== null && navMotion.toAlong !== undefined) {
+        road = motionRouteBearing(navMotion.toAlong);
+      }
+      var next = gps;
+      if (orientFinite(road) && (!orientFinite(gps) || Math.abs(shortestAngleDelta(gps, road)) <= 100)) next = road;
+      if (!orientFinite(next)) return;
+      next = orientNorm(next);
+      // Ignore tiny GPS fluctuations, but follow route segments exactly.
+      if (arrowCourse.heading !== null && next !== road &&
+          Math.abs(shortestAngleDelta(arrowCourse.heading, next)) < 2) return;
+      arrowCourse.heading = next;
+    }
+
     function updateChevronRotation() {
       var bearing = mapReady ? map.getBearing() : 0;
       syncNorthButton();
       if (!freeDotSvg) return;
-      var deg = 0;
-      var oriented = typeof mapOrientation !== 'undefined' ? orientationUserHeading() : null;
-      if (isFollowing && !routeFitting && typeof mapOrientation !== 'undefined' && mapOrientation.mode === 'heading-up') {
-        // In heading-up mode the arrow points up while the map turns beneath it.
-        deg = 0;
-      } else if (typeof oriented === 'number' && isFinite(oriented)) {
-        deg = shortestAngleDelta(bearing, oriented);
-      } else if (isFollowing) {
-        var followHdg = (typeof navMotion !== 'undefined' && navMotion.dispBearing !== null) ? navMotion.dispBearing : getFollowBearing();
-        deg = (followHdg !== null && isFinite(followHdg)) ? shortestAngleDelta(bearing, followHdg) : 0;
-      } else {
-        var hdg = (typeof navMotion !== 'undefined' && navMotion.dispBearing !== null) ? navMotion.dispBearing :
-          ((currentHeading !== null && !isNaN(currentHeading) && currentMph >= 5) ? currentHeading : (validFollowHeading(followCourse) ? followCourse : null));
-        deg = hdg !== null ? shortestAngleDelta(bearing, hdg) : 0;
+      var heading = arrowCourse.heading;
+      if (!validFollowHeading(heading) && activeRoute && routeStartsNearUser &&
+          routeCoordsLine && routeCoordsLine.length > 1) {
+        // Before the first moving fix, face along the planned route.
+        if (motionTrack.snapped && motionTrack.line === routeCoordsLine) {
+          heading = motionRouteBearing(motionTrack.along);
+        } else {
+          if (arrowInitialRoute.line !== routeCoordsLine) {
+            arrowInitialRoute = { line: routeCoordsLine, heading: getFollowBearing() };
+          }
+          heading = arrowInitialRoute.heading;
+        }
       }
-      freeDotSvg.style.transform = 'rotate(' + deg.toFixed(2) + 'deg)';
+      if (!validFollowHeading(heading)) heading = 0;
+      var relative = shortestAngleDelta(bearing, heading);
+      var rad = relative * Math.PI / 180;
+      var pitch = mapReady ? map.getPitch() * Math.PI / 180 : 0;
+      var deg = Math.atan2(Math.sin(rad), Math.cos(rad) * Math.cos(pitch)) * 180 / Math.PI;
+
+      // Rotate an undistorted chevron to the direction the road takes on screen.
+      if (mapReady && freeDotMarker) {
+        var loc = freeDotMarker.getLngLat();
+        var mpp = (156543.03392 / 2 * Math.cos(loc.lat * Math.PI / 180)) / Math.pow(2, map.getZoom());
+        var distance = Math.max(.05, mpp * 12);
+        var ahead = projectPointByMeters(loc.lng, loc.lat, distance, heading);
+        var behind = projectPointByMeters(loc.lng, loc.lat, distance, heading + 180);
+        var a = map.project(behind), b = map.project(ahead);
+        var dx = b.x - a.x, dy = b.y - a.y;
+        if (isFinite(dx) && isFinite(dy) && Math.hypot(dx, dy) > .01) {
+          deg = Math.atan2(dx, -dy) * 180 / Math.PI;
+        }
+      }
+      var transform = 'rotate(' + deg.toFixed(2) + 'deg)';
+      if (freeDotSvg.style.transform !== transform) freeDotSvg.style.transform = transform;
     }
 
     function isRoadShieldLayer(layer) {
@@ -8902,6 +9091,8 @@ CastleSplash.play();
         if (typeof syncHud === 'function') syncHud();
       }
       onGpsFixForMotion(lon, lat, pos.coords.speed, pos.coords.heading);
+      updateArrowCourse(pos);
+      updateChevronRotation();
       if (wasFirstFix) {
         hasInitialFix = true;
         if (isFollowing && !routeFitting) followCamera(400);
@@ -9955,6 +10146,22 @@ CastleSplash.play();
       }
     }
     map.on('move', function() { renderStrokes(); updateChevronRotation(); updateScaleBar(); });
+    map.on('zoom', updateScaleBar);
+    map.on('resize', updateScaleBar);
+    (function() {
+      var speed = document.getElementById('speedBox');
+      if (!speed) return;
+      function measure() {
+        var width = speed.getBoundingClientRect().width;
+        if (Math.abs(width - scaleSpeedWidth) > .5) {
+          scaleSpeedWidth = width;
+          updateScaleBar();
+        }
+      }
+      if (window.ResizeObserver) new ResizeObserver(measure).observe(speed);
+      measure();
+    })();
+    window.addEventListener('resize', updateScaleBar);
     map.on('render', function() {
       if (!freeDotMarker || !mapReady) return;
       var el = freeDotMarker.getElement();
@@ -9973,6 +10180,7 @@ CastleSplash.play();
         }
       }
       if (!point) point = map.project(freeDotMarker.getLngLat());
+      updateChevronRotation();
       var transform = 'translate(-50%, -50%) translate(' + point.x + 'px, ' + point.y + 'px) rotateX(0deg) rotateZ(0deg)';
       if (el.style.transform !== transform) el.style.transform = transform;
     });
@@ -13263,6 +13471,7 @@ CastleSplash.play();
           sun.textContent = sunText;
           pill.appendChild(sun);
         }
+        if (window.CastleMapWeather) window.CastleMapWeather.refresh();
         if (typeof layoutHud === 'function') {
           try { layoutHud(); } catch (e) {}
         }
@@ -13468,9 +13677,222 @@ CastleSplash.play();
     })();
   </script>
   <script>
+    /* Subtle weather effects over the live map. */
+    (function () {
+      var canvas = document.getElementById('mapWeatherCanvas');
+      var toggle = document.getElementById('mapWeatherToggle');
+      if (!canvas || !canvas.getContext) return;
+      var ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      var PREF = 'castle_maps_map_weather_v1';
+      var media = window.matchMedia('(prefers-reduced-motion: reduce)');
+      var enabled = true;
+      try { enabled = localStorage.getItem(PREF) !== 'false'; } catch (e) {}
+      var override = null;
+      try {
+        var q = new URLSearchParams(location.search).get('mapWeather');
+        if (q === 'thunder') q = 'storm';
+        if (['clear','cloudy','rain','snow','fog','storm'].indexOf(q) !== -1) override = q;
+      } catch (e) {}
+      var weather = 'clear', timer = 0, width = 0, height = 0;
+      var elapsed = 0, last = 0, frames = 0, count = 0;
+      var nextFlash = 12000, flashStart = -1, flash = 0;
+      var seed = 19;
+      function random() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+      var particles = [];
+      for (var i = 0; i < 48; i++) particles.push({x:random(),y:random(),v:random(),p:random()*Math.PI*2});
+
+      function readWeather() {
+        if (override) return override;
+        try {
+          var w = JSON.parse(localStorage.getItem('castle_maps_weather_v1') || 'null');
+          if (!w || typeof w.code !== 'number' || !isFinite(w.code)) return 'clear';
+          if (typeof w.time === 'number' && Date.now() - w.time > 12 * 60 * 60 * 1000) return 'clear';
+          var c = w.code;
+          if (c === 95 || c === 96 || c === 99) return 'storm';
+          if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snow';
+          if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+          if (c === 45 || c === 48) return 'fog';
+          if (c >= 1 && c <= 3) return 'cloudy';
+        } catch (e) {}
+        return 'clear';
+      }
+      function active() { return enabled && ['rain','snow','fog','storm'].indexOf(weather) !== -1; }
+      function routing() { return typeof activeRoute !== 'undefined' && !!activeRoute; }
+      function stop() { if (timer) clearTimeout(timer); timer = 0; last = 0; }
+      function clear() {
+        ctx.setTransform(1,0,0,1,0,0);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        count = 0; flash = 0;
+      }
+      function resize() {
+        var w = window.innerWidth, h = window.innerHeight;
+        // One canvas pixel per CSS pixel keeps this decorative layer inexpensive.
+        width = w; height = h;
+        if (canvas.width !== w) canvas.width = w;
+        if (canvas.height !== h) canvas.height = h;
+      }
+      function eraseRouteAreas() {
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.globalAlpha = 1;
+        if (typeof freeDotMarker !== 'undefined' && freeDotMarker) {
+          var r = freeDotMarker.getElement().getBoundingClientRect();
+          if (r.width && r.height) {
+            var x = r.left + r.width / 2, y = r.top + r.height / 2;
+            var g = ctx.createRadialGradient(x,y,42,x,y,76);
+            g.addColorStop(0,'rgba(0,0,0,1)');
+            g.addColorStop(1,'rgba(0,0,0,0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(x-76,y-76,152,152);
+          }
+        }
+        var banner = document.getElementById('turnBanner');
+        if (banner) {
+          var b = banner.getBoundingClientRect();
+          if (b.width && b.height && getComputedStyle(banner).visibility !== 'hidden') {
+            ctx.fillStyle = '#000';
+            ctx.fillRect(b.left-12,b.top-12,b.width+24,b.height+24);
+          }
+        }
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      function draw(now) {
+        clear();
+        if (!active() || document.hidden) return;
+        var night = document.body.classList.contains('night');
+        var route = routing();
+        var intensity = route ? .5 : 1;
+        var t = elapsed / 1000;
+        var color = night ? '233,190,112' : '142,53,45';
+        if (weather === 'fog') {
+          var fog = night ? '222,202,164' : '166,126,108';
+          ctx.save();
+          ctx.translate(width/2,height/2);
+          ctx.scale(width/2,height/2);
+          var g = ctx.createRadialGradient(0,0,0,0,0,1.42);
+          g.addColorStop(0,'rgba('+fog+',0)');
+          g.addColorStop(.48,'rgba('+fog+',0)');
+          g.addColorStop(.78,'rgba('+fog+','+((night?.28:.10)*intensity)+')');
+          g.addColorStop(1,'rgba('+fog+','+((night?.62:.25)*intensity)+')');
+          ctx.fillStyle = g;
+          ctx.fillRect(-1,-1,2,2);
+          ctx.restore();
+        } else {
+          var base = weather === 'snow' ? 28 : weather === 'storm' ? 48 : 36;
+          count = Math.round(base * intensity);
+          ctx.lineWidth = .7;
+          ctx.lineCap = 'round';
+          for (var i=0;i<count;i++) {
+            var p=particles[i];
+            if (weather === 'snow') {
+              var sx = p.x*width + Math.sin(t*.45+p.p)*12;
+              var sy = ((p.y*(height+12)+t*(14+p.v*16))%(height+12))-6;
+              ctx.fillStyle='rgba('+(night?'239,220,181':'133,91,75')+','+(.38+p.v*.22)+')';
+              ctx.beginPath();
+              ctx.arc(sx,sy,1.1+p.v*1.3,0,Math.PI*2);
+              ctx.fill();
+            } else {
+              var len=10+p.v*9;
+              var ry=((p.y*(height+40)+t*(360+p.v*180))%(height+40))-20;
+              var rx=p.x*(width+40)-ry*.12;
+              ctx.strokeStyle='rgba('+color+','+(.15+p.v*.10)+')';
+              ctx.beginPath();
+              ctx.moveTo(rx,ry);
+              ctx.lineTo(rx-len*.12,ry+len);
+              ctx.stroke();
+            }
+          }
+          if (weather === 'storm' && !media.matches) {
+            if (elapsed >= nextFlash && flashStart < 0) flashStart=elapsed;
+            if (flashStart >= 0) {
+              var phase=(elapsed-flashStart)/1400;
+              if (phase >= 1) {
+                flashStart=-1;
+                nextFlash=elapsed+15000+random()*15000;
+              } else {
+                flash=Math.sin(Math.PI*phase)*.07*intensity;
+                ctx.fillStyle='rgba('+(night?'255,226,170':'255,250,235')+','+flash+')';
+                ctx.fillRect(0,0,width,height);
+              }
+            }
+          }
+        }
+        if (route) eraseRouteAreas();
+        frames++;
+      }
+      function tick() {
+        timer=0;
+        if (document.hidden || !active()) { stop(); return; }
+        var now=performance.now();
+        if (last) elapsed += Math.min(100,now-last);
+        last=now;
+        draw(now);
+        schedule();
+      }
+      function schedule() {
+        if (timer || document.hidden || !active() || media.matches) return;
+        var delay=weather==='fog' ? (routing()?250:0) : weather==='snow'?50:40;
+        if (delay) timer=setTimeout(tick,delay);
+      }
+      function sync() {
+        stop();
+        weather=readWeather();
+        canvas.dataset.weather=weather;
+        if (toggle) toggle.setAttribute('aria-checked',enabled?'true':'false');
+        if (document.hidden) return;
+        if (!active()) { clear(); canvas.style.display='none'; return; }
+        canvas.style.display='block';
+        resize();
+        draw(performance.now());
+        schedule();
+      }
+      function setEnabled(value) {
+        enabled=!!value;
+        try { localStorage.setItem(PREF,enabled?'true':'false'); } catch(e) {}
+        sync();
+      }
+      if (toggle) toggle.addEventListener('click',function(){setEnabled(!enabled);});
+      document.addEventListener('visibilitychange',sync);
+      window.addEventListener('resize',sync);
+      window.addEventListener('storage',function(e){
+        if(e.key===PREF){enabled=e.newValue!=='false';sync();}
+        else if(e.key==='castle_maps_weather_v1')sync();
+      });
+      if(media.addEventListener)media.addEventListener('change',sync);
+      else if(media.addListener)media.addListener(sync);
+      var lastNight=document.body.classList.contains('night');
+      new MutationObserver(function(){
+        var night=document.body.classList.contains('night');
+        if(night!==lastNight){lastNight=night;sync();}
+      }).observe(document.body,{attributes:true,attributeFilter:['class']});
+      window.addEventListener('pagehide',stop);
+      window.addEventListener('pageshow',sync);
+
+      window.CastleMapWeather={
+        refresh:function(){
+          // Avoid restarting the animation when unrelated route or weather renders occur.
+          if(readWeather()!==weather)sync();
+          else if(!document.hidden&&active()){
+            draw(performance.now());
+            if(!timer)schedule();
+          }
+        },
+        setEnabled:setEnabled,
+        status:function(){
+          return {enabled:enabled,weather:weather,override:override,count:count,frames:frames,
+            running:!!timer,hidden:document.hidden,reduced:media.matches,
+            intensity:routing()?.5:1,flash:flash,elapsed:elapsed};
+        }
+      };
+      sync();
+    })();
+  </script>
+  <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v24';
+      var VERSION = 'castle-maps-v25';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
