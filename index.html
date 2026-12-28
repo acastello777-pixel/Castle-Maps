@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v26" />
+  <meta name="castle-maps-version" content="v27" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -2599,9 +2599,10 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     return !!w&&typeof w.temperature==='number'&&isFinite(w.temperature)&&typeof w.code==='number'&&isFinite(w.code);
   }
   function weatherKind(code){
+    if(code===1||code===2)return 'partly-cloudy';
     if(window.CastleWeather&&typeof window.CastleWeather.kind==='function'){
       const k=window.CastleWeather.kind(code,1);
-      return k==='thunder'?'storm':k==='partly-cloudy'?'cloudy':k==='clear-day'||k==='clear-night'?'clear':k;
+      return k==='thunder'?'storm':k==='clear-day'||k==='clear-night'?'clear':k;
     }
     if(code===95||code===96||code===99)return 'storm';
     if((code>=71&&code<=77)||code===85||code===86)return 'snow';
@@ -2665,15 +2666,16 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     const solar=solarTimes(now,p);
     let day=now.getTime()>=solar.rise&&now.getTime()<=solar.set;
     let weather=w?weatherKind(w.code):'clear';
+    let fewClouds=!!w&&w.code===1;
     let source=w?'cache':'fallback';
     if(override){
-      const aliases={day:'clear-day',night:'clear-night',thunder:'storm',thunderstorm:'storm',cloud:'cloudy',clouds:'cloudy'};
+      const aliases={day:'clear-day',night:'clear-night',thunder:'storm',thunderstorm:'storm',cloud:'cloudy',clouds:'cloudy',partial:'partly-cloudy'};
       let value=aliases[override]||override;
       let forced=null;
       if(value.endsWith('-night')){forced=false;value=value.slice(0,-6);}
       else if(value.endsWith('-day')){forced=true;value=value.slice(0,-4);}
-      if(['clear','cloudy','rain','storm','snow','fog'].includes(value)){
-        weather=value;source='debug';
+      if(['clear','partly-cloudy','cloudy','rain','storm','snow','fog'].includes(value)){
+        weather=value;source='debug';fewClouds=false;
         if(forced!==null&&!timeOverride&&forced!==day){
           day=forced;
           if(day)now.setTime((solar.rise+solar.set)/2);
@@ -2695,7 +2697,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       nightStart=current.set;
       nightEnd=solarTimes(offsetDay(now,1),p).rise;
     }
-    return {weather,day,source,time:t,rise:current.rise,set:current.set,nightStart,nightEnd,
+    return {weather,fewClouds,day,source,time:t,rise:current.rise,set:current.set,nightStart,nightEnd,
       solarSource:current.source,lat:p?p.lat:null};
   }
 
@@ -2782,11 +2784,11 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     const cs=getComputedStyle(screen);
     const base=Object.fromEntries(props.map(p=>[p,cs.getPropertyValue(p).trim()]));
     const sky=skyAt(s);
-    const strength={clear:1,cloudy:.82,rain:.68,storm:.58,snow:.75,fog:.72}[s.weather]??1;
+    const strength={clear:1,'partly-cloudy':1,cloudy:.82,rain:.68,storm:.58,snow:.75,fog:.72}[s.weather]??1;
     const neutral=s.day?['#FBF5E8','#FBF5E8','#FBF5E8']:['#100E0C','#17130F','#211A13'];
     const bases=[base['--camp-sky'],blend(base['--camp-sky'],base['--camp-bg'],.5),base['--camp-bg']];
     const colors=sky.colors.map((c,i)=>{
-      if(s.weather==='clear')return c;
+      if(s.weather==='clear'||s.weather==='partly-cloudy')return c;
       // Transfer the time-of-day tint onto the existing weather palette.
       const rgb=v=>[1,3,5].map(j=>parseInt(v.slice(j,j+2),16));
       const b=rgb(bases[i]),v=rgb(c),n=rgb(neutral[i]);
@@ -2838,10 +2840,10 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     const height=Math.sin(Math.PI*q);
     const cx=mix(62,298,q);
     const cy=280-(showSun?174:158)*height;
-    const visibility={clear:1,cloudy:.58,rain:.25,storm:.16,snow:.48,fog:.30}[weather];
+    const visibility={clear:1,'partly-cloudy':.95,cloudy:.78,rain:.50,storm:.38,snow:.65,fog:.55}[weather];
 
     if(sky.stars>0){
-      back+='<g id="camp-stars" opacity="'+fmt(sky.stars*(weather==='clear'?1:.25))+'">';
+      back+='<g id="camp-stars" opacity="'+fmt(sky.stars*(weather==='clear'?1:weather==='partly-cloudy'?.8:.25))+'">';
       particles.slice(0,34).forEach((p,i)=>{
         const x=12+p.x*336,y=35+p.y*215;
         if(Math.hypot(x-cx,y-cy)<40)return;
@@ -2863,23 +2865,107 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       back+='</g>';
     }else back+=moonMarkup(state);
     back+='</g>';
-    if(weather==='clear'&&day&&height>.35){
-      back+='<path d="M76 151 q6 -5 12 0 q6 -5 12 0 M108 166 q4 -4 8 0 q4 -4 8 0" style="stroke:var(--camp-fine)" stroke-width=".9"/>';
-    }
-    if(weather==='cloudy'){
-      back+=cloud(92,112,1.12,'camp-cloud')+cloud(263,164,.9,'camp-cloud')+cloud(218,76,.65,'camp-cloud')+cloud(65,207,.55,'camp-cloud');
-    }else if(weather==='rain'||weather==='storm'||weather==='snow'){
-      back+=cloud(80,112,1.25,'camp-cloud')+cloud(255,133,1.3,'camp-cloud')+cloud(177,83,.95,'camp-cloud');
-    }else if(weather==='fog'){
-      back+=cloud(245,139,.85,'camp-cloud');
-    }
+    // Arrange the sky around the current sun or moon. Reserve the full drift
+    // range so birds and separate clouds never run into one another.
+    const sunScale=showSun?1+.38*(1-smooth(clamp(height/.65))):1;
+    const discRadius=(showSun?25:22)*sunScale;
+    const bodyRadius=showSun?43*sunScale:25;
+    const occupied=[];
+    const overlap=(a,b,gap=8)=>a.l<b.r+gap&&a.r>b.l-gap&&a.t<b.b+gap&&a.b>b.t-gap;
+    const hitsCircle=(box,radius,gap=0)=>{
+      const dx=Math.max(box.l-cx,0,cx-box.r),dy=Math.max(box.t-cy,0,cy-box.b);
+      return Math.hypot(dx,dy)<radius+gap;
+    };
+    const cloudBox=(x,y,sc,drift=6)=>({l:x-49*sc-drift,r:x+60*sc+drift,t:y-23*sc,b:y+11*sc});
+    const inSky=box=>box.l>=8&&box.r<=352&&box.t>=18&&box.b<=211;
+    const skyTop=18;
+    let lightningOffset={x:0,y:0};
+
     if(weather!=='clear'){
-      // Place a cloud over the celestial body so it remains visibly obscured.
-      const cover=weather==='cloudy'||weather==='snow'?.72:1;
-      back+='<g id="camp-covering-cloud" opacity="'+cover+'">'+cloud(cx+(weather==='cloudy'?12:0),cy+5,weather==='fog'?.85:.95,'camp-cloud')+'</g>';
+      const partial=weather==='partly-cloudy';
+      const sc=partial?(state.fewClouds?.62:.74):weather==='fog'?.78:weather==='rain'||weather==='storm'?1:.94;
+      // Cross the lower part of the disc, leaving its upper part visible.
+      const cross=partial?.30:weather==='rain'||weather==='storm'?-.30:0;
+      let x=cx-5.5*sc;
+      let y=cy+discRadius*cross+22.4*sc;
+      const minX=8+49*sc+6,maxX=352-60*sc-6;
+      x=Math.max(minX,Math.min(maxX,x));
+      // As the sun or moon approaches the horizon, shift the cloud upward
+      // across its upper portion, keeping the cloud above the mountains.
+      if(y+11*sc>211)y=211-11*sc;
+      const box=cloudBox(x,y,sc);
+      occupied.push(box);
+      back+='<g id="camp-covering-cloud">'+
+        cloud(Number(fmt(x)),Number(fmt(y)),sc,'camp-cloud')+'</g>';
+
+      if(weather==='storm'){
+        let bestBolt=null,bestBoltScore=Infinity;
+        for(let by=65;by<=145;by+=5){
+          for(let bx=20;bx<=307;bx+=5){
+            const bolt={l:bx,r:bx+33,t:by,b:by+62};
+            if(hitsCircle(bolt,bodyRadius,8)||occupied.some(o=>overlap(bolt,o,6)))continue;
+            const score=Math.hypot(bx-174,by-145);
+            if(score<bestBoltScore){bestBoltScore=score;bestBolt=bolt;}
+          }
+        }
+        if(bestBolt){
+          occupied.push(bestBolt);
+          lightningOffset={x:bestBolt.l-174,y:bestBolt.t-145};
+        }
+      }
+      const extras={
+        cloudy:[.86,.68,.52],
+        rain:[.98,.78,.55],
+        storm:[1,.82,.58],
+        snow:[.9,.7,.52],
+        fog:[.62]
+      }[weather]||[];
+      const scales=partial?(state.fewClouds?[]:[.55]):extras;
+      scales.forEach((size,i)=>{
+        const preferred=[
+          {x:cx<180?270:90,y:cy<160?176:90},
+          {x:cx<180?245:115,y:62},
+          {x:cx<180?75:285,y:cy<165?190:65}
+        ][i];
+        let best=null,bestScore=Infinity;
+        for(let yy=44;yy<=204;yy+=6){
+          for(let xx=30;xx<=330;xx+=6){
+            const b=cloudBox(xx,yy,size);
+            if(!inSky(b)||b.t<skyTop)continue;
+            if(hitsCircle(b,bodyRadius,10))continue;
+            if(occupied.some(o=>overlap(b,o,10)))continue;
+            const score=Math.hypot((xx-preferred.x)*.85,yy-preferred.y);
+            if(score<bestScore){bestScore=score;best={x:xx,y:yy,b};}
+          }
+        }
+        if(best){
+          occupied.push(best.b);
+          back+=cloud(best.x,best.y,size,'camp-cloud');
+        }
+      });
+    }
+
+    if((weather==='clear'||weather==='partly-cloudy')&&day&&height>.35){
+      const preferred={x:cx<180?266:55,y:cy<155?166:100};
+      let best=null,bestScore=Infinity;
+      for(let yy=40;yy<=190;yy+=5){
+        for(let xx=24;xx<=288;xx+=5){
+          const b={l:xx-6,r:xx+54,t:yy-6,b:yy+19};
+          if(b.t<skyTop||b.b>207)continue;
+          if(hitsCircle(b,bodyRadius,18))continue;
+          if(occupied.some(o=>overlap(b,o,12)))continue;
+          const score=Math.hypot(xx-preferred.x,yy-preferred.y);
+          if(score<bestScore){bestScore=score;best={x:xx,y:yy,b};}
+        }
+      }
+      if(best){
+        back+='<g id="camp-birds" transform="translate('+best.x+' '+best.y+')"><g id="camp-birds-drift">'+
+          '<path d="M0 0 q6 -5 12 0 q6 -5 12 0 M32 15 q4 -4 8 0 q4 -4 8 0" style="stroke:var(--camp-fine)" stroke-width=".9"/>'+
+          '</g></g>';
+      }
     }
     if(weather==='storm'){
-      back+='<g id="camp-lightning" opacity="0"><rect x="-1500" y="-1500" width="3360" height="3760" fill="#FFF4D6" opacity=".25" stroke="none"/><path d="M190 145 L174 177 L188 176 L177 207 L207 166 L191 168 L202 145 Z" style="fill:var(--camp-accent);stroke:var(--camp-accent)" stroke-width=".8"/></g>';
+      back+='<g id="camp-lightning" opacity="0"><rect x="-1500" y="-1500" width="3360" height="3760" fill="#FFF4D6" opacity=".25" stroke="none"/><path transform="translate('+lightningOffset.x+' '+lightningOffset.y+')" d="M190 145 L174 177 L188 176 L177 207 L207 166 L191 168 L202 145 Z" style="fill:var(--camp-accent);stroke:var(--camp-accent)" stroke-width=".8"/></g>';
     }
     if(weather==='rain'||weather==='storm'){
       front='<path id="camp-rain" style="stroke:var(--camp-rain)" stroke-width=".85" opacity=".65"/>';
@@ -3138,7 +3224,17 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       ripplePath.setAttribute('d',ripples);
       splashPath.setAttribute('d',splashes);
     }
-    clouds.forEach((e,i)=>e.setAttribute('transform','translate('+fmt(reduced?0:Math.sin(a*.35+i)*9+a*(i%2?1.5:2))+' 0)'));
+    clouds.forEach((e,i)=>{
+      const parent=e.parentNode;
+      const scale=parent&&parent.getAttribute('transform');
+      const match=scale&&scale.match(/scale\(([\d.]+)\)/);
+      const localScale=match?Number(match[1]):1;
+      // Bounded drift, measured in scene units, preserves the reserved spacing.
+      const drift=reduced?0:Math.sin(a*.7+(i%2?.6:0))*5.5;
+      e.setAttribute('transform','translate('+fmt(drift/localScale)+' 0)');
+    });
+    const birds=$('camp-birds-drift');
+    if(birds)birds.setAttribute('transform','translate('+fmt(reduced?0:Math.sin(a*.65)*5)+' '+fmt(reduced?0:Math.sin(a*.9)*2)+')');
     fogEls.forEach((e,i)=>e.setAttribute('transform','translate('+fmt(reduced?0:Math.sin(a*.5+i*1.7)*12)+' 0)'));
     if(rainPath){
       let d='';
@@ -3534,7 +3630,7 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v26</div>
+              <div id="castleAppVersion">Castle Maps · v27</div>
     </div>
   </div>
 
@@ -14037,7 +14133,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v26';
+      var VERSION = 'castle-maps-v27';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
