@@ -1435,7 +1435,7 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
  --camp-hill:#F5EBDA;--camp-ground:#FBF5E8;--camp-canvas:#F1E2C5;--camp-canvas-side:#DFC9A6;
  --camp-inside:#6E503B;--camp-shadow:#3D3027;--camp-stone:#D8C9B1;
  --camp-dog-a-line:#2A2A2E;--camp-dog-b-line:#3D3027;--camp-cloud:#FBF5E8;
- --camp-rain:#8D6D5D;--camp-snow:#A99B87;--camp-fog:#FFFCF4;
+ --camp-puddle:#D9D0C0;--camp-puddle-line:#8D7563;--camp-ripple:#FBF5E8;--camp-rain:#8D6D5D;--camp-snow:#A99B87;--camp-fog:#FFFCF4;
  --cm-bg:var(--camp-bg);
  background:var(--camp-bg);color:#2E2924;
 }
@@ -1445,7 +1445,7 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
  --camp-hill:#211A13;--camp-ground:#1B1611;--camp-canvas:#8D7050;--camp-canvas-side:#624B36;
  --camp-inside:#302218;--camp-shadow:#000;--camp-stone:#756451;
  --camp-dog-a-line:#CDBB9E;--camp-dog-b-line:#D8C9B1;--camp-cloud:#30271E;
- --camp-rain:#B9AA91;--camp-snow:#F2EBDD;--camp-fog:#756653;
+ --camp-puddle:#393126;--camp-puddle-line:#9C8668;--camp-ripple:#CDBB9E;--camp-rain:#B9AA91;--camp-snow:#F2EBDD;--camp-fog:#756653;
  background:var(--camp-bg);color:#E8DEC8;
 }
 #splashScreen[data-camp][data-weather="cloudy"] {--camp-sky:#EDE4D5;--camp-cloud:#F5EDDF;}
@@ -1464,6 +1464,11 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
 #splashScreen[data-camp][data-period="night"][data-weather="fog"] {--camp-bg:#211C16;}
 #splashScreen[data-camp] .splash-rule,#splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
 #splashScreen[data-camp] .splash-sub {color:var(--camp-accent);}
+body #splashScreen[data-camp] .splash-sub {color:var(--camp-accent);}
+body #splashScreen[data-camp] .splash-rule,
+body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
+#splashScreen[data-camp] .splash-title {color:#2E2924;}
+#splashScreen[data-camp][data-period="night"] .splash-title {color:#E8DEC8;}
 #splashScreen[data-camp] .splash-caption {background:radial-gradient(ellipse at center,var(--camp-bg) 15%,transparent 72%);}
 #cm-emblem [id^="camp-flame"] {transform-box:fill-box;transform-origin:50% 100%;}
 @media(prefers-reduced-motion:reduce){#splashScreen[data-camp] *{animation:none!important;}}
@@ -2262,7 +2267,11 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
     <div class="splash-frame">
 <svg id="cm-emblem" class="splash-castle" viewBox="0 0 360 761" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A cowboy and his wife with two pitbulls beside a campfire and a canvas tent">
 <defs>
- <linearGradient id="camp-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--camp-sky)"/><stop offset="1" style="stop-color:var(--camp-bg)"/></linearGradient>
+ <linearGradient id="camp-sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="310"><stop id="camp-sky-top" offset="0" style="stop-color:var(--camp-sky)"/><stop id="camp-sky-middle" offset=".55" style="stop-color:var(--camp-bg)"/><stop id="camp-sky-horizon" offset="1" style="stop-color:var(--camp-bg)"/></linearGradient>
+ <radialGradient id="camp-sun-glow"><stop offset="0" stop-color="#F6C58E" stop-opacity=".65"/><stop offset="1" stop-color="#F6C58E" stop-opacity="0"/></radialGradient>
+ <radialGradient id="camp-moon-glow"><stop offset=".5" stop-color="#FFC24A" stop-opacity=".13"/><stop offset="1" stop-color="#FFC24A" stop-opacity="0"/></radialGradient>
+ <radialGradient id="camp-reflected-light" gradientUnits="userSpaceOnUse" cx="180" cy="535" r="190"><stop offset="0" stop-color="#FFB454" stop-opacity=".85"/><stop offset=".45" stop-color="#F5A044" stop-opacity=".48"/><stop offset="1" stop-color="#F5A044" stop-opacity="0"/></radialGradient>
+ <mask id="camp-light-mask" maskUnits="userSpaceOnUse" x="0" y="200" width="360" height="420" style="mask-type:alpha"></mask>
  <radialGradient id="camp-glow"><stop offset="0" stop-color="#F2A33A" stop-opacity=".42"/><stop offset=".45" stop-color="#E8772E" stop-opacity=".16"/><stop offset="1" stop-color="#E8772E" stop-opacity="0"/></radialGradient>
  <radialGradient id="camp-fog"><stop offset="0" style="stop-color:var(--camp-fog);stop-opacity:.88"/><stop offset=".55" style="stop-color:var(--camp-fog);stop-opacity:.55"/><stop offset="1" style="stop-color:var(--camp-fog);stop-opacity:0"/></radialGradient>
  <clipPath id="camp-dog-a-clip"><path d="M-30 -5 C-34 -15 -29 -25 -18 -26 C-6 -28 5 -25 13 -23 L21 -17 C23 -9 20 -3 12 -2 L-23 -1 Q-29 -1 -30 -5 Z"/></clipPath>
@@ -2286,6 +2295,7 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
  <path d="M12 390 l-3 -8 m3 8 l4 -10 M337 382 l-3 -8 m3 8 l4 -9 M18 584 l-4 -9 m4 9 l3 -11 m0 11 l6 -7 M337 570 l-4 -8 m4 8 l4 -10 M20 690 l-3 -7 m3 7 l4 -8 M326 687 l-3 -7 m3 7 l4 -8 M145 365 l5 -1 M210 370 l7 0 M45 535 l8 -1 M310 520 l7 1" style="stroke:var(--camp-fine)" stroke-width=".9"/>
 </g>
 
+<g id="camp-puddles" pointer-events="none" style="display:none"></g>
 <ellipse id="camp-fire-glow" cx="180" cy="510" rx="145" ry="120" fill="url(#camp-glow)" stroke="none"/>
 
 <g id="camp-tent" class="camp-reveal" data-delay=".12">
@@ -2322,6 +2332,16 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
  </g>
 </g>
 
+<g id="camp-night-log" style="display:none" transform="translate(0 -23)">
+ <path d="M119 483 Q119 474 130 474 L229 473 Q241 474 241 486 L240 498 Q239 505 228 505 L130 505 Q119 504 119 495 Z" fill="#805638" style="stroke:var(--camp-detail)"/>
+ <ellipse cx="126" cy="489" rx="7" ry="14" fill="#B8956C" style="stroke:var(--camp-detail)"/>
+ <path d="M126 482 Q122 489 126 496 Q130 489 126 482 M139 480 L226 479 M141 498 L229 497" style="stroke:#5E402C" stroke-width=".8"/>
+<g>
+ <path d="M171 438 Q188 435 204 441 Q216 446 216 459" style="stroke:var(--camp-outline)" stroke-width="9"/>
+ <path d="M171 438 Q188 435 204 441 Q216 446 216 459" stroke="#5B7890" stroke-width="6.5"/>
+ <circle cx="216" cy="462" r="3.2" fill="#DFBA97" stroke="none"/>
+</g>
+</g>
 <g transform="translate(83 512) scale(1.06)"><g id="cm-cowboy" class="camp-reveal" data-delay=".38">
  <g id="camp-alex-body">
  <!-- stick legs and boots -->
@@ -2396,6 +2416,26 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
  </g>
 </g></g>
 
+<g id="camp-cuddle" style="display:none" transform="translate(0 -23)">
+ <path d="M137 465 Q158 459 179 464 Q201 459 220 466 L224 493 Q201 499 180 494 Q157 499 134 493 Z" fill="#A64B3D" style="stroke:var(--camp-outline)" stroke-width="1"/>
+ <path d="M136 486 Q158 491 180 487 Q203 491 223 486 M145 464 L143 493 M158 463 L157 495 M171 464 L171 494 M190 464 L191 495 M204 463 L206 495 M216 465 L219 493" stroke="#D9B48B" stroke-width="1" opacity=".8"/>
+ <path d="M139 494 l0 4 M148 495 l0 4 M157 496 l0 4 M167 495 l0 4 M177 495 l0 4 M187 495 l0 4 M197 496 l0 4 M207 496 l0 4 M217 495 l0 4" stroke="#C99A72" stroke-width="1"/>
+ <path d="M211 444 Q220 448 219 460" style="stroke:var(--camp-outline)" stroke-width="8"/>
+ <path d="M211 444 Q220 448 219 460" stroke="#5B7890" stroke-width="5.5"/>
+ <circle cx="219" cy="463" r="3.2" fill="#DFBA97" stroke="none"/>
+<g transform="translate(158 511) scale(.96) translate(0 30)">
+ <!-- neck and head -->
+ <path d="M0 -117 L0 -108" stroke="#D9B18D" stroke-width="6"/>
+ <path d="M-11 -132 Q-11 -143 0 -143 Q12 -143 12 -132 L11 -121 Q8 -112 0 -111 Q-10 -113 -11 -122 Z" fill="#DFBA97" style="stroke:var(--camp-outline)" stroke-width="1"/>
+ <path d="M-10.5 -126 Q-8 -122 -5 -122 Q0 -124 5 -122 Q9 -122 11.5 -127 L10.5 -119 Q7 -111 0 -110.5 Q-8 -112 -10.5 -119 Z" fill="#4A3529" stroke="none"/>
+ <path d="M-3 -119 Q1 -117 4 -119" stroke="#DFBA97" stroke-width=".8"/>
+ <path d="M-5 -130 h.5 M6 -130 h.5 M1 -130 L2 -125 L0 -125" stroke="#2E2924" stroke-width="1.3"/>
+ <!-- black cowboy hat -->
+ <path d="M-12 -139 L-10 -153 Q-6 -157 -1 -152 Q4 -157 9 -153 L13 -139 Z" fill="#211E1C" style="stroke:var(--camp-outline)" stroke-width="1.1"/>
+ <path d="M-11 -143 Q1 -141 12 -143 L13 -139 L-12 -138 Z" fill="#6B5140" stroke="none"/>
+ <path d="M-27 -145 Q-25 -134 -12 -136 Q1 -134 14 -136 Q25 -136 28 -146 Q20 -140 13 -140 L-13 -140 Q-21 -140 -27 -145 Z" fill="#211E1C" style="stroke:var(--camp-outline)" stroke-width="1.1"/>
+ </g>
+</g>
 <!-- campfire -->
 <g transform="translate(180 552)"><g id="camp-fire" class="camp-reveal" data-delay=".55">
  <ellipse cx="0" cy="2" rx="39" ry="9" style="fill:var(--camp-shadow)" opacity=".13" stroke="none"/>
@@ -2464,6 +2504,16 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
  <path d="M-6 -33 Q4 -28 13 -33" stroke="#E8772E" stroke-width="3.5"/>
 </g></g>
 
+<g id="camp-tug" class="camp-reveal" data-delay=".73" style="display:none">
+ <g id="camp-tug-rope">
+ <path d="M127 565 Q180 568 233 565" style="stroke:var(--camp-outline)" stroke-width="5"/>
+ <path d="M127 565 Q180 568 233 565" stroke="#C9A675" stroke-width="3"/>
+ <path d="M139 563 l3 4 M147 564 l3 4 M155 564 l3 4 M163 565 l3 4 M171 565 l3 4 M188 565 l3 4 M196 564 l3 4 M204 564 l3 4 M212 564 l3 4 M220 563 l3 4" stroke="#80603F" stroke-width=".8"/>
+ <path d="M174 562 Q180 558 185 562 L186 571 Q179 574 173 570 Z" fill="#A62B22" style="stroke:var(--camp-outline)" stroke-width=".8"/>
+ <path d="M178 571 l-3 5 M182 571 l3 5" stroke="#C9A675" stroke-width="1.5"/>
+ </g>
+</g>
+<g id="camp-reflected" mask="url(#camp-light-mask)" pointer-events="none" opacity="0"><rect x="0" y="200" width="360" height="420" fill="url(#camp-reflected-light)" stroke="none"/></g>
 <g id="camp-weather-front" pointer-events="none"></g>
 </g>
 </svg>
@@ -2534,22 +2584,60 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
     if(code===0)return 'clear';
     return 'cloudy';
   }
-  let override=null;
-  try{override=new URLSearchParams(location.search).get('splashWeather');}catch(e){}
-  function conditions(){
-    const now=new Date();
-    let w=stored('castle_maps_weather_v1');
+  let override=null,timeOverride=null;
+  try{
+    const params=new URLSearchParams(location.search);
+    override=params.get('splashWeather');
+    const value=params.get('splashTime')||'';
+    const match=/^([01]?\d|2[0-3]):([0-5]\d)$/.exec(value);
+    if(match)timeOverride=[Number(match[1]),Number(match[2])];
+  }catch(e){}
+
+  const MINUTE=60000;
+  const SOLAR_KEY='castle_maps_splash_sun_v1';
+  function offsetDay(date,n){return new Date(date.getFullYear(),date.getMonth(),date.getDate()+n,12);}
+  function solarTimes(date,p){
+    const key=date.getFullYear()+'-'+(date.getMonth()+1)+'-'+date.getDate();
+    let cache=stored(SOLAR_KEY);
+    if(!cache||typeof cache!=='object'||Array.isArray(cache))cache={};
+    const id=p?p.lat.toFixed(4)+','+p.lon.toFixed(4):'clock';
+    const entry=cache[key];
+    if(entry&&entry.id===id&&Number.isFinite(entry.rise)&&Number.isFinite(entry.set)&&entry.set>entry.rise){
+      return {rise:entry.rise,set:entry.set,source:p?'location':'clock'};
+    }
+    let rise=p?calcSunEvent(date,p.lat,p.lon,true):null;
+    let set=p?calcSunEvent(date,p.lat,p.lon,false):null;
+    let source=p?'location':'clock';
+    if(!rise||!set||set<=rise){
+      rise=new Date(date.getFullYear(),date.getMonth(),date.getDate(),7,0);
+      set=new Date(date.getFullYear(),date.getMonth(),date.getDate(),17,30);
+      source='clock';
+    }
+    const result={rise:rise.getTime(),set:set.getTime(),source};
+    // Keep only the previous, current and following days.
+    const clean={};
+    for(const k of Object.keys(cache)){
+      const e=cache[k];
+      if(e&&e.id===id&&Math.abs(e.rise-result.rise)<3*86400000)clean[k]=e;
+    }
+    clean[key]={id,rise:result.rise,set:result.set};
+    try{localStorage.setItem(SOLAR_KEY,JSON.stringify(clean));}catch(e){}
+    return result;
+  }
+
+  function conditions(incoming){
+    const realNow=new Date();
+    const now=new Date(realNow);
+    if(timeOverride)now.setHours(timeOverride[0],timeOverride[1],0,0);
+    let w=validWeather(incoming)?incoming:stored('castle_maps_weather_v1');
+    const previousLocation=validWeather(w)&&validLocation(w)?w:null;
     if(!validWeather(w))w=null;
     // Very old observations should not determine today's scene.
-    if(w&&typeof w.time==='number'&&now.getTime()-w.time>12*60*60*1000)w=null;
+    if(w&&typeof w.time==='number'&&realNow.getTime()-w.time>12*60*60*1000)w=null;
     const last=stored('eink_last_coords_v1');
-    const p=w&&validLocation(w)?w:validLocation(last)?last:null;
-    let day=now.getHours()>=6&&now.getHours()<18;
-    if(p){
-      const rise=calcSunEvent(now,p.lat,p.lon,true),set=calcSunEvent(now,p.lat,p.lon,false);
-      if(rise&&set)day=now>=rise&&now<set;
-      else if(w&&(w.isDay===0||w.isDay===1))day=w.isDay===1;
-    }
+    const p=w&&validLocation(w)?w:validLocation(last)?last:previousLocation;
+    const solar=solarTimes(now,p);
+    let day=now.getTime()>=solar.rise&&now.getTime()<=solar.set;
     let weather=w?weatherKind(w.code):'clear';
     let source=w?'cache':'fallback';
     if(override){
@@ -2560,18 +2648,142 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
       else if(value.endsWith('-day')){forced=true;value=value.slice(0,-4);}
       if(['clear','cloudy','rain','storm','snow','fog'].includes(value)){
         weather=value;source='debug';
-        if(forced!==null)day=forced;
-        else if(value==='clear')day=true;
+        if(forced!==null&&!timeOverride&&forced!==day){
+          day=forced;
+          if(day)now.setTime((solar.rise+solar.set)/2);
+          else{
+            const next=solarTimes(offsetDay(now,1),p);
+            now.setTime((solar.set+next.rise)/2);
+          }
+        }
       }
     }
-    return {weather,day,source};
+    // Recompute the relevant day if a debug override crossed midnight.
+    const current=solarTimes(now,p);
+    const t=now.getTime();
+    let nightStart,nightEnd;
+    if(t<current.rise){
+      nightStart=solarTimes(offsetDay(now,-1),p).set;
+      nightEnd=current.rise;
+    }else{
+      nightStart=current.set;
+      nightEnd=solarTimes(offsetDay(now,1),p).rise;
+    }
+    return {weather,day,source,time:t,rise:current.rise,set:current.set,nightStart,nightEnd,
+      solarSource:current.source,lat:p?p.lat:null};
+  }
+
+  function blend(a,b,q){
+    const parse=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+    const x=parse(a),y=parse(b);
+    return '#'+x.map((v,i)=>Math.round(mix(v,y[i],clamp(q))).toString(16).padStart(2,'0')).join('');
+  }
+
+  function skyAt(s){
+    const night=['#100E0C','#17130F','#211A13'];
+    const clear=['#FBF5E8','#FBF5E8','#FBF5E8'];
+    const dawn=['#E9CDCB','#F5DCCB','#F1BEA8'];
+    const morning=['#F4E5D8','#F9EBDD','#F6DDC8'];
+    const golden=['#F4E3C5','#F5DCB5','#EDC18F'];
+    const sunset=['#E6BDB6','#F1C9AC','#E9AA80'];
+    const after=['#34364F','#70566A','#B98070'];
+    const blue=['#1B2945','#293A59','#46516B'];
+    const predawn=['#292D46','#514557','#A87570'];
+    const early=['#494052','#805E68','#C98E80'];
+    const r=s.rise,t=s.time,set=s.set;
+    let frames;
+    if(s.day){
+      const half=(set-r)/2;
+      const span=Math.min(1,half/(180*MINUTE));
+      frames=[
+        [r,dawn],[r+40*MINUTE*span,morning],[r+110*MINUTE*span,clear],
+        [set-100*MINUTE*span,clear],[set-55*MINUTE*span,golden],[set,sunset]
+      ];
+    }else if(t<r){
+      frames=[[r-100*MINUTE,night],[r-40*MINUTE,predawn],[r-1,early],[r,early]];
+    }else{
+      frames=[[set,after],[set+35*MINUTE,blue],[set+60*MINUTE,blue],[set+105*MINUTE,night]];
+    }
+    let colors=frames[0][1];
+    for(let i=1;i<frames.length;i++){
+      if(t>=frames[i][0]){colors=frames[i][1];continue;}
+      if(t>frames[i-1][0]){
+        const q=smooth((t-frames[i-1][0])/(frames[i][0]-frames[i-1][0]));
+        colors=frames[i-1][1].map((c,j)=>blend(c,frames[i][1][j],q));
+      }
+      break;
+    }
+    let phase='night',stars=0;
+    if(s.day){
+      if(t<r+40*MINUTE)phase='sunrise';
+      else if(t>=set-90*MINUTE)phase='golden';
+      else if(Math.abs(t-(r+set)/2)<60*MINUTE)phase='noon';
+      else phase=t<(r+set)/2?'morning':'afternoon';
+    }else if(t===set){phase='sunset';}
+    else if(t<r){
+      phase=t>=r-100*MINUTE?'predawn':'night';
+      stars=1-smooth(seg(t,r-100*MINUTE,r));
+    }else{
+      phase=t<set+105*MINUTE?'dusk':'night';
+      stars=smooth(seg(t,set+8*MINUTE,set+100*MINUTE));
+    }
+    return {colors,phase,stars};
+  }
+
+  function moonMarkup(s){
+    // Mean synodic month from the new moon on 6 January 2000, 18:14 UTC.
+    const cycle=((s.time-Date.UTC(2000,0,6,18,14))/86400000/29.530588853);
+    const phase=((cycle%1)+1)%1;
+    const radius=22,waxing=phase<=.5,k=Math.cos(phase*2*Math.PI);
+    const outer=[],inner=[];
+    for(let i=0;i<=32;i++){
+      const angle=-Math.PI/2+Math.PI*i/32;
+      const x=radius*Math.cos(angle),y=radius*Math.sin(angle);
+      outer.push(fmt(waxing?x:-x)+' '+fmt(y));
+      inner.unshift(fmt((waxing?x:-x)*k)+' '+fmt(y));
+    }
+    const flip=s.lat!==null&&s.lat<0?-1:1;
+    return '<g id="camp-moon" data-phase="'+phase.toFixed(4)+'" transform="scale('+flip+' 1)">'+
+      '<circle r="34" fill="url(#camp-moon-glow)" stroke="none"/>'+
+      '<circle r="22" fill="#302A23" stroke="#D9BC8A" stroke-width=".9"/>'+
+      '<path d="M'+outer.concat(inner).join(' L')+' Z" fill="#FFD980" stroke="none"/>'+
+      '</g>';
+  }
+
+  function applySky(s){
+    const props=['--camp-sky','--camp-bg','--camp-cloud','--camp-hill'];
+    props.forEach(p=>screen.style.removeProperty(p));
+    const cs=getComputedStyle(screen);
+    const base=Object.fromEntries(props.map(p=>[p,cs.getPropertyValue(p).trim()]));
+    const sky=skyAt(s);
+    const strength={clear:1,cloudy:.82,rain:.68,storm:.58,snow:.75,fog:.72}[s.weather]??1;
+    const neutral=s.day?['#FBF5E8','#FBF5E8','#FBF5E8']:['#100E0C','#17130F','#211A13'];
+    const bases=[base['--camp-sky'],blend(base['--camp-sky'],base['--camp-bg'],.5),base['--camp-bg']];
+    const colors=sky.colors.map((c,i)=>{
+      if(s.weather==='clear')return c;
+      // Transfer the time-of-day tint onto the existing weather palette.
+      const rgb=v=>[1,3,5].map(j=>parseInt(v.slice(j,j+2),16));
+      const b=rgb(bases[i]),v=rgb(c),n=rgb(neutral[i]);
+      return '#'+b.map((ch,j)=>Math.round(Math.max(0,Math.min(255,ch+(v[j]-n[j])*strength))).toString(16).padStart(2,'0')).join('');
+    });
+    ['camp-sky-top','camp-sky-middle','camp-sky-horizon'].forEach((id,i)=>{$(id).style.stopColor=colors[i];});
+    screen.dataset.sky=sky.phase;
+    screen.dataset.solarSource=s.solarSource;
+    screen.dataset.sunrise=new Date(s.rise).toISOString();
+    screen.dataset.sunset=new Date(s.set).toISOString();
+    const warmth=s.day?Math.max(1-smooth(seg(s.time,s.rise,s.rise+80*MINUTE)),smooth(seg(s.time,s.set-90*MINUTE,s.set))):0;
+    if(warmth>0){
+      screen.style.setProperty('--camp-cloud',blend(base['--camp-cloud'],colors[1],.55*warmth));
+      screen.style.setProperty('--camp-hill',blend(base['--camp-hill'],colors[2],.28*warmth));
+    }
+    return sky;
   }
 
   let seed=27;
   function random(){seed=(seed*16807)%2147483647;return (seed-1)/2147483646;}
   const particles=Array.from({length:64},()=>({x:random(),y:random(),v:.65+random()*.7,s:random()}));
-  const sparks=Array.from({length:13},()=>({x:random()*2-1,phase:random(),v:.65+random()*.5}));
-  $('camp-sparks').innerHTML=sparks.map((p,i)=>'<circle r="'+(i%3===0?1.35:.9)+'" fill="'+(i%2?'#E8772E':'#F2B544')+'"/>').join('');
+  const sparks=Array.from({length:20},()=>({x:random()*2-1,phase:random(),v:.65+random()*.5}));
+  $('camp-sparks').innerHTML=sparks.map((p,i)=>'<ellipse rx="'+(i%3===0?1.65:1.15)+'" ry="'+(i%3===0?2.3:1.5)+'" fill="'+(i%2?'#E8772E':'#F2B544')+'"/>').join('');
   const sparkEls=Array.from($('camp-sparks').children);
   const draws=Array.from(svg.querySelectorAll('.camp-draw'));
   draws.forEach(e=>e.setAttribute('pathLength','1'));
@@ -2585,37 +2797,60 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
   }
   let state=null,clouds=[],rainPath=null,snowEls=[],fogEls=[],lightning=null;
   function buildWeather(next){
-    if(state&&state.weather===next.weather&&state.day===next.day){
-      state=next;screen.dataset.weatherSource=next.source;return;
-    }
     state=next;
     const {weather,day}=state;
+    setPoses(day);
     screen.dataset.camp='true';
     screen.dataset.weather=weather;
     screen.dataset.period=day?'day':'night';
     screen.dataset.weatherSource=state.source;
+    const sky=applySky(state);
     let back='',front='';
-    if(weather==='clear'){
-      if(day){
-        back='<g transform="translate(267 137)" style="stroke:var(--camp-accent)"><circle r="25" fill="#F3D9A6" fill-opacity=".45"/><circle r="19" stroke-width=".6" opacity=".5"/>';
-        for(let i=0;i<12;i++){const a=i*Math.PI/6;back+='<path d="M'+fmt(Math.cos(a)*33)+' '+fmt(Math.sin(a)*33)+' L'+fmt(Math.cos(a)*(i%2?39:42))+' '+fmt(Math.sin(a)*(i%2?39:42))+'"/>';}
-        back+='</g><path d="M76 151 q6 -5 12 0 q6 -5 12 0 M108 166 q4 -4 8 0 q4 -4 8 0" style="stroke:var(--camp-fine)" stroke-width=".9"/>';
-      }else{
-        back='<path d="M278 105 C249 105 239 139 257 157 C270 170 292 164 300 148 C275 155 260 128 278 105 Z" fill="#FFC24A" fill-opacity=".16" style="stroke:#FFC24A" stroke-width="1.2"/>';
-        particles.slice(0,34).forEach((p,i)=>{
-          const x=12+p.x*336,y=35+p.y*190;
-          if(x>235&&x<310&&y>95&&y<175)return;
-          if(i%6===0)back+='<path d="M'+fmt(x-2.5)+' '+fmt(y)+' h5 M'+fmt(x)+' '+fmt(y-2.5)+' v5" stroke="#FFC24A" stroke-width=".8"/>';
-          else back+='<circle cx="'+fmt(x)+'" cy="'+fmt(y)+'" r="'+fmt(.6+p.s*.8)+'" fill="#F2DFB8" opacity="'+fmt(.45+p.s*.5)+'" stroke="none"/>';
-        });
-      }
+    const atSunset=!day&&state.time===state.set;
+    const showSun=day||atSunset;
+    const q=showSun?clamp((state.time-state.rise)/(state.set-state.rise)):clamp((state.time-state.nightStart)/(state.nightEnd-state.nightStart));
+    const height=Math.sin(Math.PI*q);
+    const cx=mix(62,298,q);
+    const cy=280-(showSun?174:158)*height;
+    const visibility={clear:1,cloudy:.58,rain:.25,storm:.16,snow:.48,fog:.30}[weather];
+
+    if(sky.stars>0){
+      back+='<g id="camp-stars" opacity="'+fmt(sky.stars*(weather==='clear'?1:.25))+'">';
+      particles.slice(0,34).forEach((p,i)=>{
+        const x=12+p.x*336,y=35+p.y*215;
+        if(Math.hypot(x-cx,y-cy)<40)return;
+        const first=i%4===0;
+        const opacity=sky.phase==='night'?1:(first?1:smooth(seg(sky.stars,.25,.9)));
+        if(i%6===0)back+='<path opacity="'+fmt(opacity)+'" d="M'+fmt(x-2.5)+' '+fmt(y)+' h5 M'+fmt(x)+' '+fmt(y-2.5)+' v5" stroke="#FFC24A" stroke-width=".8"/>';
+        else back+='<circle cx="'+fmt(x)+'" cy="'+fmt(y)+'" r="'+fmt(.6+p.s*.8)+'" fill="#F2DFB8" opacity="'+fmt((.45+p.s*.5)*opacity)+'" stroke="none"/>';
+      });
+      back+='</g>';
+    }
+    back+='<g id="camp-celestial" data-body="'+(showSun?'sun':'moon')+'" data-x="'+fmt(cx)+'" data-y="'+fmt(cy)+'" transform="translate('+fmt(cx)+' '+fmt(cy)+')" opacity="'+visibility+'">';
+    if(showSun){
+      const low=1-smooth(clamp(height/.65));
+      const scale=1+.38*low;
+      back+='<g id="camp-sun" transform="scale('+fmt(scale)+')" style="stroke:var(--camp-accent)">';
+      if(low>.01)back+='<ellipse rx="'+fmt(48+30*low)+'" ry="'+fmt(40+8*low)+'" fill="url(#camp-sun-glow)" stroke="none" opacity="'+fmt(low)+'"/>';
+      back+='<circle r="25" fill="'+(low>.35?'#EFAE83':'#F3D9A6')+'" fill-opacity=".55"/><circle r="19" stroke-width=".6" opacity=".5"/>';
+      for(let i=0;i<12;i++){const angle=i*Math.PI/6;back+='<path d="M'+fmt(Math.cos(angle)*33)+' '+fmt(Math.sin(angle)*33)+' L'+fmt(Math.cos(angle)*(i%2?39:42))+' '+fmt(Math.sin(angle)*(i%2?39:42))+'"/>';}
+      back+='</g>';
+    }else back+=moonMarkup(state);
+    back+='</g>';
+    if(weather==='clear'&&day&&height>.35){
+      back+='<path d="M76 151 q6 -5 12 0 q6 -5 12 0 M108 166 q4 -4 8 0 q4 -4 8 0" style="stroke:var(--camp-fine)" stroke-width=".9"/>';
     }
     if(weather==='cloudy'){
-      back=cloud(92,112,1.12,'camp-cloud')+cloud(263,164,.9,'camp-cloud')+cloud(218,76,.65,'camp-cloud')+cloud(65,207,.55,'camp-cloud');
+      back+=cloud(92,112,1.12,'camp-cloud')+cloud(263,164,.9,'camp-cloud')+cloud(218,76,.65,'camp-cloud')+cloud(65,207,.55,'camp-cloud');
     }else if(weather==='rain'||weather==='storm'||weather==='snow'){
-      back=cloud(80,112,1.25,'camp-cloud')+cloud(255,133,1.3,'camp-cloud')+cloud(177,83,.95,'camp-cloud');
+      back+=cloud(80,112,1.25,'camp-cloud')+cloud(255,133,1.3,'camp-cloud')+cloud(177,83,.95,'camp-cloud');
     }else if(weather==='fog'){
-      back=cloud(245,139,.85,'camp-cloud');
+      back+=cloud(245,139,.85,'camp-cloud');
+    }
+    if(weather!=='clear'){
+      // Place a cloud over the celestial body so it remains visibly obscured.
+      const cover=weather==='cloudy'||weather==='snow'?.72:1;
+      back+='<g id="camp-covering-cloud" opacity="'+cover+'">'+cloud(cx+(weather==='cloudy'?12:0),cy+5,weather==='fog'?.85:.95,'camp-cloud')+'</g>';
     }
     if(weather==='storm'){
       back+='<g id="camp-lightning" opacity="0"><rect x="-1500" y="-1500" width="3360" height="3760" fill="#FFF4D6" opacity=".25" stroke="none"/><path d="M190 145 L174 177 L188 176 L177 207 L207 166 L191 168 L202 145 Z" style="fill:var(--camp-accent);stroke:var(--camp-accent)" stroke-width=".8"/></g>';
@@ -2631,12 +2866,97 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
     $('camp-sky-effects').innerHTML=back;
     $('camp-weather-front').innerHTML=front;
     $('camp-tent-snow').style.display=weather==='snow'?'':'none';
+    if(typeof puddleLayer!=='undefined')puddleLayer.style.display=(weather==='rain'||weather==='storm')?'':'none';
     clouds=Array.from(svg.querySelectorAll('.camp-cloud'));
     rainPath=$('camp-rain');
     snowEls=weather==='snow'?Array.from($('camp-weather-front').children):[];
     fogEls=Array.from(svg.querySelectorAll('.camp-fog'));
     lightning=$('camp-lightning');
   }
+  // Reuse the existing silhouettes to keep the reflected firelight on the camp.
+  function buildLightMask(){
+    const mask=$('camp-light-mask');
+    mask.textContent='';
+    for(const id of ['camp-tent','cm-cowboy','cm-wife','cm-dog-left','cm-dog-right']){
+      const el=$(id),wrap=document.createElementNS(ns,'g');
+      const parent=el.parentNode;
+      if(parent.hasAttribute('transform'))wrap.setAttribute('transform',parent.getAttribute('transform'));
+      const clone=el.cloneNode(true);
+      clone.removeAttribute('id');
+      clone.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
+      clone.querySelectorAll('defs').forEach(e=>e.remove());
+      wrap.appendChild(clone);
+      mask.appendChild(wrap);
+    }
+    if(poseDay===false){
+      const c=$('camp-cuddle').cloneNode(true);
+      c.removeAttribute('id');
+      mask.appendChild(c);
+    }
+  }
+
+  // Day and night poses reuse the same characters and markings.
+  const poseArt={"alexNight": "<g id=\"camp-alex-body\">\n <path d=\"M-9 -34 Q-20 -32 -20 -24 L-18 -5 M9 -34 Q20 -32 20 -24 L19 -5\" style=\"stroke:var(--camp-ink)\" stroke-width=\"4.6\"/>\n <path d=\"M-22 -12 L-14 -12 L-14 -5 L-10 -2 L-10 1 L-24 1 Z M15 -12 L23 -12 L23 -5 L29 -2 L29 1 L14 1 Z\" fill=\"#4B3528\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1\"/>\n <g transform=\"translate(0 30)\"> <!-- far arm -->\n <path d=\"M-17 -101 Q-27 -87 -25 -72 L-19 -62\" style=\"stroke:var(--camp-outline)\" stroke-width=\"10\"/>\n <path d=\"M-17 -101 Q-27 -87 -25 -72 L-19 -62\" stroke=\"#526F83\" stroke-width=\"7.5\"/>\n <circle cx=\"-18\" cy=\"-60\" r=\"3.3\" fill=\"#D9B18D\" stroke=\"none\"/>\n <!-- denim jacket -->\n <path d=\"M-6 -110 Q-19 -109 -22 -100 L-20 -62 Q0 -57 21 -62 L22 -100 Q18 -109 6 -110 Z\" fill=\"#5B7890\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1.2\"/>\n <path d=\"M-5 -109 L5 -109 L6 -61 L-5 -61 Z\" fill=\"#EEE2C9\" stroke=\"none\"/>\n <path d=\"M-7 -110 L-12 -101 L-5 -96 L-5 -109 M7 -110 L12 -101 L5 -96 M-17 -91 L-8 -91 L-8 -84 L-12 -81 L-17 -84 Z M9 -91 L18 -91 L18 -84 L13 -81 L9 -84 Z M-19 -67 L-6 -66 M7 -66 L20 -67\" stroke=\"#E4D8C0\" stroke-width=\".85\"/>\n <path d=\"M0 -101 v.5 M0 -91 v.5 M0 -81 v.5 M0 -71 v.5\" stroke=\"#6D5845\" stroke-width=\"1.5\"/>\n <!-- neck and head -->\n <path d=\"M0 -117 L0 -108\" stroke=\"#D9B18D\" stroke-width=\"6\"/>\n <path d=\"M-11 -132 Q-11 -143 0 -143 Q12 -143 12 -132 L11 -121 Q8 -112 0 -111 Q-10 -113 -11 -122 Z\" fill=\"#DFBA97\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1\"/>\n <path d=\"M-10.5 -126 Q-8 -122 -5 -122 Q0 -124 5 -122 Q9 -122 11.5 -127 L10.5 -119 Q7 -111 0 -110.5 Q-8 -112 -10.5 -119 Z\" fill=\"#4A3529\" stroke=\"none\"/>\n <path d=\"M-3 -119 Q1 -117 4 -119\" stroke=\"#DFBA97\" stroke-width=\".8\"/>\n <path d=\"M-5 -130 h.5 M6 -130 h.5 M1 -130 L2 -125 L0 -125\" stroke=\"#2E2924\" stroke-width=\"1.3\"/>\n <!-- black cowboy hat -->\n <path d=\"M-12 -139 L-10 -153 Q-6 -157 -1 -152 Q4 -157 9 -153 L13 -139 Z\" fill=\"#211E1C\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1.1\"/>\n <path d=\"M-11 -143 Q1 -141 12 -143 L13 -139 L-12 -138 Z\" fill=\"#6B5140\" stroke=\"none\"/>\n <path d=\"M-27 -145 Q-25 -134 -12 -136 Q1 -134 14 -136 Q25 -136 28 -146 Q20 -140 13 -140 L-13 -140 Q-21 -140 -27 -145 Z\" fill=\"#211E1C\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1.1\"/>\n </g>\n</g>", "wifeNight": "<g id=\"camp-wife-body\">\n <path d=\"M-10 -32 Q-18 -29 -17 -20 L-19 -10 L-6 -10 L0 -23 L7 -10 L20 -11 L16 -25 Q14 -32 9 -33 Z\" fill=\"#26364D\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1\"/>\n <path d=\"M-19 -13 L-7 -13 L-8 -5 L-19 -3 Q-23 -1 -21 1 L-6 1 Z M7 -13 L19 -14 L20 1 L5 1 Q3 -2 7 -5 Z\" fill=\"#805333\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1\"/>\n <g transform=\"rotate(-10 0 -32) translate(0 32)\"> <!-- long wavy hair behind -->\n <path d=\"M-12 -137 C-20 -130 -17 -119 -20 -111 C-24 -103 -18 -98 -22 -89 C-24 -81 -17 -77 -13 -80 L14 -79 C22 -78 24 -85 20 -92 C18 -99 24 -104 19 -112 C17 -121 20 -132 12 -139 Z\" fill=\"#29211F\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1\"/>\n <!-- neck and bare shoulder -->\n <path d=\"M-4 -117 L-4 -109 Q-12 -108 -17 -103 L-20 -96 L15 -98 L14 -106 Q5 -108 4 -110 L4 -117 Z\" fill=\"#DDB391\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1\"/>\n <!-- oversized off shoulder sweater -->\n <path d=\"M-20 -99 Q-7 -99 4 -105 L13 -111 Q23 -108 26 -97 L29 -72 Q13 -68 -5 -69 L-27 -72 Q-28 -83 -25 -94 Z\" fill=\"#C6A078\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1.2\"/>\n <path d=\"M-21 -99 Q-6 -98 4 -104 L13 -111 L17 -107 Q6 -98 -5 -95 Q-14 -93 -23 -94 Z\" fill=\"#B38C64\" style=\"stroke:var(--camp-outline)\" stroke-width=\".8\"/>\n <path d=\"M-26 -75 Q0 -71 28 -76 M-20 -74 l0 3 M-13 -73 l0 3 M-6 -73 l0 3 M1 -73 l0 3 M8 -73 l0 3 M15 -73 l0 3 M22 -74 l0 3 M-12 -87 Q-10 -79 -13 -73 M12 -91 Q15 -81 13 -72\" stroke=\"#9F7953\" stroke-width=\".8\"/>\n <!-- belt -->\n <path id=\"camp-wife-belt\" d=\"M-12 -69 L12 -69 L12 -63 L-12 -63 Z\" fill=\"#79502F\" stroke=\"none\"/>\n <rect x=\"-3\" y=\"-70\" width=\"6\" height=\"7\" rx=\"1\" fill=\"none\" stroke=\"#E2C18B\" stroke-width=\"1.1\"/>\n <!-- face and front hair -->\n <path d=\"M-10 -134 Q-10 -143 0 -143 Q11 -143 11 -133 L10 -122 Q7 -114 0 -113 Q-8 -115 -10 -123 Z\" fill=\"#E2BC9B\" style=\"stroke:var(--camp-outline)\" stroke-width=\".9\"/>\n <path d=\"M-11 -119 C-16 -130 -13 -143 -2 -145 C10 -147 15 -139 13 -128 C12 -116 17 -108 13 -99 C12 -92 16 -88 12 -83 C7 -87 10 -94 8 -100 C5 -108 10 -116 7 -124 L7 -134 C1 -130 -4 -132 -7 -128 C-10 -119 -7 -111 -11 -103 C-14 -96 -9 -91 -13 -85 C-18 -91 -15 -97 -17 -103 C-19 -110 -13 -114 -11 -119 Z\" fill=\"#29211F\" stroke=\"none\"/>\n <path d=\"M-5 -126 h.5 M4 -126 h.5\" stroke=\"#29211F\" stroke-width=\"1.4\"/>\n <path d=\"M-3 -119 Q0 -117 3 -119\" stroke=\"#8D5144\" stroke-width=\".9\"/>\n <path d=\"M-3 -109 Q1 -104 5 -109\" stroke=\"#D8B66E\" stroke-width=\".8\"/>\n<g transform=\"translate(0 -139) scale(.76 1) translate(0 139)\">\n <!-- wide black hat -->\n <path d=\"M-12 -139 Q-13 -151 -8 -153 Q-3 -154 0 -150 Q5 -155 9 -152 Q13 -148 13 -139 Z\" fill=\"#211E1C\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1.1\"/>\n <path d=\"M-12 -143 Q0 -141 13 -143 L13 -139 L-12 -138 Z\" fill=\"#70513B\" stroke=\"none\"/>\n <path d=\"M-31 -143 Q-27 -134 -13 -135 Q2 -132 16 -135 Q29 -136 32 -145 Q23 -140 13 -140 L-13 -140 Q-24 -139 -31 -143 Z\" fill=\"#211E1C\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1.1\"/>\n</g>\n </g>\n</g>", "aDay": "<g id=\"camp-pose-a\">\n <ellipse cx=\"-3\" cy=\"1\" rx=\"35\" ry=\"3.5\" style=\"fill:var(--camp-shadow)\" opacity=\".12\" stroke=\"none\"/>\n <path id=\"camp-tail-a\" d=\"M-27 -25 C-37 -29 -41 -36 -39 -43 C-33 -37 -29 -34 -22 -32 Z\" fill=\"#2A2A2E\" style=\"stroke:var(--camp-dog-a-line)\" stroke-width=\"1\"/>\n <path d=\"M-19 -19 L-24 -8 L-23 -2 L-15 -2 L-14 -7 L-9 -17 M10 -18 L18 -9 L24 -3 L18 0 L10 -6 L2 -13\" fill=\"#3B3B40\" style=\"stroke:var(--camp-dog-a-line)\" stroke-width=\"1\"/>\n <path d=\"M-30 -24 C-31 -34 -20 -37 -10 -34 Q2 -31 12 -35 L22 -29 Q25 -17 16 -12 Q-5 -8 -22 -13 Q-30 -15 -30 -24 Z\" fill=\"#2A2A2E\" style=\"stroke:var(--camp-dog-a-line)\" stroke-width=\"1.1\"/>\n <path d=\"M-27 -23 Q-30 -14 -36 -3 L-36 0 L-25 0 L-24 -4 L-15 -15 M12 -20 L17 -7 L24 -1 L24 1 L13 1 L4 -13\" fill=\"#2A2A2E\" style=\"stroke:var(--camp-dog-a-line)\" stroke-width=\"1\"/>\n <path d=\"M-36 -3 L-25 -3 L-25 0 L-36 0 Z M16 -3 L24 -2 L24 1 L14 1 Z\" fill=\"#F2EEE6\" stroke=\"none\"/>\n <path d=\"M-26 -29 l7 -4 6 3 -3 5 -7 1 Z M-12 -31 l8 1 2 5 -6 3 -5 -3 Z M-20 -19 l6 -3 5 4 -5 4 -6 -1 Z M1 -29 l6 -2 3 5 -5 3 -4 -2 Z M-5 -17 l5 -2 3 3 -4 2 Z\" fill=\"#8C8F96\" stroke=\"none\"/>\n <path d=\"M12 -34 Q20 -33 21 -25 L17 -14 Q10 -18 9 -25 Z\" fill=\"#F2EEE6\" stroke=\"none\"/>\n <g transform=\"translate(21 -34) rotate(8)\">\n <path d=\"M-9 -5 L-11 -20 L-1 -11 L5 -12 L10 -21 L12 -6 Q14 2 10 6 L19 7 Q23 11 18 15 L2 15 Q-10 13 -11 4 Z\" fill=\"#2A2A2E\" style=\"stroke:var(--camp-dog-a-line)\" stroke-width=\"1.1\"/>\n <path d=\"M-7 -3 l4 -3 4 3 -2 4 -5 0 Z\" fill=\"#8C8F96\" stroke=\"none\"/>\n <path d=\"M5 7 Q12 5 19 8 Q22 11 18 15 L5 15 Q1 12 5 7 Z\" fill=\"#E8E2D7\" stroke=\"none\"/>\n <path d=\"M17 7 Q22 7 21 11 L17 11 Z\" fill=\"#211E1C\" stroke=\"none\"/>\n <path d=\"M5 0 l3 0\" stroke=\"#E8E2D7\" stroke-width=\"1.2\"/>\n </g>\n <path d=\"M11 -25 Q17 -19 25 -20\" stroke=\"#E8772E\" stroke-width=\"3.5\"/>\n</g>", "bDay": "<g id=\"camp-pose-b\">\n <ellipse cx=\"-3\" cy=\"1\" rx=\"35\" ry=\"3.5\" style=\"fill:var(--camp-shadow)\" opacity=\".12\" stroke=\"none\"/>\n <path id=\"camp-tail-b\" d=\"M-27 -25 C-37 -29 -41 -36 -39 -43 C-33 -37 -29 -34 -22 -32 Z\" fill=\"#7A4E33\" style=\"stroke:var(--camp-dog-b-line)\" stroke-width=\"1\"/>\n <path d=\"M-19 -19 L-24 -8 L-23 -2 L-15 -2 L-14 -7 L-9 -17 M10 -18 L18 -9 L24 -3 L18 0 L10 -6 L2 -13\" fill=\"#DDD4C5\" style=\"stroke:var(--camp-dog-b-line)\" stroke-width=\"1\"/>\n <path d=\"M-30 -24 C-31 -34 -20 -37 -10 -34 Q2 -31 12 -35 L22 -29 Q25 -17 16 -12 Q-5 -8 -22 -13 Q-30 -15 -30 -24 Z\" fill=\"#F2EEE6\" style=\"stroke:var(--camp-dog-b-line)\" stroke-width=\"1.1\"/>\n <path d=\"M-27 -23 Q-30 -14 -36 -3 L-36 0 L-25 0 L-24 -4 L-15 -15 M12 -20 L17 -7 L24 -1 L24 1 L13 1 L4 -13\" fill=\"#F2EEE6\" style=\"stroke:var(--camp-dog-b-line)\" stroke-width=\"1\"/>\n <path d=\"M-36 -3 L-25 -3 L-25 0 L-36 0 Z M16 -3 L24 -2 L24 1 L14 1 Z\" fill=\"#F2EEE6\" stroke=\"none\"/>\n <path d=\"M-27 -30 Q-18 -37 -9 -33 L-7 -25 L-13 -22 L-15 -15 L-24 -16 L-29 -22 Z M0 -32 L10 -34 L13 -27 L5 -24 Z\" fill=\"#7A4E33\" stroke=\"none\"/>\n <path d=\"M-24 -29 l2 6 M-19 -31 l2 7 M-14 -30 l2 5 M3 -31 l1 5 M8 -32 l1 4\" stroke=\"#4F3021\" stroke-width=\"1\"/>\n <g transform=\"translate(21 -34) rotate(8)\">\n <path d=\"M-10 -6 Q-11 -14 -2 -14 Q8 -16 12 -8 L13 0 L21 2 Q24 6 20 10 L5 12 Q-9 12 -12 3 Z\" fill=\"#F2EEE6\" style=\"stroke:var(--camp-dog-b-line)\" stroke-width=\"1.1\"/>\n <path d=\"M-9 -9 Q-2 -15 5 -12 L4 -5 L-1 -1 L-3 7 L-10 5 Z\" fill=\"#7A4E33\" stroke=\"none\"/>\n <path d=\"M-5 -12 Q-13 -17 -15 -10 L-12 1 Q-7 2 -4 -5 Z M6 -13 Q12 -18 15 -11 L15 -3 Q10 -3 6 -8 Z\" fill=\"#6E452D\" style=\"stroke:var(--camp-dog-b-line)\" stroke-width=\".9\"/>\n <path d=\"M7 -3 l2 0\" stroke=\"#2E2924\" stroke-width=\"1.4\"/>\n <path d=\"M19 1 Q24 1 23 5 L19 5 Z\" fill=\"#2E2924\" stroke=\"none\"/>\n </g>\n <path d=\"M11 -25 Q17 -19 25 -20\" stroke=\"#E8772E\" stroke-width=\"3.5\"/>\n</g>", "aNight": "<g id=\"camp-pose-a\">\n <ellipse cx=\"0\" cy=\"1\" rx=\"34\" ry=\"3.5\" style=\"fill:var(--camp-shadow)\" opacity=\".12\" stroke=\"none\"/>\n <g id=\"camp-breathe-a\">\n <path d=\"M-31 -5 C-35 -17 -24 -28 -8 -29 C10 -31 27 -24 29 -12 C31 -2 20 1 5 1 L-20 0 Q-29 0 -31 -5 Z\" fill=\"#2A2A2E\" style=\"stroke:var(--camp-dog-a-line)\" stroke-width=\"1.1\"/>\n <path d=\"M-26 -15 l6 -8 7 1 -2 7 -6 3 Z M-10 -26 l9 0 3 5 -6 4 -6 -2 Z M5 -25 l8 3 -1 6 -7 -1 Z M-17 -7 l6 -4 5 4 -4 4 -6 -1 Z M12 -14 l6 -2 3 5 -6 3 Z\" fill=\"#8C8F96\" stroke=\"none\"/>\n <path id=\"camp-tail-a\" d=\"M-29 -8 C-25 2 -5 2 8 -3 C12 -5 10 -9 5 -8 C-8 -4 -19 -5 -24 -12 Z\" fill=\"#343438\" style=\"stroke:var(--camp-dog-a-line)\" stroke-width=\"1\"/>\n <path d=\"M12 -5 Q22 -9 29 -3 Q29 1 20 1 L10 0 Z\" fill=\"#F2EEE6\" stroke=\"none\"/>\n <g transform=\"translate(12 -12) rotate(12)\">\n <path d=\"M-10 -4 L-12 -17 L-2 -10 L5 -10 L10 -17 L12 -3 Q14 5 8 9 L-3 10 Q-12 7 -10 -4 Z\" fill=\"#2A2A2E\" style=\"stroke:var(--camp-dog-a-line)\" stroke-width=\"1\"/>\n <path d=\"M1 3 Q10 0 17 4 Q19 9 12 11 L0 10 Z\" fill=\"#E8E2D7\" stroke=\"none\"/>\n <path d=\"M15 3 Q19 3 18 7 L14 6 Z\" fill=\"#211E1C\" stroke=\"none\"/>\n <path d=\"M1 -2 q3 3 6 0\" stroke=\"#E8E2D7\" stroke-width=\"1\"/>\n </g>\n <path d=\"M3 -17 Q0 -7 7 0\" stroke=\"#E8772E\" stroke-width=\"3.5\"/>\n </g>\n <g id=\"camp-z-a\" style=\"stroke:var(--camp-detail)\" stroke-width=\"1\">\n <path d=\"M24 -35 h5 l-5 6 h5 M33 -45 h3.5 l-3.5 4 h3.5\"/>\n </g>\n</g>", "bNight": "<g id=\"camp-pose-b\">\n <ellipse cx=\"0\" cy=\"1\" rx=\"34\" ry=\"3.5\" style=\"fill:var(--camp-shadow)\" opacity=\".12\" stroke=\"none\"/>\n <g id=\"camp-breathe-b\">\n <path d=\"M-31 -5 C-35 -17 -24 -28 -8 -29 C10 -31 27 -24 29 -12 C31 -2 20 1 5 1 L-20 0 Q-29 0 -31 -5 Z\" fill=\"#F2EEE6\" style=\"stroke:var(--camp-dog-b-line)\" stroke-width=\"1.1\"/>\n <path d=\"M-28 -15 Q-24 -27 -10 -28 L-5 -21 L-10 -15 L-9 -9 L-20 -7 Z M1 -28 L13 -26 L16 -19 L8 -16 L2 -20 Z\" fill=\"#7A4E33\" stroke=\"none\"/>\n <path d=\"M-23 -20 l2 7 M-18 -24 l2 8 M-13 -24 l1 6 M4 -26 l1 6 M10 -25 l1 5\" stroke=\"#4F3021\" stroke-width=\"1\"/>\n <path id=\"camp-tail-b\" d=\"M-29 -8 C-25 2 -5 2 8 -3 C12 -5 10 -9 5 -8 C-8 -4 -19 -5 -24 -12 Z\" fill=\"#7A4E33\" style=\"stroke:var(--camp-dog-b-line)\" stroke-width=\"1\"/>\n <g transform=\"translate(12 -12) rotate(12)\">\n <path d=\"M-10 -5 Q-10 -13 0 -13 Q11 -13 13 -4 L19 0 Q21 7 13 10 L-2 10 Q-12 6 -10 -5 Z\" fill=\"#F2EEE6\" style=\"stroke:var(--camp-dog-b-line)\" stroke-width=\"1\"/>\n <path d=\"M-8 -8 Q-1 -14 6 -11 L4 -3 L-2 1 L-8 0 Z\" fill=\"#7A4E33\" stroke=\"none\"/>\n <path d=\"M-5 -11 Q-14 -14 -14 -7 L-11 1 Q-5 0 -3 -6 Z M7 -12 Q14 -14 15 -8 L13 -2 Q8 -3 5 -8 Z\" fill=\"#6E452D\" style=\"stroke:var(--camp-dog-b-line)\" stroke-width=\".9\"/>\n <path d=\"M3 -2 q3 3 6 0\" stroke=\"#2E2924\" stroke-width=\"1\"/>\n <path d=\"M16 -1 Q21 -1 20 3 L16 3 Z\" fill=\"#2E2924\" stroke=\"none\"/>\n </g>\n <path d=\"M3 -17 Q0 -7 7 0\" stroke=\"#E8772E\" stroke-width=\"3.5\"/>\n </g>\n <g id=\"camp-z-b\" transform=\"translate(58 0) scale(-1 1)\" style=\"stroke:var(--camp-detail)\" stroke-width=\"1\">\n <path d=\"M24 -35 h5 l-5 6 h5 M33 -45 h3.5 l-3.5 4 h3.5\"/>\n </g>\n</g>"};
+  const poseElements={
+    alex:$('cm-cowboy'),wife:$('cm-wife'),a:$('cm-dog-left'),b:$('cm-dog-right')
+  };
+  const originalPoses=Object.fromEntries(Object.entries(poseElements).map(([k,e])=>[k,{
+    html:e.innerHTML,transform:e.parentNode.getAttribute('transform')
+  }]));
+  let poseDay=null;
+  function setPoses(day){
+    if(poseDay===day)return;
+    poseDay=day;
+    screen.dataset.pose=day?'day':'night';
+    for(const [k,e] of Object.entries(poseElements)){
+      e.innerHTML=originalPoses[k].html;
+      e.parentNode.setAttribute('transform',originalPoses[k].transform);
+    }
+    if(day){
+      poseElements.a.innerHTML=poseArt.aDay;
+      poseElements.b.innerHTML=poseArt.bDay;
+      poseElements.a.parentNode.setAttribute('transform','translate(94 591) scale(1.05)');
+      poseElements.b.parentNode.setAttribute('transform','translate(266 591) scale(-1.05 1.05)');
+    }else{
+      poseElements.alex.innerHTML=poseArt.alexNight;
+      poseElements.wife.innerHTML=poseArt.wifeNight;
+      poseElements.alex.parentNode.setAttribute('transform','translate(158 488) scale(.96)');
+      poseElements.wife.parentNode.setAttribute('transform','translate(198 488) scale(.9)');
+      poseElements.a.innerHTML=poseArt.aNight;
+      poseElements.b.innerHTML=poseArt.bNight;
+      poseElements.a.parentNode.setAttribute('transform','translate(91 588) scale(1.12)');
+      poseElements.b.parentNode.setAttribute('transform','translate(269 588) scale(-1.12 1.12)');
+    }
+    $('camp-night-log').style.display=day?'none':'';
+    $('camp-cuddle').style.display=day?'none':'';
+    $('camp-tug').style.display=day?'':'none';
+    svg.setAttribute('aria-label',day?
+      'A cowboy and his wife beside a campfire and a canvas tent, with two pitbulls playing tug-of-war':
+      'A cowboy and his wife cuddled beside a campfire and a canvas tent, with two sleeping pitbulls');
+    buildLightMask();
+  }
+
+  const puddles=[
+    {x:29,y:477,w:19,h:4.2},
+    {x:338,y:493,w:16,h:3.8},
+    {x:30,y:530,w:18,h:3.8},
+    {x:330,y:530,w:18,h:3.8},
+    {x:181,y:599,w:23,h:3.5},
+    {x:337,y:596,w:15,h:3.5}
+  ];
+  const groundDrops=[[17,552],[48,535],[145,574],[215,570],[310,510],[326,596],[52,455],[310,440]];
+  $('camp-puddles').innerHTML=puddles.map((p,i)=>{
+    const {x,y,w,h}=p;
+    return '<path d="M'+fmt(x-w)+' '+fmt(y)+
+      ' C'+fmt(x-w*.8)+' '+fmt(y-h*.8)+' '+fmt(x-w*.3)+' '+fmt(y-h*.7)+' '+fmt(x-w*.1)+' '+fmt(y-h)+
+      ' C'+fmt(x+w*.4)+' '+fmt(y-h*1.2)+' '+fmt(x+w*.65)+' '+fmt(y-h*.5)+' '+fmt(x+w)+' '+fmt(y-h*.1)+
+      ' C'+fmt(x+w*.9)+' '+fmt(y+h*.8)+' '+fmt(x+w*.2)+' '+fmt(y+h)+' '+fmt(x-w*.2)+' '+fmt(y+h*.85)+
+      ' C'+fmt(x-w*.65)+' '+fmt(y+h*.9)+' '+fmt(x-w*1.05)+' '+fmt(y+h*.5)+' '+fmt(x-w)+' '+fmt(y)+' Z"'+
+      ' style="fill:var(--camp-puddle);stroke:var(--camp-puddle-line)" stroke-width=".75"/>'+
+      '<path d="M'+fmt(x-w*.65)+' '+fmt(y+h*.35)+' q'+fmt(w*.25)+' 1 '+fmt(w*.5)+' .3" style="stroke:var(--camp-puddle-line)" stroke-width=".6" opacity=".55"/>';
+  }).join('')+'<path id="camp-puddle-ripples" style="stroke:var(--camp-ripple)" stroke-width=".8"/>'+
+    '<path id="camp-rain-splashes" style="stroke:var(--camp-puddle-line)" stroke-width=".8"/>';
+  const puddleLayer=$('camp-puddles'),ripplePath=$('camp-puddle-ripples'),splashPath=$('camp-rain-splashes');
   buildWeather(conditions());
 
   let bounds={x:0,y:0,w:360,h:761};
@@ -2662,21 +2982,63 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
     $('camp-weather-front').style.opacity=String(smooth(seg(t,.15,.85)));
     $('camp-alex-body').setAttribute('transform','rotate('+fmt(reduced?0:Math.sin(a*1.8)*.45)+')');
     $('camp-wife-body').setAttribute('transform','rotate('+fmt(reduced?0:Math.sin(a*1.6+1)*.45)+')');
-    $('camp-tail-a').setAttribute('transform','rotate('+fmt(reduced?0:Math.sin(a*5)*5)+' -28 -12)');
-    $('camp-tail-b').setAttribute('transform','rotate('+fmt(reduced?0:Math.sin(a*4+1)*6)+' -17 -8)');
-    const f1=reduced?1:1+.065*Math.sin(a*11)+.035*Math.sin(a*17.3);
-    const f2=reduced?1:1+.09*Math.sin(a*13.1+1.4);
-    const f3=reduced?1:1+.08*Math.sin(a*15.7+2);
-    $('camp-flame').setAttribute('transform','scale('+fmt(1+(f2-1)*.4)+' '+fmt(f1)+')');
-    $('camp-flame-mid').setAttribute('transform','scale('+fmt(f3)+' '+fmt(f2)+')');
-    $('camp-flame-core').setAttribute('transform','scale(1 '+fmt(f3)+')');
-    $('camp-fire-glow').style.opacity=String(smooth(seg(t,.4,1.3))*(state.day?.65:.95)*(reduced?1:.92+.08*Math.sin(a*8)));
+    if(state.day){
+      const pull=reduced?0:Math.sin(a*3.1)*4+Math.sin(a*5.3)*1.2;
+      $('camp-pose-a').setAttribute('transform','translate('+fmt(pull)+' 0) rotate('+fmt(reduced?0:-2+Math.sin(a*3.1)*2)+')');
+      $('camp-pose-b').setAttribute('transform','translate('+fmt(-pull)+' 0) rotate('+fmt(reduced?0:-2-Math.sin(a*3.1)*2)+')');
+      $('camp-tug-rope').setAttribute('transform','translate('+fmt(pull*1.05)+' 0)');
+      $('camp-tail-a').setAttribute('transform','rotate('+fmt(reduced?0:Math.sin(a*10)*16)+' -27 -28)');
+      $('camp-tail-b').setAttribute('transform','rotate('+fmt(reduced?0:Math.sin(a*10+1.5)*16)+' -27 -28)');
+    }else{
+      $('camp-tail-a').removeAttribute('transform');
+      $('camp-tail-b').removeAttribute('transform');
+      for(const [k,offset] of [['a',0],['b',1.4]]){
+        const breath=reduced?0:Math.sin(a*1.8+offset);
+        $('camp-breathe-'+k).setAttribute('transform','scale(1 '+fmt(1+.035*breath)+')');
+        $('camp-z-'+k).style.opacity=fmt(reduced?.65:.45+.3*(.5+.5*Math.sin(a*1.5+offset)));
+      }
+    }
+    const f1=reduced?1:1+.11*Math.sin(a*9.2)+.055*Math.sin(a*15.7+.8);
+    const f2=reduced?1:1+.14*Math.sin(a*11.3+1.4)+.04*Math.sin(a*18.1);
+    const f3=reduced?1:1+.12*Math.sin(a*13.7+2);
+    const sway=reduced?0:5.5*Math.sin(a*6.1)+2.5*Math.sin(a*10.7+1);
+    $('camp-flame').setAttribute('transform','skewX('+fmt(sway)+') scale('+fmt(1-(f1-1)*.35)+' '+fmt(f1)+')');
+    $('camp-flame-mid').setAttribute('transform','skewX('+fmt(reduced?0:-sway*.8+3*Math.sin(a*8))+') scale('+fmt(1+(f3-1)*.4)+' '+fmt(f2)+')');
+    $('camp-flame-core').setAttribute('transform','skewX('+fmt(sway*.6)+') scale(1 '+fmt(f3)+')');
+    const pulse=reduced?.65:.5+.28*Math.sin(a*5.4)+.14*Math.sin(a*9.1+1.2)+.08*Math.sin(a*14.3);
+    $('camp-fire-glow').style.opacity=String(smooth(seg(t,.4,1.3))*(state.day?.58:.72)+smooth(seg(t,.4,1.3))*.28*pulse);
+    $('camp-reflected').setAttribute('opacity',fmt(smooth(seg(t,.5,1.4))*(state.day?.25:.43)*(.35+.65*pulse)));
     sparkEls.forEach((e,i)=>{
-      const p=sparks[i],q=(a*.43*p.v+p.phase)%1;
-      e.setAttribute('cx',fmt(p.x*15+Math.sin(q*5+i)*7+q*12));
-      e.setAttribute('cy',fmt(-35-q*112));
-      e.setAttribute('opacity',fmt(Math.sin(Math.PI*q)*.9));
+      const p=sparks[i],q=(a*.62*p.v+p.phase)%1;
+      e.setAttribute('cx',fmt(p.x*17+Math.sin(q*6+i)*10+q*14));
+      e.setAttribute('cy',fmt(-30-q*132));
+      e.setAttribute('opacity',fmt(Math.sin(Math.PI*q)*(reduced?.8:.78+.22*Math.sin(a*12+i))));
     });
+    if(state.weather==='rain'||state.weather==='storm'){
+      puddleLayer.style.opacity=fmt(smooth(seg(t,.3,1.1)));
+      let ripples='',splashes='';
+      puddles.forEach((p,i)=>{
+        const q=reduced?.4:(a*(.85+(i%3)*.12)+i*.37)%1;
+        const x=p.x+(i%2?1:-1)*p.w*.2,y=p.y-.3;
+        const rx=1.5+q*p.w*.48,ry=.5+q*p.h*.48;
+        if(q<.85){
+          ripples+='M'+fmt(x-rx)+' '+fmt(y)+' a'+fmt(rx)+' '+fmt(ry)+' 0 1 0 '+fmt(rx*2)+' 0 a'+fmt(rx)+' '+fmt(ry)+' 0 1 0 '+fmt(-rx*2)+' 0 ';
+        }
+        if(!reduced&&q<.3){
+          const v=q/.3,lift=Math.sin(v*Math.PI)*3.5;
+          splashes+='M'+fmt(x-1)+' '+fmt(y-1)+' l'+fmt(-1-v*2)+' '+fmt(-lift)+' M'+fmt(x+1)+' '+fmt(y-1)+' l'+fmt(1+v*2)+' '+fmt(-lift)+' ';
+        }
+      });
+      if(!reduced)groundDrops.forEach((p,i)=>{
+        const q=(a*1.1+i*.29)%1;
+        if(q<.28){
+          const v=q/.28,spread=1+v*3,lift=Math.sin(v*Math.PI)*3;
+          splashes+='M'+fmt(p[0]-spread)+' '+fmt(p[1]-lift)+' q1 2 '+fmt(spread)+' '+fmt(lift)+' q'+fmt(spread*.6)+' -1 '+fmt(spread)+' '+fmt(-lift)+' ';
+        }
+      });
+      ripplePath.setAttribute('d',ripples);
+      splashPath.setAttribute('d',splashes);
+    }
     clouds.forEach((e,i)=>e.setAttribute('transform','translate('+fmt(reduced?0:Math.sin(a*.35+i)*9+a*(i%2?1.5:2))+' 0)'));
     fogEls.forEach((e,i)=>e.setAttribute('transform','translate('+fmt(reduced?0:Math.sin(a*.5+i*1.7)*12)+' 0)'));
     if(rainPath){
@@ -2794,15 +3156,7 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
     if(!screen.isConnected||screen.classList.contains('hide')||!validWeather(w))return;
     // Only fill in a missing first-launch cache; keep an existing scene stable.
     if(state.source!=='fallback')return;
-    const next=conditions();
-    if(next.source==='fallback'){
-      // Storage may be unavailable; use the already fetched weather without another request.
-      next.weather=weatherKind(w.code);next.source='cache';
-      if(validLocation(w)){
-        const now=new Date(),rise=calcSunEvent(now,w.lat,w.lon,true),set=calcSunEvent(now,w.lat,w.lon,false);
-        next.day=rise&&set?now>=rise&&now<set:w.isDay!==0;
-      }
-    }
+    const next=conditions(w);
     buildWeather(next);
     render(lastMs);
   }
