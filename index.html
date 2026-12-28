@@ -132,7 +132,7 @@ body.night #splashScreen .splash-sub {color:inherit;}
     /* Premium minimalist drawing dock (one-handed bottom placement) */
     #drawDock {
       position: fixed; left: 50%; transform: translateX(-50%);
-      bottom: max(142px, calc(env(safe-area-inset-bottom) + 132px));
+      bottom: max(142px, calc(env(safe-area-inset-bottom) + 132px), calc(var(--bottom-height, 160px) + 10px));
       z-index: 16; display: flex; flex-direction: column; gap: 7px;
       width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box;
       padding: 8px 10px; border-radius: 18px;
@@ -305,7 +305,7 @@ body.night #splashScreen .splash-sub {color:inherit;}
     /* Inline X-mark note editor pill */
     #drawNoteEditor {
       position: fixed; left: 50%; transform: translateX(-50%);
-      bottom: max(240px, calc(env(safe-area-inset-bottom) + 230px));
+      bottom: max(240px, calc(env(safe-area-inset-bottom) + 230px), calc(var(--bottom-height, 160px) + 112px));
       z-index: 18; display: flex; align-items: center; gap: 6px;
       width: min(360px, calc(100vw - 24px)); box-sizing: border-box;
       padding: 7px 9px; border-radius: 16px;
@@ -12440,6 +12440,7 @@ CastleSplash.play();
       document.documentElement.style.setProperty('--panel-top', Math.ceil(top.bottom + 8) + 'px');
       document.documentElement.style.setProperty('--trip-height', Math.ceil(hudNavigating ? hudTrip.getBoundingClientRect().height : 0) + 'px');
       document.documentElement.style.setProperty('--bottom-height', Math.ceil(hudBottom.getBoundingClientRect().height) + 'px');
+      if (typeof layoutHudAttribution === 'function') layoutHudAttribution();
     }
 
     function showHudSun() {
@@ -12608,6 +12609,91 @@ CastleSplash.play();
       new MutationObserver(collapseHudAttribution).observe(hudAttr, { attributes: true, attributeFilter: ['class'] });
       collapseHudAttribution();
     }
+
+    // Position attribution from the controls' actual bounds, including expanded credits.
+    function layoutHudAttribution() {
+      if (!hudAttribution || !hudAttr) return;
+      var container = hudBottom.getBoundingClientRect();
+      var a = hudAttribution.getBoundingClientRect();
+      if (!a.width || !a.height || !container.width) return;
+      var gap = 8, edge = 8;
+      var w = a.width, h = a.height;
+      var obstacles = [];
+      var selector = '#tripStrip, #speedBox, #scaleBox, #drawDock, #drawNoteEditor, #cxHudTools, button, .cx-pill';
+      hudBottom.querySelectorAll(selector).forEach(function(el) {
+        if (hudAttribution.contains(el)) return;
+        var r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) obstacles.push(r);
+      });
+      var safeBottom = parseFloat(getComputedStyle(hudBottom).paddingBottom) || 0;
+      var bottom = container.bottom - safeBottom - 4;
+      var trip = hudTrip.getBoundingClientRect();
+      if (trip.width > 0 && trip.height > 0) bottom = Math.min(container.bottom, trip.top) - 10;
+
+      var minX = Math.max(edge, container.left + edge);
+      var maxX = Math.min(window.innerWidth, container.right) - edge - w;
+      var centerX = container.left + (container.width - w) / 2;
+      var xs = [centerX, minX, maxX];
+      var ys = [bottom];
+      obstacles.forEach(function(r) {
+        ys.push(r.top - gap);
+        xs.push(r.left - gap - w, r.right + gap);
+      });
+      var best = null;
+      ys.forEach(function(b) {
+        if (b > bottom + .5 || b - h < edge) return;
+        xs.forEach(function(x) {
+          if (x < minX - .5 || x > maxX + .5) return;
+          var t = b - h;
+          var blocked = obstacles.some(function(r) {
+            return x < r.right + gap - .5 && x + w > r.left - gap + .5 &&
+                   t < r.bottom + gap - .5 && b > r.top - gap + .5;
+          });
+          if (blocked) return;
+          // Prefer the usual centered position, then the nearest clear space.
+          var score = (bottom - b) + Math.abs(x - centerX) * 1.5;
+          if (!best || score < best.score) best = { x: x, b: b, score: score };
+        });
+      });
+      if (!best) {
+        var highest = bottom;
+        obstacles.forEach(function(r) { highest = Math.min(highest, r.top - gap); });
+        best = { x: Math.max(minX, Math.min(centerX, maxX)), b: highest };
+      }
+      var left = (best.x + w / 2 - container.left).toFixed(2) + 'px';
+      var bottomCss = (container.bottom - best.b).toFixed(2) + 'px';
+      if (hudAttribution.style.left !== left) hudAttribution.style.left = left;
+      if (hudAttribution.style.bottom !== bottomCss) hudAttribution.style.bottom = bottomCss;
+    }
+    (function() {
+      var pending = false;
+      function scheduleAttribution() {
+        if (pending) return;
+        pending = true;
+        requestAnimationFrame(function() { pending = false; layoutHudAttribution(); });
+      }
+      new MutationObserver(function(records) {
+        if (records.some(function(m) { return m.target !== hudAttribution; })) scheduleAttribution();
+      }).observe(hudBottom, { attributes: true, subtree: true, childList: true, characterData: true,
+        attributeFilter: ['class', 'style', 'hidden', 'open', 'data-state'] });
+      new MutationObserver(scheduleAttribution).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      if (window.ResizeObserver) {
+        var attrResize = new ResizeObserver(scheduleAttribution);
+        ['bottomHud', 'bottomLeft', 'bottomRight', 'tripStrip', 'speedBox', 'scaleBox', 'drawDock', 'drawNoteEditor', 'cxHudTools', 'hudAttribution'].forEach(function(id) {
+          var el = document.getElementById(id); if (el) attrResize.observe(el);
+        });
+        if (hudAttr) attrResize.observe(hudAttr);
+      }
+      if (hudAttr) {
+        new MutationObserver(layoutHudAttribution).observe(hudAttr, {
+          attributes: true, attributeFilter: ['class', 'open'], childList: true, subtree: true
+        });
+      }
+      hudBottom.addEventListener('transitionend', scheduleAttribution);
+      window.addEventListener('resize', scheduleAttribution);
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleAttribution);
+      layoutHudAttribution();
+    })();
 
 
     /* ---------- Road trip tools: exits, range, offline maps, calm voice, recap ---------- */
