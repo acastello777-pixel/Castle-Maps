@@ -4224,11 +4224,52 @@ CastleSplash.play();
       } catch (e) {}
     }
 
+    var CORRIDOR_STORAGE_KEY = 'castle_maps_corridor_v1';
+    try { corridorMode = localStorage.getItem(CORRIDOR_STORAGE_KEY) === '1'; } catch (e) {}
+
+    function syncCorridorUI() {
+      var btn = document.getElementById('corridorBtn');
+      var cs = document.getElementById('corridorStatus');
+      var sub = btn ? btn.querySelector('.corridor-row-sub') : null;
+      var hasRoute = !!(activeRoute && routeCoordsLine && routeCoordsLine.length >= 2);
+      if (btn) {
+        btn.classList.toggle('active', corridorMode);
+        btn.setAttribute('aria-pressed', corridorMode ? 'true' : 'false');
+      }
+      if (cs) {
+        cs.textContent = corridorMode ? (hasRoute ? 'On' : 'On · No route') : 'Off';
+      }
+      if (sub) {
+        sub.textContent = corridorMode
+          ? (hasRoute ? 'Searching stops along your route' : 'Needs a route — add stops first')
+          : 'Search stops along your route';
+      }
+      var msInput = document.getElementById('mapSearchInput');
+      if (msInput) {
+        msInput.placeholder = (corridorMode && hasRoute)
+          ? 'Search along route (gas, food, coffee...)'
+          : 'Search places, food, gas...';
+      }
+      var navBtn = document.getElementById('navSearchBtn');
+      if (navBtn) {
+        var navLabel = (corridorMode && hasRoute) ? 'Search along route' : 'Search nearby';
+        navBtn.title = navLabel;
+        navBtn.setAttribute('aria-label', navLabel);
+      }
+    }
+
     function findCorridorGas() {
       corridorMode = true;
-      document.getElementById('corridorBtn').classList.add('active');
-      openRoutePanel();
-      searchNearbyPoi('fuel', 'Gas');
+      try { localStorage.setItem(CORRIDOR_STORAGE_KEY, '1'); } catch (e) {}
+      syncCorridorUI();
+      closeRoutePanel();
+      if (window.CastleMapSearch && typeof window.CastleMapSearch.search === 'function') {
+        var cat = typeof detectCategoryQuery === 'function' ? detectCategoryQuery('gas') : null;
+        window.CastleMapSearch.search('Gas', cat ? { category: cat } : {});
+      } else {
+        openRoutePanel();
+        searchNearbyPoi('fuel', 'Gas');
+      }
     }
 
     function openPinSheet(lon, lat) {
@@ -4275,9 +4316,11 @@ CastleSplash.play();
 
     function toggleCorridorMode() {
       corridorMode = !corridorMode;
-      document.getElementById('corridorBtn').classList.toggle('active', corridorMode);
-      document.getElementById('corridorBtn').setAttribute('aria-pressed', corridorMode ? 'true' : 'false');
-      var cs = document.getElementById('corridorStatus'); if (cs) cs.textContent = corridorMode ? 'On' : 'Off';
+      try { localStorage.setItem(CORRIDOR_STORAGE_KEY, corridorMode ? '1' : '0'); } catch (e) {}
+      syncCorridorUI();
+      if (corridorMode && !(activeRoute && routeCoordsLine && routeCoordsLine.length >= 2)) {
+        if (typeof showErr === 'function') showErr('Corridor on — start a route to search along it');
+      }
     }
     function setSheetMode(on, labelText) {
       var panel = document.getElementById('routePanel'), btn = document.getElementById('sheetToggleBtn'), tag = document.getElementById('activePoiLabel');
@@ -7482,11 +7525,177 @@ CastleSplash.play();
 
     function etaValidNumber(n) { return typeof n === 'number' && isFinite(n) && n >= 0; }
 
+    // Personal pace profile: learns actual/expected speed EMA per road class.
+    var ETA_PACE_KEY = 'castle_maps_pace_profile_v1';
+    var ETA_PACE_CLASSES = ['motorway', 'trunk', 'primary', 'other'];
+    var ETA_PACE_MIN_SEC = 60, ETA_PACE_FULL_SEC = 300;
+    var ETA_PACE_TAU = 180;
+    var ETA_PACE_MIN_FACTOR = 0.82, ETA_PACE_MAX_FACTOR = 1.22;
+    var etaPaceProfile = null, etaPaceVersion = 1, etaPaceLastSave = 0, etaPaceDirty = false;
+
+    function etaDefaultPaceProfile() {
+      return {
+        motorway: { factor: 1, sec: 0 },
+        trunk: { factor: 1, sec: 0 },
+        primary: { factor: 1, sec: 0 },
+        other: { factor: 1, sec: 0 },
+        updatedAt: 0
+      };
+    }
+
+    function etaLoadPaceProfile() {
+      var def = etaDefaultPaceProfile();
+      try {
+        var raw = JSON.parse(localStorage.getItem(ETA_PACE_KEY) || 'null');
+        if (raw && typeof raw === 'object') {
+          ETA_PACE_CLASSES.forEach(function(cls) {
+            var e = raw[cls];
+            if (e && typeof e.factor === 'number' && isFinite(e.factor) && typeof e.sec === 'number' && isFinite(e.sec) && e.sec >= 0) {
+              def[cls] = {
+                factor: Math.max(ETA_PACE_MIN_FACTOR, Math.min(ETA_PACE_MAX_FACTOR, e.factor)),
+                sec: Math.min(360000, e.sec)
+              };
+            }
+          });
+          if (typeof raw.updatedAt === 'number' && isFinite(raw.updatedAt)) def.updatedAt = raw.updatedAt;
+        }
+      } catch (e) {}
+      etaPaceProfile = def;
+      etaPaceVersion++;
+      return etaPaceProfile;
+    }
+
+    function etaSavePaceProfile(force) {
+      if (!etaPaceProfile || !etaPaceDirty) return;
+      var now = Date.now();
+      if (!force && now - etaPaceLastSave < 15000) return;
+      etaPaceLastSave = now;
+      etaPaceProfile.updatedAt = now;
+      try { localStorage.setItem(ETA_PACE_KEY, JSON.stringify(etaPaceProfile)); etaPaceDirty = false; } catch (e) {}
+    }
+
+    function etaLearnedFactor(roadClass) {
+      if (!etaPaceProfile) etaLoadPaceProfile();
+      var cls = ETA_PACE_CLASSES.indexOf(roadClass) !== -1 ? roadClass : 'other';
+      var e = etaPaceProfile[cls];
+      if (!e || !(e.sec >= ETA_PACE_MIN_SEC)) return 1;
+      var conf = Math.min(1, (e.sec - ETA_PACE_MIN_SEC) / (ETA_PACE_FULL_SEC - ETA_PACE_MIN_SEC));
+      return Math.max(ETA_PACE_MIN_FACTOR, Math.min(ETA_PACE_MAX_FACTOR, 1 + conf * (e.factor - 1)));
+    }
+
+    function etaRecordPaceSample(roadClass, baseExpectedMph, actualMph, dt) {
+      if (!etaPaceProfile) etaLoadPaceProfile();
+      if (!(dt > 0) || !(baseExpectedMph > 0) || !(actualMph > 0)) return;
+      var cls = ETA_PACE_CLASSES.indexOf(roadClass) !== -1 ? roadClass : 'other';
+      var minMph = (cls === 'motorway' || cls === 'trunk') ? 15 : 12;
+      if (actualMph < minMph || actualMph > 110) return;
+      // Exclude traffic crawls and heavy congestion so they don't drag down the personal profile.
+      if (actualMph < baseExpectedMph * 0.55) return;
+      var sampleRatio = actualMph / baseExpectedMph;
+      if (sampleRatio < 0.55 || sampleRatio > 1.45) return;
+      sampleRatio = Math.max(ETA_PACE_MIN_FACTOR, Math.min(ETA_PACE_MAX_FACTOR, sampleRatio));
+      var clampedDt = Math.min(5, dt);
+      var e = etaPaceProfile[cls];
+      var alpha = 1 - Math.exp(-clampedDt / ETA_PACE_TAU);
+      // Faster initial convergence during the first 60s of samples so learning takes hold smoothly.
+      if (e.sec < ETA_PACE_MIN_SEC) alpha = Math.max(alpha, clampedDt / Math.max(15, e.sec + clampedDt));
+      e.factor = Math.max(ETA_PACE_MIN_FACTOR, Math.min(ETA_PACE_MAX_FACTOR, e.factor + alpha * (sampleRatio - e.factor)));
+      e.sec = Math.min(360000, e.sec + clampedDt);
+      etaPaceDirty = true;
+      etaPaceVersion++;
+      etaSavePaceProfile(false);
+    }
+
+    etaLoadPaceProfile();
+    window.addEventListener('pagehide', function() { etaSavePaceProfile(true); });
+    document.addEventListener('visibilitychange', function() {
+      if (document.visibilityState === 'hidden') etaSavePaceProfile(true);
+    });
+
+    function etaHighwayToClass(highway) {
+      var hw = String(highway || '').replace(/_link$/, '');
+      if (hw === 'motorway') return 'motorway';
+      if (hw === 'trunk') return 'trunk';
+      if (hw === 'primary' || hw === 'secondary') return 'primary';
+      return 'other';
+    }
+
+    function etaClassifyStep(step, osrmMph) {
+      var m = (step && step.maneuver) || {};
+      var mType = m.type || '';
+      if (/^(on ramp|off ramp)$/.test(mType) && (!step || !(step.distance > 1600))) return 'other';
+      var ints = (step && Array.isArray(step.intersections)) ? step.intersections : [];
+      var hasMotorwayClass = false;
+      for (var i = 0; i < ints.length; i++) {
+        var cl = ints[i] && ints[i].classes;
+        if (!Array.isArray(cl)) continue;
+        if (cl.indexOf('ferry') !== -1) return 'other';
+        if (cl.indexOf('motorway') !== -1) hasMotorwayClass = true;
+      }
+      if (hasMotorwayClass) return 'motorway';
+      var ref = String((step && step.ref) || '');
+      var name = String((step && step.name) || '');
+      if (/\bI[\s-]?\d+[A-Z]?\b/i.test(ref)) return 'motorway';
+      if (/\b(interstate|freeway|expressway|turnpike|thruway|parkway|beltway|skyway)\b/i.test(name) && osrmMph >= 38) return 'motorway';
+      if (/\bUS[\s-]?\d+[A-Z]?\b/i.test(ref)) return 'trunk';
+      if (/\b(highway|hwy|pike)\b/i.test(name) && osrmMph >= 34) return 'trunk';
+      if (/\b(SR|CR|VA|NC|SC|GA|FL|CT|NY|NJ|PA|MD|DE|MA|TX|CA|OH|IL|Route|Rte)\s*-?\d+\b/i.test(ref)) return 'primary';
+      if (osrmMph >= 47) return 'motorway';
+      if (osrmMph >= 37) return 'trunk';
+      if (osrmMph >= 27) return 'primary';
+      return 'other';
+    }
+
+    function etaCalibrateOsrmSpeed(roadClass, osrmMph) {
+      if (!(osrmMph > 0)) return 0;
+      if (roadClass === 'motorway') {
+        if (osrmMph >= 35) return Math.max(58, Math.min(74, osrmMph * 1.32));
+        return osrmMph;
+      }
+      if (roadClass === 'trunk') {
+        if (osrmMph >= 30) return Math.max(42, Math.min(62, osrmMph * 1.18));
+        return osrmMph;
+      }
+      if (roadClass === 'primary') {
+        if (osrmMph >= 20) return Math.max(25, Math.min(52, osrmMph * 1.08));
+        return osrmMph;
+      }
+      return osrmMph;
+    }
+
+    function etaExpectedMphFromLimit(highway, limit) {
+      var hw = String(highway || '');
+      var isLink = /_link$/.test(hw);
+      var base = hw.replace(/_link$/, '');
+      if (isLink) {
+        if (base === 'motorway' || base === 'trunk') return Math.max(15, limit * 0.88);
+        return Math.max(12, limit * 0.84);
+      }
+      if (base === 'motorway') {
+        if (limit >= 65) return limit + 5;
+        if (limit >= 55) return limit + 4;
+        return limit + 2;
+      }
+      if (base === 'trunk') {
+        if (limit >= 55) return limit + 3;
+        if (limit >= 45) return limit + 1;
+        return Math.max(15, limit * 0.92);
+      }
+      if (base === 'primary' || base === 'secondary') {
+        if (limit >= 50) return limit * 0.96;
+        if (limit >= 35) return limit * 0.90;
+        return Math.max(12, limit * 0.85);
+      }
+      if (base === 'tertiary') return Math.max(12, limit * 0.86);
+      if (base === 'living_street' || base === 'service') return Math.max(8, limit * 0.78);
+      return Math.max(12, limit * 0.84);
+    }
+
     function recordEtaSpeed(mph) {
       var now = Date.now();
       if (!etaValidNumber(mph)) mph = 0;
       if (!etaSpeed || now < etaSpeed.time || now - etaSpeed.time > 120000) {
-        etaSpeed = { mph: mph, time: now, deviation: 0, movingSec: 0,
+        etaSpeed = { mph: mph, current: mph, time: now, deviation: 0, movingSec: 0,
           lowSince: mph < ETA_MOVING_MPH ? now : null, low: mph < ETA_MOVING_MPH,
           weight: 0, ratio: 1, targetRatio: 1 };
         if (mph >= ETA_MOVING_MPH) updateEtaBlend(0);
@@ -7517,20 +7726,21 @@ CastleSplash.play();
           etaSpeed.deviation += alpha * (diff - etaSpeed.deviation);
           etaSpeed.mph += alpha * (mph - etaSpeed.mph);
         }
-        etaSpeed.movingSec = Math.min(60, etaSpeed.movingSec + dt);
+        etaSpeed.movingSec = Math.min(120, etaSpeed.movingSec + dt);
       } else if (etaSpeed.low) {
-        etaSpeed.movingSec = Math.max(0, etaSpeed.movingSec - dt);
+        etaSpeed.movingSec = Math.max(0, etaSpeed.movingSec - dt * 0.5);
       }
       updateEtaBlend(dt);
     }
 
-    function etaReferenceMph(progress) {
+    function etaReferenceInfo(progress) {
       var model = getEtaModel();
-      if (!model || !(model.total > 0)) return 0;
-      var total = model.total, tl = model.timeline;
+      if (!model || !(model.total > 0)) return { baseMph: 0, effectiveMph: 0, roadClass: 'other' };
+      var total = model.total, tl = model.rawTimeline || model.timeline;
       var from = Math.max(0, progress.along - 75) / total;
       var to = Math.min(total, progress.along + 125) / total;
-      var seconds = 0, meters = 0;
+      var baseSeconds = 0, effSeconds = 0, meters = 0;
+      var classMeters = { motorway: 0, trunk: 0, primary: 0, other: 0 };
       for (var i = etaFindIndex(tl.pieces, from); i < tl.pieces.length; i++) {
         var p = tl.pieces[i];
         if (p.start >= to) break;
@@ -7538,11 +7748,29 @@ CastleSplash.play();
         if (!(overlap > 0) || !(p.end > p.start)) continue;
         var d = overlap * total;
         meters += d;
-        if (p.limit) seconds += d / (p.limit * 0.44704);
-        else seconds += (p.timeEnd - p.timeStart) * overlap / (p.end - p.start);
+        var cls = p.roadClass || 'other';
+        classMeters[cls] = (classMeters[cls] || 0) + d;
+        var pSec;
+        if (p.expectedMph && p.expectedMph > 0) pSec = d / (p.expectedMph * 0.44704);
+        else if (p.limit) pSec = d / (etaExpectedMphFromLimit(p.highway, p.limit) * 0.44704);
+        else pSec = (p.timeEnd - p.timeStart) * overlap / (p.end - p.start);
+        baseSeconds += pSec;
+        effSeconds += pSec / etaLearnedFactor(cls);
       }
-      if (!(seconds > 0)) return 0;
-      return Math.max(10, meters / seconds / 0.44704);
+      if (!(baseSeconds > 0)) return { baseMph: 0, effectiveMph: 0, roadClass: 'other' };
+      var domClass = 'other', bestM = -1;
+      ETA_PACE_CLASSES.forEach(function(c) {
+        if (classMeters[c] > bestM) { bestM = classMeters[c]; domClass = c; }
+      });
+      return {
+        baseMph: Math.max(10, meters / baseSeconds / 0.44704),
+        effectiveMph: Math.max(10, meters / effSeconds / 0.44704),
+        roadClass: domClass
+      };
+    }
+
+    function etaReferenceMph(progress) {
+      return etaReferenceInfo(progress).effectiveMph;
     }
 
     function updateEtaBlend(dt) {
@@ -7557,20 +7785,26 @@ CastleSplash.play();
       }
 
       if (!s.low && s.mph >= ETA_MOVING_MPH && baseline > 0 && remainingMiles > 0) {
-        var stability = 1 - Math.min(1, s.deviation / Math.max(10, s.mph * 0.5));
-        targetWeight = 0.35 + 0.35 * stability * Math.min(1, s.movingSec / 60);
-        // Compare live GPS speed with the expected speed of the current road,
+        var stability = 1 - Math.min(1, s.deviation / Math.max(8, s.mph * 0.4));
+        var ramp = Math.min(1, s.movingSec / 30);
+        targetWeight = 0.45 + 0.43 * stability * ramp;
+        // Compare live GPS speed with the effective expected speed of the current road,
         // then apply that pace to the remaining route.
-        var reference = etaReferenceMph(progress);
+        var refInfo = etaReferenceInfo(progress);
         var measured = s.current >= ETA_MOVING_MPH ? s.current : s.mph;
-        var pace = reference > 0 ? reference / measured : (remainingMiles / s.mph * 3600) / baseline;
-        pace = Math.max(0.5, Math.min(2, pace));
+        var pace = refInfo.effectiveMph > 0 ? refInfo.effectiveMph / measured : (remainingMiles / s.mph * 3600) / baseline;
+        pace = Math.max(0.55, Math.min(1.85, pace));
         if (!etaValidNumber(s.pace) || s.weight < 0.001) s.pace = pace;
         else s.pace += (1 - Math.exp(-dt / ETA_SPEED_TAU)) * (pace - s.pace);
         targetRatio = s.pace;
         if (s.weight < 0.001) s.targetRatio = targetRatio;
+
+        // Collect clean moving samples into the persistent personal pace profile.
+        if (dt > 0 && s.movingSec >= 8 && progress.offRoute <= 60 && refInfo.baseMph > 0) {
+          etaRecordPaceSample(refInfo.roadClass, refInfo.baseMph, measured, dt);
+        }
       } else if (!s.low && baseline > 0) {
-        // Brief slowdown: hold the previous blend for up to three seconds.
+        // Brief slowdown or short stop (< ETA_LOW_DELAY_SEC): hold previous blend steady.
         return;
       }
 
@@ -7579,7 +7813,7 @@ CastleSplash.play();
       s.weight += alpha * (targetWeight - s.weight);
       if (!s.low) s.targetRatio += alpha * (targetRatio - s.targetRatio);
       if (s.low && s.weight < 0.005) s.weight = 0;
-      s.ratio = Math.max(0.5, Math.min(2, 1 + s.weight * (s.targetRatio - 1)));
+      s.ratio = Math.max(0.55, Math.min(1.85, 1 + s.weight * (s.targetRatio - 1)));
     }
 
     function getEtaProgress() {
@@ -7590,7 +7824,8 @@ CastleSplash.play();
         for (i = 0; i < line.length - 1; i++) {
           cum.push(cum[i] + haversineMeters(line[i][0], line[i][1], line[i + 1][0], line[i + 1][1]));
         }
-        etaTrack = { route: activeRoute, line: line, count: line.length, cum: cum, total: cum[cum.length - 1], along: null, time: 0, started: false, timeline: null };
+        etaTrack = { route: activeRoute, line: line, count: line.length, cum: cum, total: cum[cum.length - 1],
+          along: null, time: 0, started: false, timeline: null, displaySec: null, displayAt: 0 };
       }
       var track = etaTrack;
       if (!(track.total > 0)) return null;
@@ -7663,12 +7898,12 @@ CastleSplash.play();
       return timeline;
     }
 
-    // Route-based ETA: OSRM annotations and steps, refined by OSM speed limits.
+    // Route-based ETA: calibrated OSRM annotations/steps, refined by OSM speed limits & personal pace.
     var etaModel = null, etaMemoryCache = new Map(), etaFetchTimer = null, etaFetchInFlight = false;
     var etaLastFetchAt = 0, etaFetchCooldownUntil = 0;
-    var ETA_CACHE_KEY = 'castle_maps_eta_roads_v1', ETA_CACHE_TTL = 7 * 24 * 3600 * 1000;
-    var ETA_LOW_MPH = 5, ETA_MOVING_MPH = 8, ETA_LOW_DELAY_SEC = 3;
-    var ETA_SPEED_TAU = 20, ETA_STOP_TAU = 10, ETA_START_TAU = 12;
+    var ETA_CACHE_KEY = 'castle_maps_eta_roads_v2', ETA_CACHE_TTL = 7 * 24 * 3600 * 1000;
+    var ETA_LOW_MPH = 5, ETA_MOVING_MPH = 8, ETA_LOW_DELAY_SEC = 8;
+    var ETA_SPEED_TAU = 12, ETA_STOP_TAU = 18, ETA_START_TAU = 7;
 
     function etaFindIndex(pieces, progress) {
       var lo = 0, hi = pieces.length - 1;
@@ -7686,10 +7921,15 @@ CastleSplash.play();
         var sec = etaValidNumber(p.sec) ? p.sec : 0;
         if (!(p.end > p.start)) { pending += sec; return; }
         var q = Object.assign({}, p);
-        q.timeStart = t; t += sec + pending; pending = 0; q.timeEnd = t;
+        q.sec = sec + pending;
+        q.timeStart = t; t += q.sec; pending = 0; q.timeEnd = t;
         clean.push(q);
       });
-      if (pending > 0 && clean.length) { clean[clean.length - 1].timeEnd += pending; t += pending; }
+      if (pending > 0 && clean.length) {
+        clean[clean.length - 1].sec += pending;
+        clean[clean.length - 1].timeEnd += pending;
+        t += pending;
+      }
       var tl = { pieces: clean, legEnds: [], total: t, source: source || 'osrm' };
       tl.legEnds = boundaries.map(function(b, i) {
         return { progress: b, time: i === boundaries.length - 1 ? t : etaTimeAtProgress(tl, b) };
@@ -7697,12 +7937,31 @@ CastleSplash.play();
       return tl;
     }
 
+    function etaApplyPaceProfile(tl) {
+      if (!tl || !tl.pieces || !tl.pieces.length) return tl;
+      var anyLearned = false;
+      for (var c = 0; c < ETA_PACE_CLASSES.length; c++) {
+        if (etaLearnedFactor(ETA_PACE_CLASSES[c]) !== 1) { anyLearned = true; break; }
+      }
+      if (!anyLearned) return tl;
+      var scaled = tl.pieces.map(function(p) {
+        var lf = etaLearnedFactor(p.roadClass || 'other');
+        var baseSec = etaValidNumber(p.sec) ? p.sec : Math.max(0, p.timeEnd - p.timeStart);
+        var q = Object.assign({}, p, { sec: baseSec / lf });
+        if (q.expectedMph) q.expectedMph = q.expectedMph * lf;
+        return q;
+      });
+      var paced = etaMakeTimeline(scaled, tl.legEnds.map(function(e) { return e.progress; }), tl.source);
+      paced.coverage = tl.coverage || 0;
+      paced.paced = true;
+      return paced;
+    }
+
     function buildBaseEtaTimeline() {
       var legacy = buildLegacyEtaTimeline();
       var legs = activeRoute.legs || [], pieces = [];
       var boundaries = legacy.legEnds.map(function(e) { return e.progress; });
 
-      // Build each leg independently so annotations can refine its steps.
       var totalD = 0, totalT = 0, valid = legs.length > 0;
       legs.forEach(function(l) {
         if (!l || !etaValidNumber(l.distance) || !etaValidNumber(l.duration)) valid = false;
@@ -7710,7 +7969,7 @@ CastleSplash.play();
       });
       if (!valid || !(totalD > 0) || !(totalT > 0)) {
         legacy.pieces.forEach(function(p) {
-          pieces.push({ start: p.start, end: p.end, sec: Math.max(0, p.timeEnd - p.timeStart) });
+          pieces.push({ start: p.start, end: p.end, sec: Math.max(0, p.timeEnd - p.timeStart), roadClass: 'other' });
         });
         return etaMakeTimeline(pieces, boundaries, 'osrm');
       }
@@ -7730,14 +7989,22 @@ CastleSplash.play();
           steps.forEach(function(s, si) {
             var end = si === steps.length - 1 ? le : cursor + (le - ls) * s.distance / sd;
             var m = s.maneuver || {};
+            var stepSec = legTime * s.duration / st;
+            var stepMeters = s.distance;
+            var rawMph = stepSec > 0 ? (stepMeters / stepSec) / 0.44704 : 0;
+            var cls = etaClassifyStep(s, rawMph);
             sp.push({
-              start: cursor, end: end, sec: legTime * s.duration / st,
-              name: s.name || '', ref: s.ref || '',
+              start: cursor, end: end, sec: stepSec, meters: stepMeters,
+              name: s.name || '', ref: s.ref || '', roadClass: cls, stepRef: s,
               turn: /^(turn|end of road|roundabout|rotary|fork|on ramp|off ramp|merge)$/.test(m.type || '') && m.modifier !== 'straight'
             });
             cursor = end;
           });
-        } else sp.push({ start: ls, end: le, sec: legTime, name: '', ref: '', turn: false });
+        } else {
+          var legMph = legTime > 0 ? (leg.distance / legTime) / 0.44704 : 0;
+          var legCls = etaClassifyStep(null, legMph);
+          sp.push({ start: ls, end: le, sec: legTime, meters: leg.distance, name: '', ref: '', roadClass: legCls, turn: false });
+        }
 
         var a = leg.annotation, ad = 0, at = 0;
         var useAnn = !!(a && Array.isArray(a.distance) && Array.isArray(a.duration) &&
@@ -7750,40 +8017,63 @@ CastleSplash.play();
         }
         // Ignore annotations if the leg was altered or the data is inconsistent.
         if (useAnn && (!(ad > 0) || !(at > 0) || Math.abs(ad - leg.distance) > Math.max(20, leg.distance * 0.05))) useAnn = false;
+
         if (!useAnn || !(le > ls)) {
-          sp.forEach(function(p) { pieces.push(p); });
+          sp.forEach(function(p) {
+            var pMph = (p.sec > 0 && p.meters > 0) ? (p.meters / p.sec) / 0.44704 : 0;
+            var calMph = etaCalibrateOsrmSpeed(p.roadClass, pMph);
+            var calSec = (calMph > 0 && p.meters > 0) ? p.meters / (calMph * 0.44704) : p.sec;
+            pieces.push({ start: p.start, end: p.end, sec: calSec, name: p.name, ref: p.ref, turn: p.turn, roadClass: p.roadClass, expectedMph: calMph || null });
+          });
           return;
         }
 
         var ann = [], ac = ls;
         for (var n = 0; n < a.distance.length; n++) {
           var ae = n === a.distance.length - 1 ? le : ac + (le - ls) * a.distance[n] / ad;
-          if (ae > ac) ann.push({ start: ac, end: ae, sec: a.duration[n] });
-          else if (ann.length) ann[ann.length - 1].sec += a.duration[n];
+          var aSpd = (Array.isArray(a.speed) && etaValidNumber(a.speed[n]) && a.speed[n] > 0) ? a.speed[n] * 2.23694 : 0;
+          if (ae > ac) ann.push({ start: ac, end: ae, sec: a.duration[n], dist: a.distance[n], mph: aSpd });
+          else if (ann.length) { ann[ann.length - 1].sec += a.duration[n]; ann[ann.length - 1].dist += a.distance[n]; }
           ac = ae;
         }
         var ai = 0;
         sp.forEach(function(s) {
-          if (!(s.end > s.start)) { pieces.push(s); return; }
-          var parts = [], sum = 0;
+          if (!(s.end > s.start)) {
+            pieces.push({ start: s.start, end: s.end, sec: s.sec, name: s.name, ref: s.ref, turn: s.turn, roadClass: s.roadClass });
+            return;
+          }
+          var parts = [], sumAnnSec = 0;
           while (ai < ann.length && ann[ai].end <= s.start + 1e-12) ai++;
           for (var j = ai; j < ann.length && ann[j].start < s.end - 1e-12; j++) {
             var x = Math.max(s.start, ann[j].start), y = Math.min(s.end, ann[j].end);
             if (y <= x) continue;
-            var sec = ann[j].sec * (y - x) / (ann[j].end - ann[j].start);
-            var part = Object.assign({}, s, { start: x, end: y, sec: sec, turn: parts.length === 0 && s.turn });
-            parts.push(part); sum += sec;
+            var frac = (y - x) / (ann[j].end - ann[j].start);
+            var segSec = ann[j].sec * frac;
+            var segDist = ann[j].dist * frac;
+            var segMph = ann[j].mph > 0 ? ann[j].mph : (segSec > 0 ? (segDist / segSec) / 0.44704 : 0);
+            var calMph = etaCalibrateOsrmSpeed(s.roadClass, segMph);
+            var calSec = (calMph > 0 && segDist > 0) ? segDist / (calMph * 0.44704) : segSec;
+            parts.push({
+              start: x, end: y, sec: calSec, name: s.name, ref: s.ref,
+              turn: parts.length === 0 && s.turn, roadClass: s.roadClass, expectedMph: calMph || null
+            });
+            sumAnnSec += segSec;
           }
-          if (!parts.length) { pieces.push(s); return; }
+          if (!parts.length) {
+            var sMph = (s.sec > 0 && s.meters > 0) ? (s.meters / s.sec) / 0.44704 : 0;
+            var sCal = etaCalibrateOsrmSpeed(s.roadClass, sMph);
+            var sSec = (sCal > 0 && s.meters > 0) ? s.meters / (sCal * 0.44704) : s.sec;
+            pieces.push({ start: s.start, end: s.end, sec: sSec, name: s.name, ref: s.ref, turn: s.turn, roadClass: s.roadClass, expectedMph: sCal || null });
+            return;
+          }
           parts[0].start = s.start; parts[parts.length - 1].end = s.end;
-          // Preserve each step's total, including OSRM turn penalties not present in annotations.
-          parts.forEach(function(p) {
-            p.sec = sum > 0 ? p.sec / sum * s.sec : s.sec * (p.end - p.start) / (s.end - s.start);
-            pieces.push(p);
-          });
+          // Preserve OSRM's turn/intersection penalty (step duration above annotation travel time) unscaled.
+          var extraTurn = Math.max(0, Math.min(45, s.sec - sumAnnSec));
+          if (extraTurn > 0 && s.roadClass !== 'motorway') parts[0].sec += extraTurn;
+          parts.forEach(function(p) { pieces.push(p); });
         });
       });
-      return etaMakeTimeline(pieces, boundaries, 'osrm');
+      return etaMakeTimeline(pieces, boundaries, 'osrm-calibrated');
     }
 
     function etaRouteKey(line) {
@@ -7808,13 +8098,22 @@ CastleSplash.play();
       }
       var base = buildBaseEtaTimeline();
       etaModel = { route: activeRoute, line: line, cum: cum, total: cum[cum.length - 1] || 0,
-        base: base, timeline: base, requested: false, status: 'osrm', key: null, coverage: 0 };
+        base: base, rawTimeline: base, timeline: base, pacedTimeline: null, pacedVersion: -1, pacedSource: null,
+        requested: false, status: 'osrm', key: null, coverage: 0 };
       return etaModel;
     }
 
     function getEtaTimeline() {
       var model = getEtaModel();
-      return model ? model.timeline : null;
+      if (!model) return null;
+      if (model.pacedTimeline && model.pacedVersion === etaPaceVersion && model.pacedSource === model.rawTimeline) {
+        return model.pacedTimeline;
+      }
+      model.pacedTimeline = etaApplyPaceProfile(model.rawTimeline);
+      model.pacedVersion = etaPaceVersion;
+      model.pacedSource = model.rawTimeline;
+      model.timeline = model.pacedTimeline;
+      return model.pacedTimeline;
     }
 
     function etaBaselineDuration() {
@@ -7883,16 +8182,8 @@ CastleSplash.play();
     function etaGridKey(x, y) { return x + ':' + y; }
 
     function etaRoadFactor(highway, limit) {
-      var hw = String(highway || ''), base = hw.replace(/_link$/, ''), factor;
-      if (base === 'motorway') factor = 1.03;
-      else if (base === 'trunk') factor = 1.08;
-      else if (base === 'primary' || base === 'secondary') factor = 1.15;
-      else if (base === 'tertiary') factor = 1.18;
-      else if (base === 'living_street' || base === 'service') factor = 1.30;
-      else factor = 1.22;
-      if (/_link$/.test(hw)) factor = Math.max(factor, 1.15);
-      if (limit <= 30) factor = Math.max(factor, 1.20);
-      return factor;
+      var expected = etaExpectedMphFromLimit(highway, limit);
+      return expected > 0 && limit > 0 ? limit / expected : 1;
     }
 
     function buildOsmEtaTimeline(model, elements) {
@@ -7917,7 +8208,6 @@ CastleSplash.play();
           var a = [ga.lon, ga.lat], b = [gb.lon, gb.lat];
           if (a[0] === b[0] && a[1] === b[1]) continue;
           var count = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) / ETA_GRID));
-          // Ignore malformed or extremely long segments.
           if (count > 1000) continue;
           var bearing = speedBearing(a, b);
           for (var k = 0; k < count; k++) {
@@ -7964,7 +8254,6 @@ CastleSplash.play();
       }
 
       var pieces = [], covered = 0;
-      // Match roughly every 50 m, with an upper bound for very long routes.
       var sample = Math.max(50, model.total / 1600);
       var cache = new Map();
       model.base.pieces.forEach(function(p) {
@@ -7983,10 +8272,12 @@ CastleSplash.play();
           if (m) {
             var limit = speedLimitForWay(m.tags, m.reverse);
             q.highway = m.tags.highway || '';
+            q.roadClass = etaHighwayToClass(q.highway);
             if (limit && limit >= 5 && limit <= 100) {
               var meters = (end - start) * model.total;
-              var free = meters / (limit * 0.44704);
-              q.sec = free * etaRoadFactor(q.highway, limit);
+              var expMph = etaExpectedMphFromLimit(q.highway, limit);
+              q.sec = meters / (expMph * 0.44704);
+              q.expectedMph = expMph;
               q.limit = limit;
               covered += meters;
             }
@@ -7996,7 +8287,7 @@ CastleSplash.play();
       });
 
       // Add intersection delays only to segments timed from posted limits.
-      // Untagged segments retain OSRM's own timing, including its turn penalties.
+      // Untagged segments retain calibrated OSRM timing, including its turn penalties.
       var delays = [];
       pieces.forEach(function(p, i) {
         if (p.turn && p.limit && !/^(motorway|trunk)/.test(p.highway || '')) {
@@ -8050,12 +8341,12 @@ CastleSplash.play();
     }
 
     function etaCompactTimeline(tl) {
-      // Merge adjacent pieces with the same limit and pace to keep the cache small.
       var rows = [];
       tl.pieces.forEach(function(p) {
         var sec = p.timeEnd - p.timeStart, last = rows[rows.length - 1];
         var len = p.end - p.start;
-        if (last && last[2] === (p.limit || 0) &&
+        var clsIdx = Math.max(0, ETA_PACE_CLASSES.indexOf(p.roadClass || 'other'));
+        if (last && last[2] === (p.limit || 0) && last[4] === clsIdx &&
             !tl.legEnds.some(function(e) { return Math.abs(e.progress - p.start) < 1e-12; })) {
           var lastLen = last[0] - last[3];
           var r1 = lastLen > 0 ? last[1] / lastLen : 0, r2 = len > 0 ? sec / len : 0;
@@ -8063,9 +8354,9 @@ CastleSplash.play();
             last[0] = p.end; last[1] += sec; return;
           }
         }
-        rows.push([p.end, sec, p.limit || 0, p.start]);
+        rows.push([p.end, sec, p.limit || 0, p.start, clsIdx]);
       });
-      return { rows: rows.map(function(r) { return [r[0], Math.round(r[1] * 100) / 100, r[2]]; }), coverage: tl.coverage || 0 };
+      return { rows: rows.map(function(r) { return [r[0], Math.round(r[1] * 100) / 100, r[2], r[4]]; }), coverage: tl.coverage || 0 };
     }
 
     function etaRestoreTimeline(model, data) {
@@ -8074,7 +8365,10 @@ CastleSplash.play();
       for (var i = 0; i < data.rows.length; i++) {
         var r = data.rows[i];
         if (!Array.isArray(r) || !etaValidNumber(r[0]) || !etaValidNumber(r[1]) || r[0] < start) return null;
-        pieces.push({ start: start, end: r[0], sec: r[1], limit: r[2] || null });
+        var cls = ETA_PACE_CLASSES[r[3]] || 'other';
+        var lenMeters = (r[0] - start) * (model.total || 0);
+        var expMph = (lenMeters > 0 && r[1] > 0) ? (lenMeters / r[1]) / 0.44704 : null;
+        pieces.push({ start: start, end: r[0], sec: r[1], limit: r[2] || null, roadClass: cls, expectedMph: expMph });
         start = r[0];
       }
       if (Math.abs(start - 1) > 1e-6) return null;
@@ -8128,7 +8422,8 @@ CastleSplash.play();
     function etaApplyData(model, data) {
       var tl = etaRestoreTimeline(model, data);
       if (!tl) return false;
-      model.timeline = tl; model.status = 'osm'; model.coverage = tl.coverage;
+      model.rawTimeline = tl; model.pacedTimeline = null; model.timeline = getEtaTimeline();
+      model.status = 'osm'; model.coverage = tl.coverage;
       return true;
     }
 
@@ -8142,7 +8437,7 @@ CastleSplash.play();
         if (cached && etaApplyData(model, cached.data)) return;
       } catch (e) {}
       if (typeof navigator !== 'undefined' && navigator.onLine === false) { model.status = 'fallback'; return; }
-      // Very long trips would put too much load on the public Overpass server.
+      // Very long trips (> 400 km) use the road-class calibrated OSRM baseline to avoid overloading Overpass.
       if (model.total > 400000) { model.status = 'fallback'; return; }
       model.status = 'pending';
       etaScheduleFetch(1000);
@@ -8224,7 +8519,8 @@ CastleSplash.play();
       var fraction = Math.max(0, Math.min(1, etaTrack.along / model.total));
       var loc = etaPointAt(model, fraction);
       if (haversineMeters(lon, lat, loc.point[0], loc.point[1]) > 30) return null;
-      var p = model.timeline.pieces[etaFindIndex(model.timeline.pieces, fraction)];
+      var tl = model.rawTimeline || model.timeline;
+      var p = tl.pieces[etaFindIndex(tl.pieces, fraction)];
       return p && p.limit ? p.limit : null;
     }
 
@@ -8241,8 +8537,32 @@ CastleSplash.play();
       if (etaSpeed && now >= etaSpeed.time && now - etaSpeed.time <= 120000 && baseline > 0 && remainingMiles > 0) {
         ratio = etaSpeed.ratio;
       }
-      return { seconds: baseline * ratio, miles: remainingMiles, ratio: ratio, progress: progress.progress, elapsed: elapsed, timeline: timeline, baseline: baseline };
+      var rawSec = baseline * ratio;
+      var smoothedSec = rawSec;
+      if (etaTrack) {
+        if (etaValidNumber(etaTrack.displaySec) && now >= etaTrack.displayAt && now - etaTrack.displayAt < 15000 &&
+            Math.abs(rawSec - etaTrack.displaySec) < 120) {
+          smoothedSec = etaTrack.displaySec + 0.35 * (rawSec - etaTrack.displaySec);
+        }
+        etaTrack.displaySec = smoothedSec;
+        etaTrack.displayAt = now;
+      }
+      return { seconds: smoothedSec, rawSeconds: rawSec, miles: remainingMiles, ratio: ratio, progress: progress.progress, elapsed: elapsed, timeline: timeline, baseline: baseline };
     }
+
+    window.CastleEta = {
+      getPaceProfile: function() { return JSON.parse(JSON.stringify(etaPaceProfile || etaDefaultPaceProfile())); },
+      resetPaceProfile: function() {
+        etaPaceProfile = etaDefaultPaceProfile();
+        etaPaceVersion++;
+        try { localStorage.removeItem(ETA_PACE_KEY); } catch (e) {}
+      },
+      getModel: getEtaModel,
+      getTimeline: getEtaTimeline,
+      getSpeedState: function() { return etaSpeed ? Object.assign({}, etaSpeed) : null; },
+      getBaselineSec: etaBaselineDuration,
+      getLearnedFactor: etaLearnedFactor
+    };
 
     var etaScheduleKey = null;
 
@@ -10905,6 +11225,7 @@ CastleSplash.play();
         cxLoadFuel(restored ? 1800 : 1200);
         if (!(cxTrip && cxTrip.completed)) cxScheduleOffline(isRerouting ? 5000 : 1800);
         cxRenderHud();
+        if (typeof syncCorridorUI === 'function') syncCorridorUI();
       } catch (e) { console.error(e); }
     }
     function cxRouteCleared() {
@@ -10915,6 +11236,7 @@ CastleSplash.play();
       try { localStorage.removeItem(CX_TRIP_KEY); } catch (e) {}
       cxOfflineStatus = '';
       cxRenderHud();
+      if (typeof syncCorridorUI === 'function') syncCorridorUI();
     }
 
     var cxOriginalRenderOffline = cxRenderOffline;
@@ -10931,6 +11253,7 @@ CastleSplash.play();
 
     syncAutoRecenterToggle();
     loadTimingPref();
+    if (typeof syncCorridorUI === 'function') syncCorridorUI();
     renderSpeedBox(currentHeading);
     syncHud();
     showHudSun();
@@ -11305,35 +11628,52 @@ CastleSplash.play();
 
       function msPointToRouteInfo(lon, lat) {
         if (!routeCoordsLine || routeCoordsLine.length < 2) return null;
-        var g = typeof cxRouteGeom === 'function' ? cxRouteGeom() : null;
+        var g = typeof getNavGeometry === 'function' ? getNavGeometry() : null;
         if (!g || typeof cxProject !== 'function') return null;
         var ref = searchReference();
-        var userProj = cxProject(g, ref.lon, ref.lat, 0, g.total, 2000);
-        var minAlong = userProj ? Math.max(0, userProj.along - 300) : 0;
-        var m = cxProject(g, lon, lat, minAlong, g.total, 3000);
+        var userProj = cxProject(g, ref.lon, ref.lat, 0, g.total, 2500);
+        var startAlong = userProj ? userProj.along : 0;
+        var minAlong = Math.max(0, startAlong - 250);
+        var m = cxProject(g, lon, lat, minAlong, g.total, 4828);
         if (!m) return null;
-        return { along: m.along, ahead: m.along - minAlong, off: m.off };
+        return { along: m.along, ahead: Math.max(0, m.along - startAlong), off: m.dist };
       }
 
       function msSampleRouteAhead(maxCount) {
         if (!routeCoordsLine || routeCoordsLine.length < 2) return [];
-        var g = typeof cxRouteGeom === 'function' ? cxRouteGeom() : null;
+        var g = typeof getNavGeometry === 'function' ? getNavGeometry() : null;
         if (!g || typeof cxPoint !== 'function' || typeof cxProject !== 'function') return [];
         var ref = searchReference();
-        var userProj = cxProject(g, ref.lon, ref.lat, 0, g.total, 2000);
+        var userProj = cxProject(g, ref.lon, ref.lat, 0, g.total, 2500);
         var startAlong = userProj ? userProj.along : 0;
         var remaining = Math.max(0, g.total - startAlong);
-        if (remaining < 1500) return [];
-        var offsets = remaining > 12000 ? [3000, 10000] : [Math.round(remaining * 0.45)];
+        if (remaining < 1200) return [];
+        var offsets;
+        if (remaining > 50000) offsets = [4000, 18000, 40000];
+        else if (remaining > 15000) offsets = [3500, Math.round(remaining * 0.45), Math.round(remaining * 0.8)];
+        else if (remaining > 5000) offsets = [Math.round(remaining * 0.35), Math.round(remaining * 0.75)];
+        else offsets = [Math.round(remaining * 0.5)];
         var pts = [];
-        offsets.slice(0, maxCount || 2).forEach(function(off) {
+        offsets.slice(0, maxCount || 3).forEach(function(off) {
           var target = Math.min(g.total - 200, startAlong + off);
-          if (target > startAlong + 500) {
+          if (target > startAlong + 400) {
             var pt = cxPoint(g, target);
             if (pt) pts.push({ lat: pt[1], lon: pt[0] });
           }
         });
         return pts;
+      }
+
+      function msRouteBadgeText(place) {
+        if (!place || !place.onRoute) return '';
+        var parts = [];
+        if (isFinite(place.routeAhead)) parts.push(searchDistanceLabel(place.routeAhead) + ' ahead');
+        if (isFinite(place.routeOff) && place.routeOff >= 240) {
+          parts.push('+' + searchDistanceLabel(place.routeOff) + ' off route');
+        } else {
+          parts.push('On route');
+        }
+        return parts.join(' · ');
       }
 
       function msFormatHost(url) {
@@ -11352,7 +11692,7 @@ CastleSplash.play();
         if (catText) metaParts.push('<span>' + msEsc(catText) + '</span>');
         if (distText) metaParts.push('<span>' + msEsc(distText) + '</span>');
         var metaHtml = metaParts.join('<span>·</span>');
-        if (place.onRoute) metaHtml += '<span class="ms-badge on-route">On route</span>';
+        if (place.onRoute) metaHtml += '<span class="ms-badge on-route">' + msEsc(msRouteBadgeText(place)) + '</span>';
         if (openInfo) metaHtml += '<span class="ms-badge ' + (openInfo.open ? 'open' : 'closed') + '">' + msEsc(openInfo.label) + '</span>';
 
         var details = [];
@@ -11619,7 +11959,7 @@ CastleSplash.play();
               '</div>' +
               '<div class="ms-card-meta">' +
                 meta.join('<span>·</span>') +
-                (place.onRoute ? '<span class="ms-badge on-route">On route</span>' : '') +
+                (place.onRoute ? '<span class="ms-badge on-route">' + msEsc(msRouteBadgeText(place)) + '</span>' : '') +
                 (openInfo ? '<span class="ms-badge ' + (openInfo.open ? 'open' : 'closed') + '">' + msEsc(openInfo.label) + '</span>' : '') +
               '</div>' +
               (place.address ? '<div class="ms-card-addr">' + msEsc(place.address) + '</div>' : '') +
@@ -11671,13 +12011,14 @@ CastleSplash.play();
         input.value = opts.category ? opts.category.label : q;
         msSyncClearBtn();
 
-        var isNav = document.body.classList.contains('navigating') && !opts.forceArea;
+        var hasRouteLine = !!(routeCoordsLine && routeCoordsLine.length >= 2);
+        var useCorridor = !!(corridorMode && hasRouteLine && !opts.forceArea);
         var ref = opts.ref || searchReference();
         var cat = opts.category || detectCategoryQuery(q);
         msCategory = cat;
 
         if (!opts.silent) {
-          dropdown.innerHTML = '<div class="ms-dd-status">Searching ' + msEsc(cat ? cat.label : q) + (isNav ? ' along route…' : '…') + '</div>';
+          dropdown.innerHTML = '<div class="ms-dd-status">Searching ' + msEsc(cat ? cat.label : q) + (useCorridor ? ' along route…' : '…') + '</div>';
           dropdown.classList.add('show');
         }
 
@@ -11686,7 +12027,7 @@ CastleSplash.play();
           if (cat) {
             msSaveRecent({ type: 'category', category: cat.category, label: cat.label, query: cat.label });
             var refs = [ref];
-            if (isNav) refs = refs.concat(msSampleRouteAhead(2));
+            if (useCorridor) refs = refs.concat(msSampleRouteAhead(3));
             var batches = await Promise.all(refs.map(function(r) {
               return findCategoryPlaces(cat, r).catch(function() { return []; });
             }));
@@ -11711,15 +12052,17 @@ CastleSplash.play();
             ]);
             var localPhoton = resPair[0].filter(function(p) { return p.distance <= 35000; });
             places = mergeSearchPlaces(resPair[1], localPhoton.length ? localPhoton : resPair[0]);
-            if (isNav) {
-              var aheadRefs = msSampleRouteAhead(1);
+            if (useCorridor) {
+              var aheadRefs = msSampleRouteAhead(2);
               if (aheadRefs.length) {
-                var aheadMore = await findNearbyFreeText(q, aheadRefs[0]).catch(function() { return []; });
-                places = mergeSearchPlaces(places, aheadMore);
+                var aheadBatches = await Promise.all(aheadRefs.map(function(ar) {
+                  return findNearbyFreeText(q, ar).catch(function() { return []; });
+                }));
+                aheadBatches.forEach(function(ab) { places = mergeSearchPlaces(places, ab); });
               }
             }
             places = sortSearchPlaces(places, ref);
-            if (!opts.forceArea) {
+            if (!opts.forceArea && !useCorridor) {
               try {
                 var globalMapPlaces = await globalGeocode(q, ref, false);
                 places = mergeGlobalSearchPlaces(places, globalMapPlaces, q);
@@ -11729,18 +12072,35 @@ CastleSplash.play();
 
           if (token !== msSearchToken) return;
 
-          if (isNav && routeCoordsLine && routeCoordsLine.length >= 2 && (cat || !isAddressSearch(q))) {
+          if (useCorridor && (cat || !isAddressSearch(q))) {
+            var onRoutePlaces = [];
             places.forEach(function(p) {
               var info = msPointToRouteInfo(p.lon, p.lat);
-              if (info && info.off <= 2500) {
+              if (info && info.off <= 4828) {
                 p.onRoute = true;
-                p._routeScore = info.ahead + info.off * 2;
+                p.routeAhead = info.ahead;
+                p.routeOff = info.off;
+                p._routeScore = info.ahead + info.off * 2.5;
+                onRoutePlaces.push(p);
               } else {
                 p.onRoute = false;
+                p.routeAhead = null;
+                p.routeOff = null;
                 p._routeScore = 1e9 + p.distance;
               }
             });
-            places.sort(function(a, b) { return a._routeScore - b._routeScore; });
+            if (onRoutePlaces.length) {
+              onRoutePlaces.sort(function(a, b) { return a._routeScore - b._routeScore; });
+              places = onRoutePlaces;
+            } else {
+              places.sort(function(a, b) { return a._routeScore - b._routeScore; });
+            }
+          } else {
+            places.forEach(function(p) {
+              p.onRoute = false;
+              p.routeAhead = null;
+              p.routeOff = null;
+            });
           }
 
           msShowResults(places, cat ? cat.label : q, opts);
