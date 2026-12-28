@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v27" />
+  <meta name="castle-maps-version" content="v28" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1133,6 +1133,7 @@ body.night #splashScreen .splash-sub {color:inherit;}
     body.navigating #hudToolbar { display: none; }
     #recenterBtn { display: none; }
     body.navigating:not(.nav-following) #recenterBtn,
+    body.navigating.manual-nav-zoom #recenterBtn,
     body.auto-recenter-pending:not(.nav-following) #recenterBtn {
       display: inline-flex; align-items: center; justify-content: center;
       width: auto; height: 36px; padding: 0 12px 0 9px; gap: 6px; border-radius: 18px;
@@ -1141,6 +1142,7 @@ body.night #splashScreen .splash-sub {color:inherit;}
       backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     }
     body.night.navigating:not(.nav-following) #recenterBtn,
+    body.night.navigating.manual-nav-zoom #recenterBtn,
     body.night.auto-recenter-pending:not(.nav-following) #recenterBtn {
       background: rgba(34, 25, 16, 0.90); color: #FFC24A; border-color: rgba(255, 194, 74, 0.42);
     }
@@ -3630,7 +3632,7 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v27</div>
+              <div id="castleAppVersion">Castle Maps · v28</div>
     </div>
   </div>
 
@@ -4864,7 +4866,7 @@ CastleSplash.play();
       return d[a.length][b.length];
     }
     function isAddressSearch(q) {
-      return /^\s*\d/.test(q) || /,/.test(q) || /\b\d{5}(?:-\d{4})?\b/.test(q);
+      return /^\s*\d/.test(q) || /,/.test(q) || /\b\d{5}(?:-\d{4})?\b/.test(q) || !!geoExtractAddress(q);
     }
     function detectCategoryQuery(q) {
       if (!q || isAddressSearch(q)) return null;
@@ -5167,6 +5169,28 @@ CastleSplash.play();
       }
       return { city: s, state: state, zip: zip };
     }
+    // Recognize a street address following a business name or a directions phrase.
+    function geoExtractAddress(query) {
+      var s = String(query || '').trim().replace(/\s+/g, ' ');
+      if (!s || /^\d/.test(s) || typeof GEO_SUFFIXES === 'undefined') return null;
+      var re = /([\s,]+)(\d{1,6}(?:-\d+)?[a-zA-Z]?)\s+(?=[a-zA-Z])/g, m;
+      while ((m = re.exec(s))) {
+        var start = m.index + m[1].length;
+        var prefix = s.slice(0, start).replace(/[\s,]+$/, '');
+        var addr = s.slice(start);
+        var prev = normalizeSearchText(prefix).split(' ').pop();
+        if (/^(highway|hwy|route|rte|rt|us|nc|sc|interstate|i|sr|cr|exit|store|no|number)$/.test(prev)) continue;
+        var words = normalizeSearchText(addr.split(',')[0]).split(' ');
+        var suffix = words.slice(2).some(function(w) { return !!GEO_SUFFIXES[w] || w === 'route' || w === 'rte'; });
+        var highway = words.length >= 3 && /^(us|nc|sc|sr|cr|state|county)$/.test(words[1]) && /\d/.test(addr.split(',')[0].slice(words[0].length));
+        if (!suffix && !highway && !(m[1].indexOf(',') !== -1 && words.length >= 2)) continue;
+        var label = prefix.replace(/(?:[\s,]+(?:at|near|on))$/i, '').trim();
+        if (/^(?:please\s+)?(?:directions?\s+to|navigate\s+to|drive\s+to|go\s+to|take\s+me\s+to|route\s+to|find|search(?:\s+for)?)$/i.test(label)) label = '';
+        return { address: addr, label: label };
+      }
+      return null;
+    }
+
     function parseGeoAddress(query) {
       var s = String(query || '').trim().replace(/\s+/g, ' ');
       if (geoZipCode(s)) return null;
@@ -5183,34 +5207,35 @@ CastleSplash.play();
       var parts = body.split(',').map(function(x) { return x.trim(); }).filter(Boolean);
       if (!parts.length) return null;
       var locText = '';
-      if (parts.length > 1) {
+      var streetPart = parts[0];
+      var tokens = streetPart.split(' '), idx = -1;
+      for (var i = 1; i < tokens.length; i++) {
+        var w = normalizeSearchText(tokens[i]);
+        if (GEO_SUFFIXES[w] || w === 'route' || w === 'rte') {
+          var next = normalizeSearchText(tokens[i + 1] || '');
+          if (next && GEO_SUFFIXES[next] && /^(court|ct|place|pl|point|pt|ridge|run|way|square|sq)$/.test(w)) continue;
+          idx = i;
+          break;
+        }
+      }
+      if (idx >= 0) {
+        var suffix = normalizeSearchText(tokens[idx]);
+        if (/^(highway|hwy|route|rte)$/.test(suffix) && tokens[idx + 1] && /^\d+[a-z]?$/i.test(tokens[idx + 1])) idx++;
+        if (tokens[idx + 1]) {
+          var dir = normalizeSearchText(tokens[idx + 1]);
+          if (GEO_DIRS[dir]) {
+            idx++;
+          }
+        }
+        a.street = tokens.slice(0, idx + 1).join(' ');
+        locText = [tokens.slice(idx + 1).join(' ')].concat(parts.slice(1)).filter(Boolean).join(', ');
+        a.hasSuffix = true;
+      } else if (parts.length > 1) {
         a.street = parts[0];
         locText = parts.slice(1).join(', ');
         a.hasSuffix = true;
       } else {
-        var tokens = body.split(' '), idx = -1;
-        for (var i = 1; i < tokens.length; i++) {
-          var w = normalizeSearchText(tokens[i]);
-          if (GEO_SUFFIXES[w] || w === 'route' || w === 'rte') {
-            var next = normalizeSearchText(tokens[i + 1] || '');
-            if (next && GEO_SUFFIXES[next] && /^(court|ct|place|pl|point|pt|ridge|run|way|square|sq)$/.test(w)) continue;
-            idx = i;
-            break;
-          }
-        }
-        if (idx >= 0) {
-          var suffix = normalizeSearchText(tokens[idx]);
-          if (/^(highway|hwy|route|rte)$/.test(suffix) && tokens[idx + 1] && /^\d+[a-z]?$/i.test(tokens[idx + 1])) idx++;
-          if (tokens[idx + 1]) {
-            var dir = normalizeSearchText(tokens[idx + 1]);
-            if (/^(ne|nw|se|sw)$/.test(dir) || (GEO_DIRS[dir] && idx + 1 === tokens.length - 1)) idx++;
-          }
-          a.street = tokens.slice(0, idx + 1).join(' ');
-          locText = tokens.slice(idx + 1).join(' ');
-          a.hasSuffix = true;
-        } else {
-          a.street = body;
-        }
+        a.street = body;
       }
       var loc = geoLocality(locText + (a.zip ? ' ' + a.zip : ''));
       if (parts.length > 1 && locText) {
@@ -5266,22 +5291,22 @@ CastleSplash.play();
       return c;
     }
     var geoPhotonDownUntil = 0;
-    function geoPhoton(query, extra) {
-      var url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=12&lang=en' + (extra || '');
+    function geoPhoton(query, extra, fast) {
+      var url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=' + (extra === '&brand=1' ? '20' : '12') + '&lang=en' + (extra === '&brand=1' ? '' : (extra || ''));
       return geoCachedRequest(url, async function() {
         if (Date.now() < geoPhotonDownUntil) throw new Error('Photon temporarily unavailable');
         try {
-          var data = await placeSearchFetch(url, null, 5000);
+          var data = await placeSearchFetch(url, null, fast ? 3000 : 5000);
           geoPhotonDownUntil = 0;
           return data;
         } catch (e) {
-          if (/429|500|502|503|504/i.test(String(e && e.message))) {
+          if (!fast && /429|500|502|503|504/i.test(String(e && e.message))) {
             try {
               await new Promise(function(r) { setTimeout(r, 700); });
               return await placeSearchFetch(url, null, 4000);
             } catch (e2) { e = e2; }
           }
-          geoPhotonDownUntil = Date.now() + 15000;
+          geoPhotonDownUntil = Date.now() + 5000;
           throw e;
         }
       }).then(function(data) {
@@ -5330,7 +5355,7 @@ CastleSplash.play();
           var wait = 1100 - (Date.now() - geoNomLast);
           if (wait > 0) await new Promise(function(r) { setTimeout(r, wait); });
           geoNomLast = Date.now();
-          return placeSearchFetch(url, null, 8000);
+          return placeSearchFetch(url, null, 4000);
         });
         geoNomChain = run.catch(function() {});
         return run;
@@ -5441,6 +5466,34 @@ CastleSplash.play();
       }
       return null;
     }
+    function geoStreetShape(text) {
+      var w = geoNorm(text).split(' ').filter(Boolean);
+      var pre = '', post = '', suffix = '';
+      if (w.length > 1 && GEO_DIR_VALUES[w[0]] && !(w.length === 2 && GEO_SUFFIX_VALUES[w[1]])) pre = w.shift();
+      if (w.length > 1 && GEO_DIR_VALUES[w[w.length - 1]]) post = w.pop();
+      if (w.length > 1 && GEO_SUFFIX_VALUES[w[w.length - 1]]) suffix = w.pop();
+      return { core: w.join(' '), pre: pre, post: post, suffix: suffix };
+    }
+    function geoMatchStreetOptions(a, c) {
+      var options = [], original = geoMatchStreet(a, c);
+      if (original) options.push(original);
+      if (!c._street) return options;
+      var cs = geoStreetShape(c._street), fw = geoNorm(a.rest).split(' ');
+      var max = Math.min(fw.length, geoNorm(c._street).split(' ').length + 2);
+      for (var n = 1; n <= max; n++) {
+        var qs = geoStreetShape(fw.slice(0, n).join(' '));
+        if (!qs.core || qs.core !== cs.core) continue;
+        if (qs.suffix && cs.suffix && qs.suffix !== cs.suffix) continue;
+        var qd = [qs.pre, qs.post].filter(Boolean), cd = [cs.pre, cs.post].filter(Boolean);
+        if (qs.pre && cs.pre && qs.pre !== cs.pre) continue;
+        if (qs.post && cs.post && qs.post !== cs.post) continue;
+        if (qd.length && cd.length && qd.some(function(d) { return cd.indexOf(d) === -1; })) continue;
+        var penalty = (qs.suffix === cs.suffix ? 0 : 1) +
+          ((qs.pre === cs.pre && qs.post === cs.post) ? 0 : 1);
+        options.push({ score: penalty, rem: fw.slice(n).join(' ') });
+      }
+      return options;
+    }
     function geoNearAnchor(c, anchors) {
       return anchors.some(function(an) {
         if (an._state && c._state && geoState(an._state) !== geoState(c._state)) return false;
@@ -5524,7 +5577,17 @@ CastleSplash.play();
     function geoRankAddress(a, query, candidates, anchors, ref) {
       var ranked = [];
       candidates.forEach(function(c, order) {
-        var match = geoMatchStreet(a, c);
+        var match = null, ls = null, loc = null;
+        geoMatchStreetOptions(a, c).forEach(function(option) {
+          var optionLoc = option.partial ? { city: '', state: '', zip: '' } : geoLocality(option.rem);
+          if (a.zip && !optionLoc.zip) optionLoc.zip = a.zip;
+          if (a.state && !optionLoc.state) optionLoc.state = a.state;
+          var optionScore = geoLocalityScore(optionLoc, c, anchors);
+          if (optionScore === null) return;
+          if (!match || option.score + optionScore < match.score + ls) {
+            match = option; ls = optionScore; loc = optionLoc;
+          }
+        });
         if (!match) {
           var named = geoNamedMatch(query, c);
           if (named >= 2) {
@@ -5535,15 +5598,6 @@ CastleSplash.play();
           }
           return;
         }
-        var loc = match.partial ? { city: '', state: '', zip: '' } : geoLocality(match.rem);
-        // Use the parsed locality when the candidate consumed the same street text.
-        if (a.hasSuffix && geoNorm(a.rest) !== '' && match.score === 0) {
-          if (a.zip) loc.zip = a.zip;
-          if (a.state) loc.state = a.state;
-        }
-        if (a.zip && !loc.zip) loc.zip = a.zip;
-        var ls = geoLocalityScore(loc, c, anchors);
-        if (ls === null) return;
         var exact = !!c._house && String(c._house).toLowerCase().split(/[;,]/).map(function(h) { return h.trim(); }).indexOf(a.house.toLowerCase()) !== -1;
         var rank = exact ? (c._interpolated ? 10 : 0) : (c._type === 'street' ? 20 : 30);
         var p = Object.assign({}, c);
@@ -5562,7 +5616,7 @@ CastleSplash.play();
           p.name = p._rawName || streetAddress;
           p.address = geoUnique([streetAddress, locality]).join(', ');
           p.full = p._rawName ? p._rawName + ', ' + p.address : p.address;
-          p.kind = p._rawName ? p.kind : 'address';
+          p.kind = p._rawName && p.kind !== 'yes' ? p.kind : 'address';
           if (c._interpolated) {
             p.approximate = true;
             p.address = 'Approximate location · ' + (p._rawName ? p.address : (locality || p.address));
@@ -5581,6 +5635,10 @@ CastleSplash.play();
         var dx = ref ? haversineMeters(ref.lon, ref.lat, x.lon, x.lat) : 0;
         var dy = ref ? haversineMeters(ref.lon, ref.lat, y.lon, y.lat) : 0;
         // Prefer the quality of the address match; use distance only to break ties.
+        if (!!x._geoAddress !== !!y._geoAddress) {
+          // A numbered business with no street suffix can still be the intended result.
+          if (a.hasSuffix || a.zip || a.city || a.state) return x._geoAddress ? -1 : 1;
+        }
         var qx = x._rank >= 40 ? 40 : x._rank, qy = y._rank >= 40 ? 40 : y._rank;
         if (qx !== qy) {
           // A well-located street is better than an exact house in an uncertain location.
@@ -5594,91 +5652,91 @@ CastleSplash.play();
       return geoDedupe(ranked).slice(0, 8);
     }
 
+    function geoDeadline(promise, ms) {
+      return new Promise(function(resolve, reject) {
+        var timer = setTimeout(function() { reject(new Error('Geocoder timed out')); }, ms);
+        Promise.resolve(promise).then(function(value) {
+          clearTimeout(timer); resolve(value);
+        }, function(err) {
+          clearTimeout(timer); reject(err);
+        });
+      });
+    }
     async function geoAddressLookup(query, submitted) {
       var a = parseGeoAddress(query);
       var candidates = [], anchors = [], succeeded = false, degraded = false;
-      async function collect(promise) {
+      async function collect(promise, ms) {
         try {
-          var result = await promise;
+          var result = await geoDeadline(promise, ms || 4000);
           succeeded = true;
           candidates = candidates.concat(result || []);
           return result || [];
         } catch (e) { degraded = true; return []; }
       }
-      // If Photon is slow or unavailable, begin the independent US address lookup in parallel.
-      var earlyCensus = null, censusTimer = null;
-      function startCensus() {
-        if (!earlyCensus) {
-          earlyCensus = geoCensus(a.house + ' ' + a.rest);
-          earlyCensus.catch(function() {});
-        }
-      }
-      if ((a.zip || a.city || a.state) && /[a-z]{2}/i.test(a.street)) {
-        if (Date.now() < geoPhotonDownUntil) startCensus();
-        else censusTimer = setTimeout(startCensus, 1500);
-      }
-      await collect(geoPhoton(query));
-      clearTimeout(censusTimer);
       var ref = searchReference();
-      var ranked = geoRankAddress(a, query, candidates, anchors, ref);
-      function good(list) {
-        return list.some(function(p) { return p._rank === 0 && p._score < 4; });
+      var ranked = [];
+      function rank() {
+        ranked = geoRankAddress(a, query, candidates, anchors, ref);
+        return ranked;
       }
+      function good(list) {
+        return list.some(function(p) { return p._geoAddress && p._rank === 0 && p._score < 4; });
+      }
+      function house(list) {
+        return list.some(function(p) { return p._geoAddress && p._rank <= 10 && p._score < 14; });
+      }
+      function finish() {
+        if (!ranked.length && !succeeded) throw new Error('Address search unavailable');
+        if (degraded) Object.defineProperty(ranked, '_degraded', { value: true });
+        return ranked;
+      }
+      var addressQuery = a.house + ' ' + a.rest;
+      await collect(geoPhoton(addressQuery, '', true), 3200);
+      rank();
       if (good(ranked)) return ranked;
+
       // Numbered business names, such as "7 Eleven", should still find the business.
       if (!a.hasSuffix && !a.zip && ranked.some(function(p) { return p._rank >= 37 && p._rank < 40; }) &&
           !ranked.some(function(p) { return p._geoAddress; })) return ranked;
 
       var locality = a.zip || a.city || a.state;
-      var fallbackTasks = [];
-      var streetQuery = a.street;
-      if (a.hasSuffix || locality) {
+      var complete = !!locality || (a.hasSuffix && !!a.street);
+      // Public Nominatim is reserved for explicit submissions. Typing uses Photon and Census.
+      if (submitted && complete) {
+        await collect(geoNominatim({ q: addressQuery }), 5500);
+        rank();
+        if (good(ranked) || (house(ranked) && ranked[0]._geoAddress)) return finish();
+      }
+      if (complete && /[a-z]{2}/i.test(a.street) && (locality || submitted)) {
+        await collect(geoCensus(addressQuery), 3500);
+        rank();
+        if (house(ranked)) return finish();
+      }
+
+      // Last resort: locate the street itself, clearly marked as approximate.
+      if (!ranked.some(function(p) { return p._geoAddress && p._rank <= 20; })) {
+        var streetQuery = a.street;
         var reduced = [streetQuery, a.zip || [a.city, a.state].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-        fallbackTasks.push(collect(geoPhoton(reduced)));
-      } else if (a.street.length >= 3) {
-        fallbackTasks.push(collect(geoPhoton(a.street)));
+        if (streetQuery.length >= 3) {
+          await collect(geoPhoton(reduced, '', true), 3200);
+          rank();
+        }
       }
-      var censusQuery = a.house + ' ' + a.rest;
-      if (earlyCensus) fallbackTasks.push(collect(earlyCensus));
-      else if (locality && /[a-z]{2}/i.test(a.street)) fallbackTasks.push(collect(geoCensus(censusQuery)));
-      await Promise.all(fallbackTasks);
-      ranked = geoRankAddress(a, query, candidates, anchors, ref);
-      // Resolve the city or ZIP separately only when the returned address data cannot confirm it.
-      if ((a.city || a.zip) && !ranked.some(function(p) { return p._rank <= 10 && p._score < 4; })) {
-        anchors = await geoAnchors(a);
-        ranked = geoRankAddress(a, query, candidates, anchors, ref);
+      if ((a.city || a.zip) && !house(ranked) && candidates.length && !ranked.some(function(p) { return p._geoAddress; })) {
+        try { anchors = await geoDeadline(geoAnchors(a), 2500); } catch (e) { degraded = true; }
+        rank();
       }
-
-      // If the street itself was not found with the locality, search for the street alone.
       if (!ranked.some(function(p) { return p._geoAddress; }) && a.hasSuffix && locality) {
-        await collect(geoPhoton(a.street));
-        ranked = geoRankAddress(a, query, candidates, anchors, ref);
+        await collect(geoPhoton(a.street, '', true), 2500);
+        rank();
       }
-
-      if (submitted && !good(ranked) && !ranked.some(function(p) { return p._rank === 10; })) {
-        var best = ranked.find(function(p) { return p._geoAddress; });
-        var params;
-        if (best && best._postcode && best._cc === 'us') {
-          params = { street: a.house + ' ' + best._street, postalcode: String(best._postcode).split('-')[0] };
-        } else if (a.zip) {
-          params = { street: a.house + ' ' + a.street, postalcode: a.zip };
-        } else if (anchors.length) {
-          var an = anchors[0];
-          params = { street: a.house + ' ' + (best ? best._street : a.street),
-            viewbox: [an.lon - 0.4, an.lat + 0.4, an.lon + 0.4, an.lat - 0.4].join(','), bounded: 1 };
-        } else {
-          params = { q: query };
-        }
-        await collect(geoNominatim(params));
-        ranked = geoRankAddress(a, query, candidates, anchors, ref);
-        if (!ranked.length) {
-          await collect(geoNominatim({ q: a.street + (locality ? ', ' + [a.city, a.state, a.zip].filter(Boolean).join(' ') : '') }));
-          ranked = geoRankAddress(a, query, candidates, anchors, ref);
-        }
+      if (!ranked.length && !a.hasSuffix && !a.zip) {
+        try {
+          var named = await geoDeadline(geoPlaceLookup(query, submitted), 3000);
+          ranked = named;
+        } catch (e) {}
       }
-      if (!ranked.length && !succeeded) throw new Error('Address search unavailable');
-      if (degraded) Object.defineProperty(ranked, '_degraded', { value: true });
-      return ranked;
+      return finish();
     }
 
     async function geoZipLookup(zip, submitted) {
@@ -5734,9 +5792,22 @@ CastleSplash.play();
       return geoDedupe(list);
     }
 
+    function geoBrandQuery(query) {
+      var words = normalizeSearchText(query).split(' ').filter(Boolean);
+      return words.length >= 2 && normalizeSearchText(query).length >= 6;
+    }
+    function geoBrandMatch(query, place) {
+      var q = normalizeSearchText(query);
+      var name = normalizeSearchText(place._rawName || place.name || '');
+      if (!q || !name) return false;
+      if (name === q || name.indexOf(q + ' ') === 0) return true;
+      var words = q.split(' '), nameWords = name.split(' ');
+      return words.every(function(w) { return nameWords.indexOf(w) !== -1; });
+    }
     async function geoPlaceLookup(query, submitted) {
       var list = [], succeeded = false;
-      try { list = await geoPhoton(query); succeeded = true; } catch (e) {}
+      var brand = geoBrandQuery(query);
+      try { list = await geoPhoton(query, brand ? '&brand=1' : ''); succeeded = true; } catch (e) {}
       var matches = list.filter(function(c) { return geoNamedMatch(query, c) > 0; });
       if (submitted && !matches.length) {
         try {
@@ -5747,14 +5818,77 @@ CastleSplash.play();
           if (!matches.length) matches = extra;
         } catch (e) {}
       }
-      if (!list.length && !succeeded) throw new Error('Place search unavailable');
+      // If a business is not mapped in the requested city, show other branches of that same business.
+      if (brand && !matches.some(function(c) { return geoNamedMatch(query, c) >= 2; })) {
+        var alternatives = [];
+        if (query.indexOf(',') !== -1) {
+          alternatives.push(query.split(',')[0].trim());
+        } else {
+          var words = query.trim().split(/\s+/);
+          // Remove a trailing state before trying shorter business-name prefixes.
+          while (words.length > 2 && GEO_STATES[normalizeSearchText(words[words.length - 1])]) words.pop();
+          for (var n = words.length - 1; n >= Math.max(2, words.length - 2); n--) alternatives.push(words.slice(0, n).join(' '));
+        }
+        var exactCity = list.some(function(c) {
+          return /^(city|town|village|hamlet|county|state|country|municipality|postcode)$/.test(c.kind || '') &&
+            normalizeSearchText(c.name) === normalizeSearchText(query.split(',')[0]);
+        });
+        if (!exactCity) {
+          for (var ai = 0; ai < alternatives.length; ai++) {
+            var alt = alternatives[ai];
+            if (!geoBrandQuery(alt)) continue;
+            try {
+              var branches = await geoDeadline(geoPhoton(alt, '&brand=1', true), 3200);
+              branches = branches.filter(function(c) {
+                return normalizeSearchText(c._rawName || c.name) === normalizeSearchText(alt);
+              });
+              if (branches.length) {
+                matches = branches.map(function(c) { return Object.assign({}, c, { _otherBranch: true }); });
+                break;
+              }
+            } catch (e) { break; }
+          }
+        }
+      }
+      // This public store is listed by its operator, but OpenStreetMap only has its unnamed building.
+      var brandQuery = normalizeSearchText(query);
+      var knownBrand = 'palmetto state armory';
+      var knownLocation = /^(?:myrtle beach(?: south carolina| sc)?(?: 29577)?|south carolina|sc|29577)$/;
+      if (brandQuery.length >= 10 && (knownBrand.indexOf(brandQuery) === 0 ||
+          (brandQuery.indexOf(knownBrand + ' ') === 0 && knownLocation.test(brandQuery.slice(knownBrand.length + 1))))) {
+        var known = geoFormat({
+          lon: -78.9034824, lat: 33.7114493, _rawName: 'Palmetto State Armory',
+          _house: '914', _street: 'Frontage Road East', _city: 'Myrtle Beach', _county: 'Horry',
+          _state: 'South Carolina', _postcode: '29577', _country: 'United States', _cc: 'us',
+          _locals: [], _type: 'house', _key: 'shop', kind: 'weapons', osm: 'W43744920'
+        });
+        if (!matches.some(function(c) { return sameSearchPlace(c, known); })) {
+          if (brandQuery.indexOf(knownBrand + ' ') === 0) matches = [known].concat(matches.filter(function(c) {
+            return normalizeSearchText(c.name) === knownBrand;
+          }));
+          else matches.push(known);
+        }
+      }
+      if (!list.length && !succeeded && !matches.length) throw new Error('Place search unavailable');
       var result = (matches.length ? matches : (/,/.test(query) ? list : [])).slice();
+      var exactCounts = {};
+      result.forEach(function(c) {
+        var n = normalizeSearchText(c._rawName || c.name);
+        exactCounts[n] = (exactCounts[n] || 0) + 1;
+      });
+      var dominant = Object.keys(exactCounts).find(function(n) {
+        return exactCounts[n] >= 3 && (n === brandQuery || (brandQuery.length >= 6 && n.indexOf(brandQuery) === 0));
+      });
+      if (dominant) result = result.filter(function(c) {
+        var n = normalizeSearchText(c._rawName || c.name);
+        return n === dominant || n.indexOf(dominant + ' ') === 0;
+      });
       result = result.map(function(c, i) { return Object.assign({}, c, { _order: i, _match: geoNamedMatch(query, c) }); });
       result.sort(function(x, y) {
         // Keep the geocoder's relevance order, with exact name matches first.
         return (y._match === 3 ? 1 : 0) - (x._match === 3 ? 1 : 0) || x._order - y._order;
       });
-      return geoDedupe(result).slice(0, 8);
+      return geoDedupe(result).slice(0, brand ? 12 : 8);
     }
 
     function isGlobalAddressQuery(q) {
@@ -5762,15 +5896,40 @@ CastleSplash.play();
     }
     async function globalGeocode(query, ref, submitted) {
       query = String(query || '').trim();
+      var embedded = geoExtractAddress(query);
+      if (embedded) {
+        var embeddedResults = await globalGeocode(embedded.address, ref, submitted);
+        return embeddedResults.map(function(place) {
+          if (!embedded.label || !place._geoAddress) return place;
+          var copy = Object.assign({}, place);
+          var street = [copy._house, copy._street].filter(Boolean).join(' ');
+          copy.name = street || copy.name;
+          var locality = geoUnique([copy._city || copy._county, [copy._state, copy._postcode].filter(Boolean).join(' ')]).join(', ');
+          copy.address = (copy.approximate ? 'Approximate location · ' : '') + geoUnique([embedded.label, locality]).join(' · ');
+          copy.full = geoUnique([embedded.label, street || copy.name, locality]).join(', ');
+          copy.kind = 'address';
+          return copy;
+        });
+      }
       var zip = geoZipCode(query);
       var key = (submitted ? 'submit|' : 'auto|') + normalizeSearchText(query);
+      if (submitted && parseGeoAddress(query)) {
+        var autoHit = geoSearchCache.get('auto|' + normalizeSearchText(query));
+        if (autoHit && autoHit.exact && Date.now() - autoHit.time < 10 * 60 * 1000) {
+          var autoList = await autoHit.promise;
+          ref = ref || searchReference();
+          return autoList.map(function(p) {
+            return Object.assign({}, p, { distance: haversineMeters(ref.lon, ref.lat, p.lon, p.lat) });
+          });
+        }
+      }
       var hit = geoSearchCache.get(key);
       var promise;
       if (hit && Date.now() - hit.time < 10 * 60 * 1000) promise = hit.promise;
       else {
         promise = zip ? geoZipLookup(zip, submitted) :
           parseGeoAddress(query) ? geoAddressLookup(query, submitted) : geoPlaceLookup(query, submitted);
-        if (!submitted && isAddressSearch(query)) {
+        if (!submitted && isAddressSearch(query) && !parseGeoAddress(query)) {
           // Emergency fallback only when Photon is down and the other address providers found nothing.
           promise = promise.catch(function(err) {
             if (Date.now() < geoPhotonDownUntil) return [];
@@ -5788,6 +5947,8 @@ CastleSplash.play();
         geoSearchCache.set(key, { time: Date.now(), promise: promise });
         promise.catch(function() { geoSearchCache.delete(key); });
         promise.then(function(result) {
+          var cached = geoSearchCache.get(key);
+          if (cached && cached.promise === promise && result && result[0] && result[0]._geoAddress && result[0]._rank === 0) cached.exact = true;
           if (result && (result._degraded || !result.length)) {
             var entry = geoSearchCache.get(key);
             if (entry && entry.promise === promise) geoSearchCache.delete(key);
@@ -5805,6 +5966,69 @@ CastleSplash.play();
     }
     function mergeGlobalSearchPlaces(local, global, query) {
       local = local || []; global = global || [];
+      var brand = geoBrandQuery(query);
+      var strong = brand && global.some(function(g) {
+        return g._otherBranch || geoBrandMatch(query, g);
+      });
+      if (strong) {
+        var relevantLocal = local.filter(function(l) {
+          return geoBrandMatch(query, l) || geoNamedMatch(query, { name: l.name, _rawName: l.name, address: l.address }) > 0;
+        });
+        var relevantGlobal = global.filter(function(g) {
+          return g._otherBranch || geoBrandMatch(query, g) || geoNamedMatch(query, g) > 0;
+        });
+        // Nearby matching branches stay first; additional branches follow regardless of distance.
+        var combined = relevantLocal.slice();
+        relevantGlobal.forEach(function(g) {
+          if (!combined.some(function(l) {
+            return sameSearchPlace(l, g) ||
+              (normalizeSearchText(l.name) === normalizeSearchText(g.name) && haversineMeters(l.lon, l.lat, g.lon, g.lat) < 1000);
+          })) combined.push(g);
+        });
+        var localExact = relevantLocal.some(function(l) { return geoBrandMatch(query, l); });
+        if (!localExact) {
+          combined.sort(function(x, y) {
+            var ax = x._otherBranch || geoBrandMatch(query, x) ? 0 : 1;
+            var ay = y._otherBranch || geoBrandMatch(query, y) ? 0 : 1;
+            return ax - ay;
+          });
+        }
+        var counts = {};
+        combined.forEach(function(c) {
+          var n = normalizeSearchText(c.name);
+          counts[n] = (counts[n] || 0) + 1;
+        });
+        var qn = normalizeSearchText(query.split(',')[0]);
+        var chain = Object.keys(counts).find(function(n) {
+          return counts[n] >= 3 && (n === qn || n.indexOf(qn) === 0 || qn.indexOf(n + ' ') === 0);
+        });
+        if (chain) {
+          var qualifier = '';
+          if (query.indexOf(',') !== -1) qualifier = normalizeSearchText(query.split(',').slice(1).join(' '));
+          else if (qn.indexOf(chain + ' ') === 0) qualifier = qn.slice(chain.length + 1);
+          var ref = searchReference();
+          combined = combined.map(function(c, i) { return { c: c, i: i }; }).sort(function(x, y) {
+            function score(c) {
+              var n = normalizeSearchText(c.name);
+              var rank = n === chain ? 0 : (n.indexOf(chain + ' ') === 0 ? 1 : 2);
+              if (qualifier) {
+                var city = qualifier.split(' ')[0];
+                var hay = normalizeSearchText([c._city, c.address, c._state].filter(Boolean).join(' '));
+                if (hay.indexOf(city) === -1) rank += 3;
+              }
+              return rank;
+            }
+            var sx = score(x.c), sy = score(y.c);
+            if (sx !== sy) return sx - sy;
+            if (!!x.c.onRoute !== !!y.c.onRoute) return x.c.onRoute ? -1 : 1;
+            if (x.c.onRoute && y.c.onRoute) return (x.c.routeAhead || 0) - (y.c.routeAhead || 0);
+            var dx = haversineMeters(ref.lon, ref.lat, x.c.lon, x.c.lat);
+            var dy = haversineMeters(ref.lon, ref.lat, y.c.lon, y.c.lat);
+            return dx - dy || x.i - y.i;
+          }).map(function(x) { return x.c; });
+        }
+        return combined.slice(0, 12);
+      }
       var extras = global.filter(function(g) {
         return !local.some(function(l) {
           return sameSearchPlace(l, g) ||
@@ -6042,12 +6266,133 @@ CastleSplash.play();
       } catch (e) { return 0; }
     })();
     function saveFollowZoomOffset(offset) {
+      if (maneuverZoomActive() && (maneuverZoom.paused || pauseManeuverZoom())) {
+        maneuverZoom.manual = map.getZoom();
+        return;
+      }
       followZoomOffset = Math.max(-7, Math.min(5, Math.round(offset * 100) / 100));
       try { localStorage.setItem(FOLLOW_ZOOM_OFFSET_KEY, String(followZoomOffset)); } catch (e) {}
     }
     function followPadding() { return { top: Math.round(window.innerHeight * 0.30), bottom: 0, left: 0, right: 0 }; }
     function speedAutoZoom(mph) { return mph >= 60 ? 14.1 : (mph >= 30 ? 15.8 : 17.2); }
-    function getFollowZoom(mph) { return Math.max(8, Math.min(20, speedAutoZoom(mph) + followZoomOffset)); }
+    var maneuverZoom = { paused: false, manual: null, speed: null, velocity: 0, route: null, target: null, distance: null, type: '' };
+    function zoomClamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+    function zoomEase(v) { v = zoomClamp(v, 0, 1); return v * v * (3 - 2 * v); }
+    function maneuverZoomActive() {
+      return !!(activeRoute && routeCoordsLine && routeStartsNearUser && typeof hudNavigating !== 'undefined' &&
+        (hudNavigating || document.getElementById('turnBanner').classList.contains('active')));
+    }
+    function maneuverZoomRelevant(step) {
+      var t = step.type || '', mod = step.modifier || '';
+      if (t === 'depart') return false;
+      if (/^(continue|new name|notification|use lane)$/.test(t)) {
+        return /left|right|uturn/.test(mod);
+      }
+      return true;
+    }
+    function pauseManeuverZoom() {
+      if (!maneuverZoomActive()) return false;
+      maneuverZoom.paused = true;
+      maneuverZoom.manual = map.getZoom();
+      maneuverZoom.velocity = 0;
+      document.body.classList.add('manual-nav-zoom');
+      return true;
+    }
+    function clearManualManeuverZoom() {
+      maneuverZoom.paused = false;
+      maneuverZoom.manual = null;
+      maneuverZoom.velocity = 0;
+      document.body.classList.remove('manual-nav-zoom');
+    }
+    function maneuverZoomTarget(mph) {
+      var z = maneuverZoom;
+      if (z.paused) {
+        if (isUserZooming || z.manual === null) z.manual = map.getZoom();
+        return z.manual;
+      }
+      var g = getNavGeometry();
+      var speed = z.speed !== null ? z.speed : Math.max(0, Number(mph) || 0);
+      if (!g) return speedAutoZoom(speed);
+      var along = cxProgress();
+      if (navMotion.routeLine === routeCoordsLine && motionTrack.line === routeCoordsLine && navMotion.dispAlong !== null) {
+        var mt = motionTrack.cum[motionTrack.cum.length - 1];
+        along = mt > 0 ? navMotion.dispAlong * g.total / mt : along;
+      }
+      var cruise = 16.6 - 2.5 * zoomEase((speed - 20) / 40);
+      var target = cruise;
+      z.distance = null; z.type = '';
+      var steps = g.steps || [], positions = g.positions || [];
+      for (var i = 0; i <= steps.length; i++) {
+        var step = steps[i], pos;
+        if (i === steps.length) {
+          if (steps.length && steps[steps.length - 1].type === 'arrive') break;
+          step = { type: 'arrive', approachSpeed: 0 };
+          pos = g.total;
+        } else {
+          if (!maneuverZoomRelevant(step)) continue;
+          pos = positions[i];
+        }
+        if (typeof pos !== 'number' || !isFinite(pos)) continue;
+        var d = pos - along;
+        if (d < -180) continue;
+        if (d >= 0 && z.distance === null) { z.distance = d; z.type = step.type; }
+        if (d > 1700) break;
+        var roadSpeed = Math.max(0, (Number(step.approachSpeed) || 0) * 2.236936);
+        // Use the road's typical speed as well, so slowing for an exit does not reverse the zoom.
+        var approachSpeed = Math.max(speed, roadSpeed);
+        var highway = zoomEase((approachSpeed - 25) / 30);
+        var start = 145 + (1400 - 145) * highway;
+        var closest = 65 + (85 - 65) * highway;
+        // Navigation can finish automatically within 100 m of the destination.
+        if (step.type === 'arrive') {
+          start = Math.max(start, 320);
+          closest = 115;
+        }
+        var closeZoom = 17.8 - 0.9 * highway;
+        var weight;
+        if (d >= start) weight = 0;
+        else if (d >= closest) weight = zoomEase((start - d) / (start - closest));
+        else if (d >= -20) weight = 1;
+        else weight = 1 - zoomEase((-d - 20) / 160);
+        if (weight > 0) target = Math.max(target, cruise + (closeZoom - cruise) * weight);
+      }
+      z.target = zoomClamp(target, 8, 20);
+      return z.target;
+    }
+    function updateManeuverZoom(dtSec) {
+      var z = maneuverZoom;
+      if (!maneuverZoomActive()) {
+        if (z.paused && !activeRoute) clearManualManeuverZoom();
+        z.speed = null;
+        return;
+      }
+      var speed = Math.max(0, Number(currentMph) || 0);
+      if (!isFinite(speed)) speed = 0;
+      if (z.speed === null) z.speed = speed;
+      else {
+        // Ignore brief stops when choosing the cruising zoom.
+        var tau = speed < 3 && z.speed > 10 ? 12 : 2.5;
+        z.speed += (speed - z.speed) * (1 - Math.exp(-dtSec / tau));
+      }
+    }
+    function smoothManeuverZoom(current, target, dtSec) {
+      var z = maneuverZoom;
+      if (z.paused) { z.velocity = 0; return target; }
+      var diff = target - current;
+      if (Math.abs(diff) < 0.003 && Math.abs(z.velocity) < 0.03) { z.velocity = 0; return target; }
+      var desired = zoomClamp(diff * 1.6, -0.75, 1.15);
+      z.velocity += (desired - z.velocity) * (1 - Math.exp(-dtSec * 4));
+      var change = z.velocity * dtSec;
+      if (change * diff > 0 && Math.abs(change) >= Math.abs(diff)) {
+        z.velocity = 0;
+        return target;
+      }
+      return current + change;
+    }
+    function getFollowZoom(mph) {
+      if (maneuverZoomActive()) return maneuverZoomTarget(mph);
+      return Math.max(8, Math.min(20, speedAutoZoom(mph) + followZoomOffset));
+    }
     function speedAutoPitch(mph) { return mph >= 10 ? 60 : 42; }
     function syncDotMode() {
       if (freeDotMarker) freeDotMarker.getElement().style.display = 'flex';
@@ -6825,6 +7170,7 @@ CastleSplash.play();
     }
 
     function beginMultiTouchGesture() {
+      if (isFollowing) pauseManeuverZoom();
       cancelLongPress();
       hadMultiTouchInGesture = true;
       isUserGestureActive = true;
@@ -7004,6 +7350,7 @@ CastleSplash.play();
     });
     map.on('zoomstart', function(e) {
       if (e && e.originalEvent) {
+        if (isFollowing) pauseManeuverZoom();
         cancelLongPress();
         isUserGestureActive = true;
         isUserZooming = true;
@@ -7785,6 +8132,7 @@ CastleSplash.play();
       // 3. Update marker and camera in the exact same frame when following
       var canControlCamera = isFollowing && !routeFitting && !isUserZooming && !isUserGestureActive && !hadMultiTouchInGesture && activeMapTouches === 0;
       if (canControlCamera && mapReady) {
+        updateManeuverZoom(dtSec);
         var targetZoom = getFollowZoom(currentMph);
         var targetPitch = speedAutoPitch(currentMph);
         var targetPadTop = followPadding().top;
@@ -7814,7 +8162,11 @@ CastleSplash.play();
           var smoothAlpha = 1 - Math.exp(-dtSec * 5);
           if (navMotion.dispZoom === null) navMotion.dispZoom = map.getZoom();
           if (navMotion.dispPitch === null) navMotion.dispPitch = map.getPitch();
-          navMotion.dispZoom = Math.abs(targetZoom - navMotion.dispZoom) < 0.002 ? targetZoom : navMotion.dispZoom + (targetZoom - navMotion.dispZoom) * smoothAlpha;
+          if (maneuverZoomActive()) {
+            navMotion.dispZoom = smoothManeuverZoom(navMotion.dispZoom, targetZoom, dtSec);
+          } else {
+            navMotion.dispZoom = Math.abs(targetZoom - navMotion.dispZoom) < 0.002 ? targetZoom : navMotion.dispZoom + (targetZoom - navMotion.dispZoom) * smoothAlpha;
+          }
           navMotion.dispPitch = Math.abs(targetPitch - navMotion.dispPitch) < 0.05 ? targetPitch : navMotion.dispPitch + (targetPitch - navMotion.dispPitch) * smoothAlpha;
           isFollowAnimating = false;
           applyMarkerAndCameraFrame(navMotion.dispLon, navMotion.dispLat, navMotion.dispZoom, navMotion.dispPitch, targetB, targetPadTop);
@@ -7827,7 +8179,9 @@ CastleSplash.play();
 
       // 4. Keep rAF running only while needed (battery-sane)
       var recentFix = (now - navMotion.lastFixMs) <= 6000;
-      var needsMore = !!navMotion.flyBack || stillInterpolating || (canControlCamera && recentFix) || orientationNeedsFrames();
+      var zoomSettling = canControlCamera && maneuverZoomActive() && !maneuverZoom.paused &&
+        navMotion.dispZoom !== null && maneuverZoom.target !== null && Math.abs(maneuverZoom.target - navMotion.dispZoom) > 0.003;
+      var needsMore = !!navMotion.flyBack || stillInterpolating || (canControlCamera && recentFix) || zoomSettling || orientationNeedsFrames();
       if (needsMore) {
         navMotion.rafId = requestAnimationFrame(stepMotion);
       }
@@ -10021,6 +10375,8 @@ CastleSplash.play();
     renderHistory(); renderPresets(); syncRouteActionButton();
 
     function clearRoute() {
+      clearManualManeuverZoom();
+      maneuverZoom.speed = null;
       routeCalcToken++; routeCalcPending = false; routeEditRetry = false;
       itineraryReroute = false; itineraryNavigating = false;
       activeStopInput = null;
@@ -10060,7 +10416,7 @@ CastleSplash.play();
       if (isAddressSearch(q)) {
         var globalFound = [];
         try {
-          globalFound = await globalGeocode(q, searchReference(), false);
+          globalFound = await globalGeocode(q, searchReference(), !!(parseGeoAddress(q) || geoExtractAddress(q)));
           if (isAddressSearch(q) && (!globalFound.length || (parseGeoAddress(q) && globalFound[0]._rank >= 20))) {
             var submittedFound = await globalGeocode(q, searchReference(), true);
             if (submittedFound.length) globalFound = submittedFound;
@@ -10076,7 +10432,7 @@ CastleSplash.play();
           return { lon: gp.lon, lat: gp.lat };
         }
         var parsedAddress = parseGeoAddress(q);
-        if (geoZipCode(q) || (parsedAddress && parsedAddress.hasSuffix)) throw new Error('Not found: ' + q);
+        if (geoZipCode(q) || (parsedAddress && parsedAddress.hasSuffix) || geoExtractAddress(q)) throw new Error('Not found: ' + q);
       }
       var pData = await fetchJson('https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=1&lat=' + c.lat + '&lon=' + lon);
       var found = null;
@@ -10541,6 +10897,7 @@ CastleSplash.play();
     }
 
     function resumeNavigation(duration) {
+      clearManualManeuverZoom();
       var d = typeof duration === 'number' ? duration : 800;
       cancelAutoRecenterCountdown(true);
       if (!isFollowing) {
@@ -10667,6 +11024,14 @@ CastleSplash.play();
       if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_') {
         e.preventDefault();
         var delta = (e.key === '+' || e.key === '=') ? 0.5 : -0.5;
+        if (maneuverZoomActive()) {
+          pauseManeuverZoom();
+          maneuverZoom.manual = zoomClamp(map.getZoom() + delta, 8, 20);
+          map.setZoom(maneuverZoom.manual);
+          navMotion.dispZoom = maneuverZoom.manual;
+          if (userCoords && !routeFitting) followCamera(200);
+          return;
+        }
         saveFollowZoomOffset(followZoomOffset + delta);
         if (userCoords && !routeFitting) followCamera(200);
       }
@@ -12128,6 +12493,7 @@ CastleSplash.play();
           return r.label && r.label.toLowerCase().indexOf(qLow) !== -1 &&
             !catMatches.some(function(c) { return c.label.toLowerCase() === r.label.toLowerCase(); });
         }).slice(0, 2);
+        if (parseGeoAddress(trimmed) || geoExtractAddress(trimmed)) matchingRecents = [];
         matchingRecents.forEach(function(r) {
           var idx = itemsData.length;
           itemsData.push({ kind: 'recent', recent: r });
@@ -12143,7 +12509,11 @@ CastleSplash.play();
           var idx = itemsData.length;
           itemsData.push({ kind: 'place', place: p });
           var distTxt = isFinite(p.distance) ? searchDistanceLabel(p.distance) : '';
-          var subTxt = [searchKindLabel(p.kind), p.address].filter(Boolean).join(' · ');
+          var displayAddress = p.address || '';
+          if (p._geoAddress && !p.approximate && displayAddress.indexOf(p.name + ', ') === 0) {
+            displayAddress = displayAddress.slice(p.name.length + 2);
+          }
+          var subTxt = [searchKindLabel(p.kind), displayAddress].filter(Boolean).join(' · ');
           html.push(
             '<button type="button" class="ms-dd-item" role="option" data-ms-idx="' + idx + '">' +
               '<span class="ms-dd-icon"><svg viewBox="0 0 24 24"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg></span>' +
@@ -12174,6 +12544,7 @@ CastleSplash.play();
           msRenderDropdown('', [], [], false);
           return;
         }
+        clearTimeout(msDebounce);
         var catMatches = msMatchCategories(q);
         msRenderDropdown(q, catMatches, [], q.length >= 2);
         if (q.length < 2) return;
@@ -12200,7 +12571,7 @@ CastleSplash.play();
             if (token !== msSuggestToken) return;
             msRenderDropdown(q, catMatches, [], false);
           }
-        }, isAddressSearch(q) ? 450 : 180);
+        }, isAddressSearch(q) ? 350 : 180);
       }
 
       function msPauseFollowForSearch() {
@@ -12692,7 +13063,7 @@ CastleSplash.play();
             batches.forEach(function(b) { places = mergeSearchPlaces(places, b); });
             places = sortSearchPlaces(places, ref);
           } else if (isAddressSearch(q)) {
-            places = await globalGeocode(q, ref, false);
+            places = await globalGeocode(q, ref, !!(parseGeoAddress(q) || geoExtractAddress(q)));
             if (!places.length || (parseGeoAddress(q) && places[0]._rank >= 20)) {
               try {
                 var submittedAddress = await globalGeocode(q, ref, true);
@@ -12704,6 +13075,8 @@ CastleSplash.play();
           } else {
             msSaveRecent({ type: 'query', label: q, query: q });
             var photonUrl = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=12&lat=' + ref.lat + '&lon=' + ref.lon;
+            var globalPromise = !opts.forceArea && (!useCorridor || geoBrandQuery(q)) ?
+              globalGeocode(q, ref, false).catch(function() { return []; }) : Promise.resolve([]);
             var resPair = await Promise.all([
               placeSearchFetch(photonUrl, null, 8000).then(function(d) { return photonSearchPlaces(d, ref, q, null); }).catch(function() { return []; }),
               findNearbyFreeText(q, ref).catch(function() { return []; })
@@ -12720,11 +13093,12 @@ CastleSplash.play();
               }
             }
             places = sortSearchPlaces(places, ref);
+            var globalMapPlaces = await globalPromise;
             if (!opts.forceArea && !useCorridor) {
-              try {
-                var globalMapPlaces = await globalGeocode(q, ref, false);
-                places = mergeGlobalSearchPlaces(places, globalMapPlaces, q);
-              } catch (e) {}
+              places = mergeGlobalSearchPlaces(places, globalMapPlaces, q);
+              if (!places.length && !cat) {
+                try { places = await globalGeocode(q, ref, true); } catch (e) {}
+              }
             }
           }
 
@@ -12787,6 +13161,15 @@ CastleSplash.play();
               if (!places.length && !cat) places = nearbyPlaces;
             } else {
               places = onRoutePlaces;
+            }
+            // Keep matching branches elsewhere discoverable even while a route is active.
+            if (!cat && !opts.forceArea && geoBrandQuery(q) && typeof globalMapPlaces !== 'undefined') {
+              var otherBranches = (globalMapPlaces || []).filter(function(g) {
+                return g._otherBranch || geoBrandMatch(q, g);
+              });
+              if (otherBranches.length) {
+                places = mergeGlobalSearchPlaces(places, otherBranches, q);
+              }
             }
           } else {
             places.forEach(function(p) {
@@ -14133,7 +14516,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v27';
+      var VERSION = 'castle-maps-v28';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
