@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v29" />
+  <meta name="castle-maps-version" content="v30" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -2495,6 +2495,140 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     @media (max-width: 360px) {
       #topHud #sunBox { font-size: 10px; letter-spacing: 0; padding: 4px 8px; }
     }
+
+    /* v30: consistent pencil rendering and an exclusive line-style choice */
+    #pencilInkCanvas {
+      position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+      pointer-events: none; display: block;
+    }
+    #drawDock, body.navigating #drawDock {
+      width: min(449px, calc(100vw - 24px));
+      bottom: var(--draw-dock-bottom, max(142px, calc(var(--bottom-height, 160px) + 10px)));
+      user-select: none; -webkit-user-select: none;
+    }
+    #drawDock .draw-dock-row { gap: 5px; }
+    #drawDock .draw-tools-group { gap: 2px; flex: 1; justify-content: flex-end; }
+    #drawDock .draw-swatches { gap: 3px; flex-shrink: 0; }
+    #drawDock .draw-swatch { width: 21px; height: 28px; flex-shrink: 0; border-radius: 12px; }
+    #drawDock .draw-swatch::after { width: 13px; height: 13px; }
+    #drawDock .draw-line-styles {
+      display: inline-flex; align-items: center; gap: 1px; padding: 2px;
+      border-radius: 10px; background: rgba(46,41,36,.07); flex-shrink: 0;
+    }
+    body.night #drawDock .draw-line-styles { background: rgba(255,194,74,.09); }
+    #drawDock button.icon-btn { width: 29px; height: 36px; padding: 0; flex-shrink: 0; -webkit-tap-highlight-color: transparent; }
+    #drawDock button.draw-style-btn {
+      display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 0; width: 32px; height: 32px; border-radius: 8px;
+      font-family: var(--font-ui); font-size: 9px; line-height: 11px; font-weight: 400;
+      background: transparent; color: inherit; border: 0;
+    }
+    #drawDock #dashBtn { width: 39px; }
+    #drawDock button.draw-style-btn svg { width: 19px; height: 15px; stroke-width: 1.6; }
+    #drawDock button.draw-style-btn.active-tool {
+      background: #2E2924; color: #FBF5E8; border: 0;
+      box-shadow: 0 1px 3px rgba(46,41,36,.2);
+    }
+    body.night #drawDock button.draw-style-btn.active-tool { background: #FFC24A; color: #16110D; }
+    #drawDock button.draw-style-btn:disabled, #drawDock .draw-swatch:disabled { opacity: .32; cursor: default; }
+    #drawDock button:focus { outline: none; }
+    #drawDock button:focus-visible { outline: 2px solid #A62B22; outline-offset: 1px; }
+    body.night #drawDock button:focus-visible { outline-color: #FFC24A; }
+    #drawDock .draw-seg { flex-shrink: 0; }
+    #drawDock .draw-seg-btn { -webkit-tap-highlight-color: transparent; }
+
+    .ink-x-marker {
+      gap: 3px; touch-action: none; -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .ink-x-svg {
+      display: block; width: 26px; height: 26px;
+      filter: drop-shadow(0 0 1px rgba(251,245,232,.75));
+    }
+    body.night .ink-x-svg { filter: drop-shadow(0 0 1px rgba(10,8,6,.9)); }
+    .ink-x-note-wrap { position: relative; display: inline-flex; align-items: center; }
+    .ink-x-note {
+      display: inline-block; color: transparent; text-shadow: none;
+      font-size: 21px; font-weight: 500; line-height: 26px;
+      padding: 0 2px; max-width: 184px;
+    }
+    .ink-x-note-art {
+      position: absolute; left: 0; top: 0; pointer-events: none;
+      filter: drop-shadow(0 0 1px rgba(251,245,232,.8));
+    }
+    body.night .ink-x-note-art { filter: drop-shadow(0 0 1px rgba(10,8,6,.9)); }
+    .ink-x-marker.ink-pressing { opacity: .65; }
+    body.draw-tool-erase .ink-x-marker { cursor: crosshair; }
+
+    #inkUndoToast {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: var(--ink-toast-bottom, 250px); z-index: 30;
+      display: flex; align-items: center; gap: 14px;
+      padding: 5px 6px 5px 14px; border-radius: 14px;
+      background: #2E2924; color: #FBF5E8;
+      box-shadow: 0 4px 18px rgba(0,0,0,.18);
+      font-family: var(--font-ui); font-size: 12px; white-space: nowrap;
+    }
+    #inkUndoToast.hidden { display: none !important; }
+    #inkUndoToastBtn {
+      border: 0; border-radius: 10px; padding: 7px 12px; min-height: 32px;
+      background: rgba(255,255,255,.12); color: inherit; cursor: pointer;
+      font-family: var(--font-ui); font-size: 12px; font-weight: 500;
+    }
+    body.night #inkUndoToast { background: #EDE4D3; color: #16110D; }
+    body.night #inkUndoToastBtn { background: rgba(22,17,13,.10); }
+    #drawNoteEditor, body.navigating #drawNoteEditor {
+      bottom: var(--draw-note-bottom, max(240px, calc(var(--bottom-height, 160px) + 112px)));
+    }
+    @media (max-width: 430px) {
+      #drawDock { padding: 6px; }
+      #drawDock .draw-dock-row { gap: 3px; }
+      #drawDock .draw-tools-group { gap: 0; }
+      #drawDock .draw-swatches { gap: 0; }
+      #drawDock .draw-swatch { width: 18px; }
+      #drawDock .draw-sep { display: none; }
+      #drawDock button.icon-btn { width: 25px; }
+      #drawDock button.draw-style-btn { width: 28px; }
+      #drawDock #dashBtn { width: 34px; }
+      #drawDock .draw-seg-btn { padding: 0 6px; }
+    }
+    @media (max-width: 360px) {
+      #drawDock .draw-dock-row:nth-child(2) { flex-wrap: wrap; justify-content: center; row-gap: 5px; }
+      #drawDock .draw-tools-group { flex-wrap: wrap; }
+    }
+
+    #drawDock .draw-history-group { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
+    #drawDock .draw-history-group button.icon-btn { width: 32px; height: 32px; }
+    #drawDock .draw-tools-group { justify-content: space-between; gap: 4px; }
+    #drawDock .draw-swatches { gap: 5px; }
+    #drawDock .draw-swatch { width: 24px; height: 30px; }
+    #drawDock button.draw-style-btn {
+      width: 43px; height: 34px; font-size: 10.5px; line-height: 12px;
+    }
+    #drawDock #dashBtn { width: 47px; }
+    #drawDock button.icon-btn { width: 32px; }
+    @media (max-width: 430px) {
+      #drawDock .draw-swatches { gap: 2px; }
+      #drawDock .draw-swatch { width: 21px; }
+      #drawDock button.draw-style-btn { width: 36px; font-size: 9.5px; }
+      #drawDock #dashBtn { width: 40px; }
+      #drawDock button.icon-btn { width: 28px; }
+      #drawDock .draw-seg-btn { padding: 0 5px; gap: 3px; }
+    }
+    @media (max-width: 360px) {
+      #drawDock .draw-seg-btn svg { display: none; }
+      #drawDock .draw-dock-row:nth-child(2) { flex-wrap: nowrap; }
+      #drawDock .draw-tools-group { flex-wrap: nowrap; gap: 1px; }
+      #drawDock button.draw-style-btn { width: 33px; }
+      #drawDock #dashBtn { width: 37px; }
+      #drawDock button.icon-btn { width: 25px; }
+    }
+
+    @media (max-width: 430px) {
+      #drawDock .draw-seg-btn svg { display: none; }
+      #drawDock .draw-seg-btn { padding: 0 9px; }
+      #drawDock .draw-history-group button.icon-btn { width: 28px; }
+    }
   </style>
 </head>
 <body>
@@ -3846,7 +3980,7 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v29</div>
+              <div id="castleAppVersion">Castle Maps · v30</div>
     </div>
   </div>
 
@@ -3908,9 +4042,17 @@ CastleSplash.play();
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
             <span>Mark</span>
           </button>
-          <button type="button" id="eraserBtn" class="draw-seg-btn hidden" title="Erase strokes" onclick="toggleEraser()">
+          <button type="button" id="eraserBtn" class="draw-seg-btn hidden" title="Erase lines and X marks" onclick="toggleEraser()">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13L11 6l-7 7 5 5h6l3-5z"/><path d="M9 18h11"/></svg>
             <span>Erase</span>
+          </button>
+        </div>
+        <div class="draw-history-group">
+          <button type="button" id="undoBtn" class="icon-btn hidden" title="Undo" onclick="undoStroke()">
+            <svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a5 5 0 0 1 0 10h-2"/></svg>
+          </button>
+          <button type="button" id="redoBtn" class="icon-btn hidden" title="Redo" onclick="redoStroke()">
+            <svg viewBox="0 0 24 24"><path d="M15 7l5 5-5 5"/><path d="M20 12H10a5 5 0 0 0 0 10h2"/></svg>
           </button>
         </div>
         <button type="button" id="drawDoneBtn" class="draw-done-btn" title="Exit drawing mode" onclick="setDrawMode(false)">Done</button>
@@ -3924,19 +4066,18 @@ CastleSplash.play();
         </div>
         <span class="draw-sep" aria-hidden="true"></span>
         <div class="draw-tools-group">
-          <button type="button" id="leadBtn" class="icon-btn hidden" title="Line width" onclick="toggleLead()">
-            <svg id="leadIcon" viewBox="0 0 24 24"><line x1="4" y1="12" x2="20" y2="12" stroke-width="3.2"/></svg>
-          </button>
-          <button type="button" id="dashBtn" class="icon-btn hidden" title="Solid / Dashed" onclick="toggleDash()">
-            <svg id="dashIcon" viewBox="0 0 24 24"><line x1="3" y1="12" x2="21" y2="12"/></svg>
+          <div class="draw-line-styles" role="radiogroup" aria-label="Line style">
+            <button type="button" id="solidBtn" class="icon-btn hidden draw-style-btn" role="radio" aria-checked="true" aria-label="Solid line" title="Solid line" onclick="setInkLineStyle(false)">
+              <svg id="solidIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18"/></svg><span>Solid</span>
+            </button>
+            <button type="button" id="dashBtn" class="icon-btn hidden draw-style-btn" role="radio" aria-checked="false" aria-label="Dashed line" title="Dashed line" onclick="setInkLineStyle(true)">
+              <svg id="dashIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5m4 0h4m4 0h3"/></svg><span>Dashed</span>
+            </button>
+          </div>
+          <button type="button" id="leadBtn" class="icon-btn hidden draw-style-btn" title="Line width" aria-label="Line width" onclick="toggleLead()">
+            <svg id="leadIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18"/></svg><span id="leadLabel">Thin</span>
           </button>
           <span class="draw-sep" aria-hidden="true"></span>
-          <button type="button" id="undoBtn" class="icon-btn hidden" title="Undo" onclick="undoStroke()">
-            <svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a5 5 0 0 1 0 10h-2"/></svg>
-          </button>
-          <button type="button" id="redoBtn" class="icon-btn hidden" title="Redo" onclick="redoStroke()">
-            <svg viewBox="0 0 24 24"><path d="M15 7l5 5-5 5"/><path d="M20 12H10a5 5 0 0 0 0 10h2"/></svg>
-          </button>
           <button type="button" id="inkVisBtn" class="icon-btn hidden" title="Show/Hide Drawings" onclick="toggleInkVisibility()">
             <svg id="inkVisIcon" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
@@ -7806,7 +7947,7 @@ CastleSplash.play();
     map.on('click', function() {
       if (Date.now() - lastLongPressOpenTime >= 500) closePinSheet();
       if (document.getElementById('routePanel').classList.contains('open')) closeRoutePanel();
-      if (isDrawMode && !strokes.length) setDrawMode(false);
+      // Only Done exits drawing mode; tapping the map must not close it.
       if (typeof showHudSun === 'function') showHudSun();
     });
 
@@ -11138,6 +11279,7 @@ CastleSplash.play();
     var strokes = [], inkNotes = [], inkNoteMarkers = Object.create(null), activeNoteId = null;
     var undoStack = [], redoStack = [], currentStroke = null;
     var inkIdbPromise = null, clearConfirmOpen = false;
+    var inkRevision = 0, inkChangedSinceLoad = false;
     var inkCssW = window.innerWidth, inkCssH = window.innerHeight, inkDpr = 1;
 
     function resolveInkColor(colorKey, isNight) {
@@ -11153,8 +11295,8 @@ CastleSplash.play();
         var lng = Array.isArray(p) ? Number(p[0]) : Number(p && p.lng);
         var lat = Array.isArray(p) ? Number(p[1]) : Number(p && p.lat);
         if (!isFinite(lng) || !isFinite(lat)) continue;
-        lng = Math.round(lng * 1e6) / 1e6;
-        lat = Math.round(lat * 1e6) / 1e6;
+        lng = Math.round(lng * 1e7) / 1e7;
+        lat = Math.round(lat * 1e7) / 1e7;
         if (pts.length && pts[pts.length - 1][0] === lng && pts[pts.length - 1][1] === lat) continue;
         pts.push([lng, lat]);
       }
@@ -11246,46 +11388,64 @@ CastleSplash.play();
     }
 
     function saveInkCache() {
-      var payload = { v: 2, updatedAt: Date.now(), strokes: strokes, notes: inkNotes };
+      inkRevision = Math.max(Date.now(), inkRevision + 1);
+      inkChangedSinceLoad = true;
+      var payload = { v: 2, updatedAt: inkRevision, strokes: strokes, notes: inkNotes };
       try { localStorage.setItem(INK_CACHE_KEY, JSON.stringify(payload)); } catch (e) {}
       writeInkIdb(payload);
     }
-
+    function uniqueInkItems(list) {
+      var seen = Object.create(null);
+      return list.filter(function(item) {
+        if (seen[item.id]) return false;
+        seen[item.id] = true;
+        return true;
+      });
+    }
     function loadInkCache() {
-      var localParsed = null;
-      var migrated = false;
+      var localParsed = null, migrated = false;
       try {
         var text = localStorage.getItem(INK_CACHE_KEY);
         if (text) {
           localParsed = JSON.parse(text);
           if (Array.isArray(localParsed)) migrated = true;
-          strokes = parseInkPayload(localParsed);
-          inkNotes = normalizeInkNotes(localParsed);
+          strokes = uniqueInkItems(parseInkPayload(localParsed));
+          inkNotes = uniqueInkItems(normalizeInkNotes(localParsed));
+          if (localParsed && !Array.isArray(localParsed) && typeof localParsed.updatedAt === 'number') inkRevision = localParsed.updatedAt;
         }
       } catch (e) {}
-      if (migrated && strokes.length) saveInkCache();
+      if (migrated && strokes.length) {
+        saveInkCache();
+        localParsed = { v: 2, updatedAt: inkRevision };
+        inkChangedSinceLoad = false;
+      }
       readInkIdb().then(function(idbData) {
-        if (!idbData) return;
-        var idbStrokes = parseInkPayload(idbData);
-        var idbNotes = normalizeInkNotes(idbData);
-        if (!idbStrokes.length && !idbNotes.length) return;
+        if (!idbData || inkChangedSinceLoad) return;
         var localTs = localParsed && !Array.isArray(localParsed) && typeof localParsed.updatedAt === 'number' ? localParsed.updatedAt : 0;
         var idbTs = typeof idbData.updatedAt === 'number' ? idbData.updatedAt : 0;
-        if ((!strokes.length && idbStrokes.length) || (!inkNotes.length && idbNotes.length) || ((idbStrokes.length + idbNotes.length) > (strokes.length + inkNotes.length) && idbTs >= localTs)) {
-          strokes = idbStrokes;
-          inkNotes = idbNotes;
+        if (!localParsed || idbTs > localTs) {
+          strokes = uniqueInkItems(parseInkPayload(idbData));
+          inkNotes = uniqueInkItems(normalizeInkNotes(idbData));
+          inkRevision = Math.max(inkRevision, idbTs);
           try { localStorage.setItem(INK_CACHE_KEY, JSON.stringify({ v: 2, updatedAt: idbTs || Date.now(), strokes: strokes, notes: inkNotes })); } catch (e) {}
           renderStrokes();
           syncDrawIcons();
         }
       });
     }
-
     function resizeCanvas() {
       var container = (typeof map !== 'undefined' && map && map.getContainer) ? map.getContainer() : null;
       var rect = container ? container.getBoundingClientRect() : null;
       inkCssW = (rect && rect.width > 0) ? rect.width : window.innerWidth;
       inkCssH = (rect && rect.height > 0) ? rect.height : window.innerHeight;
+      if (rect) {
+        canvas.style.left = rect.left + 'px';
+        canvas.style.top = rect.top + 'px';
+        canvas.style.width = inkCssW + 'px';
+        canvas.style.height = inkCssH + 'px';
+        canvas.style.right = 'auto';
+        canvas.style.bottom = 'auto';
+      }
       inkDpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
       canvas.width = Math.round(inkCssW * inkDpr);
       canvas.height = Math.round(inkCssH * inkDpr);
@@ -11312,13 +11472,27 @@ CastleSplash.play();
     }
 
     function syncDrawIcons() {
-      var dashIcon = document.getElementById('dashIcon');
-      if (dashIcon) dashIcon.innerHTML = dashedInk
-        ? '<line x1="3" y1="12" x2="7.5" y2="12"/><line x1="10.2" y1="12" x2="13.8" y2="12"/><line x1="16.5" y1="12" x2="21" y2="12"/>'
-        : '<line x1="3" y1="12" x2="21" y2="12"/>';
+      var lineEnabled = drawTool === 'draw';
+      [['solidBtn', !dashedInk], ['dashBtn', dashedInk]].forEach(function(pair) {
+        var btn = document.getElementById(pair[0]);
+        if (!btn) return;
+        btn.classList.toggle('active-tool', lineEnabled && pair[1]);
+        btn.setAttribute('aria-checked', pair[1] ? 'true' : 'false');
+        btn.disabled = !lineEnabled;
+      });
+      var leadBtn = document.getElementById('leadBtn');
       var leadIcon = document.getElementById('leadIcon');
       var sw = [1.0, 2.0, 3.4, 5.2][inkWidthIdx] || 1.0;
-      if (leadIcon) leadIcon.innerHTML = '<line x1="4" y1="12" x2="20" y2="12" stroke-width="' + sw + '"/>';
+      if (leadIcon) leadIcon.innerHTML = '<path d="M3 12h18" stroke-width="' + sw + '"/>';
+      if (leadBtn) {
+        var widthNames = ['Extra-fine', 'Fine', 'Medium', 'Bold'];
+        leadBtn.classList.remove('active-tool');
+        leadBtn.disabled = !lineEnabled;
+        leadBtn.title = 'Line width: ' + widthNames[inkWidthIdx] + '. Tap to change.';
+        leadBtn.setAttribute('aria-label', leadBtn.title);
+        var widthLabel = document.getElementById('leadLabel');
+        if (widthLabel) widthLabel.textContent = ['Thin', 'Fine', 'Med', 'Bold'][inkWidthIdx];
+      }
       var eyeSvg = inkVisible
         ? '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>'
         : '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><line x1="4" y1="4" x2="20" y2="20"/>';
@@ -11345,15 +11519,35 @@ CastleSplash.play();
       if (eraseBtn) eraseBtn.classList.toggle('active-tool', drawTool === 'erase');
       document.body.classList.toggle('draw-tool-move', isDrawMode && drawTool === 'move');
 
+      [['drawPenBtn','draw'],['drawMoveBtn','move'],['drawMarkBtn','mark'],['eraserBtn','erase']].forEach(function(pair) {
+        var btn = document.getElementById(pair[0]);
+        if (btn) btn.setAttribute('aria-pressed', drawTool === pair[1] ? 'true' : 'false');
+      });
+      document.getElementById('drawDock').setAttribute('data-tool', drawTool);
+      document.body.classList.toggle('draw-tool-erase', isDrawMode && drawTool === 'erase');
+      var colorsEnabled = drawTool === 'draw' || drawTool === 'mark';
       document.querySelectorAll('.draw-swatch').forEach(function(el) {
-        el.classList.toggle('active-swatch', el.getAttribute('data-ink-color') === inkColor);
+        var selected = el.getAttribute('data-ink-color') === inkColor;
+        el.classList.toggle('active-swatch', colorsEnabled && selected);
+        el.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        el.disabled = !colorsEnabled;
       });
       var undoEl = document.getElementById('undoBtn');
-      if (undoEl) undoEl.classList.toggle('is-disabled', !undoStack.length && !strokes.length);
+      if (undoEl) {
+        var canUndo = !!(undoStack.length || strokes.length || inkNotes.length);
+        undoEl.classList.toggle('is-disabled', !canUndo);
+        undoEl.disabled = !canUndo;
+      }
       var redoEl = document.getElementById('redoBtn');
-      if (redoEl) redoEl.classList.toggle('is-disabled', !redoStack.length);
+      if (redoEl) {
+        redoEl.classList.toggle('is-disabled', !redoStack.length);
+        redoEl.disabled = !redoStack.length;
+      }
       var clearEl = document.getElementById('clearBtn');
-      if (clearEl) clearEl.classList.toggle('is-disabled', !hasMarkings);
+      if (clearEl) {
+        clearEl.classList.toggle('is-disabled', !hasMarkings);
+        clearEl.disabled = !hasMarkings;
+      }
     }
 
     function cancelClearConfirm() {
@@ -11364,27 +11558,29 @@ CastleSplash.play();
 
     function setDrawTool(tool) {
       if (tool !== 'draw' && tool !== 'move' && tool !== 'mark' && tool !== 'erase') tool = 'draw';
+      if (isDrawing) commitLiveStroke();
+      activePointerId = null;
+      activeTouchId = null;
+      if (activeNoteId) saveActiveNote();
       drawTool = tool;
       isEraser = (tool === 'erase');
       cancelClearConfirm();
-      if (tool !== 'mark') closeNoteEditor();
       syncMapDragForDrawMode();
       syncDrawIcons();
     }
-
     function setInkColor(colorKey) {
       if (!INK_PALETTE[colorKey]) return;
       inkColor = colorKey;
-      if (drawTool === 'erase') setDrawTool('draw');
-      else syncDrawIcons();
+      syncDrawIcons();
     }
-
     function setDrawMode(on) {
       var prev = isDrawMode;
       isDrawMode = !!on;
       if (!isDrawMode) {
+        if (isDrawing) commitLiveStroke();
         cancelLiveStroke();
         cancelClearConfirm();
+        if (activeNoteId) saveActiveNote();
         closeNoteEditor();
         drawTool = 'draw';
         isEraser = false;
@@ -11394,12 +11590,13 @@ CastleSplash.play();
       document.getElementById('drawBtn').classList.toggle('active-tool', isDrawMode);
       var dock = document.getElementById('drawDock');
       if (dock) dock.classList.toggle('hidden', !isDrawMode);
-      ['clearBtn', 'undoBtn', 'redoBtn', 'dashBtn', 'eraserBtn', 'leadBtn', 'inkVisBtn', 'exportInkBtn'].forEach(function(id) {
+      ['clearBtn', 'undoBtn', 'redoBtn', 'solidBtn', 'dashBtn', 'eraserBtn', 'leadBtn', 'inkVisBtn', 'exportInkBtn'].forEach(function(id) {
         var el = document.getElementById(id);
         if (el) el.classList.toggle('hidden', !isDrawMode);
       });
       syncMapDragForDrawMode();
       syncDrawIcons();
+      layoutDrawDock();
       if (mapReady && prev !== isDrawMode) {
         applyMapTheme();
         renderStrokes();
@@ -11411,7 +11608,12 @@ CastleSplash.play();
       if (next) closeRoutePanel();
       setDrawMode(next);
     }
-    function toggleDash() { dashedInk = !dashedInk; document.getElementById('dashBtn').classList.toggle('active-tool', dashedInk); if (drawTool === 'erase') setDrawTool('draw'); else syncDrawIcons(); }
+    function setInkLineStyle(dashed) {
+      dashedInk = dashed === true;
+      if (drawTool !== 'draw') setDrawTool('draw');
+      else syncDrawIcons();
+    }
+    function toggleDash() { setInkLineStyle(!dashedInk); }
     function toggleEraser() { setDrawTool(drawTool === 'erase' ? 'draw' : 'erase'); }
     function toggleInkVisibility() {
       inkVisible = !inkVisible;
@@ -11462,7 +11664,16 @@ CastleSplash.play();
         try { octx.drawImage(mapCanvas, pad, pad, Math.round(cssW * scale), Math.round(cssH * scale)); } catch (e) {}
       }
       if (inkVisible) {
+        renderPencilInk(true);
+        if (pencilCanvas) octx.drawImage(pencilCanvas, pad, pad, Math.round(cssW * scale), Math.round(cssH * scale));
         octx.drawImage(canvas, pad, pad, Math.round(cssW * scale), Math.round(cssH * scale));
+        Object.keys(inkNoteMarkers).forEach(function(id) {
+          var el = inkNoteMarkers[id].el;
+          el.querySelectorAll('canvas').forEach(function(art) {
+            var r = art.getBoundingClientRect();
+            if (r.width && r.height) octx.drawImage(art, pad + r.left * scale, pad + r.top * scale, r.width * scale, r.height * scale);
+          });
+        });
       }
 
       if (mapReady) {
@@ -11516,53 +11727,91 @@ CastleSplash.play();
     function toggleLead() {
       inkWidthIdx = (inkWidthIdx + 1) % INK_WIDTHS.length;
       heavyLead = (inkWidthIdx >= 2);
-      document.getElementById('leadBtn').classList.toggle('active-tool', inkWidthIdx !== 0);
-      if (drawTool === 'erase') setDrawTool('draw');
-      else syncDrawIcons();
-    }
-
-    function undoStroke() {
-      cancelClearConfirm();
-      if (undoStack.length) {
-        var act = undoStack.pop();
-        if (act.type === 'add') {
-          var idx = strokes.findIndex(function(s) { return s.id === act.stroke.id; });
-          if (idx !== -1) strokes.splice(idx, 1);
-          redoStack.push(act);
-        } else if (act.type === 'erase') {
-          for (var i = act.removed.length - 1; i >= 0; i--) {
-            var item = act.removed[i];
-            strokes.splice(Math.min(item.index, strokes.length), 0, item.stroke);
-          }
-          redoStack.push(act);
-        }
-      } else if (strokes.length) {
-        var popped = strokes.pop();
-        redoStack.push({ type: 'add', stroke: popped });
-      } else {
-        return;
-      }
-      saveInkCache();
-      renderStrokes();
       syncDrawIcons();
     }
-
+    function inkSnapshot() {
+      return {
+        strokes: strokes.slice(),
+        notes: inkNotes.map(function(n) { return Object.assign({}, n); })
+      };
+    }
+    function recordInkChange(before, newNoteId) {
+      undoStack.push({ type: 'snapshot', before: before, after: inkSnapshot(), newNoteId: newNoteId || null });
+      if (undoStack.length > 100) undoStack.shift();
+      redoStack = [];
+      hideInkUndoToast();
+    }
+    function restoreInkSnapshot(snapshot) {
+      strokes = snapshot.strokes.slice();
+      inkNotes = snapshot.notes.map(function(n) { return Object.assign({}, n); });
+      closeNoteEditor();
+      saveInkCache();
+      renderStrokes();
+    }
+    function undoStroke() {
+      cancelClearConfirm();
+      if (isDrawing) commitLiveStroke();
+      if (activeNoteId) saveActiveNote();
+      if (!undoStack.length) {
+        var before = inkSnapshot();
+        if (strokes.length) strokes = strokes.slice(0, -1);
+        else if (inkNotes.length) inkNotes = inkNotes.slice(0, -1);
+        else return;
+        var fallback = { type: 'snapshot', before: inkSnapshot(), after: before };
+        redoStack.push(fallback);
+        hideInkUndoToast();
+        restoreInkSnapshot(fallback.before);
+        return;
+      }
+      var act = undoStack.pop();
+      redoStack.push(act);
+      hideInkUndoToast();
+      restoreInkSnapshot(act.before);
+    }
     function redoStroke() {
       cancelClearConfirm();
       if (!redoStack.length) return;
       var act = redoStack.pop();
-      if (act.type === 'add') {
-        strokes.push(act.stroke);
-        undoStack.push(act);
-      } else if (act.type === 'erase') {
-        var ids = {};
-        act.removed.forEach(function(item) { ids[item.stroke.id] = true; });
-        strokes = strokes.filter(function(s) { return !ids[s.id]; });
-        undoStack.push(act);
+      undoStack.push(act);
+      hideInkUndoToast();
+      restoreInkSnapshot(act.after);
+    }
+    var inkUndoToastTimer = null, inkUndoToastAction = null;
+    function hideInkUndoToast() {
+      clearTimeout(inkUndoToastTimer);
+      var toast = document.getElementById('inkUndoToast');
+      if (toast) toast.classList.add('hidden');
+      inkUndoToastAction = null;
+    }
+    function showInkUndoToast(message) {
+      var toast = document.getElementById('inkUndoToast');
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'inkUndoToast';
+        toast.setAttribute('role', 'status');
+        toast.innerHTML = '<span id="inkUndoToastText"></span><button type="button" id="inkUndoToastBtn">Undo</button>';
+        document.body.appendChild(toast);
+        toast.querySelector('button').addEventListener('click', function() {
+          if (inkUndoToastAction && undoStack[undoStack.length - 1] === inkUndoToastAction) undoStroke();
+          hideInkUndoToast();
+        });
       }
+      toast.querySelector('#inkUndoToastText').textContent = message;
+      inkUndoToastAction = undoStack[undoStack.length - 1];
+      toast.classList.remove('hidden');
+      layoutDrawDock();
+      clearTimeout(inkUndoToastTimer);
+      inkUndoToastTimer = setTimeout(hideInkUndoToast, 5000);
+    }
+    function deleteInkMark(noteId) {
+      if (!inkNotes.some(function(n) { return n.id === noteId; })) return;
+      if (activeNoteId) saveActiveNote();
+      var before = inkSnapshot();
+      inkNotes = inkNotes.filter(function(n) { return n.id !== noteId; });
+      recordInkChange(before);
       saveInkCache();
       renderStrokes();
-      syncDrawIcons();
+      showInkUndoToast('Mark deleted');
     }
 
     function clearCanvas() {
@@ -11578,18 +11827,308 @@ CastleSplash.play();
 
     function confirmClearCanvas() {
       cancelClearConfirm();
-      closeNoteEditor();
+      if (activeNoteId) saveActiveNote();
+      var before = inkSnapshot();
+      if (!strokes.length && !inkNotes.length) return;
       strokes = [];
       inkNotes = [];
-      undoStack = [];
-      redoStack = [];
+      recordInkChange(before);
       clearLiveCanvas();
       saveInkCache();
       renderStrokes();
-      syncDrawIcons();
+      showInkUndoToast('All markings cleared');
+    }
+    // --- X marks and handwritten notes, rendered as graphite ---
+    var inkMarkPress = null, suppressInkMarkClick = false;
+
+    function inkSeed(value) {
+      var h = 2166136261;
+      var str = String(value || '');
+      for (var i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0) / 4294967296;
     }
 
-    // --- X Marks with Handwritten Caveat Notes ---
+    var graphiteTiles = Object.create(null);
+    function graphiteTile(col) {
+      if (graphiteTiles[col]) return graphiteTiles[col];
+      var tile = document.createElement('canvas');
+      tile.width = 96; tile.height = 96;
+      var c = tile.getContext('2d');
+      c.fillStyle = col;
+      c.fillRect(0, 0, 96, 96);
+      var data = c.getImageData(0, 0, 96, 96);
+      var seed = 1937;
+      for (var i = 0; i < data.data.length; i += 4) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        var n = seed / 4294967296;
+        data.data[i + 3] = n < 0.08 ? 110 : n < 0.25 ? 175 : n < 0.65 ? 220 : 250;
+      }
+      c.putImageData(data, 0, 0);
+      graphiteTiles[col] = tile;
+      return tile;
+    }
+    var graphitePatternCache = new WeakMap();
+    function graphiteFill(c, col) {
+      var cache = graphitePatternCache.get(c);
+      if (!cache) { cache = Object.create(null); graphitePatternCache.set(c, cache); }
+      if (!cache[col]) {
+        var pattern = c.createPattern(graphiteTile(col), 'repeat');
+        if (pattern && pattern.setTransform && typeof DOMMatrix !== 'undefined') pattern.setTransform(new DOMMatrix([0.5, 0, 0, 0.5, 0, 0]));
+        cache[col] = pattern;
+      }
+      return cache[col] || col;
+    }
+
+    function paintPencilRibbon(c, pts, width, seed, taper) {
+      if (pts.length < 2) return;
+      var clean = [pts[0]];
+      for (var i = 1; i < pts.length; i++) {
+        var prev = clean[clean.length - 1];
+        if (Math.hypot(pts[i].x - prev.x, pts[i].y - prev.y) > 0.05) clean.push(pts[i]);
+      }
+      if (clean.length < 2) return;
+      var dist = [0];
+      for (i = 1; i < clean.length; i++) dist.push(dist[i - 1] + Math.hypot(clean[i].x - clean[i - 1].x, clean[i].y - clean[i - 1].y));
+      var total = dist[dist.length - 1];
+      var taperLen = Math.min(taper == null ? 9 : taper, total * 0.22);
+
+      // Add only the samples needed to shape the tapered ends.
+      var cuts = [0];
+      if (taperLen > 0) {
+        [0.25, 0.5, 0.75, 1].forEach(function(f) {
+          cuts.push(taperLen * f, total - taperLen * f);
+        });
+      }
+      cuts.push(total);
+      cuts.sort(function(x, y) { return x - y; });
+      var samples = [];
+      var ci = 0;
+      for (i = 1; i < clean.length; i++) {
+        var a = clean[i - 1], b = clean[i];
+        samples.push({ x: a.x, y: a.y, d: dist[i - 1] });
+        while (ci < cuts.length && cuts[ci] <= dist[i - 1]) ci++;
+        while (ci < cuts.length && cuts[ci] < dist[i]) {
+          var f = (cuts[ci] - dist[i - 1]) / (dist[i] - dist[i - 1]);
+          samples.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, d: cuts[ci] });
+          ci++;
+        }
+      }
+      samples.push({ x: clean[clean.length - 1].x, y: clean[clean.length - 1].y, d: total });
+
+      var left = [], right = [];
+      for (i = 0; i < samples.length; i++) {
+        var p0 = samples[Math.max(0, i - 1)], p1 = samples[Math.min(samples.length - 1, i + 1)];
+        var dx = p1.x - p0.x, dy = p1.y - p0.y;
+        var len = Math.hypot(dx, dy) || 1;
+        var nx = -dy / len, ny = dx / len;
+        var d = samples[i].d;
+        var end = taperLen > 0 ? Math.min(1, d / taperLen, (total - d) / taperLen) : 1;
+        var shape = 0.28 + 0.72 * Math.sqrt(Math.max(0, end));
+        var variation = 1 + 0.10 * Math.sin(d * 0.115 + seed * 6.28) + 0.05 * Math.sin(d * 0.31 + seed * 12.0);
+        var half = width * shape * variation / 2;
+        left.push({ x: samples[i].x + nx * half, y: samples[i].y + ny * half });
+        right.push({ x: samples[i].x - nx * half, y: samples[i].y - ny * half });
+      }
+      c.beginPath();
+      c.moveTo(left[0].x, left[0].y);
+      for (i = 1; i < left.length; i++) c.lineTo(left[i].x, left[i].y);
+      for (i = right.length - 1; i >= 0; i--) c.lineTo(right[i].x, right[i].y);
+      c.closePath();
+      c.fill();
+    }
+
+    function pencilDashLength(width) { return [8 + Math.min(width, 6) * 0.65, 5 + Math.min(width, 6) * 0.35]; }
+
+    function paintPencilStroke(c, pts, st, isNight) {
+      if (!pts || !pts.length) return;
+      var col = resolveInkColor(st.color, isNight);
+      var width = Math.max(0.6, Math.min(12, st.width || 1.1));
+      var seed = inkSeed(st.id);
+      c.save();
+      c.fillStyle = graphiteFill(c, col);
+      c.strokeStyle = c.fillStyle;
+      c.globalAlpha = isNight ? 0.94 : 0.90;
+      if (pts.length === 1) {
+        c.beginPath();
+        c.ellipse(pts[0].x, pts[0].y, width * 0.65, width * 0.5, seed * 3, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+        return;
+      }
+      if (!st.dashed) {
+        paintPencilRibbon(c, pts, width, seed, 9);
+      } else {
+        var pattern = pencilDashLength(width);
+        var cycle = pattern[0] + pattern[1];
+        var phase = (pts.dashOffset || 0) % cycle;
+        var drawing = phase < pattern[0];
+        var remaining = drawing ? pattern[0] - phase : cycle - phase;
+        var dash = drawing ? [pts[0]] : [];
+        for (var i = 1; i < pts.length; i++) {
+          var a = pts[i - 1], b = pts[i];
+          var len = Math.hypot(b.x - a.x, b.y - a.y);
+          var offset = 0;
+          while (len - offset > 0.0001) {
+            var step = Math.min(remaining, len - offset);
+            offset += step;
+            var f = offset / len;
+            var point = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+            if (drawing) dash.push(point);
+            remaining -= step;
+            if (remaining <= 0.0001) {
+              if (drawing) paintPencilRibbon(c, dash, width, seed + i * 0.01, 1.8);
+              drawing = !drawing;
+              remaining = drawing ? pattern[0] : pattern[1];
+              dash = drawing ? [point] : [];
+            }
+          }
+        }
+        if (drawing && dash.length > 1) paintPencilRibbon(c, dash, width, seed, 1.8);
+      }
+      c.restore();
+    }
+
+    function renderGraphiteMark(entry, note, col) {
+      var dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
+      var key = [col, note.text || '', dpr, document.fonts && document.fonts.check('500 21px Caveat')].join('|');
+      if (entry.artKey === key) return;
+      entry.artKey = key;
+      var seed = inkSeed(note.id);
+      var x = entry.el.querySelector('.ink-x-svg');
+      x.width = Math.round(26 * dpr); x.height = Math.round(26 * dpr);
+      var c = x.getContext('2d');
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, 26, 26);
+      c.fillStyle = graphiteFill(c, col);
+      c.globalAlpha = 0.94;
+
+      function stroke(x0, y0, cx, cy, x1, y1, width, phase) {
+        var pts = [];
+        for (var j = 0; j <= 16; j++) {
+          var t = j / 16, u = 1 - t;
+          pts.push({
+            x: u * u * x0 + 2 * u * t * cx + t * t * x1,
+            y: u * u * y0 + 2 * u * t * cy + t * t * y1
+          });
+        }
+        paintPencilRibbon(c, pts, width, phase, 6);
+      }
+      stroke(4.5, 4.8 + seed, 12.2 + seed, 11.5, 21.2, 21.0 - seed * 0.7, 2.25, seed);
+      stroke(20.5 - seed * 0.6, 4.3, 13.4, 13.8, 5.0, 20.7 + seed * 0.6, 1.95, seed + 0.37);
+      c.globalAlpha = 0.25;
+      stroke(5.0, 5.2 + seed, 12.8, 12.0, 20.7, 20.5, 0.65, seed + 0.7);
+
+      var span = entry.el.querySelector('.ink-x-note');
+      var label = entry.el.querySelector('.ink-x-note-art');
+      span.textContent = note.text || '';
+      span.style.display = note.text ? 'inline-block' : 'none';
+      label.style.display = note.text ? 'block' : 'none';
+      if (note.text) {
+        var measure = document.createElement('canvas').getContext('2d');
+      measure.font = getComputedStyle(span).font;
+      span.style.width = Math.min(184, Math.ceil(measure.measureText(note.text).width) + 8) + 'px';
+      var w = Math.max(1, span.offsetWidth), h = Math.max(1, span.offsetHeight);
+        label.width = Math.ceil(w * dpr); label.height = Math.ceil(h * dpr);
+        label.style.width = w + 'px'; label.style.height = h + 'px';
+        var lc = label.getContext('2d');
+        lc.setTransform(dpr, 0, 0, dpr, 0, 0);
+        lc.clearRect(0, 0, w, h);
+        lc.font = getComputedStyle(span).font;
+        lc.textBaseline = 'middle';
+        lc.fillStyle = graphiteFill(lc, col);
+        var text = note.text;
+        if (lc.measureText(text).width > w - 3) {
+          while (text.length && lc.measureText(text + '…').width > w - 4) text = text.slice(0, -1);
+          text += '…';
+        }
+        lc.translate(2, h / 2);
+        lc.rotate((seed - 0.5) * 0.035);
+        lc.fillText(text, 0, 0.5);
+      }
+    }
+
+    function cancelInkMarkPress() {
+      if (inkMarkPress) {
+        clearTimeout(inkMarkPress.timer);
+        var entry = inkNoteMarkers[inkMarkPress.id];
+        if (entry) entry.el.classList.remove('ink-pressing');
+      }
+      inkMarkPress = null;
+    }
+
+    function bindInkMark(el, nid) {
+      el.addEventListener('pointerdown', function(ev) {
+        suppressInkMarkClick = false;
+        if (!inkVisible) return;
+        if (inkMarkPress) { cancelInkMarkPress(); return; }
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+        if (ev.pointerType === 'touch' && (penActive || Date.now() - lastPenSeenMs < INK_PALM_REJECT_MS)) return;
+        if (isDrawMode && (drawTool === 'erase' || (ev.pointerType === 'pen' && isPenSideEraser(ev)))) return;
+        inkMarkPress = {
+          id: nid, pointerId: ev.pointerId, x: ev.clientX, y: ev.clientY,
+          timer: setTimeout(function() {
+            if (!inkMarkPress || inkMarkPress.id !== nid) return;
+            cancelInkMarkPress();
+            if (!inkVisible) return;
+            suppressInkMarkClick = true;
+            cancelLongPress();
+            deleteInkMark(nid);
+            try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+          }, 550)
+        };
+        el.classList.add('ink-pressing');
+      });
+      el.addEventListener('contextmenu', function(ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+      });
+      el.addEventListener('touchend', function(ev) {
+        if (suppressInkMarkClick && ev.cancelable) ev.preventDefault();
+      }, { passive: false });
+      el.addEventListener('click', function(ev) {
+        ev.stopPropagation();
+        if (suppressInkMarkClick) {
+          ev.preventDefault();
+          suppressInkMarkClick = false;
+          return;
+        }
+        if (isDrawMode && drawTool === 'erase') return;
+        if (inkVisible) openNoteEditor(nid);
+      });
+      el.addEventListener('keydown', function(ev) {
+        if (ev.key === 'Delete' || ev.key === 'Backspace') {
+          ev.preventDefault(); ev.stopPropagation();
+          deleteInkMark(nid);
+        } else if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault(); ev.stopPropagation();
+          openNoteEditor(nid);
+        }
+      });
+    }
+
+    window.addEventListener('pointerdown', function(ev) {
+      if (inkMarkPress && ev.pointerId !== inkMarkPress.pointerId) cancelInkMarkPress();
+      if (!ev.target.closest || !ev.target.closest('.ink-x-marker')) suppressInkMarkClick = false;
+    }, true);
+    window.addEventListener('pointermove', function(ev) {
+      if (inkMarkPress && ev.pointerId === inkMarkPress.pointerId &&
+          Math.hypot(ev.clientX - inkMarkPress.x, ev.clientY - inkMarkPress.y) > 10) cancelInkMarkPress();
+    }, true);
+    window.addEventListener('pointerup', function(ev) {
+      if (inkMarkPress && ev.pointerId === inkMarkPress.pointerId) cancelInkMarkPress();
+    }, true);
+    window.addEventListener('pointercancel', cancelInkMarkPress, true);
+    window.addEventListener('blur', cancelInkMarkPress);
+    window.addEventListener('click', function(ev) {
+      if (!suppressInkMarkClick) return;
+      suppressInkMarkClick = false;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+    }, true);
+
     function renderInkNotes() {
       if (!mapReady || typeof map === 'undefined' || !map) return;
       var isNight = document.body.classList.contains('night');
@@ -11603,32 +12142,20 @@ CastleSplash.play();
           var el = document.createElement('div');
           el.className = 'ink-x-marker';
           el.setAttribute('data-note-id', note.id);
-          el.innerHTML =
-            '<svg class="ink-x-svg" viewBox="0 0 24 24" aria-hidden="true">' +
-            '<path d="M4.5 5.2 C8.5 9.1, 14.8 14.6, 19.6 19.1" fill="none" stroke="' + col + '" stroke-width="2.4" stroke-linecap="round"/>' +
-            '<path d="M19.2 4.8 C15.1 9.4, 9.2 14.8, 4.7 19.5" fill="none" stroke="' + col + '" stroke-width="2.2" stroke-linecap="round"/>' +
-            '</svg>' +
-            '<span class="ink-x-note"></span>';
-          (function(nid) {
-            el.addEventListener('click', function(ev) {
-              ev.stopPropagation();
-              openNoteEditor(nid);
-            });
-          })(note.id);
-          var marker = new maplibregl.Marker({ element: el, anchor: 'left' }).setLngLat([note.lng, note.lat]).addTo(map);
+          el.setAttribute('role', 'button');
+          el.tabIndex = 0;
+          el.title = 'Tap to edit note. Hold to delete.';
+          el.innerHTML = '<canvas class="ink-x-svg" aria-hidden="true"></canvas><span class="ink-x-note-wrap"><span class="ink-x-note"></span><canvas class="ink-x-note-art" aria-hidden="true"></canvas></span>';
+          bindInkMark(el, note.id);
+          var marker = new maplibregl.Marker({ element: el, anchor: 'left', offset: [-13, 0] }).setLngLat([note.lng, note.lat]).addTo(map);
           entry = { marker: marker, el: el };
           inkNoteMarkers[note.id] = entry;
         }
         entry.el.style.setProperty('--x-color', col);
         entry.el.classList.toggle('ink-hidden', !inkVisible);
-        var paths = entry.el.querySelectorAll('path');
-        for (var p = 0; p < paths.length; p++) paths[p].setAttribute('stroke', col);
-        var span = entry.el.querySelector('.ink-x-note');
-        if (span) {
-          span.textContent = note.text || '';
-          span.style.display = note.text ? 'inline' : 'none';
-        }
+        entry.el.setAttribute('aria-label', note.text ? 'Map mark: ' + note.text : 'Map mark');
         entry.marker.setLngLat([note.lng, note.lat]);
+        renderGraphiteMark(entry, note, col);
       }
       Object.keys(inkNoteMarkers).forEach(function(id) {
         if (!seen[id]) {
@@ -11637,8 +12164,13 @@ CastleSplash.play();
         }
       });
     }
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function() { renderInkNotes(); });
+      if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function() { renderInkNotes(); });
+    }
 
     function openNoteEditor(noteId) {
+      if (activeNoteId && activeNoteId !== noteId) saveActiveNote();
       var note = inkNotes.find(function(n) { return n.id === noteId; });
       if (!note) return;
       activeNoteId = noteId;
@@ -11647,38 +12179,50 @@ CastleSplash.play();
       if (inp) inp.value = note.text || '';
       if (ed) ed.classList.remove('hidden');
       if (inp) { try { inp.focus(); inp.select(); } catch (e) {} }
+      layoutDrawDock();
     }
-
     function closeNoteEditor() {
       activeNoteId = null;
       var ed = document.getElementById('drawNoteEditor');
       if (ed) ed.classList.add('hidden');
     }
-
     function saveActiveNote() {
       if (!activeNoteId) return;
       var note = inkNotes.find(function(n) { return n.id === activeNoteId; });
       var inp = document.getElementById('drawNoteInput');
       if (note && inp) {
-        note.text = String(inp.value || '').trim().slice(0, 60);
-        saveInkCache();
-        renderInkNotes();
+        var text = String(inp.value || '').trim().slice(0, 60);
+        if (text !== note.text) {
+          var before = inkSnapshot();
+          note.text = text;
+          var last = undoStack[undoStack.length - 1];
+          if (last && last.newNoteId === note.id && !redoStack.length) last.after = inkSnapshot();
+          else recordInkChange(before);
+          saveInkCache();
+          renderInkNotes();
+          syncDrawIcons();
+        }
       }
       closeNoteEditor();
     }
-
     function deleteActiveNote() {
       if (!activeNoteId) return;
-      inkNotes = inkNotes.filter(function(n) { return n.id !== activeNoteId; });
+      var id = activeNoteId;
       closeNoteEditor();
-      saveInkCache();
-      renderInkNotes();
-      syncDrawIcons();
+      deleteInkMark(id);
     }
-
+    function revealInkForNewMarking() {
+      if (inkVisible) return;
+      inkVisible = true;
+      try { localStorage.setItem(INK_VIS_KEY, '1'); } catch (e) {}
+      applyInkVisibility();
+    }
     function placeXMarkAt(sx, sy) {
       var ll = map.unproject([sx, sy]);
       if (!ll || !isFinite(ll.lng) || !isFinite(ll.lat)) return;
+      if (activeNoteId) saveActiveNote();
+      revealInkForNewMarking();
+      var before = inkSnapshot();
       var note = {
         id: 'note_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         lng: Math.round(ll.lng * 1e6) / 1e6,
@@ -11687,6 +12231,7 @@ CastleSplash.play();
         color: inkColor
       };
       inkNotes.push(note);
+      recordInkChange(before, note.id);
       saveInkCache();
       renderInkNotes();
       syncDrawIcons();
@@ -11706,24 +12251,11 @@ CastleSplash.play();
     var INK_LAYER_IDS = ['castle-ink-casing', 'castle-ink-solid', 'castle-ink-dashed', 'castle-ink-dots'];
 
     function inkWidthExpr(extraPx) {
-      var pad = extraPx || 0;
-      return ['interpolate', ['exponential', 2], ['zoom'],
-        4,  ['+', pad, ['max', 1.0, ['min', 36, ['*', ['get', 'w15'], 0.00048828125]]]],
-        10, ['+', pad, ['max', 1.2, ['min', 38, ['*', ['get', 'w15'], 0.03125]]]],
-        15, ['+', pad, ['max', 1.4, ['min', 40, ['*', ['get', 'w15'], 1]]]],
-        21, ['+', pad, ['max', 2.0, ['min', 48, ['*', ['get', 'w15'], 64]]]]
-      ];
+      return ['+', extraPx || 0, ['get', 'width']];
     }
-
     function inkDotRadiusExpr() {
-      return ['interpolate', ['exponential', 2], ['zoom'],
-        4,  ['max', 1.0, ['min', 18, ['*', ['get', 'w15'], 0.000244140625]]],
-        10, ['max', 1.2, ['min', 19, ['*', ['get', 'w15'], 0.015625]]],
-        15, ['max', 1.4, ['min', 20, ['*', ['get', 'w15'], 0.5]]],
-        21, ['max', 2.0, ['min', 24, ['*', ['get', 'w15'], 32]]]
-      ];
+      return ['/', ['get', 'width'], 2];
     }
-
     function buildInkGeoJSON() {
       var isNight = document.body.classList.contains('night');
       var features = [];
@@ -11733,7 +12265,8 @@ CastleSplash.play();
         var w15 = Math.round((st.width * Math.pow(2, 15 - st.baseZoom)) * 10000) / 10000;
         var props = {
           id: st.id,
-          dashed: !!st.dashed,
+          dashed: st.dashed === true,
+          width: st.width,
           w15: w15,
           strokeColor: resolveInkColor(st.color, isNight)
         };
@@ -11748,15 +12281,16 @@ CastleSplash.play();
 
     function applyInkVisibility() {
       if (!mapReady || typeof map === 'undefined' || !map) return;
-      var vis = inkVisible ? 'visible' : 'none';
       for (var i = 0; i < INK_LAYER_IDS.length; i++) {
         if (map.getLayer(INK_LAYER_IDS[i])) {
-          try { map.setLayoutProperty(INK_LAYER_IDS[i], 'visibility', vis); } catch (e) {}
+          try {
+            if (map.getLayoutProperty(INK_LAYER_IDS[i], 'visibility') !== 'none') map.setLayoutProperty(INK_LAYER_IDS[i], 'visibility', 'none');
+          } catch (e) {}
         }
       }
       renderInkNotes();
+      renderPencilInk(true);
     }
-
     function ensureInkLayers() {
       if (!mapReady || typeof map === 'undefined' || !map) return;
       try {
@@ -11820,14 +12354,141 @@ CastleSplash.play();
     function syncInkGeoJSON() {
       if (!mapReady || typeof map === 'undefined' || !map) return;
       ensureInkLayers();
-      applyInkTheme();
       applyInkVisibility();
-      var src = map.getSource(INK_SOURCE_ID);
-      if (src && typeof src.setData === 'function') {
-        src.setData(buildInkGeoJSON());
-      }
+      renderPencilInk(true);
     }
 
+    var pencilCanvas = null, pencilCtx = null, pencilFrameKey = '', pencilDirty = true;
+    var pencilBounds = new WeakMap();
+
+    function inkProject(pt) {
+      var tr = map.transform;
+      if (tr && tr.pixelMatrix && tr.worldSize) {
+        var m = tr.pixelMatrix;
+        var lat = Math.max(-85.051129, Math.min(85.051129, pt[1]));
+        var sin = Math.sin(lat * Math.PI / 180);
+        var x = (pt[0] + 180) / 360 * tr.worldSize;
+        var y = (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * tr.worldSize;
+        var w = m[3] * x + m[7] * y + m[15];
+        var cx = m[0] * x + m[4] * y + m[12];
+        var cy = m[1] * x + m[5] * y + m[13];
+        return { x: cx / w, y: cy / w, w: w, cx: cx, cy: cy };
+      }
+      var p = map.project(pt);
+      return { x: p.x, y: p.y, w: 1, cx: p.x, cy: p.y };
+    }
+
+    function projectedInkPaths(pts) {
+      var paths = [], current = [];
+      var prev = null;
+      var near = 0.01;
+      for (var i = 0; i < pts.length; i++) {
+        var p = inkProject(pts[i]);
+        var visible = isFinite(p.x) && isFinite(p.y) && p.w > near;
+        if (prev) {
+          var prevVisible = isFinite(prev.x) && isFinite(prev.y) && prev.w > near;
+          if (visible !== prevVisible && isFinite(prev.w) && isFinite(p.w) && p.w !== prev.w) {
+            var t = (near - prev.w) / (p.w - prev.w);
+            var cross = {
+              x: (prev.cx + (p.cx - prev.cx) * t) / near,
+              y: (prev.cy + (p.cy - prev.cy) * t) / near
+            };
+            if (prevVisible) {
+              current.push(cross);
+              if (current.length) paths.push(current);
+              current = [];
+            } else current = [cross];
+          }
+        }
+        if (visible) current.push(p);
+        prev = p;
+      }
+      if (current.length) paths.push(current);
+      return paths;
+    }
+
+    // Clip long offscreen segments before generating dashes at high zoom.
+    function clipInkPaths(paths, width, height) {
+      var out = [], margin = 30;
+      var minX = -margin, minY = -margin, maxX = width + margin, maxY = height + margin;
+      paths.forEach(function(path) {
+        if (path.length === 1) {
+          if (path[0].x >= minX && path[0].x <= maxX && path[0].y >= minY && path[0].y <= maxY) out.push(path);
+          return;
+        }
+        var current = null, traveled = 0;
+        for (var i = 1; i < path.length; i++) {
+          var a = path[i - 1], b = path[i];
+          var dx = b.x - a.x, dy = b.y - a.y;
+          var segmentLength = Math.hypot(dx, dy);
+          var segmentStart = traveled;
+          traveled += segmentLength;
+          var t0 = 0, t1 = 1, ok = true;
+          var pp = [-dx, dx, -dy, dy];
+          var qq = [a.x - minX, maxX - a.x, a.y - minY, maxY - a.y];
+          for (var k = 0; k < 4; k++) {
+            if (pp[k] === 0) {
+              if (qq[k] < 0) { ok = false; break; }
+            } else {
+              var t = qq[k] / pp[k];
+              if (pp[k] < 0) { if (t > t1) { ok = false; break; } if (t > t0) t0 = t; }
+              else { if (t < t0) { ok = false; break; } if (t < t1) t1 = t; }
+            }
+          }
+          if (!ok) {
+            if (current && current.length > 1) out.push(current);
+            current = null;
+            continue;
+          }
+          var start = t0 === 0 ? a : { x: a.x + dx * t0, y: a.y + dy * t0 };
+          var end = t1 === 1 ? b : { x: a.x + dx * t1, y: a.y + dy * t1 };
+          if (!current || t0 > 0) {
+            if (current && current.length > 1) out.push(current);
+            current = [start];
+            current.dashOffset = segmentStart + segmentLength * t0;
+          }
+          current.push(end);
+          if (t1 < 1) { out.push(current); current = null; }
+        }
+        if (current && current.length > 1) out.push(current);
+      });
+      return out;
+    }
+
+    function renderPencilInk(force) {
+      if (!mapReady || typeof map === 'undefined' || !map) return;
+      var container = map.getCanvasContainer();
+      if (!pencilCanvas) {
+        pencilCanvas = document.createElement('canvas');
+        pencilCanvas.id = 'pencilInkCanvas';
+        pencilCanvas.setAttribute('aria-hidden', 'true');
+        container.insertBefore(pencilCanvas, map.getCanvas().nextSibling);
+        pencilCtx = pencilCanvas.getContext('2d');
+      }
+      var rect = map.getContainer().getBoundingClientRect();
+      var w = Math.max(1, rect.width), h = Math.max(1, rect.height);
+      var dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
+      var night = document.body.classList.contains('night');
+      var tr = map.transform;
+      var key = [w, h, dpr, night, inkVisible, tr && tr.pixelMatrix ? Array.from(tr.pixelMatrix).join(',') : ''].join('|');
+      if (!force && !pencilDirty && key === pencilFrameKey) return;
+      pencilFrameKey = key;
+      pencilDirty = false;
+      var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+      if (pencilCanvas.width !== pw) pencilCanvas.width = pw;
+      if (pencilCanvas.height !== ph) pencilCanvas.height = ph;
+      pencilCtx.setTransform(1, 0, 0, 1, 0, 0);
+      pencilCtx.clearRect(0, 0, pw, ph);
+      pencilCanvas.style.visibility = inkVisible ? 'visible' : 'hidden';
+      if (!inkVisible) return;
+      pencilCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      for (var i = 0; i < strokes.length; i++) {
+        var st = strokes[i];
+        if (!st || !st.pts || !st.pts.length) continue;
+        var paths = clipInkPaths(projectedInkPaths(st.pts), w, h);
+        for (var j = 0; j < paths.length; j++) paintPencilStroke(pencilCtx, paths[j], st, night);
+      }
+    }
     function clearLiveCanvas() {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -11844,65 +12505,38 @@ CastleSplash.play();
         return;
       }
       canvas.style.visibility = 'visible';
-      var pts = [];
-      for (var i = 0; i < currentStroke.rawGeo.length; i++) {
-        var p = map.project(currentStroke.rawGeo[i]);
-        if (isFinite(p.x) && isFinite(p.y)) pts.push(p);
-      }
+      var pts = currentStroke.rawGeo.map(function(p) { return map.project(p); }).filter(function(p) {
+        return isFinite(p.x) && isFinite(p.y);
+      });
       if (!pts.length) return;
-      var isNight = document.body.classList.contains('night');
-      var col = resolveInkColor(currentStroke.color, isNight);
-      var casing = isNight ? 'rgba(14, 11, 8, 0.62)' : 'rgba(251, 245, 232, 0.60)';
-      var scale = Math.pow(2, map.getZoom() - currentStroke.baseZoom);
-      var w = Math.max(1.4, Math.min(40, currentStroke.width * scale));
-
       ctx.save();
       ctx.setTransform(inkDpr, 0, 0, inkDpr, 0, 0);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      if (pts.length === 1) {
-        ctx.beginPath();
-        ctx.arc(pts[0].x, pts[0].y, w * 0.5 + 1.2, 0, Math.PI * 2);
-        ctx.fillStyle = casing;
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(pts[0].x, pts[0].y, w * 0.5, 0, Math.PI * 2);
-        ctx.fillStyle = col;
-        ctx.fill();
-        ctx.restore();
-        return;
-      }
-
-      function traceSmoothPath() {
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        if (pts.length === 2) {
-          ctx.lineTo(pts[1].x, pts[1].y);
-        } else {
-          for (var j = 1; j < pts.length - 1; j++) {
-            var mx = (pts[j].x + pts[j + 1].x) * 0.5;
-            var my = (pts[j].y + pts[j + 1].y) * 0.5;
-            ctx.quadraticCurveTo(pts[j].x, pts[j].y, mx, my);
-          }
-          ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
-        }
-      }
-
-      ctx.setLineDash([]);
-      ctx.strokeStyle = casing;
-      ctx.lineWidth = w + 2.4;
-      traceSmoothPath();
-      ctx.stroke();
-
-      ctx.setLineDash(currentStroke.dashed ? [w * 2.4, w * 2.2] : []);
-      ctx.strokeStyle = col;
-      ctx.lineWidth = w;
-      traceSmoothPath();
-      ctx.stroke();
+      paintPencilStroke(ctx, smoothInkScreen(pts), currentStroke, document.body.classList.contains('night'));
       ctx.restore();
     }
 
+    function smoothInkScreen(pts) {
+      if (pts.length <= 2) return pts.slice();
+      var out = [{ x: pts[0].x, y: pts[0].y }];
+      var start = out[0];
+      for (var j = 1; j < pts.length - 1; j++) {
+        var control = pts[j];
+        var end = j === pts.length - 2
+          ? { x: pts[j + 1].x, y: pts[j + 1].y }
+          : { x: (pts[j].x + pts[j + 1].x) / 2, y: (pts[j].y + pts[j + 1].y) / 2 };
+        var length = Math.hypot(control.x - start.x, control.y - start.y) + Math.hypot(end.x - control.x, end.y - control.y);
+        var steps = Math.max(1, Math.min(8, Math.ceil(length / 3)));
+        for (var k = 1; k <= steps; k++) {
+          var t = k / steps, u = 1 - t;
+          out.push({
+            x: u * u * start.x + 2 * u * t * control.x + t * t * end.x,
+            y: u * u * start.y + 2 * u * t * control.y + t * t * end.y
+          });
+        }
+        start = end;
+      }
+      return out;
+    }
     // Ramer-Douglas-Peucker simplification + Catmull-Rom smoothing on commit
     function simplifyGeoPoints(pts, eps) {
       if (pts.length <= 2) return pts.slice();
@@ -11964,6 +12598,8 @@ CastleSplash.play();
       updateChevronRotation();
       updateScaleBar();
     });
+    map.on('move', function() { renderPencilInk(false); });
+    map.on('render', function() { renderPencilInk(false); });
     map.on('zoom', updateScaleBar);
     map.on('resize', updateScaleBar);
     (function() {
@@ -12092,71 +12728,145 @@ CastleSplash.play();
       return (px - nx) * (px - nx) + (py - ny) * (py - ny);
     }
 
-    function eraseAtScreenPoint(sx, sy) {
-      if (!mapReady || !strokes.length) return;
-      var threshSq = 18 * 18;
-      var kept = [];
-      var removedNow = [];
-      for (var i = 0; i < strokes.length; i++) {
-        var st = strokes[i];
-        var hit = false;
-        if (st.pts.length === 1) {
-          var p0 = map.project(st.pts[0]);
-          if ((p0.x - sx) * (p0.x - sx) + (p0.y - sy) * (p0.y - sy) <= threshSq) hit = true;
+    var inkGestureErase = false, eraseBefore = null, eraseLast = null;
+
+    function inkCross(a, b, c) {
+      return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    }
+    function inkSegmentDistanceSq(a, b, c, d) {
+      var d1 = inkCross(a, b, c), d2 = inkCross(a, b, d);
+      var d3 = inkCross(c, d, a), d4 = inkCross(c, d, b);
+      if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
+          ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return 0;
+      return Math.min(
+        distToSegmentSq(a.x, a.y, c.x, c.y, d.x, d.y),
+        distToSegmentSq(b.x, b.y, c.x, c.y, d.x, d.y),
+        distToSegmentSq(c.x, c.y, a.x, a.y, b.x, b.y),
+        distToSegmentSq(d.x, d.y, a.x, a.y, b.x, b.y)
+      );
+    }
+    function inkSegmentHitsRect(a, b, r, pad) {
+      var left = r.left - pad, right = r.right + pad, top = r.top - pad, bottom = r.bottom + pad;
+      var dx = b.x - a.x, dy = b.y - a.y;
+      var t0 = 0, t1 = 1;
+      var p = [-dx, dx, -dy, dy];
+      var q = [a.x - left, right - a.x, a.y - top, bottom - a.y];
+      for (var i = 0; i < 4; i++) {
+        if (p[i] === 0) {
+          if (q[i] < 0) return false;
         } else {
-          var prev = map.project(st.pts[0]);
-          for (var j = 1; j < st.pts.length; j++) {
-            var cur = map.project(st.pts[j]);
-            if (distToSegmentSq(sx, sy, prev.x, prev.y, cur.x, cur.y) <= threshSq) { hit = true; break; }
-            prev = cur;
-          }
+          var t = q[i] / p[i];
+          if (p[i] < 0) t0 = Math.max(t0, t);
+          else t1 = Math.min(t1, t);
+          if (t0 > t1) return false;
         }
-        if (hit) removedNow.push({ index: i, stroke: st });
-        else kept.push(st);
       }
-      if (removedNow.length) {
+      return true;
+    }
+
+    function eraseAtScreenPoint(sx, sy, previous) {
+      if (!mapReady || !inkVisible || (!strokes.length && !inkNotes.length)) return;
+      var a = previous || { x: sx, y: sy }, b = { x: sx, y: sy };
+      var rect = map.getContainer().getBoundingClientRect();
+      var clientA = { x: a.x + rect.left, y: a.y + rect.top };
+      var clientB = { x: b.x + rect.left, y: b.y + rect.top };
+      var before = eraseBefore || inkSnapshot();
+      var removedNotes = [];
+      var keptNotes = inkNotes.filter(function(note) {
+        var entry = inkNoteMarkers[note.id];
+        var hit = false;
+        if (entry) {
+          var x = entry.el.querySelector('.ink-x-svg').getBoundingClientRect();
+          hit = inkSegmentHitsRect(clientA, clientB, x, 5);
+          if (!hit && note.text) {
+            var label = entry.el.querySelector('.ink-x-note').getBoundingClientRect();
+            hit = inkSegmentHitsRect(clientA, clientB, label, 3);
+          }
+        } else {
+          var p = map.project([note.lng, note.lat]);
+          hit = distToSegmentSq(p.x, p.y, a.x, a.y, b.x, b.y) <= 18 * 18;
+        }
+        if (hit) removedNotes.push(note);
+        return !hit;
+      });
+
+      // A tap on an X or its note removes that mark, leaving any line beneath it.
+      var markOnly = !previous && removedNotes.length > 0;
+      var kept = strokes.filter(function(st) {
+        if (markOnly) return true;
+        var radius = Math.max(14, (st.width || 1.1) / 2 + 8);
+        var radiusSq = radius * radius;
+        var prev = map.project(st.pts[0]);
+        if (st.pts.length === 1) return distToSegmentSq(prev.x, prev.y, a.x, a.y, b.x, b.y) > radiusSq;
+        for (var j = 1; j < st.pts.length; j++) {
+          var cur = map.project(st.pts[j]);
+          if (Math.max(prev.x, cur.x) >= Math.min(a.x, b.x) - radius &&
+              Math.min(prev.x, cur.x) <= Math.max(a.x, b.x) + radius &&
+              Math.max(prev.y, cur.y) >= Math.min(a.y, b.y) - radius &&
+              Math.min(prev.y, cur.y) <= Math.max(a.y, b.y) + radius &&
+              inkSegmentDistanceSq(a, b, prev, cur) <= radiusSq) return false;
+          prev = cur;
+        }
+        return true;
+      });
+
+      if (removedNotes.length || kept.length !== strokes.length) {
+        if (!eraseBefore) eraseBefore = before;
         strokes = kept;
-        if (!eraseBatchRemoved) eraseBatchRemoved = [];
-        for (var k = 0; k < removedNow.length; k++) eraseBatchRemoved.push(removedNow[k]);
-        redoStack = [];
+        inkNotes = keptNotes;
+        if (activeNoteId && removedNotes.some(function(n) { return n.id === activeNoteId; })) closeNoteEditor();
+        eraseBatchRemoved = (eraseBatchRemoved || []).concat(removedNotes);
         syncInkGeoJSON();
+        renderInkNotes();
         saveInkCache();
         syncDrawIcons();
       }
     }
 
     function finishEraseBatch() {
-      if (eraseBatchRemoved && eraseBatchRemoved.length) {
-        undoStack.push({ type: 'erase', removed: eraseBatchRemoved });
-        syncDrawIcons();
+      if (eraseBefore) {
+        recordInkChange(eraseBefore);
+        if (eraseBatchRemoved && eraseBatchRemoved.length) {
+          showInkUndoToast(eraseBatchRemoved.length === 1 ? 'Mark deleted' : 'Marks deleted');
+        }
       }
+      eraseBefore = null;
+      eraseLast = null;
       eraseBatchRemoved = null;
+      syncDrawIcons();
     }
 
     function cancelLiveStroke() {
+      finishEraseBatch();
       isDrawing = false;
       currentStroke = null;
       activeTouchId = null;
       activePointerId = null;
-      eraseBatchRemoved = null;
+      inkGestureErase = false;
       clearLiveCanvas();
     }
 
     function startLiveStrokeAt(sx, sy, pressure, forceErase) {
       cancelClearConfirm();
+      if (isDrawing) commitLiveStroke();
+      if (activeNoteId) saveActiveNote();
       if (drawTool === 'mark' && !forceErase) {
         placeXMarkAt(sx, sy);
         return;
       }
       isDrawing = true;
       strokeStartMs = Date.now();
-      if (drawTool === 'erase' || forceErase) {
+      inkGestureErase = drawTool === 'erase' || !!forceErase;
+      if (inkGestureErase) {
         eraseBatchRemoved = [];
+        eraseBefore = null;
+        eraseLast = { x: sx, y: sy };
         eraseAtScreenPoint(sx, sy);
         return;
       }
       var ll = map.unproject([sx, sy]);
       if (!ll || !isFinite(ll.lng) || !isFinite(ll.lat)) { isDrawing = false; return; }
+      revealInkForNewMarking();
       var baseW = INK_WIDTHS[inkWidthIdx] || 1.1;
       var pVal = (typeof pressure === 'number' && isFinite(pressure) && pressure > 0) ? Math.min(1, pressure) : 0.5;
       currentStroke = {
@@ -12167,25 +12877,28 @@ CastleSplash.play();
         pressureSum: pVal,
         pressureCount: 1,
         baseZoom: Math.round(map.getZoom() * 100) / 100,
-        dashed: dashedInk,
+        dashed: dashedInk === true,
         rawScreen: [{ x: sx, y: sy }],
         rawGeo: [[Math.round(ll.lng * 1e6) / 1e6, Math.round(ll.lat * 1e6) / 1e6]]
       };
       renderLiveStroke();
     }
 
-    function extendLiveStrokeAt(sx, sy, pressure, forceErase) {
+    function extendLiveStrokeAt(sx, sy, pressure, forceErase, finalPoint) {
       if (!isDrawing) return;
-      if (drawTool === 'erase' || forceErase) { eraseAtScreenPoint(sx, sy); return; }
+      if (inkGestureErase) {
+        eraseAtScreenPoint(sx, sy, eraseLast);
+        eraseLast = { x: sx, y: sy };
+        return;
+      }
       if (!currentStroke) return;
       var last = currentStroke.rawScreen[currentStroke.rawScreen.length - 1];
-      var minStep = penActive ? 1.6 : 2.4;
+      var minStep = finalPoint ? 0.1 : (penActive ? 1.6 : 2.4);
       if (Math.hypot(sx - last.x, sy - last.y) < minStep) return;
       var ll = map.unproject([sx, sy]);
       if (!ll || !isFinite(ll.lng) || !isFinite(ll.lat)) return;
       if (typeof pressure === 'number' && isFinite(pressure) && pressure > 0) {
-        var pClamped = Math.min(1, pressure);
-        currentStroke.pressureSum += pClamped;
+        currentStroke.pressureSum += Math.min(1, pressure);
         currentStroke.pressureCount += 1;
         var avgP = currentStroke.pressureSum / currentStroke.pressureCount;
         currentStroke.width = Math.round(currentStroke.baseWidth * (0.78 + 0.48 * avgP) * 100) / 100;
@@ -12196,39 +12909,43 @@ CastleSplash.play();
     }
 
     function commitLiveStroke() {
-      if (drawTool === 'erase' || penSideEraser) {
+      if (inkGestureErase) {
         finishEraseBatch();
         isDrawing = false;
+        inkGestureErase = false;
         penSideEraser = false;
         return;
       }
       var st = currentStroke;
       currentStroke = null;
       isDrawing = false;
-      clearLiveCanvas();
-      if (!st || !st.rawGeo || !st.rawGeo.length) return;
+      if (!st || !st.rawGeo || !st.rawGeo.length) { clearLiveCanvas(); return; }
       var pts = st.rawGeo;
       if (pts.length > 2) {
-        // Compute degree epsilon corresponding to ~1.2 CSS px at current zoom
-        var c = map.getCenter();
-        var pA = map.project(c);
-        var llB = map.unproject([pA.x + 1.2, pA.y]);
-        var eps = Math.max(1e-7, Math.hypot(llB.lng - c.lng, llB.lat - c.lat));
-        pts = simplifyGeoPoints(pts, eps);
-        if (pts.length > 2) pts = catmullRomGeo(pts, 4);
+        // Smooth in a local Mercator plane so the result matches the live pencil preview.
+        var projected = pts.map(function(p) {
+          var m = maplibregl.MercatorCoordinate.fromLngLat(p);
+          var scale = 512 * Math.pow(2, st.baseZoom);
+          return { x: m.x * scale, y: m.y * scale };
+        });
+        var simple = simplifyGeoPoints(projected.map(function(p) { return [p.x, p.y]; }), 0.65);
+        var smooth = smoothInkScreen(simple.map(function(p) { return { x: p[0], y: p[1] }; }));
+        var scale = 512 * Math.pow(2, st.baseZoom);
+        pts = smooth.map(function(p) {
+          var ll = new maplibregl.MercatorCoordinate(p.x / scale, p.y / scale).toLngLat();
+          return [Math.round(ll.lng * 1e7) / 1e7, Math.round(ll.lat * 1e7) / 1e7];
+        });
+        pts[0] = st.rawGeo[0];
+        pts[pts.length - 1] = st.rawGeo[st.rawGeo.length - 1];
       }
-      var committed = {
-        id: st.id,
-        color: st.color,
-        width: st.width,
-        baseZoom: st.baseZoom,
-        dashed: st.dashed,
-        pts: pts
-      };
-      strokes.push(committed);
-      undoStack.push({ type: 'add', stroke: committed });
-      redoStack = [];
+      var before = inkSnapshot();
+      strokes.push({
+        id: st.id, color: st.color, width: st.width, baseZoom: st.baseZoom,
+        dashed: st.dashed === true, pts: pts
+      });
+      recordInkChange(before);
       syncInkGeoJSON();
+      clearLiveCanvas();
       saveInkCache();
       syncDrawIcons();
     }
@@ -12239,23 +12956,30 @@ CastleSplash.play();
       if (isDrawMode) e.preventDefault();
     });
 
+    function inkMarkerTarget(e) {
+      return e.target && e.target.closest ? e.target.closest('.ink-x-marker') : null;
+    }
+
     drawSurface.addEventListener('touchstart', function(e) {
       if (!isDrawMode || !mapReady || drawTool === 'move') return;
+      if (penActive) return;
       if (e.touches.length >= 2) {
-        if (isDrawing) {
+        cancelInkMarkPress();
+        if (isDrawing && activeTouchId !== null) {
           var elapsed = Date.now() - strokeStartMs;
-          if (elapsed <= INK_MULTI_TOUCH_CANCEL_MS || (currentStroke && currentStroke.rawScreen.length <= 4)) {
+          if (!inkGestureErase && (elapsed <= INK_MULTI_TOUCH_CANCEL_MS || (currentStroke && currentStroke.rawScreen.length <= 4))) {
             cancelLiveStroke();
           } else {
             commitLiveStroke();
           }
         }
+        activeTouchId = null;
         multiTouchActive = true;
         return;
       }
-      // Palm rejection: ignore single-finger touch while S Pen is active or recently hovering
-      if (penActive || (Date.now() - lastPenSeenMs < INK_PALM_REJECT_MS)) return;
+      if (Date.now() - lastPenSeenMs < INK_PALM_REJECT_MS) return;
       if (multiTouchActive) return;
+      if (inkMarkerTarget(e) && drawTool !== 'erase') return;
       var t = e.touches[0];
       activeTouchId = t.identifier;
       var pt = getMapLocalPoint(t.clientX, t.clientY);
@@ -12263,51 +12987,54 @@ CastleSplash.play();
     }, { capture: true, passive: false });
 
     drawSurface.addEventListener('touchmove', function(e) {
-      if (!isDrawMode || !mapReady || drawTool === 'move') return;
+      if (!isDrawMode || !mapReady || drawTool === 'move' || penActive) return;
       if (e.touches.length >= 2 || multiTouchActive) {
-        if (isDrawing) {
+        if (isDrawing && activeTouchId !== null) {
           var elapsed = Date.now() - strokeStartMs;
-          if (elapsed <= INK_MULTI_TOUCH_CANCEL_MS || (currentStroke && currentStroke.rawScreen.length <= 4)) {
-            cancelLiveStroke();
-          } else {
-            commitLiveStroke();
-          }
+          if (!inkGestureErase && (elapsed <= INK_MULTI_TOUCH_CANCEL_MS || (currentStroke && currentStroke.rawScreen.length <= 4))) cancelLiveStroke();
+          else commitLiveStroke();
         }
+        activeTouchId = null;
         multiTouchActive = true;
         return;
       }
-      if (penActive || (Date.now() - lastPenSeenMs < INK_PALM_REJECT_MS)) return;
-      if (!isDrawing) return;
+      if (!isDrawing || activeTouchId === null) return;
       var t = null;
       for (var i = 0; i < e.touches.length; i++) {
         if (e.touches[i].identifier === activeTouchId) { t = e.touches[i]; break; }
       }
-      if (!t) t = e.touches[0];
-      e.preventDefault();
+      if (!t) return;
+      if (e.cancelable) e.preventDefault();
       var pt = getMapLocalPoint(t.clientX, t.clientY);
       extendLiveStrokeAt(pt.x, pt.y, 0.5, false);
     }, { capture: true, passive: false });
 
     window.addEventListener('touchend', function(e) {
+      if (activeTouchId !== null && isDrawing) {
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          var t = e.changedTouches[i];
+          if (t.identifier !== activeTouchId) continue;
+          var pt = getMapLocalPoint(t.clientX, t.clientY);
+          extendLiveStrokeAt(pt.x, pt.y, 0.5, false, true);
+          commitLiveStroke();
+          activeTouchId = null;
+          break;
+        }
+      }
       if (e.touches.length === 0) {
-        if (isDrawing && !multiTouchActive) commitLiveStroke();
-        else if (drawTool === 'erase') finishEraseBatch();
-        isDrawing = false;
-        currentStroke = null;
         activeTouchId = null;
         multiTouchActive = false;
-        clearLiveCanvas();
       }
     });
 
-    window.addEventListener('touchcancel', function() {
-      cancelLiveStroke();
-      multiTouchActive = false;
+    window.addEventListener('touchcancel', function(e) {
+      if (activeTouchId !== null) cancelLiveStroke();
+      if (!e.touches || e.touches.length === 0) multiTouchActive = false;
     });
 
-    // Samsung S Pen (stylus) & mouse Pointer Events (coalesced events, pressure, hover ignore, side-button eraser)
+    // Samsung S Pen and mouse: coalesced input, pressure, hover and palm rejection.
     function isPenSideEraser(e) {
-      return e.pointerType === 'pen' && (e.buttons === 2 || e.buttons === 32 || (e.buttons & 32) !== 0 || (e.buttons & 2) !== 0 || e.button === 5 || e.button === 2);
+      return e.pointerType === 'pen' && ((e.buttons & 32) !== 0 || (e.buttons & 2) !== 0 || e.button === 5 || e.button === 2);
     }
 
     drawSurface.addEventListener('pointerdown', function(e) {
@@ -12315,36 +13042,42 @@ CastleSplash.play();
       if (e.pointerType === 'pen') {
         penActive = true;
         lastPenSeenMs = Date.now();
+        // If the palm landed first, discard that unfinished finger stroke.
+        if (activeTouchId !== null && isDrawing) {
+          if (inkGestureErase) commitLiveStroke();
+          else cancelLiveStroke();
+        }
+        activeTouchId = null;
+        multiTouchActive = false;
       }
       if (!isDrawMode || !mapReady || drawTool === 'move') return;
       var sideErase = isPenSideEraser(e);
       if (e.pointerType !== 'pen' && e.button !== 0) return;
       if (e.pointerType === 'pen' && e.buttons === 0 && !sideErase) return;
       e.preventDefault();
+      if (inkMarkerTarget(e) && drawTool !== 'erase' && !sideErase) return;
       penSideEraser = sideErase;
       activePointerId = e.pointerId;
       try { drawSurface.setPointerCapture(e.pointerId); } catch (err) {}
       var pt = getMapLocalPoint(e.clientX, e.clientY);
-      startLiveStrokeAt(pt.x, pt.y, e.pressure, sideErase);
+      startLiveStrokeAt(pt.x, pt.y, e.pointerType === 'pen' ? e.pressure : 0.5, sideErase);
     }, { capture: true });
 
     drawSurface.addEventListener('pointermove', function(e) {
       if (e.pointerType === 'touch') return;
       if (e.pointerType === 'pen') {
         lastPenSeenMs = Date.now();
-        // Ignore S Pen hover moves (buttons === 0)
         if (e.buttons === 0) return;
       }
       if (!isDrawing || e.pointerId !== activePointerId) return;
       if (!isDrawMode || !mapReady || drawTool === 'move') return;
       e.preventDefault();
-      var sideErase = penSideEraser || isPenSideEraser(e);
       var evs = (typeof e.getCoalescedEvents === 'function') ? e.getCoalescedEvents() : null;
       if (!evs || !evs.length) evs = [e];
       for (var i = 0; i < evs.length; i++) {
         var ce = evs[i];
         var pt = getMapLocalPoint(ce.clientX, ce.clientY);
-        extendLiveStrokeAt(pt.x, pt.y, ce.pressure || e.pressure, sideErase);
+        extendLiveStrokeAt(pt.x, pt.y, e.pointerType === 'pen' ? (ce.pressure || e.pressure) : 0.5, false);
       }
     }, { capture: true });
 
@@ -12352,8 +13085,12 @@ CastleSplash.play();
       if (e.pointerType === 'touch') return;
       if (e.pointerType === 'pen') { penActive = false; lastPenSeenMs = Date.now(); }
       if (e.pointerId !== activePointerId) return;
+      if (isDrawing) {
+        var pt = getMapLocalPoint(e.clientX, e.clientY);
+        extendLiveStrokeAt(pt.x, pt.y, 0, false, true);
+        commitLiveStroke();
+      }
       activePointerId = null;
-      if (isDrawing) commitLiveStroke();
       penSideEraser = false;
     });
 
@@ -12369,8 +13106,8 @@ CastleSplash.play();
       if (isDrawing) cancelLiveStroke();
       penActive = false;
       penSideEraser = false;
+      multiTouchActive = false;
     });
-
     // Navigation HUD: relocate existing controls without changing their actions.
     var hudNavigating = false, hudSunTimer = null, hudIdleTimer = null, hudSunStarted = false;
     var hudBanner = document.getElementById('turnBanner');
@@ -12434,7 +13171,66 @@ CastleSplash.play();
       tools.style.setProperty('--cx-dock-y', Math.max(0, y).toFixed(2) + 'px');
     }
 
+
+    function layoutDrawDock() {
+      var dock = document.getElementById('drawDock');
+      if (!dock) return;
+      var bottomHud = document.getElementById('bottomHud');
+      var base = 142;
+      if (bottomHud) {
+        var bh = bottomHud.getBoundingClientRect();
+        if (bh.height) base = Math.max(document.body.classList.contains('navigating') ? 0 : 142, window.innerHeight - bh.top + 10);
+      }
+      var obstacles = [];
+      ['drawBtn','followBtn','gpsBtn','northBtn','recenterBtn','navSearchBtn','speedBox','scaleBox','tripStrip','cxHudTools'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (!el || dock.contains(el)) return;
+        var r = el.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        for (var e = el; e && e !== document.body; e = e.parentElement) {
+          var cs = getComputedStyle(e);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) < .05) return;
+        }
+        obstacles.push(r);
+      });
+      if (isDrawMode) {
+        var width = dock.offsetWidth, height = dock.offsetHeight;
+        var left = (window.innerWidth - width) / 2, right = left + width;
+        var bottom = base;
+        for (var pass = 0; pass < obstacles.length + 1; pass++) {
+          var changed = false;
+          var top = window.innerHeight - bottom - height;
+          var lower = window.innerHeight - bottom;
+          obstacles.forEach(function(r) {
+            if (left < r.right + 6 && right > r.left - 6 && top < r.bottom + 6 && lower > r.top - 6) {
+              var next = window.innerHeight - r.top + 8;
+              if (next > bottom && window.innerHeight - next - height > 8) {
+                bottom = next; changed = true;
+              }
+            }
+          });
+          if (!changed) break;
+        }
+        var value = Math.ceil(bottom) + 'px';
+        if (dock.style.getPropertyValue('--draw-dock-bottom') !== value) dock.style.setProperty('--draw-dock-bottom', value);
+      }
+      var anchor = isDrawMode ? dock.getBoundingClientRect().top : window.innerHeight - base;
+      var note = document.getElementById('drawNoteEditor');
+      var noteBottom = Math.ceil(window.innerHeight - anchor + 8);
+      if (note) {
+        var nv = noteBottom + 'px';
+        if (note.style.getPropertyValue('--draw-note-bottom') !== nv) note.style.setProperty('--draw-note-bottom', nv);
+      }
+      var toast = document.getElementById('inkUndoToast');
+      if (toast) {
+        var toastBottom = noteBottom;
+        if (note && !note.classList.contains('hidden')) toastBottom += note.offsetHeight + 8;
+        toast.style.setProperty('--ink-toast-bottom', toastBottom + 'px');
+      }
+    }
+
     function layoutHud() {
+      layoutDrawDock();
       layoutDockedPills();
       var top = hudTop.getBoundingClientRect();
       document.documentElement.style.setProperty('--panel-top', Math.ceil(top.bottom + 8) + 'px');
@@ -16100,7 +16896,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v29';
+      var VERSION = 'castle-maps-v30';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
