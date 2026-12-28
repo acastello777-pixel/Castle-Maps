@@ -1428,6 +1428,48 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
 #cm-landscape .cm-main {stroke-width:1;}
 #cm-landscape .cm-fine {stroke-width:.75;}
 
+/* Campfire launch scene; weather controls only the splash palette. */
+#splashScreen[data-camp] {
+ --camp-bg:#FBF5E8;--camp-sky:#FBF5E8;--camp-line:#A62B22;--camp-fine:#B65F51;--camp-accent:#A62B22;
+ --camp-detail:#76543D;--camp-ink:#2E2924;--camp-outline:#3D3027;--camp-wood:#805638;
+ --camp-hill:#F5EBDA;--camp-ground:#FBF5E8;--camp-canvas:#F1E2C5;--camp-canvas-side:#DFC9A6;
+ --camp-inside:#6E503B;--camp-shadow:#3D3027;--camp-stone:#D8C9B1;
+ --camp-dog-a-line:#2A2A2E;--camp-dog-b-line:#3D3027;--camp-cloud:#FBF5E8;
+ --camp-rain:#8D6D5D;--camp-snow:#A99B87;--camp-fog:#FFFCF4;
+ --cm-bg:var(--camp-bg);
+ background:var(--camp-bg);color:#2E2924;
+}
+#splashScreen[data-camp][data-period="night"] {
+ --camp-bg:#17130F;--camp-sky:#100E0C;--camp-line:#D9BC8A;--camp-fine:#A88B60;--camp-accent:#FFC24A;
+ --camp-detail:#D5BC96;--camp-ink:#E8DEC8;--camp-outline:#CDBB9E;--camp-wood:#B18A60;
+ --camp-hill:#211A13;--camp-ground:#1B1611;--camp-canvas:#8D7050;--camp-canvas-side:#624B36;
+ --camp-inside:#302218;--camp-shadow:#000;--camp-stone:#756451;
+ --camp-dog-a-line:#CDBB9E;--camp-dog-b-line:#D8C9B1;--camp-cloud:#30271E;
+ --camp-rain:#B9AA91;--camp-snow:#F2EBDD;--camp-fog:#756653;
+ background:var(--camp-bg);color:#E8DEC8;
+}
+#splashScreen[data-camp][data-weather="cloudy"] {--camp-sky:#EDE4D5;--camp-cloud:#F5EDDF;}
+#splashScreen[data-camp][data-weather="rain"],#splashScreen[data-camp][data-weather="storm"] {
+ --camp-bg:#E5DCCE;--camp-sky:#CFC5B6;--camp-hill:#DCD1C0;--camp-ground:#E5DCCE;--camp-cloud:#D8CDBD;
+}
+#splashScreen[data-camp][data-weather="storm"] {--camp-sky:#BDB3A6;--camp-cloud:#C9BEAE;}
+#splashScreen[data-camp][data-weather="snow"] {--camp-sky:#EEEAE0;--camp-ground:#FFFCF3;--camp-hill:#F3EEE3;}
+#splashScreen[data-camp][data-weather="fog"] {--camp-sky:#F0E9DC;--camp-hill:#F0E8DA;}
+#splashScreen[data-camp][data-period="night"][data-weather="cloudy"] {--camp-sky:#191510;--camp-cloud:#30271E;}
+#splashScreen[data-camp][data-period="night"][data-weather="rain"],
+#splashScreen[data-camp][data-period="night"][data-weather="storm"] {
+ --camp-bg:#141310;--camp-sky:#0D0D0C;--camp-hill:#1D1B16;--camp-ground:#171510;--camp-cloud:#292620;
+}
+#splashScreen[data-camp][data-period="night"][data-weather="snow"] {--camp-bg:#211C17;--camp-ground:#393128;--camp-hill:#2C251D;}
+#splashScreen[data-camp][data-period="night"][data-weather="fog"] {--camp-bg:#211C16;}
+#splashScreen[data-camp] .splash-rule,#splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
+#splashScreen[data-camp] .splash-sub {color:var(--camp-accent);}
+#splashScreen[data-camp] .splash-caption {background:radial-gradient(ellipse at center,var(--camp-bg) 15%,transparent 72%);}
+#cm-emblem [id^="camp-flame"] {transform-box:fill-box;transform-origin:50% 100%;}
+@media(prefers-reduced-motion:reduce){#splashScreen[data-camp] *{animation:none!important;}}
+#splashScreen[data-camp][data-period="night"][data-weather="snow"] {--camp-sky:#191510;}
+#splashScreen[data-camp][data-period="night"][data-weather="fog"] {--camp-sky:#211C16;--camp-hill:#29231C;}
+
     /* Nearby search and selected place */
     .sheet-body > .stops-card, .sheet-body > .poi-bar, .sheet-body > .poi-list, .sheet-body > #routeActionBtn { flex-shrink: 0; }
     #routePanel.sheet-mode { max-height: min(60dvh, calc(100dvh - var(--panel-top, 110px) - 8px)); }
@@ -2218,199 +2260,213 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
 <body>
   <div id="splashScreen" onclick="dismissSplash(true)">
     <div class="splash-frame">
-      <svg id="cm-emblem" class="splash-castle" viewBox="0 -128 260 550" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A cowboy riding across Montana with two pitbulls">
-<g fill="none" stroke="var(--cm-line)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
-<g id="cm-sketch-art">
-<g id="cm-clouds" style="stroke:var(--cm-fine)" stroke-width=".85">
-<g id="cm-cloud-long" transform="translate(23 -30)"><g transform="translate(42 -31)"><path class="cm-draw cm-cloud cm-cloud-outline" pathLength="1" data-order="clouds" d="M0 0 C6 0 9 -3 14 -3 C16 -7 22 -8 26 -6 C30 -11 38 -12 43 -8 C49 -10 54 -7 56 -4 C63 -4 67 -1 75 0 Z" style="fill:var(--cm-bg);stroke:var(--cm-line)" stroke-width=".95"/><path class="cm-draw cm-cloud cm-cloud-hatch" pathLength="1" data-order="clouds" d="M14 -3 Q20 -5 26 -2 M29 -5 Q36 -8 43 -4 M45 -3 Q52 -5 58 -2 M5.0 -.8 Q5.2 -0.4 5.8 -0.9 M9.5 -.8 Q9.7 -0.3 10.3 -0.7 M12.5 -.8 Q12.7 -1.0 13.3 -2.1 M16.6 -.8 Q16.8 -1.0 17.4 -2.0 M19.9 -.8 Q20.1 -0.9 20.7 -1.9 M23.8 -.8 Q24.0 -0.9 24.6 -1.8 M26.9 -.8 Q27.1 -0.8 27.7 -1.6 M30.4 -.8 Q30.6 -1.0 31.2 -2.0 M35.0 -.8 Q35.2 -1.2 35.8 -2.4 M38.8 -.8 Q39.0 -0.8 39.6 -1.6 M42.1 -.8 Q42.3 -0.5 42.9 -0.9 M44.9 -.8 Q45.1 -0.8 45.7 -1.6 M48.3 -.8 Q48.5 -0.7 49.1 -1.5 M52.7 -.8 Q52.9 -0.9 53.5 -1.7 M56.5 -.8 Q56.7 -0.6 57.3 -1.3 M59.4 -.8 Q59.6 -0.7 60.2 -1.4 M62.4 -.8 Q62.6 -0.8 63.2 -1.6 M67.0 -.8 Q67.2 -0.6 67.8 -1.2" style="fill:none;stroke:var(--cm-fine)" stroke-width=".5"/></g><path class="cm-draw cm-cloud cm-cloud-outline" pathLength="1" data-order="clouds" d="M0 0 C7 -1 10 -4 16 -5 C17 -10 24 -13 31 -10 C34 -17 43 -21 50 -17 C55 -25 67 -27 74 -20 C81 -23 89 -19 91 -13 C99 -16 107 -12 109 -8 C117 -10 124 -6 127 -4 C135 -4 140 -1 148 0 Z" style="fill:var(--cm-bg);stroke:var(--cm-line)" stroke-width=".95"/><path class="cm-draw cm-cloud cm-cloud-hatch" pathLength="1" data-order="clouds" d="M17 -5 C23 -7 28 -6 31 -3 M32 -10 C39 -13 46 -11 49 -7 M51 -16 C58 -19 67 -17 70 -12 C73 -9 76 -8 80 -9 M91 -12 C96 -11 99 -8 100 -5 M109 -7 C115 -7 119 -5 122 -3 M8 -2 H35 M43 -3 Q55 -5 67 -3 M83 -3 Q96 -5 108 -2 M116 -2 H139 M5.0 -.8 Q5.2 -0.3 5.8 -0.6 M9.3 -.8 Q9.5 -0.8 10.1 -1.5 M12.6 -.8 Q12.8 -0.8 13.4 -1.7 M16.2 -.8 Q16.4 -1.2 17.0 -2.4 M20.4 -.8 Q20.6 -0.8 21.2 -1.6 M23.3 -.8 Q23.5 -2.0 24.1 -4.1 M26.8 -.8 Q27.0 -2.2 27.6 -4.4 M29.6 -.8 Q29.8 -1.7 30.4 -3.3 M33.7 -.8 Q33.9 -1.3 34.5 -2.6 M38.2 -.8 Q38.4 -2.4 39.0 -4.9 M41.1 -.8 Q41.3 -1.0 41.9 -1.9 M44.9 -.8 Q45.1 -2.5 45.7 -5.0 M48.4 -.8 Q48.6 -1.3 49.2 -2.6 M51.9 -.8 Q52.1 -1.0 52.7 -1.9 M55.1 -.8 Q55.3 -1.7 55.9 -3.3 M58.8 -.8 Q59.0 -1.3 59.6 -2.6 M62.0 -.8 Q62.2 -1.3 62.8 -2.6 M65.7 -.8 Q65.9 -1.4 66.5 -2.8 M68.5 -.8 Q68.7 -2.3 69.3 -4.7 M72.3 -.8 Q72.5 -2.0 73.1 -4.0 M75.4 -.8 Q75.6 -2.6 76.2 -5.2 M79.8 -.8 Q80.0 -1.1 80.6 -2.2 M83.2 -.8 Q83.4 -2.1 84.0 -4.3 M87.3 -.8 Q87.5 -2.5 88.1 -5.0 M90.8 -.8 Q91.0 -2.3 91.6 -4.6 M94.8 -.8 Q95.0 -1.4 95.6 -2.8 M98.7 -.8 Q98.9 -2.4 99.5 -4.8 M103.0 -.8 Q103.2 -1.8 103.8 -3.5 M106.9 -.8 Q107.1 -1.0 107.7 -1.9 M110.1 -.8 Q110.3 -2.3 110.9 -4.5 M113.6 -.8 Q113.8 -1.2 114.4 -2.4 M117.4 -.8 Q117.6 -2.1 118.2 -4.2 M121.5 -.8 Q121.7 -1.5 122.3 -3.1 M125.0 -.8 Q125.2 -1.5 125.8 -3.0 M129.2 -.8 Q129.4 -1.3 130.0 -2.5 M132.8 -.8 Q133.0 -1.0 133.6 -2.0 M135.6 -.8 Q135.8 -0.5 136.4 -0.9 M139.7 -.8 Q139.9 -0.8 140.5 -1.6" style="fill:none;stroke:var(--cm-fine)" stroke-width=".5"/></g>
-<g id="cm-cloud-compact" transform="translate(139 -73)"><g transform="translate(15 -9)"><path class="cm-draw cm-cloud cm-cloud-outline" pathLength="1" data-order="clouds" d="M0 0 C3 -5 8 -8 14 -8 C14 -15 21 -20 28 -18 C31 -27 43 -31 51 -25 C57 -28 65 -24 67 -17 C75 -18 81 -12 81 -7 C88 -6 93 -2 97 0 Z" style="fill:var(--cm-bg);stroke:var(--cm-line)" stroke-width=".95"/><path class="cm-draw cm-cloud cm-cloud-hatch" pathLength="1" data-order="clouds" d="M15 -8 C20 -12 26 -12 30 -9 M30 -18 C35 -23 44 -23 49 -18 M53 -21 C60 -22 64 -18 65 -13 M68 -15 C74 -14 77 -10 77 -6 M5.0 -.8 Q5.2 -0.4 5.8 -0.7 M8.8 -.8 Q9.0 -0.7 9.6 -1.5 M12.7 -.8 Q12.9 -1.4 13.5 -2.7 M15.6 -.8 Q15.8 -0.8 16.4 -1.6 M19.9 -.8 Q20.1 -1.3 20.7 -2.6 M23.1 -.8 Q23.3 -2.5 23.9 -5.0 M26.8 -.8 Q27.0 -2.2 27.6 -4.5 M30.4 -.8 Q30.6 -1.9 31.2 -3.8 M33.5 -.8 Q33.7 -1.9 34.3 -3.8 M37.9 -.8 Q38.1 -1.7 38.7 -3.5 M42.0 -.8 Q42.2 -2.0 42.8 -3.9 M44.9 -.8 Q45.1 -2.1 45.7 -4.2 M48.8 -.8 Q49.0 -1.4 49.6 -2.7 M51.6 -.8 Q51.8 -2.3 52.4 -4.6 M55.3 -.8 Q55.5 -2.0 56.1 -4.1 M59.7 -.8 Q59.9 -2.0 60.5 -4.1 M64.1 -.8 Q64.3 -1.5 64.9 -3.0 M68.4 -.8 Q68.6 -1.6 69.2 -3.2 M72.8 -.8 Q73.0 -2.3 73.6 -4.6 M75.8 -.8 Q76.0 -1.1 76.6 -2.2 M79.0 -.8 Q79.2 -2.4 79.8 -4.9 M82.6 -.8 Q82.8 -1.6 83.4 -3.1 M85.9 -.8 Q86.1 -1.1 86.7 -2.2 M89.4 -.8 Q89.6 -0.6 90.2 -1.3" style="fill:none;stroke:var(--cm-fine)" stroke-width=".5"/></g><g transform="translate(39 0)"><path class="cm-draw cm-cloud cm-cloud-outline" pathLength="1" data-order="clouds" d="M0 0 C5 -2 7 -6 13 -6 C15 -12 22 -15 28 -12 C33 -19 43 -19 48 -13 C55 -15 61 -11 62 -6 C68 -6 72 -2 77 0 Z" style="fill:var(--cm-bg);stroke:var(--cm-line)" stroke-width=".95"/><path class="cm-draw cm-cloud cm-cloud-hatch" pathLength="1" data-order="clouds" d="M13 -6 Q20 -10 27 -6 M29 -11 Q38 -15 46 -9 M49 -10 Q57 -11 61 -5 M5.0 -.8 Q5.2 -0.4 5.8 -0.8 M8.0 -.8 Q8.2 -0.8 8.8 -1.6 M11.1 -.8 Q11.3 -0.7 11.9 -1.4 M14.6 -.8 Q14.8 -2.1 15.4 -4.3 M18.8 -.8 Q19.0 -1.9 19.6 -3.8 M22.0 -.8 Q22.2 -1.6 22.8 -3.1 M25.3 -.8 Q25.5 -1.0 26.1 -2.1 M28.3 -.8 Q28.5 -1.1 29.1 -2.2 M32.8 -.8 Q33.0 -2.0 33.6 -4.0 M37.0 -.8 Q37.2 -2.0 37.8 -3.9 M40.2 -.8 Q40.4 -1.2 41.0 -2.5 M44.1 -.8 Q44.3 -1.9 44.9 -3.7 M48.5 -.8 Q48.7 -2.1 49.3 -4.1 M51.4 -.8 Q51.6 -1.7 52.2 -3.3 M55.4 -.8 Q55.6 -1.5 56.2 -3.1 M58.5 -.8 Q58.7 -1.5 59.3 -3.0 M61.5 -.8 Q61.7 -2.2 62.3 -4.3 M65.9 -.8 Q66.1 -1.3 66.7 -2.6 M69.2 -.8 Q69.4 -1.2 70.0 -2.4" style="fill:none;stroke:var(--cm-fine)" stroke-width=".5"/></g><path class="cm-draw cm-cloud cm-cloud-outline" pathLength="1" data-order="clouds" d="M0 0 C6 -1 9 -5 15 -5 C17 -11 24 -14 31 -11 C35 -18 45 -20 51 -15 C57 -17 64 -14 66 -9 C74 -11 81 -7 83 -4 C90 -4 94 -1 100 0 Z" style="fill:var(--cm-bg);stroke:var(--cm-line)" stroke-width=".95"/><path class="cm-draw cm-cloud cm-cloud-hatch" pathLength="1" data-order="clouds" d="M15 -5 Q23 -9 30 -5 M32 -10 Q41 -15 49 -10 M52 -12 Q60 -13 64 -7 M67 -7 Q75 -8 81 -3 M7 -2 H29 M37 -3 Q49 -5 60 -2 M70 -2 H91 M5.0 -.8 Q5.2 -0.5 5.8 -1.0 M9.1 -.8 Q9.3 -1.1 9.9 -2.2 M13.6 -.8 Q13.8 -1.6 14.4 -3.1 M18.1 -.8 Q18.3 -0.9 18.9 -1.8 M21.7 -.8 Q21.9 -2.4 22.5 -4.8 M25.7 -.8 Q25.9 -2.3 26.5 -4.7 M28.7 -.8 Q28.9 -1.6 29.5 -3.3 M31.9 -.8 Q32.1 -1.8 32.7 -3.5 M35.8 -.8 Q36.0 -0.9 36.6 -1.8 M39.0 -.8 Q39.2 -1.3 39.8 -2.7 M43.4 -.8 Q43.6 -2.1 44.2 -4.2 M46.5 -.8 Q46.7 -2.2 47.3 -4.3 M49.6 -.8 Q49.8 -1.9 50.4 -3.8 M52.6 -.8 Q52.8 -0.9 53.4 -1.8 M57.0 -.8 Q57.2 -1.2 57.8 -2.4 M60.1 -.8 Q60.3 -2.5 60.9 -4.9 M64.5 -.8 Q64.7 -1.3 65.3 -2.7 M69.0 -.8 Q69.2 -1.8 69.8 -3.5 M73.1 -.8 Q73.3 -1.2 73.9 -2.4 M77.6 -.8 Q77.8 -2.0 78.4 -4.0 M82.1 -.8 Q82.3 -2.3 82.9 -4.6 M85.4 -.8 Q85.6 -1.2 86.2 -2.4 M88.5 -.8 Q88.7 -0.7 89.3 -1.4 M91.4 -.8 Q91.6 -0.6 92.2 -1.3" style="fill:none;stroke:var(--cm-fine)" stroke-width=".5"/></g>
-
-</g>
-<g id="cm-landscape">
-<path class="cm-draw cm-fine" pathLength="1" data-order="terrain" d="M-1200 39 L-650 30 L-420 42 L-180 27 L-90 36 L-35 25 L-8 34 L18 17 L31 25 L48 12 L65 28 L83 21 L105 39 L126 30 L145 36 L166 18 L181 24 L202 10 L222 27 L242 20 L270 35 L310 24 L370 38 L600 22 L900 36 L1450 25"/>
-<path class="cm-draw cm-fine" pathLength="1" data-order="terrain" d="M48 12 L44 23 L51 21 L47 31 M202 10 L198 22 L207 19 L204 30 M18 17 L16 25 M166 18 L169 26"/>
-<path class="cm-draw cm-main" pathLength="1" data-order="terrain" style="fill:var(--cm-bg)" d="M-1200 65 C-800 57 -450 68 -160 57 L-70 54 L-48 52 L-39 34 L-12 34 L-5 51 L15 55 L25 53 L31 40 L49 40 L55 52 L89 49 L113 55 L151 52 L166 47 L174 29 L207 28 L213 33 L220 49 L241 53 L280 50 L330 55 C650 46 950 60 1450 50"/>
-<path class="cm-draw cm-fine" pathLength="1" data-order="terrain" d="M34 43 L33 51 M40 43 L41 50 M46 43 L48 50 M178 33 L176 47 M185 32 L184 45 M194 32 L196 43 M204 33 L209 48 M-34 38 L-37 49 M-25 38 L-25 50 M-16 38 L-12 49 M65 51 L73 50 M119 57 L132 56"/>
-<path class="cm-draw cm-main" pathLength="1" data-order="terrain" style="fill:var(--cm-bg)" d="M-1200 83 C-800 72 -450 88 -160 76 C-80 70 -40 77 -5 70 C30 62 55 70 88 67 C120 63 145 70 177 65 C210 60 235 69 270 66 C340 61 390 72 470 68 C750 60 1000 75 1450 65"/>
-<path class="cm-draw cm-fine" pathLength="1" data-order="terrain" d="M8 75 L13 65 L22 62 L29 69 L39 72 L43 77 Z M13 65 L20 70 L22 62 M20 70 L18 76 M20 70 L29 69 M222 70 L229 60 L240 58 L246 64 L255 66 L259 73 Z M229 60 L235 67 L240 58 M235 67 L234 72 M235 67 L246 64"/>
-<path class="cm-draw cm-fine" pathLength="1" data-order="terrain" d="M-1200 116 C-700 104 -300 123 -50 108 C0 102 35 94 78 99 C120 104 150 94 183 96 C220 98 250 106 300 100 C650 91 1000 108 1450 98 M-1200 174 C-650 151 -250 181 -20 163 C25 150 65 155 105 160 C150 166 190 151 230 153 C280 155 320 165 370 158 C650 147 1000 163 1450 153"/>
-<path class="cm-draw cm-fine" pathLength="1" data-order="terrain" d="M4 119 L10 108 L18 106 L24 113 L32 116 L35 122 Z M10 108 L16 115 L18 106 M16 115 L15 121 M232 119 L237 110 L246 108 L253 115 L260 120 Z M237 110 L243 116 L246 108"/>
-<path class="cm-draw cm-fine" pathLength="1" data-order="terrain" d="M-1200 246 C-650 233 -250 250 0 239 C65 232 95 237 130 238 C190 240 230 231 290 235 C650 247 1000 233 1450 242 M-1200 385 C-600 369 -150 392 30 377 C100 369 175 381 260 373 C650 362 1000 383 1450 370"/>
-<path id="cm-grass" class="cm-grass" style="stroke:var(--cm-fine)" stroke-width=".9"/>
-</g>
-</g>
-<path id="cm-shadow" style="stroke:var(--cm-fine)" stroke-width=".8" opacity=".6"/>
-<g id="cm-dog-left" class="cm-dog" style="stroke:var(--dog-coat)" stroke-width="1.3"><defs><filter id="cm-dog-left-rim" x="-40" y="-46" width="75" height="56" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
- <feMorphology in="SourceAlpha" operator="dilate" radius=".5" result="expanded"/>
- <feFlood style="flood-color:var(--dog-rim)" result="rimColor"/>
- <feComposite in="rimColor" in2="expanded" operator="in" result="rim"/>
- <feMerge><feMergeNode in="rim"/><feMergeNode in="SourceGraphic"/></feMerge>
- </filter></defs><g id="cm-dog-left-front" class="cm-front" style="fill:var(--dog-coat);stroke:var(--dog-coat)" stroke-linecap="round" stroke-linejoin="round">
- <defs>
-
-  <clipPath id="cm-dog-left-front-body-clip"><path d="M-8 -24 C-16 -24 -18 -18 -17 -11 C-16 -6 -10 -5 0 -5 C10 -5 16 -6 17 -11 C18 -18 16 -24 8 -24 Z"/></clipPath>
-  <clipPath id="cm-dog-left-front-leg-clip"><path data-front="leg-clip"/></clipPath>
-   <clipPath id="cm-dog-left-front-head-clip"><path d="M-13 -27 L-12 -36.5 Q-11.5 -37.5 -10.5 -36.5 L-5 -29.8 Q0 -30.8 5 -29.8 L10.5 -36.5 Q11.5 -37.5 12 -36.5 L13 -27 L13.5 -21 Q13 -17 9 -16 L7 -14.5 L-7 -14.5 L-9 -16 Q-13 -17 -13.5 -21 Z"/></clipPath>
- </defs>
- <path data-front="tail" style="fill:var(--dog-coat);stroke:var(--dog-coat)" stroke-width=".5"/>
- <path data-front="hind" style="fill:var(--dog-far);stroke:var(--dog-far)" stroke-width=".6" opacity="1"/>
- <g data-front="upper">
-  <path d="M-8 -24 C-16 -24 -18 -18 -17 -11 C-16 -6 -10 -5 0 -5 C10 -5 16 -6 17 -11 C18 -18 16 -24 8 -24 Z" style="fill:var(--dog-coat);stroke:var(--dog-coat)" stroke-width="1"/>
-  <path data-front="left" style="fill:var(--dog-coat);stroke:var(--dog-coat)" stroke-width=".5"/>
-  <path data-front="right" style="fill:var(--dog-coat);stroke:var(--dog-coat)" stroke-width=".5"/>
-  <path d="M-12 -12 Q-11 -8 -11 -5 M12 -12 Q11 -8 11 -5" style="fill:none;stroke:var(--dog-detail)" stroke-width="1"/>
-  <g clip-path="url(#cm-dog-left-front-body-clip)"><path d="M-10.74 -20.84 Q-10.20 -20.00 -10.92 -19.33 Q-11.64 -18.66 -12.66 -18.17 Q-13.67 -17.68 -14.42 -18.43 Q-15.17 -19.18 -15.50 -20.12 Q-15.83 -21.07 -14.66 -21.39 Q-13.50 -21.72 -12.39 -21.70 Q-11.29 -21.69 -10.74 -20.84 Z" style="fill:#8C8F96;stroke:none"/><path d="M-12.46 -14.09 Q-12.28 -13.00 -12.40 -11.82 Q-12.52 -10.64 -13.47 -10.64 Q-14.42 -10.65 -15.32 -11.15 Q-16.22 -11.64 -15.90 -12.81 Q-15.59 -13.97 -15.03 -14.82 Q-14.48 -15.68 -13.55 -15.43 Q-12.63 -15.19 -12.46 -14.09 Z" style="fill:#B9BCC2;stroke:none"/><path d="M-9.09 -7.96 Q-8.56 -7.50 -9.05 -7.00 Q-9.53 -6.49 -10.24 -6.18 Q-10.95 -5.86 -11.37 -6.42 Q-11.80 -6.98 -11.94 -7.56 Q-12.09 -8.14 -11.49 -8.55 Q-10.90 -8.96 -10.26 -8.69 Q-9.62 -8.41 -9.09 -7.96 Z" style="fill:#8C8F96;stroke:none"/><path d="M14.65 -21.76 Q14.91 -21.00 14.68 -20.21 Q14.46 -19.42 13.23 -19.51 Q12.00 -19.60 11.01 -19.92 Q10.03 -20.23 10.00 -21.01 Q9.98 -21.78 11.00 -22.07 Q12.01 -22.37 13.20 -22.44 Q14.39 -22.52 14.65 -21.76 Z" style="fill:#8C8F96;stroke:none"/><path d="M15.82 -14.34 Q16.46 -13.50 15.78 -12.72 Q15.10 -11.94 14.31 -11.52 Q13.52 -11.11 12.77 -11.76 Q12.02 -12.42 12.24 -13.38 Q12.45 -14.35 12.96 -15.24 Q13.47 -16.13 14.33 -15.66 Q15.18 -15.18 15.82 -14.34 Z" style="fill:#B9BCC2;stroke:none"/><path d="M11.27 -7.61 Q11.36 -7.00 11.20 -6.46 Q11.04 -5.93 10.33 -5.78 Q9.62 -5.64 9.21 -6.08 Q8.81 -6.53 8.58 -7.09 Q8.35 -7.66 9.01 -7.91 Q9.67 -8.17 10.43 -8.20 Q11.19 -8.23 11.27 -7.61 Z" style="fill:#8C8F96;stroke:none"/><path d="M-5.39 -10.56 Q-5.03 -10.00 -5.30 -9.30 Q-5.56 -8.59 -6.16 -8.61 Q-6.76 -8.63 -7.36 -8.89 Q-7.96 -9.16 -7.81 -9.91 Q-7.66 -10.67 -7.27 -11.32 Q-6.87 -11.97 -6.31 -11.55 Q-5.75 -11.13 -5.39 -10.56 Z" style="fill:#8C8F96;stroke:none"/><path d="M8.09 -12.23 Q8.40 -11.50 7.99 -10.92 Q7.58 -10.34 7.00 -9.92 Q6.42 -9.50 5.99 -10.15 Q5.56 -10.79 5.37 -11.61 Q5.19 -12.42 5.85 -12.70 Q6.52 -12.98 7.15 -12.97 Q7.78 -12.96 8.09 -12.23 Z" style="fill:#B9BCC2;stroke:none"/><path d="M-15.54 -17.25 Q-15.49 -17.00 -15.53 -16.73 Q-15.56 -16.45 -15.84 -16.45 Q-16.12 -16.46 -16.39 -16.57 Q-16.66 -16.68 -16.56 -16.95 Q-16.47 -17.23 -16.31 -17.42 Q-16.14 -17.62 -15.87 -17.56 Q-15.59 -17.51 -15.54 -17.25 Z" style="fill:#B9BCC2;stroke:none"/><path d="M11.05 -17.21 Q11.26 -17.00 11.07 -16.76 Q10.88 -16.53 10.60 -16.38 Q10.33 -16.24 10.16 -16.50 Q10.00 -16.76 9.94 -17.03 Q9.88 -17.30 10.11 -17.49 Q10.34 -17.68 10.59 -17.55 Q10.84 -17.43 11.05 -17.21 Z" style="fill:#8C8F96;stroke:none"/><path d="M-8.54 -3.75 Q-8.48 -3.50 -8.53 -3.24 Q-8.58 -2.97 -8.84 -3.00 Q-9.11 -3.03 -9.32 -3.14 Q-9.53 -3.24 -9.54 -3.50 Q-9.54 -3.76 -9.32 -3.86 Q-9.10 -3.96 -8.85 -3.98 Q-8.60 -4.01 -8.54 -3.75 Z" style="fill:#B9BCC2;stroke:none"/><path d="M15.54 -8.22 Q15.73 -8.00 15.53 -7.80 Q15.32 -7.59 15.09 -7.49 Q14.86 -7.38 14.64 -7.55 Q14.41 -7.72 14.48 -7.97 Q14.54 -8.22 14.69 -8.45 Q14.84 -8.68 15.10 -8.56 Q15.35 -8.44 15.54 -8.22 Z" style="fill:#8C8F96;stroke:none"/><path d="M-10.55 -16.26 Q-10.52 -16.00 -10.58 -15.77 Q-10.63 -15.54 -10.88 -15.48 Q-11.13 -15.42 -11.28 -15.61 Q-11.42 -15.80 -11.50 -16.04 Q-11.58 -16.28 -11.35 -16.39 Q-11.11 -16.50 -10.85 -16.51 Q-10.58 -16.53 -10.55 -16.26 Z" style="fill:#B9BCC2;stroke:none"/><path d="M11.41 -10.17 Q11.54 -10.00 11.44 -9.78 Q11.34 -9.57 11.12 -9.58 Q10.90 -9.58 10.68 -9.66 Q10.46 -9.74 10.52 -9.97 Q10.57 -10.21 10.72 -10.40 Q10.86 -10.60 11.07 -10.47 Q11.27 -10.34 11.41 -10.17 Z" style="fill:#B9BCC2;stroke:none"/><path d="M-14.56 -9.21 Q-14.45 -9.00 -14.59 -8.83 Q-14.73 -8.66 -14.93 -8.54 Q-15.13 -8.42 -15.28 -8.61 Q-15.43 -8.79 -15.49 -9.03 Q-15.55 -9.27 -15.33 -9.35 Q-15.10 -9.43 -14.88 -9.43 Q-14.66 -9.42 -14.56 -9.21 Z" style="fill:#B9BCC2;stroke:none"/><path d="M15.92 -17.23 Q15.97 -17.00 15.94 -16.75 Q15.90 -16.49 15.64 -16.50 Q15.39 -16.50 15.14 -16.60 Q14.89 -16.71 14.98 -16.96 Q15.07 -17.21 15.22 -17.39 Q15.37 -17.57 15.62 -17.52 Q15.87 -17.47 15.92 -17.23 Z" style="fill:#8C8F96;stroke:none"/><path d="M-7.49 -22.20 Q-7.30 -22.00 -7.47 -21.78 Q-7.65 -21.56 -7.91 -21.43 Q-8.16 -21.29 -8.32 -21.53 Q-8.47 -21.77 -8.52 -22.03 Q-8.57 -22.28 -8.36 -22.46 Q-8.14 -22.63 -7.91 -22.52 Q-7.68 -22.40 -7.49 -22.20 Z" style="fill:#B9BCC2;stroke:none"/><path d="M8.46 -6.25 Q8.52 -6.00 8.47 -5.74 Q8.42 -5.47 8.16 -5.50 Q7.89 -5.53 7.68 -5.64 Q7.47 -5.74 7.46 -6.00 Q7.46 -6.26 7.68 -6.36 Q7.90 -6.46 8.15 -6.48 Q8.40 -6.51 8.46 -6.25 Z" style="fill:#8C8F96;stroke:none"/><path d="M-4.59 -6.17 Q-4.44 -6.00 -4.60 -5.84 Q-4.75 -5.69 -4.93 -5.60 Q-5.11 -5.52 -5.28 -5.65 Q-5.45 -5.78 -5.40 -5.98 Q-5.35 -6.17 -5.24 -6.35 Q-5.12 -6.53 -4.93 -6.43 Q-4.73 -6.34 -4.59 -6.17 Z" style="fill:#B9BCC2;stroke:none"/><path d="M5.37 -7.72 Q5.40 -7.50 5.35 -7.31 Q5.31 -7.12 5.10 -7.06 Q4.89 -7.01 4.77 -7.17 Q4.65 -7.33 4.58 -7.53 Q4.51 -7.73 4.71 -7.83 Q4.90 -7.92 5.13 -7.93 Q5.35 -7.94 5.37 -7.72 Z" style="fill:#B9BCC2;stroke:none"/><path d="M-3.8 -14.5 Q0 -13.5 3.8 -14.5 L3.2 -11 L4.5 -9 L2.4 -5.2 L-1.5 -5 L-4.3 -8 L-3 -11 Z" style="fill:#F2EEE6;stroke:none"/></g>
-  <path data-front="leg-coat" clip-path="url(#cm-dog-left-front-leg-clip)" style="fill:#8C8F96;stroke:none"/>
-   <path data-front="leg-light" clip-path="url(#cm-dog-left-front-leg-clip)" style="fill:#B9BCC2;stroke:none"/>
-   <path data-front="markings" style="fill:var(--cm-white);stroke:none"/>
-  <path d="M-10 -16 Q0 -10.5 10 -16" style="fill:none;stroke:var(--cm-collar)" stroke-width="2.6"/>
-  <g data-front="head">
-   <path d="M-13 -27 L-12 -36.5 Q-11.5 -37.5 -10.5 -36.5 L-5 -29.8 Q0 -30.8 5 -29.8 L10.5 -36.5 Q11.5 -37.5 12 -36.5 L13 -27 L13.5 -21 Q13 -17 9 -16 L7 -14.5 L-7 -14.5 L-9 -16 Q-13 -17 -13.5 -21 Z" style="fill:var(--dog-rim);stroke:var(--dog-rim)" stroke-width="1.5" aria-hidden="true"/>
-   <path d="M-13 -27 L-12 -36.5 Q-11.5 -37.5 -10.5 -36.5 L-5 -29.8 Q0 -30.8 5 -29.8 L10.5 -36.5 Q11.5 -37.5 12 -36.5 L13 -27 L13.5 -21 Q13 -17 9 -16 L7 -14.5 L-7 -14.5 L-9 -16 Q-13 -17 -13.5 -21 Z" style="fill:var(--dog-coat);stroke:var(--dog-coat)" stroke-width="1"/>
-   <g clip-path="url(#cm-dog-left-front-head-clip)"><path d="M-7.89 -28.61 Q-7.50 -28.00 -8.01 -27.51 Q-8.53 -27.02 -9.25 -26.67 Q-9.98 -26.32 -10.52 -26.86 Q-11.05 -27.40 -11.28 -28.09 Q-11.52 -28.78 -10.69 -29.01 Q-9.86 -29.25 -9.07 -29.24 Q-8.28 -29.23 -7.89 -28.61 Z" style="fill:#8C8F96;stroke:none"/><path d="M-8.81 -22.36 Q-8.67 -21.50 -8.76 -20.57 Q-8.86 -19.64 -9.59 -19.65 Q-10.33 -19.66 -11.02 -20.04 Q-11.72 -20.43 -11.47 -21.35 Q-11.23 -22.26 -10.80 -22.93 Q-10.37 -23.60 -9.66 -23.41 Q-8.94 -23.22 -8.81 -22.36 Z" style="fill:#B9BCC2;stroke:none"/><path d="M11.21 -27.96 Q11.74 -27.50 11.25 -27.00 Q10.77 -26.49 10.06 -26.18 Q9.35 -25.86 8.93 -26.42 Q8.50 -26.98 8.36 -27.56 Q8.21 -28.14 8.81 -28.55 Q9.40 -28.96 10.04 -28.69 Q10.68 -28.41 11.21 -27.96 Z" style="fill:#8C8F96;stroke:none"/><path d="M11.35 -21.26 Q11.49 -20.50 11.37 -19.71 Q11.25 -18.92 10.59 -19.01 Q9.93 -19.10 9.40 -19.42 Q8.88 -19.73 8.86 -20.51 Q8.85 -21.28 9.39 -21.57 Q9.94 -21.87 10.57 -21.94 Q11.21 -22.02 11.35 -21.26 Z" style="fill:#8C8F96;stroke:none"/><path d="M4.24 -28.84 Q4.68 -28.50 4.21 -28.19 Q3.75 -27.87 3.21 -27.71 Q2.67 -27.54 2.16 -27.81 Q1.65 -28.07 1.80 -28.45 Q1.95 -28.84 2.29 -29.20 Q2.64 -29.55 3.22 -29.36 Q3.80 -29.17 4.24 -28.84 Z" style="fill:#B9BCC2;stroke:none"/><path d="M-5.98 -17.81 Q-5.94 -17.50 -6.01 -17.23 Q-6.07 -16.96 -6.36 -16.89 Q-6.66 -16.82 -6.82 -17.04 Q-6.99 -17.26 -7.09 -17.55 Q-7.18 -17.83 -6.91 -17.96 Q-6.63 -18.09 -6.32 -18.10 Q-6.01 -18.11 -5.98 -17.81 Z" style="fill:#8C8F96;stroke:none"/><path d="M7.28 -18.00 Q7.44 -17.80 7.32 -17.55 Q7.21 -17.29 6.95 -17.30 Q6.69 -17.31 6.43 -17.40 Q6.17 -17.50 6.23 -17.77 Q6.30 -18.04 6.47 -18.28 Q6.64 -18.51 6.88 -18.36 Q7.12 -18.21 7.28 -18.00 Z" style="fill:#8C8F96;stroke:none"/><path d="M-10.86 -32.50 Q-10.70 -32.00 -10.91 -31.60 Q-11.11 -31.21 -11.40 -30.92 Q-11.69 -30.63 -11.91 -31.07 Q-12.12 -31.51 -12.21 -32.07 Q-12.31 -32.63 -11.97 -32.82 Q-11.64 -33.01 -11.33 -33.00 Q-11.01 -33.00 -10.86 -32.50 Z" style="fill:#B9BCC2;stroke:none"/><path d="M11.49 -32.43 Q11.55 -32.00 11.51 -31.54 Q11.47 -31.07 11.17 -31.07 Q10.87 -31.08 10.58 -31.27 Q10.29 -31.47 10.39 -31.92 Q10.50 -32.38 10.67 -32.72 Q10.85 -33.05 11.14 -32.96 Q11.44 -32.86 11.49 -32.43 Z" style="fill:#8C8F96;stroke:none"/><path d="M-0.57 -28.87 Q-0.41 -28.70 -0.56 -28.52 Q-0.71 -28.33 -0.92 -28.21 Q-1.14 -28.10 -1.27 -28.30 Q-1.40 -28.51 -1.44 -28.72 Q-1.49 -28.93 -1.30 -29.09 Q-1.12 -29.24 -0.93 -29.14 Q-0.73 -29.04 -0.57 -28.87 Z" style="fill:#8C8F96;stroke:none"/><path d="M-6.62 -18.71 Q-6.57 -18.50 -6.61 -18.28 Q-6.65 -18.06 -6.87 -18.09 Q-7.09 -18.11 -7.27 -18.20 Q-7.44 -18.29 -7.45 -18.50 Q-7.45 -18.72 -7.27 -18.80 Q-7.09 -18.88 -6.88 -18.90 Q-6.66 -18.92 -6.62 -18.71 Z" style="fill:#B9BCC2;stroke:none"/><path d="M11.91 -23.17 Q12.06 -23.00 11.90 -22.84 Q11.75 -22.69 11.57 -22.60 Q11.39 -22.52 11.22 -22.65 Q11.05 -22.78 11.10 -22.98 Q11.15 -23.17 11.26 -23.35 Q11.38 -23.53 11.57 -23.43 Q11.77 -23.34 11.91 -23.17 Z" style="fill:#8C8F96;stroke:none"/><path d="M-11.63 -23.72 Q-11.60 -23.50 -11.65 -23.31 Q-11.69 -23.12 -11.90 -23.06 Q-12.11 -23.01 -12.23 -23.17 Q-12.35 -23.33 -12.42 -23.53 Q-12.49 -23.73 -12.29 -23.83 Q-12.10 -23.92 -11.87 -23.93 Q-11.65 -23.94 -11.63 -23.72 Z" style="fill:#8C8F96;stroke:none"/><path d="M1.94 -16.16 Q2.09 -16.00 1.98 -15.80 Q1.87 -15.61 1.63 -15.61 Q1.40 -15.62 1.16 -15.69 Q0.92 -15.77 0.98 -15.98 Q1.04 -16.19 1.19 -16.37 Q1.35 -16.55 1.57 -16.43 Q1.80 -16.31 1.94 -16.16 Z" style="fill:#B9BCC2;stroke:none"/><path d="M-1.60 -16.19 Q-1.50 -16.00 -1.63 -15.85 Q-1.76 -15.70 -1.94 -15.58 Q-2.12 -15.47 -2.25 -15.64 Q-2.39 -15.81 -2.45 -16.03 Q-2.50 -16.24 -2.30 -16.32 Q-2.09 -16.39 -1.89 -16.39 Q-1.69 -16.38 -1.60 -16.19 Z" style="fill:#8C8F96;stroke:none"/></g>
-   <path d="M-7.5 -25 L-4.8 -24.5 M7.5 -25 L4.8 -24.5 M-8 -21 Q-8 -17 -6 -16.5 L6 -16.5 Q8 -17 8 -21" style="fill:none;stroke:var(--dog-detail)" stroke-width="1.05"/>
-   <path d="M-4 -21.5 Q0 -22.5 4 -21.5 L3 -19 L-3 -19 Z" style="fill:#111113;stroke:#B9BCC2" stroke-width=".55" />
-   <path d="M0 -19 L0 -17.5" style="fill:none;stroke:var(--dog-detail)" stroke-width="1"/>
-  </g>
- </g>
-</g><g id="cm-dog-left-profile">
+<svg id="cm-emblem" class="splash-castle" viewBox="0 0 360 761" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A cowboy and his wife with two pitbulls beside a campfire and a canvas tent">
 <defs>
-<clipPath id="cm-dog-left-profile-body-clip"><path data-dog="body-clip"/></clipPath>
-<clipPath id="cm-dog-left-profile-leg-clip"><path data-dog="leg-clip"/></clipPath>
-<clipPath id="cm-dog-left-profile-head-clip"><path data-dog="head-clip"/></clipPath>
+ <linearGradient id="camp-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--camp-sky)"/><stop offset="1" style="stop-color:var(--camp-bg)"/></linearGradient>
+ <radialGradient id="camp-glow"><stop offset="0" stop-color="#F2A33A" stop-opacity=".42"/><stop offset=".45" stop-color="#E8772E" stop-opacity=".16"/><stop offset="1" stop-color="#E8772E" stop-opacity="0"/></radialGradient>
+ <radialGradient id="camp-fog"><stop offset="0" style="stop-color:var(--camp-fog);stop-opacity:.88"/><stop offset=".55" style="stop-color:var(--camp-fog);stop-opacity:.55"/><stop offset="1" style="stop-color:var(--camp-fog);stop-opacity:0"/></radialGradient>
+ <clipPath id="camp-dog-a-clip"><path d="M-30 -5 C-34 -15 -29 -25 -18 -26 C-6 -28 5 -25 13 -23 L21 -17 C23 -9 20 -3 12 -2 L-23 -1 Q-29 -1 -30 -5 Z"/></clipPath>
+ <clipPath id="camp-dog-b-clip"><path d="M-17 -2 C-25 -5 -24 -20 -16 -26 C-10 -31 -7 -37 -5 -43 L10 -43 C13 -31 16 -21 15 -10 L15 -1 Z"/></clipPath>
 </defs>
-<path data-dog="far" style="fill:var(--dog-far);stroke:var(--dog-far)" opacity="1"/>
-<path data-dog="tail" style="fill:var(--dog-coat);stroke:var(--dog-coat)"/>
-<path data-dog="body" style="fill:var(--dog-coat);stroke:var(--dog-coat)"/>
-<path data-dog="near" style="fill:var(--dog-coat);stroke:var(--dog-coat)"/>
-<g clip-path="url(#cm-dog-left-profile-body-clip)"><path data-dog="coat" style="fill:var(--cm-merle);stroke:none"/><path data-dog="coat-light" style="fill:var(--cm-merle-light);stroke:none"/><path data-dog="blaze" style="fill:var(--cm-white);stroke:none"/></g>
-<g clip-path="url(#cm-dog-left-profile-leg-clip)"><path data-dog="leg-coat" style="fill:#8C8F96;stroke:none"/><path data-dog="leg-light" style="fill:#B9BCC2;stroke:none"/></g>
-<path data-dog="head" style="fill:var(--dog-coat);stroke:var(--dog-coat)"/>
-<g clip-path="url(#cm-dog-left-profile-head-clip)"><path data-dog="head-coat" style="fill:var(--cm-merle);stroke:none"/><path data-dog="head-light" style="fill:var(--cm-merle-light);stroke:none"/></g>
-<path data-dog="toes" style="fill:var(--cm-white);stroke:none"/>
-<path data-dog="tail-patch" style="fill:var(--cm-patch);stroke:none"/>
-<path data-dog="detail" style="fill:none;stroke:var(--dog-detail)" stroke-width="1.2"/>
-<path data-dog="collar" style="fill:none;stroke:var(--cm-collar)" stroke-width="2.6" stroke-linecap="round"/>
-</g></g>
-<g id="cm-rider" style="stroke:var(--cm-ink);fill:var(--cm-ink)" stroke-linecap="round" stroke-linejoin="round">
-<g id="cm-rider-front" class="cm-front" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-linecap="round" stroke-linejoin="round">
- <path id="cm-front-tail" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".8"/>
- <g opacity=".62">
-  <path id="cm-front-leg-lh" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".5"/>
-  <path id="cm-front-leg-rh" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".5"/>
+<g fill="none" stroke="var(--camp-line)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">
+<rect x="-1500" y="-1500" width="3360" height="3760" fill="url(#camp-sky)" stroke="none"/>
+<g id="camp-sky-effects"></g>
+<g id="camp-landscape">
+ <path class="camp-draw" d="M-1200 287 L-500 270 L-180 282 L-60 265 L-10 277 L35 248 L58 260 L91 231 L117 250 L139 244 L177 272 L211 253 L247 265 L283 229 L309 247 L329 241 L369 270 L420 252 L650 270 L1500 250" style="stroke:var(--camp-fine)" opacity=".65"/>
+ <path class="camp-draw" d="M91 231 L84 246 L93 242 L89 253 M283 229 L276 244 L285 240 L281 251 M35 248 L31 259" style="stroke:var(--camp-fine)" stroke-width=".8"/>
+ <path class="camp-draw" d="M-1200 309 C-600 296 -200 310 -40 300 C10 296 30 283 65 289 C105 296 130 303 174 294 C219 284 253 291 290 286 C330 280 360 294 410 291 C700 280 1000 300 1500 290 L1500 1500 L-1200 1500 Z" style="fill:var(--camp-hill);stroke:var(--camp-fine)"/>
+ <g style="stroke:var(--camp-fine);fill:var(--camp-hill)" stroke-width=".9">
+  <path class="camp-draw" d="M20 354 L12 354 L20 340 L15 340 L23 326 L19 326 L27 309 L35 326 L31 326 L39 341 L34 341 L43 354 L30 354 M27 354 L27 364"/>
+  <path class="camp-draw" d="M43 348 L38 348 L44 338 L41 338 L48 326 L55 338 L52 338 L58 348 L49 348 M48 348 L48 355"/>
+  <path class="camp-draw" d="M326 340 L319 340 L326 328 L322 328 L329 316 L326 316 L333 301 L340 316 L337 316 L344 328 L340 328 L347 340 L336 340 M333 340 L333 351"/>
+  <path class="camp-draw" d="M349 351 L344 351 L350 341 L347 341 L354 330 L361 341 L358 341 L364 351 L355 351 M354 351 L354 358"/>
  </g>
- <path id="cm-front-leg-lf" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".5"/>
- <path id="cm-front-leg-rf" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".5"/>
- <g id="cm-front-upper">
-  <path d="M-9 -48 C-19 -47 -25 -42 -25 -34 C-25 -25 -19 -19 -11 -18 Q0 -15 11 -18 C19 -19 25 -25 25 -34 C25 -42 19 -47 9 -48 Z" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width="1.2"/>
-  <path d="M-15 -23 Q-12 -20 -9 -20 M15 -23 Q12 -20 9 -20" style="fill:none;stroke:var(--cm-bg)" stroke-width="1"/>
-  <g id="cm-front-torso" transform="translate(0 -7)">
-   <path data-halo-for="cm-front-coat" d="" style="fill:var(--cm-bg);stroke:var(--cm-bg)" stroke-width="4.0" aria-hidden="true"/><path id="cm-front-coat" d="" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width="1.2"/>
-   <path d="M-4 -62 L0 -57 L4 -62 M-5 -61 L-5 -51 M5 -61 L5 -51 M0 -55 h.1 M0 -51 h.1" style="fill:none;stroke:var(--cm-bg)" stroke-width="1.15"/>
-  </g>
-  <path d="M-6 -45 Q-17 -42 -19 -37 L-20 -27 L-23 -26" style="fill:none;stroke:var(--cm-bg)" stroke-width="8.5" aria-hidden="true"/><path d="M-6 -45 Q-17 -42 -19 -37 L-20 -27 L-23 -26" style="fill:none;stroke:var(--cm-ink)" stroke-width="5.8"/>
-  <path d="M6 -45 Q17 -42 19 -37 L20 -27 L23 -26" style="fill:none;stroke:var(--cm-bg)" stroke-width="8.5" aria-hidden="true"/><path d="M6 -45 Q17 -42 19 -37 L20 -27 L23 -26" style="fill:none;stroke:var(--cm-ink)" stroke-width="5.8"/>
-  <g transform="translate(0 -7)">
-   <path d="M-9 -61 Q-15 -57 -14 -51 Q-12 -47 -8 -46" style="fill:none;stroke:var(--cm-bg)" stroke-width="7.4" aria-hidden="true"/><path d="M-9 -61 Q-15 -57 -14 -51 Q-12 -47 -8 -46" style="fill:none;stroke:var(--cm-ink)" stroke-width="4.8"/>
-   <path d="M9 -61 Q15 -57 14 -51 Q12 -47 8 -46" style="fill:none;stroke:var(--cm-bg)" stroke-width="7.4" aria-hidden="true"/><path d="M9 -61 Q15 -57 14 -51 Q12 -47 8 -46" style="fill:none;stroke:var(--cm-ink)" stroke-width="4.8"/>
-  </g>
-  <path d="M-10 -52 Q-12 -36 -6.8 -29 M10 -52 Q12 -36 6.8 -29" style="fill:none;stroke:var(--cm-accent)" stroke-width="1.1"/>
-  <g id="cm-front-horse-head">
-   <path id="cm-front-mane" d="" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width="0.8"/>
-   <path d="M-7 -45 L-8 -52 Q-7.6 -53.5 -6 -52 L-3 -48 Q0 -49 3 -48 L6 -52 Q7.6 -53.5 8 -52 L7 -45 C10 -41 9 -35 6.5 -31 L7 -25 C7 -19.5 -7 -19.5 -7 -25 L-6.5 -31 C-9 -35 -10 -41 -7 -45 Z" style="fill:var(--cm-bg);stroke:var(--cm-bg)" stroke-width="4.4" aria-hidden="true"/><path d="M-7 -45 L-8 -52 Q-7.6 -53.5 -6 -52 L-3 -48 Q0 -49 3 -48 L6 -52 Q7.6 -53.5 8 -52 L7 -45 C10 -41 9 -35 6.5 -31 L7 -25 C7 -19.5 -7 -19.5 -7 -25 L-6.5 -31 C-9 -35 -10 -41 -7 -45 Z" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width="1.2"/>
-   <path d="M-5.8 -41.5 Q-4.6 -40.7 -3.4 -41.2 M5.8 -41.5 Q4.6 -40.7 3.4 -41.2 M-3.3 -24.5 h.4 M2.9 -24.5 h.4 M-6.3 -30 Q0 -28.5 6.3 -30" style="fill:none;stroke:var(--cm-bg)" stroke-width="1.25"/>
-   <path d="M0 -46 L1.5 -40 L1.1 -32.5 Q0 -31.8 -1.1 -32.5 L-1.5 -40 Z" style="fill:var(--cm-bg);stroke:none"/>
-  </g>
+ <path class="camp-draw" d="M-1200 365 C-500 350 -100 367 0 358 C75 346 130 358 190 352 C260 344 310 354 370 350 C700 340 1000 360 1500 348 L1500 1500 L-1200 1500 Z" style="fill:var(--camp-ground);stroke:var(--camp-line)" stroke-width="1"/>
+ <path class="camp-draw" d="M-1200 612 C-500 600 -100 615 0 607 C80 598 130 610 190 604 C260 597 310 608 370 602 C700 594 1000 610 1500 600 M-1200 724 C-500 714 -100 728 0 720 C90 711 160 724 230 717 C300 710 340 720 400 715 L1500 718" style="stroke:var(--camp-fine)" stroke-width=".8" opacity=".65"/>
+ <path d="M12 390 l-3 -8 m3 8 l4 -10 M337 382 l-3 -8 m3 8 l4 -9 M18 584 l-4 -9 m4 9 l3 -11 m0 11 l6 -7 M337 570 l-4 -8 m4 8 l4 -10 M20 690 l-3 -7 m3 7 l4 -8 M326 687 l-3 -7 m3 7 l4 -8 M145 365 l5 -1 M210 370 l7 0 M45 535 l8 -1 M310 520 l7 1" style="stroke:var(--camp-fine)" stroke-width=".9"/>
+</g>
 
-  <g id="cm-front-rider-head" transform="translate(0 -7)">
-   <path id="cm-front-bandana" style="fill:none;stroke:var(--cm-accent)" stroke-width="2.3"/>
-   <circle cx="0" cy="-68.8" r="4.8" style="fill:var(--cm-ink);stroke:var(--cm-bg)" stroke-width="1"/>
-   <path d="M-4.5 -64.5 Q0 -63 4.5 -64.5 L3 -61 L0 -59 L-3 -61 Z" style="fill:var(--cm-accent);stroke:var(--cm-accent)" stroke-width=".6"/>
-   <path d="M-6 -73 L-5.3 -80.5 Q-4.8 -83 -2.5 -82 Q0 -80.5 2.5 -82 Q4.8 -83 5.3 -80.5 L6 -73 Z M-18 -77.5 Q-16 -72 -8 -72.5 L8 -72.5 Q16 -72 18 -77.5 Q18.5 -70 10 -69.5 Q0 -68.5 -10 -69.5 Q-18.5 -70 -18 -77.5 Z" style="fill:var(--cm-bg);stroke:var(--cm-bg)" stroke-width="3" aria-hidden="true"/><path d="M-6 -73 L-5.3 -80.5 Q-4.8 -83 -2.5 -82 Q0 -80.5 2.5 -82 Q4.8 -83 5.3 -80.5 L6 -73 Z M-18 -77.5 Q-16 -72 -8 -72.5 L8 -72.5 Q16 -72 18 -77.5 Q18.5 -70 10 -69.5 Q0 -68.5 -10 -69.5 Q-18.5 -70 -18 -77.5 Z" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width="1"/>
-  </g>
- </g>
-</g>
-<g id="cm-rider-profile">
- <g id="cm-horse-far" opacity=".68">
-  <path id="cm-horse-leg-fh"/>
-  <path id="cm-horse-leg-ff"/>
- </g>
- <g id="cm-horse-near">
-  <path id="cm-horse-leg-nh"/>
-  <path id="cm-horse-leg-nf"/>
- </g>
- <path id="cm-horse-tail"/>
- <g id="cm-horse-body">
-  <path id="cm-horse-outline" stroke-width="1.6"/>
-  <path id="cm-horse-mane" stroke-width="1"/>
-  <path id="cm-horse-detail" style="fill:none;stroke:var(--cm-bg)" stroke-width="1.15"/>
-  <path id="cm-saddle" d="M-15 -43 C-20 -39 -19 -29 -12 -26 C-6 -23 1 -25 4 -27 L16 -28 L17 -42 Z" style="fill:var(--cm-bg);stroke:var(--cm-bg)" stroke-width=".8"/>
-  <path d="M-14 -41 C-17 -37 -16 -30 -11 -28 C-6 -26 -1 -27 3 -29 L14 -30 L15 -41 Z" style="fill:var(--cm-ink);stroke:none"/>
-  <circle cx="-12.5" cy="-34" r="2.8" style="fill:var(--cm-bg);stroke:none"/><path d="M11 -39 L10.8 -30" style="fill:none;stroke:var(--cm-accent)" stroke-width="1"/>
- </g>
- <g id="cm-cowboy">
-  <path id="cm-bandana-tail" style="fill:none;stroke:var(--cm-accent)" stroke-width="2.3"/>
-  <path id="cm-coat" stroke-width="1.5"/>
-  <path id="cm-coat-detail" style="fill:none;stroke:var(--cm-bg)" stroke-width="1.1"/>
-  <path id="cm-rider-leg" d="M-2 -43 L8 -39 L7 -26 L13 -26" style="fill:none;stroke:var(--cm-ink)" stroke-width="5.4"/>
-  <path id="cm-reins" d="M12 -49 Q27 -43 43 -49" style="fill:none;stroke:var(--cm-accent)" stroke-width="1.15"/>
-  <path id="cm-rider-arm" d="M1 -59 L4 -51 L12 -49" style="fill:none;stroke:var(--cm-ink)" stroke-width="4.8"/>
-  <circle id="cm-rider-head" cx="0.5" cy="-68.5" r="4.8" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width=".5"/>
-  <path id="cm-bandana" d="M-4 -64 L5 -64 L3 -60 L-1 -58 L-4 -61 Z" style="fill:var(--cm-accent);stroke:var(--cm-accent)" stroke-width=".8"/>
-  <path id="cm-hat" d="M-5.5 -73 L-4.5 -81 Q-2.5 -82.5 0 -80 Q3 -82.5 5 -81 L6.5 -73 Z M-15 -76 Q-13 -70 -5 -71 L8 -71 Q14 -72 16 -77 Q11 -74 7 -74 L-6 -74 Q-12 -73 -15 -76 Z" style="fill:var(--cm-ink);stroke:var(--cm-ink)" stroke-width="1.2"/>
- </g>
-</g>
-</g>
-<g id="cm-dog-right" class="cm-dog" style="stroke:var(--dog-coat)" stroke-width="1.3"><defs><filter id="cm-dog-right-rim" x="-40" y="-46" width="75" height="56" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
- <feMorphology in="SourceAlpha" operator="dilate" radius=".5" result="expanded"/>
- <feFlood style="flood-color:var(--dog-rim)" result="rimColor"/>
- <feComposite in="rimColor" in2="expanded" operator="in" result="rim"/>
- <feMerge><feMergeNode in="rim"/><feMergeNode in="SourceGraphic"/></feMerge>
- </filter></defs><g id="cm-dog-right-front" class="cm-front" style="fill:var(--dog-coat);stroke:var(--dog-coat)" stroke-linecap="round" stroke-linejoin="round">
- <defs>
+<ellipse id="camp-fire-glow" cx="180" cy="510" rx="145" ry="120" fill="url(#camp-glow)" stroke="none"/>
 
-  <clipPath id="cm-dog-right-front-body-clip"><path d="M-8 -23 C-17 -24 -19.5 -18 -18.5 -11 C-17 -5 -10 -4.5 0 -4.5 C10 -4.5 17 -5 18.5 -11 C19.5 -18 17 -24 8 -23 Z"/></clipPath>
-  <clipPath id="cm-dog-right-front-head-clip"><path d="M-8 -29 Q-11 -30.5 -14.5 -28.5 Q-16 -27.5 -14.5 -24.5 L-12.5 -25.5 L-13.5 -21 Q-13 -17 -9 -16 L-7 -14.5 L7 -14.5 L9 -16 Q13 -17 13.5 -21 L12.5 -25.5 L14.5 -24.5 Q16 -27.5 14.5 -28.5 Q11 -30.5 8 -29 Q0 -30 -8 -29 Z"/></clipPath>
- </defs>
- <path data-front="tail" style="fill:var(--dog-coat);stroke:var(--dog-coat)" stroke-width=".5"/>
- <path data-front="tail-patch" style="fill:#7A4E33;stroke:none"/>
- <path data-front="hind" style="fill:var(--dog-far);stroke:var(--dog-far)" stroke-width=".6" opacity="1"/>
- <g data-front="upper">
-   <path d="M-17 -17 C-18 -24 -16 -27 -12 -27.5 L12 -27.5 C16 -27 18 -24 17 -17 Z" style="fill:#7A4E33;stroke:#7A4E33" stroke-width=".5"/>
-  <path d="M-8 -23 C-17 -24 -19.5 -18 -18.5 -11 C-17 -5 -10 -4.5 0 -4.5 C10 -4.5 17 -5 18.5 -11 C19.5 -18 17 -24 8 -23 Z" style="fill:var(--dog-coat);stroke:var(--dog-coat)" stroke-width="1"/>
-  <path data-front="left" style="fill:var(--dog-coat);stroke:var(--dog-coat)" stroke-width=".5"/>
-  <path data-front="right" style="fill:var(--dog-coat);stroke:var(--dog-coat)" stroke-width=".5"/>
-  <path d="M-12 -12 Q-11 -8 -11 -5 M12 -12 Q11 -8 11 -5" style="fill:none;stroke:var(--dog-detail)" stroke-width="1"/>
-  <g clip-path="url(#cm-dog-right-front-body-clip)"><path d="M-21 -26 L-7 -26 L-8 -20 Q-10 -18 -10.5 -15 Q-11 -12.5 -13 -12 Q-14 -9.5 -16 -10 L-21 -12 Z" style="fill:#7A4E33;stroke:none"/><path d="M7 -26 L21 -26 L21 -10 Q18 -11 17 -9.5 Q15 -11 14 -12 Q11 -13 11 -16 Q9 -18 8 -21 Z" style="fill:#9A6A48;stroke:none"/><path d="M-20 -10.5 Q-17 -11.5 -15 -10 Q-13.5 -8.5 -14.5 -6 L-16 -4 L-20 -4 Z" style="fill:#9A6A48;stroke:none"/><path d="M-18 -21 L-17 -16 M-15.5 -22 L-14.5 -17.5 M-13 -22 L-12 -18 M-18 -9.5 L-17.5 -6 M-16 -9 L-15.8 -6" style="fill:none;stroke:#9A6A48" stroke-width="0.75"/><path d="M17.5 -21 L16.5 -16 M15 -22 L14 -17 M18.5 -15 L17.5 -12.5 M12.5 -20 L12.3 -17" style="fill:none;stroke:#7A4E33" stroke-width="0.8"/></g>
-  <path data-front="markings" style="fill:var(--cm-white);stroke:none"/>
-  <path d="M-10 -16 Q0 -10.5 10 -16" style="fill:none;stroke:var(--cm-collar)" stroke-width="2.6"/>
-  <g data-front="head">
-   <path d="M-8 -29 Q-11 -30.5 -14.5 -28.5 Q-16 -27.5 -14.5 -24.5 L-12.5 -25.5 L-13.5 -21 Q-13 -17 -9 -16 L-7 -14.5 L7 -14.5 L9 -16 Q13 -17 13.5 -21 L12.5 -25.5 L14.5 -24.5 Q16 -27.5 14.5 -28.5 Q11 -30.5 8 -29 Q0 -30 -8 -29 Z" style="fill:var(--dog-rim);stroke:var(--dog-rim)" stroke-width="1.5" aria-hidden="true"/>
-   <path d="M-8 -29 Q-11 -30.5 -14.5 -28.5 Q-16 -27.5 -14.5 -24.5 L-12.5 -25.5 L-13.5 -21 Q-13 -17 -9 -16 L-7 -14.5 L7 -14.5 L9 -16 Q13 -17 13.5 -21 L12.5 -25.5 L14.5 -24.5 Q16 -27.5 14.5 -28.5 Q11 -30.5 8 -29 Q0 -30 -8 -29 Z" style="fill:var(--dog-coat);stroke:var(--dog-coat)" stroke-width="1"/>
-   <g clip-path="url(#cm-dog-right-front-head-clip)"><path d="M-13.8 -27.5 L-10 -27 M13.8 -27.5 L10 -27" style="fill:none;stroke:var(--dog-detail)" stroke-width="1"/></g>
-   <path d="M-7.5 -25 L-4.8 -24.5 M7.5 -25 L4.8 -24.5 M-8 -21 Q-8 -17 -6 -16.5 L6 -16.5 Q8 -17 8 -21" style="fill:none;stroke:var(--dog-detail)" stroke-width="1.05"/>
-   <path d="M-4 -21.5 Q0 -22.5 4 -21.5 L3 -19 L-3 -19 Z" style="fill:#2E2924;stroke:none" />
-   <path d="M0 -19 L0 -17.5" style="fill:none;stroke:var(--dog-detail)" stroke-width="1"/>
-  </g>
+<g id="camp-tent" class="camp-reveal" data-delay=".12">
+ <ellipse cx="185" cy="444" rx="126" ry="9" style="fill:var(--camp-shadow)" stroke="none" opacity=".12"/>
+ <!-- guy ropes and stakes -->
+ <path d="M151 239 L43 423 M224 224 L337 407 M79 337 L38 438 M76 438 L38 438 M299 321 L342 425 M300 421 L342 425 M224 230 L224 219" style="stroke:var(--camp-detail)" stroke-width="1"/>
+ <path d="M43 416 L42 430 M38 431 L36 445 M337 400 L339 414 M342 418 L344 432 M105 444 L103 454 M250 435 L251 445 M281 430 L282 440" style="stroke:var(--camp-wood)" stroke-width="2.6"/>
+ <!-- side canvas -->
+ <path class="camp-draw" d="M151 245 Q187 235 224 230 L300 321 L300 421 Q264 430 228 443 L228 337 Z" style="fill:var(--camp-canvas-side);stroke:var(--camp-detail)"/>
+ <path d="M228 337 Q264 328 300 321 M176 239 L252 331 L252 435 M200 234 L276 326 L276 428" style="stroke:var(--camp-detail)" stroke-width=".75" opacity=".7"/>
+ <path d="M232 425 Q266 416 299 410 M105 444 L105 438 M250 435 L250 428 M281 430 L281 423" style="stroke:var(--camp-detail)" stroke-width=".8"/>
+ <!-- front -->
+ <path class="camp-draw" d="M151 245 L77 337 L76 440 Q151 450 228 443 L228 337 Z" style="fill:var(--camp-canvas);stroke:var(--camp-detail)" stroke-width="1.35"/>
+ <path d="M151 245 L151 232 M145 247 L151 240 L157 247" style="stroke:var(--camp-wood)" stroke-width="2.6"/>
+ <!-- open doorway -->
+ <path d="M151 263 C137 303 119 343 111 443 Q151 448 193 443 C183 348 166 301 151 263 Z" style="fill:var(--camp-inside);stroke:var(--camp-detail)"/>
+ <path d="M151 263 L151 443" stroke="#C9A77C" stroke-width="1" opacity=".55"/>
+ <path d="M119 439 L184 439 L181 428 L124 428 Z" fill="#8C5B3C" stroke="none"/>
+ <path d="M124 428 Q151 422 180 428" stroke="#D8B88D" stroke-width="2"/>
+ <!-- tied back flaps -->
+ <path d="M151 263 C132 302 108 337 91 365 Q111 367 119 358 C110 391 101 419 96 442 L111 443 C119 365 137 309 151 263 Z" style="fill:var(--camp-canvas-side);stroke:var(--camp-detail)" stroke-width="1"/>
+ <path d="M151 263 C170 302 195 337 213 363 Q194 367 185 358 C194 391 204 419 209 443 L193 443 C183 365 166 309 151 263 Z" style="fill:var(--camp-canvas-side);stroke:var(--camp-detail)" stroke-width="1"/>
+ <path d="M96 361 Q109 365 120 357 M185 357 Q197 365 209 359" style="stroke:var(--camp-accent)" stroke-width="2"/>
+ <!-- seams and pencil hatching -->
+ <path d="M145 259 L84 339 L83 438 M158 259 L221 339 L221 439 M77 429 Q88 431 98 430 M207 432 Q218 432 227 431" style="stroke:var(--camp-detail)" stroke-width=".65" opacity=".55"/>
+ <path d="M237 345 l0 15 m5 -17 l0 12 m5 -10 l0 18 M260 350 l0 14 m5 -15 l0 10 M283 340 l0 16 m5 -17 l0 12 M261 389 l0 17 m5 -18 l0 12 M287 382 l0 18 m5 -19 l0 13 M85 385 l0 13 m5 -17 l0 10 M216 386 l0 14" style="stroke:var(--camp-detail)" stroke-width=".6" opacity=".5"/>
+ <!-- small hanging lantern -->
+ <path d="M151 291 L151 303 M146 307 L151 302 L156 307 L157 318 L145 318 Z" fill="#F4C46D" stroke="#5C402B" stroke-width="1"/>
+ <g id="camp-tent-snow" style="display:none" stroke="none">
+  <path d="M151 244 L76 338 L76 343 Q81 337 85 337 Q88 329 93 328 Q97 319 102 318 Q105 309 110 308 Q115 298 120 297 Q124 287 129 286 Q134 275 139 273 Q143 262 151 253 Z" fill="#FFFDF6"/>
+  <path d="M151 243 Q188 233 224 228 L232 238 Q226 237 224 241 Q218 236 213 240 L207 239 Q202 244 197 241 L188 245 Q181 242 177 247 L169 246 L164 251 L151 252 L145 260 Q140 260 139 267 L132 273 Q128 272 126 280 L117 289 Q112 289 110 296 L101 306 Q96 306 94 314 L84 326 L76 338 L75 333 Z" fill="#FFFDF6"/>
+  <path d="M224 230 L300 321 L300 327 Q294 321 291 323 Q287 315 282 315 Q279 308 273 307 Q270 299 265 299 Q260 289 255 289 Q251 280 246 279 Q242 269 237 268 Q232 257 228 256 Z" fill="#F7F3E9"/>
+  <path d="M151 247 L228 337 L228 342 Q222 335 219 336 Q215 327 210 327 Q207 318 201 317 Q197 307 192 306 Q187 295 182 294 Q177 282 172 281 Q166 268 161 267 L151 253 Z" fill="#FFFDF6"/>
  </g>
-</g><g id="cm-dog-right-profile">
-<defs>
-<clipPath id="cm-dog-right-profile-body-clip"><path data-dog="body-clip"/></clipPath>
-<clipPath id="cm-dog-right-profile-head-clip"><path data-dog="head-clip"/></clipPath>
-</defs>
-<path data-dog="far" style="fill:var(--dog-far);stroke:var(--dog-far)" opacity="1"/>
-<path data-dog="tail" style="fill:var(--dog-coat);stroke:var(--dog-coat)"/>
-<path data-dog="body" style="fill:var(--dog-coat);stroke:var(--dog-coat)"/>
-<path data-dog="near" style="fill:var(--dog-coat);stroke:var(--dog-coat)"/>
-<g clip-path="url(#cm-dog-right-profile-body-clip)"><path data-dog="coat" style="fill:var(--cm-patch);stroke:none"/><path data-dog="coat-light" style="fill:var(--cm-patch-light);stroke:none"/><path data-dog="brindle" style="fill:none;stroke:#5E3926" stroke-width=".65"/><path data-dog="blaze" style="fill:var(--cm-white);stroke:none"/></g>
-<path data-dog="head" style="fill:var(--dog-coat);stroke:var(--dog-coat)"/>
-<g clip-path="url(#cm-dog-right-profile-head-clip)"><path data-dog="head-coat" style="fill:var(--cm-merle);stroke:none"/></g>
-<path data-dog="toes" style="fill:var(--cm-white);stroke:none"/>
-<path data-dog="tail-patch" style="fill:var(--cm-patch);stroke:none"/>
-<path data-dog="detail" style="fill:none;stroke:var(--dog-detail)" stroke-width="1.2"/>
-<path data-dog="collar" style="fill:none;stroke:var(--cm-collar)" stroke-width="2.6" stroke-linecap="round"/>
+</g>
+
+<g transform="translate(83 512) scale(1.06)"><g id="cm-cowboy" class="camp-reveal" data-delay=".38">
+ <g id="camp-alex-body">
+ <!-- stick legs and boots -->
+ <path d="M-7 -62 Q-9 -37 -11 -12 M7 -62 Q10 -36 12 -12" style="stroke:var(--camp-ink)" stroke-width="4.6"/>
+ <path d="M-15 -18 L-7 -18 L-7 -6 Q-2 -5 0 -2 L0 1 L-16 1 Z M8 -18 L16 -18 L16 -6 Q23 -5 25 -1 L25 1 L7 1 Z" fill="#4B3528" style="stroke:var(--camp-outline)" stroke-width="1"/>
+ <!-- far arm -->
+ <path d="M-17 -101 Q-27 -87 -25 -72 L-19 -62" style="stroke:var(--camp-outline)" stroke-width="10"/>
+ <path d="M-17 -101 Q-27 -87 -25 -72 L-19 -62" stroke="#526F83" stroke-width="7.5"/>
+ <circle cx="-18" cy="-60" r="3.3" fill="#D9B18D" stroke="none"/>
+ <!-- denim jacket -->
+ <path d="M-6 -110 Q-19 -109 -22 -100 L-20 -62 Q0 -57 21 -62 L22 -100 Q18 -109 6 -110 Z" fill="#5B7890" style="stroke:var(--camp-outline)" stroke-width="1.2"/>
+ <path d="M-5 -109 L5 -109 L6 -61 L-5 -61 Z" fill="#EEE2C9" stroke="none"/>
+ <path d="M-7 -110 L-12 -101 L-5 -96 L-5 -109 M7 -110 L12 -101 L5 -96 M-17 -91 L-8 -91 L-8 -84 L-12 -81 L-17 -84 Z M9 -91 L18 -91 L18 -84 L13 -81 L9 -84 Z M-19 -67 L-6 -66 M7 -66 L20 -67" stroke="#E4D8C0" stroke-width=".85"/>
+ <path d="M0 -101 v.5 M0 -91 v.5 M0 -81 v.5 M0 -71 v.5" stroke="#6D5845" stroke-width="1.5"/>
+ <!-- arm toward fire -->
+ <path d="M18 -101 Q27 -88 29 -80 L43 -83" style="stroke:var(--camp-outline)" stroke-width="10"/>
+ <path d="M18 -101 Q27 -88 29 -80 L41 -83" stroke="#5B7890" stroke-width="7.5"/>
+ <path d="M39 -87 L41 -79" stroke="#E4D8C0" stroke-width="1.5"/>
+ <circle cx="45" cy="-84" r="3.4" fill="#D9B18D" stroke="none"/>
+ <!-- neck and head -->
+ <path d="M0 -117 L0 -108" stroke="#D9B18D" stroke-width="6"/>
+ <path d="M-11 -132 Q-11 -143 0 -143 Q12 -143 12 -132 L11 -121 Q8 -112 0 -111 Q-10 -113 -11 -122 Z" fill="#DFBA97" style="stroke:var(--camp-outline)" stroke-width="1"/>
+ <path d="M-10.5 -126 Q-8 -122 -5 -122 Q0 -124 5 -122 Q9 -122 11.5 -127 L10.5 -119 Q7 -111 0 -110.5 Q-8 -112 -10.5 -119 Z" fill="#4A3529" stroke="none"/>
+ <path d="M-3 -119 Q1 -117 4 -119" stroke="#DFBA97" stroke-width=".8"/>
+ <path d="M-5 -130 h.5 M6 -130 h.5 M1 -130 L2 -125 L0 -125" stroke="#2E2924" stroke-width="1.3"/>
+ <!-- black cowboy hat -->
+ <path d="M-12 -139 L-10 -153 Q-6 -157 -1 -152 Q4 -157 9 -153 L13 -139 Z" fill="#211E1C" style="stroke:var(--camp-outline)" stroke-width="1.1"/>
+ <path d="M-11 -143 Q1 -141 12 -143 L13 -139 L-12 -138 Z" fill="#6B5140" stroke="none"/>
+ <path d="M-27 -145 Q-25 -134 -12 -136 Q1 -134 14 -136 Q25 -136 28 -146 Q20 -140 13 -140 L-13 -140 Q-21 -140 -27 -145 Z" fill="#211E1C" style="stroke:var(--camp-outline)" stroke-width="1.1"/>
+ </g>
 </g></g>
-</g></svg>
+
+<g transform="translate(277 512) scale(.965)"><g id="cm-wife" class="camp-reveal" data-delay=".48">
+ <g id="camp-wife-body">
+ <!-- long wavy hair behind -->
+ <path d="M-12 -137 C-20 -130 -17 -119 -20 -111 C-24 -103 -18 -98 -22 -89 C-24 -81 -17 -77 -13 -80 L14 -79 C22 -78 24 -85 20 -92 C18 -99 24 -104 19 -112 C17 -121 20 -132 12 -139 Z" fill="#29211F" style="stroke:var(--camp-outline)" stroke-width="1"/>
+ <!-- dark flared jeans -->
+ <path d="M-12 -67 L12 -67 L12 -49 Q12 -35 13 -29 L18 -12 L5 -11 L0 -43 L-5 -11 L-19 -12 L-13 -30 Q-12 -40 -12 -49 Z" fill="#26364D" style="stroke:var(--camp-outline)" stroke-width="1.1"/>
+ <path d="M-6 -57 L-7 -32 L-12 -15 M6 -57 L7 -32 L12 -15" stroke="#46566C" stroke-width=".8"/>
+ <!-- brown western boots -->
+ <path d="M-17 -17 L-6 -16 L-7 -6 Q-8 -3 -15 -2 L-23 -1 L-23 1 L-5 1 L-5 -5 L-6 -16 M5 -16 L16 -17 L16 1 L5 1 L-2 0 Q-3 -3 4 -5 L6 -7 Z" fill="#805333" style="stroke:var(--camp-outline)" stroke-width="1"/>
+ <path d="M-15 -12 L-12 -9 L-8 -12 M8 -12 L11 -9 L14 -12" stroke="#C0956B" stroke-width=".8"/>
+ <!-- neck and bare shoulder -->
+ <path d="M-4 -117 L-4 -109 Q-12 -108 -17 -103 L-20 -96 L15 -98 L14 -106 Q5 -108 4 -110 L4 -117 Z" fill="#DDB391" style="stroke:var(--camp-outline)" stroke-width="1"/>
+ <!-- oversized off shoulder sweater -->
+ <path d="M-20 -99 Q-7 -99 4 -105 L13 -111 Q23 -108 26 -97 L29 -72 Q13 -68 -5 -69 L-27 -72 Q-28 -83 -25 -94 Z" fill="#C6A078" style="stroke:var(--camp-outline)" stroke-width="1.2"/>
+ <path d="M-21 -99 Q-6 -98 4 -104 L13 -111 L17 -107 Q6 -98 -5 -95 Q-14 -93 -23 -94 Z" fill="#B38C64" style="stroke:var(--camp-outline)" stroke-width=".8"/>
+ <path d="M-26 -75 Q0 -71 28 -76 M-20 -74 l0 3 M-13 -73 l0 3 M-6 -73 l0 3 M1 -73 l0 3 M8 -73 l0 3 M15 -73 l0 3 M22 -74 l0 3 M-12 -87 Q-10 -79 -13 -73 M12 -91 Q15 -81 13 -72" stroke="#9F7953" stroke-width=".8"/>
+ <!-- belt -->
+ <path id="camp-wife-belt" d="M-12 -69 L12 -69 L12 -63 L-12 -63 Z" fill="#79502F" stroke="none"/>
+ <rect x="-3" y="-70" width="6" height="7" rx="1" fill="none" stroke="#E2C18B" stroke-width="1.1"/>
+ <!-- outer arm -->
+ <path d="M23 -101 Q35 -91 33 -76 L30 -65" style="stroke:var(--camp-outline)" stroke-width="14"/>
+ <path d="M23 -101 Q35 -91 33 -76 L30 -65" stroke="#C6A078" stroke-width="11.5"/>
+ <path d="M25 -68 L35 -67" stroke="#9F7953" stroke-width="2"/>
+ <circle cx="30" cy="-59" r="3.2" fill="#DDB391" stroke="none"/>
+ <!-- arm toward fire -->
+ <path d="M-21 -95 Q-32 -86 -31 -77 L-43 -80" style="stroke:var(--camp-outline)" stroke-width="14"/>
+ <path d="M-21 -95 Q-32 -86 -31 -77 L-41 -80" stroke="#C6A078" stroke-width="11.5"/>
+ <path d="M-39 -85 L-41 -75" stroke="#9F7953" stroke-width="2"/>
+ <circle cx="-47" cy="-81" r="3.2" fill="#DDB391" stroke="none"/>
+ <!-- face and front hair -->
+ <path d="M-10 -134 Q-10 -143 0 -143 Q11 -143 11 -133 L10 -122 Q7 -114 0 -113 Q-8 -115 -10 -123 Z" fill="#E2BC9B" style="stroke:var(--camp-outline)" stroke-width=".9"/>
+ <path d="M-11 -119 C-16 -130 -13 -143 -2 -145 C10 -147 15 -139 13 -128 C12 -116 17 -108 13 -99 C12 -92 16 -88 12 -83 C7 -87 10 -94 8 -100 C5 -108 10 -116 7 -124 L7 -134 C1 -130 -4 -132 -7 -128 C-10 -119 -7 -111 -11 -103 C-14 -96 -9 -91 -13 -85 C-18 -91 -15 -97 -17 -103 C-19 -110 -13 -114 -11 -119 Z" fill="#29211F" stroke="none"/>
+ <path d="M-5 -126 h.5 M4 -126 h.5" stroke="#29211F" stroke-width="1.4"/>
+ <path d="M-3 -119 Q0 -117 3 -119" stroke="#8D5144" stroke-width=".9"/>
+ <path d="M-3 -109 Q1 -104 5 -109" stroke="#D8B66E" stroke-width=".8"/>
+ <!-- wide black hat -->
+ <path d="M-12 -139 Q-13 -151 -8 -153 Q-3 -154 0 -150 Q5 -155 9 -152 Q13 -148 13 -139 Z" fill="#211E1C" style="stroke:var(--camp-outline)" stroke-width="1.1"/>
+ <path d="M-12 -143 Q0 -141 13 -143 L13 -139 L-12 -138 Z" fill="#70513B" stroke="none"/>
+ <path d="M-31 -143 Q-27 -134 -13 -135 Q2 -132 16 -135 Q29 -136 32 -145 Q23 -140 13 -140 L-13 -140 Q-24 -139 -31 -143 Z" fill="#211E1C" style="stroke:var(--camp-outline)" stroke-width="1.1"/>
+ </g>
+</g></g>
+
+<!-- campfire -->
+<g transform="translate(180 552)"><g id="camp-fire" class="camp-reveal" data-delay=".55">
+ <ellipse cx="0" cy="2" rx="39" ry="9" style="fill:var(--camp-shadow)" opacity=".13" stroke="none"/>
+ <g id="camp-flame">
+  <path d="M-23 -3 C-31 -17 -19 -28 -15 -39 C-14 -29 -9 -28 -7 -27 C-10 -44 2 -54 3 -69 C10 -55 20 -48 17 -34 C23 -37 25 -42 25 -46 C35 -29 32 -10 23 -2 Q0 7 -23 -3 Z" fill="#C9512D" stroke="#B74728" stroke-width=".9"/>
+ </g>
+ <g id="camp-flame-mid">
+  <path d="M-16 -2 C-21 -13 -12 -22 -8 -30 C-6 -22 -2 -23 0 -25 C0 -36 7 -42 8 -49 C12 -36 22 -29 20 -16 C23 -18 24 -20 25 -22 C27 -9 21 -1 14 1 Z" fill="#EE922F" stroke="none"/>
+ </g>
+ <g id="camp-flame-core">
+  <path d="M-9 -1 C-12 -10 -4 -16 0 -27 C3 -17 12 -13 10 -4 Q7 3 -9 -1 Z" fill="#FFE3A0" stroke="none"/>
+ </g>
+ <path d="M-27 -10 L25 3 M-24 4 L26 -11" style="stroke:var(--camp-outline)" stroke-width="10"/>
+ <path d="M-27 -10 L25 3 M-24 4 L26 -11" stroke="#805638" stroke-width="7.5"/>
+ <path d="M-25 -10 l3 1 M24 -10 l-3 1" stroke="#D8B58A" stroke-width="4"/>
+ <g style="fill:var(--camp-stone);stroke:var(--camp-detail)" stroke-width=".9">
+  <path d="M-37 1 Q-38 -5 -31 -6 Q-24 -5 -24 1 Q-28 5 -37 1 Z M-25 6 Q-23 0 -16 0 Q-9 1 -9 7 Q-17 11 -25 6 Z M-6 8 Q-5 2 2 2 Q9 2 10 8 Q2 12 -6 8 Z M13 7 Q14 0 21 0 Q28 1 28 6 Q21 10 13 7 Z M29 0 Q30 -6 36 -5 Q42 -3 40 2 Q34 5 29 0 Z"/>
+ </g>
+ <g id="camp-sparks" stroke="none"></g>
+</g></g>
+
+<!-- Dog A: dark merle, lying down, cropped ears -->
+<g transform="translate(88 590) scale(1.12)"><g id="cm-dog-left" class="camp-reveal" data-delay=".65">
+ <ellipse cx="0" cy="1" rx="39" ry="4" style="fill:var(--camp-shadow)" opacity=".12" stroke="none"/>
+ <path id="camp-tail-a" d="M-28 -10 C-40 -10 -46 -16 -44 -23 C-39 -18 -34 -17 -27 -17 Z" fill="#2A2A2E" style="stroke:var(--camp-dog-a-line)" stroke-width="1"/>
+ <path d="M-30 -5 C-34 -15 -29 -25 -18 -26 C-6 -28 5 -25 13 -23 L21 -17 C23 -9 20 -3 12 -2 L-23 -1 Q-29 -1 -30 -5 Z" fill="#2A2A2E" style="stroke:var(--camp-dog-a-line)" stroke-width="1.1"/>
+ <g clip-path="url(#camp-dog-a-clip)" stroke="none">
+  <path d="M-27 -20 l6 -5 7 2 -2 6 -6 2 Z M-12 -25 l7 1 3 5 -5 4 -6 -3 Z M-3 -13 l6 -3 5 4 -3 5 -7 -1 Z M-25 -8 l6 -3 5 4 -4 5 -6 -1 Z M9 -23 l6 1 1 6 -5 2 -4 -4 Z" fill="#8C8F96"/>
+  <path d="M-16 -12 l3 -1 2 3 -3 2 Z M3 -7 l3 -1 1 3 -3 1 Z M-7 -5 l2 -1 1 2 Z" fill="#B9BCC2"/>
+ </g>
+ <path d="M-24 -5 Q-25 -16 -15 -16 Q-7 -15 -8 -6 L-1 -5 Q2 -1 -3 0 L-24 0 Z" fill="#343438" style="stroke:var(--camp-dog-a-line)" stroke-width=".9"/>
+ <path d="M-3 -2 Q-1 -5 3 -4 L3 0 L-3 0 Z" fill="#F2EEE6" stroke="none"/>
+ <path d="M10 -25 Q20 -25 23 -15 L23 -3 L39 -3 Q44 -2 43 1 L15 1 Q7 -7 10 -25 Z" fill="#F2EEE6" style="stroke:var(--camp-dog-a-line)" stroke-width="1"/>
+ <path d="M16 -7 L39 -7 Q45 -6 44 -2 L42 0" fill="#F2EEE6" stroke="none"/>
+ <path d="M39 -3 v3 M41 -6 v2" stroke="#8C8175" stroke-width=".7"/>
+ <g transform="translate(20 -29)">
+  <path d="M-9 -5 L-11 -21 L-1 -12 L5 -13 L10 -22 L12 -7 Q14 2 10 6 L18 7 Q22 11 18 15 L2 16 Q-10 14 -11 4 Z" fill="#2A2A2E" style="stroke:var(--camp-dog-a-line)" stroke-width="1.1"/>
+  <path d="M-8 -16 L-7 -8 L-3 -11 M9 -17 L6 -11 L10 -9" fill="#77777C" stroke="none"/>
+  <path d="M-7 -3 l4 -3 4 3 -2 4 -5 0 Z M1 7 l4 -2 3 3 -4 3 Z" fill="#8C8F96" stroke="none"/>
+  <path d="M5 8 Q12 5 18 8 Q22 11 18 15 L5 15 Q1 12 5 8 Z" fill="#E8E2D7" stroke="none"/>
+  <path d="M5 15 Q11 17 18 15" style="stroke:var(--camp-dog-a-line)" stroke-width=".8"/><path d="M17 7 Q22 7 21 11 L17 11 Z" fill="#211E1C" stroke="none"/>
+  <path d="M5 1 l3 0 M10 13 l5 0" stroke="#E8E2D7" stroke-width="1"/>
+ </g>
+ <path d="M10 -17 Q17 -12 27 -14" stroke="#E8772E" stroke-width="3.5"/>
+</g></g>
+
+<!-- Dog B: white with brown brindle patches, folded ears -->
+<g transform="translate(270 590) scale(-1.12 1.12)"><g id="cm-dog-right" class="camp-reveal" data-delay=".73">
+ <ellipse cx="0" cy="1" rx="29" ry="4" style="fill:var(--camp-shadow)" opacity=".12" stroke="none"/>
+ <path id="camp-tail-b" d="M-17 -5 C-30 -3 -36 -9 -34 -17 C-30 -11 -24 -11 -16 -12 Z" fill="#7A4E33" style="stroke:var(--camp-dog-b-line)" stroke-width="1"/>
+ <path d="M-17 -2 C-25 -5 -24 -20 -16 -26 C-10 -31 -7 -37 -5 -43 L10 -43 C13 -31 16 -21 15 -10 L15 -1 Z" fill="#F2EEE6" style="stroke:var(--camp-dog-b-line)" stroke-width="1.1"/>
+ <g clip-path="url(#camp-dog-b-clip)">
+  <path d="M-25 -27 L-8 -35 L-5 -26 L-10 -20 L-8 -14 L-16 -10 L-25 -13 Z M5 -43 L14 -43 L16 -30 L10 -32 L7 -36 Z" fill="#7A4E33" stroke="none"/>
+  <path d="M-21 -23 l3 6 M-16 -27 l3 7 M-12 -29 l2 5 M-21 -15 l3 3" stroke="#4F3021" stroke-width="1"/>
+ </g>
+ <path d="M-18 -3 Q-22 -15 -12 -17 Q-3 -17 -3 -7 L-3 0 L-19 0 Z" fill="#F2EEE6" style="stroke:var(--camp-dog-b-line)" stroke-width="1"/>
+ <path d="M3 -20 L3 -2 L-1 0 L9 0 L9 -19 M11 -20 L12 -2 L11 0 L21 0 Q22 -3 17 -4 L16 -22" fill="#F2EEE6" style="stroke:var(--camp-dog-b-line)" stroke-width="1"/>
+ <g transform="translate(4 -46)">
+  <path d="M-10 -6 Q-11 -14 -2 -14 Q8 -16 12 -8 L13 0 L21 2 Q24 6 20 10 L5 12 Q-9 12 -12 3 Z" fill="#F2EEE6" style="stroke:var(--camp-dog-b-line)" stroke-width="1.1"/>
+  <path d="M-9 -9 Q-2 -15 5 -12 L4 -5 L-1 -1 L-3 7 L-10 5 Z" fill="#7A4E33" stroke="none"/>
+  <path d="M-5 -12 Q-13 -17 -15 -10 L-12 1 Q-7 2 -4 -5 Z M6 -13 Q12 -18 15 -11 L15 -3 Q10 -3 6 -8 Z" fill="#6E452D" style="stroke:var(--camp-dog-b-line)" stroke-width=".9"/>
+  <path d="M7 -3 l2 0" stroke="#2E2924" stroke-width="1.4"/>
+  <path d="M19 1 Q24 1 23 5 L19 5 Z" fill="#2E2924" stroke="none"/>
+  <path d="M12 8 Q16 9 19 7" stroke="#2E2924" stroke-width=".8"/>
+ </g>
+ <path d="M-6 -33 Q4 -28 13 -33" stroke="#E8772E" stroke-width="3.5"/>
+</g></g>
+
+<g id="camp-weather-front" pointer-events="none"></g>
+</g>
+</svg>
       <div class="splash-caption">
       <div class="splash-title">Castle Maps</div>
       <div class="splash-rule-wrap">
@@ -2423,622 +2479,284 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
     </div>
   </div>
   <script>
+
 (function () {
   const svg=document.getElementById('cm-emblem');
   if(!svg)return;
+  const screen=document.getElementById('splashScreen');
   const $=id=>svg.querySelector('#'+id);
   const media=window.matchMedia('(prefers-reduced-motion: reduce)');
   const DURATION=3700;
-  let raf=0,start=0,onDone=null;
+  let raf=0,start=0,onDone=null,lastMs=0;
   const clamp=x=>Math.max(0,Math.min(1,x));
   const seg=(t,a,b)=>clamp((t-a)/(b-a));
   const smooth=x=>x*x*(3-2*x);
-  const ease5=x=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
   const mix=(a,b,x)=>a+(b-a)*x;
   const fmt=n=>n.toFixed(2);
-  const P=p=>fmt(p[0])+' '+fmt(p[1]);
-  const set=(id,d)=>$(id).setAttribute('d',d);
-
-  const draws=Array.from(svg.querySelectorAll('.cm-draw'));
-  const terrain=draws.filter(e=>e.dataset.order==='terrain');
-  const clouds=draws.filter(e=>e.dataset.order==='clouds');
-  terrain.forEach((e,i)=>{e.dataset.delay=(i*.065).toFixed(3);e.dataset.dur='.65';});
-  clouds.forEach((e,i)=>{e.dataset.delay=(.08+i*.055).toFixed(3);e.dataset.dur='.65';});
-
-  function limb(pts,widths){
-    const left=[],right=[];
-    for(let i=0;i<pts.length;i++){
-      const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];
-      const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
-      const nx=-dy/len,ny=dx/len,w=widths[i]/2;
-      left.push([pts[i][0]+nx*w,pts[i][1]+ny*w]);
-      right.push([pts[i][0]-nx*w,pts[i][1]-ny*w]);
-    }
-    return 'M'+left.concat(right.reverse()).map(P).join(' L')+' Z';
-  }
-
-  // Tapered segments with rounded ends overlap at each joint.
-  function jointSegment(a,b,wa,wb){
-    const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);
-    const points=[];
-    for(let i=0;i<=6;i++){
-      const q=angle-Math.PI/2+Math.PI*i/6;
-      points.push([b[0]+Math.cos(q)*wb/2,b[1]+Math.sin(q)*wb/2]);
-    }
-    for(let i=0;i<=6;i++){
-      const q=angle+Math.PI/2+Math.PI*i/6;
-      points.push([a[0]+Math.cos(q)*wa/2,a[1]+Math.sin(q)*wa/2]);
-    }
-    return 'M'+points.map(P).join(' L')+' Z';
-  }
-
-  function gait(cycle,amp,stride,height){
-    const u=((cycle%1)+1)%1;
-    if(u<.62){
-      const q=u/.62;
-      return {x:mix(stride,-stride,q)*amp,lift:0};
-    }
-    const q=(u-.62)/.38;
-    return {x:mix(-stride,stride,.5-.5*Math.cos(Math.PI*q))*amp,lift:Math.sin(Math.PI*q)*height*amp};
-  }
-
   const ns=svg.namespaceURI;
-  const halos=[];
-  function halo(el,width){
-    const h=el.cloneNode(false);
-    h.removeAttribute('id');
-    h.removeAttribute('data-dog');
-    h.setAttribute('aria-hidden','true');
-    el.parentNode.insertBefore(h,el);
-    halos.push({el,h,width});
-  }
 
-  for(const id of ['cm-coat','cm-rider-leg','cm-rider-arm','cm-rider-head','cm-hat'])halo($(id),2.8);
-
-  function dogSpot(x,y,rx,ry,k=0){
-    const pts=[],factors=[1,.78,1.08,.86,1.12,.8,.98];
-    for(let i=0;i<7;i++){
-      const a=2*Math.PI*i/7,f=factors[(i+k)%7];
-      pts.push([x+Math.cos(a)*rx*f,y+Math.sin(a)*ry*f]);
+  // Same solar calculation used by the sunrise/sunset pill, available before the map loads.
+      function calcSunEvent(date, lat, lon, isSunrise) {
+      var rad = Math.PI / 180, deg = 180 / Math.PI;
+      var dayOfYear = Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 86400000);
+      var lngHour = lon / 15, t = dayOfYear + ((isSunrise ? 6 : 18) - lngHour) / 24;
+      var M = 0.9856 * t - 3.289;
+      var L = ((M + 1.916 * Math.sin(M * rad) + 0.020 * Math.sin(2 * M * rad) + 282.634) % 360 + 360) % 360;
+      var RA = ((deg * Math.atan(0.91764 * Math.tan(L * rad))) % 360 + 360) % 360;
+      RA = (RA + (Math.floor(L / 90) * 90 - Math.floor(RA / 90) * 90)) / 15;
+      var sinDec = 0.39782 * Math.sin(L * rad), cosDec = Math.cos(Math.asin(sinDec));
+      var cosH = (Math.cos(90.833 * rad) - sinDec * Math.sin(lat * rad)) / (cosDec * Math.cos(lat * rad));
+      if (cosH > 1 || cosH < -1) return null;
+      var H = (isSunrise ? 360 - deg * Math.acos(cosH) : deg * Math.acos(cosH)) / 15;
+      var UT = ((H + RA - 0.06571 * t - 6.622 - lngHour) % 24 + 24) % 24;
+      var localHour = ((UT - date.getTimezoneOffset() / 60) % 24 + 24) % 24;
+      var h = Math.floor(localHour), m = Math.round((localHour - h) * 60);
+      if (m === 60) { h = (h + 1) % 24; m = 0; }
+      return new Date(date.getFullYear(), date.getMonth(), date.getDate(), h, m);
     }
-    const mid=i=>{const a=pts[i%7],b=pts[(i+1)%7];return [(a[0]+b[0])/2,(a[1]+b[1])/2];};
-    let d='M'+P(mid(6));
-    for(let i=0;i<7;i++)d+=' Q'+P(pts[i])+' '+P(mid(i));
-    return d+' Z';
+
+  function stored(key){try{return JSON.parse(localStorage.getItem(key)||'null');}catch(e){return null;}}
+  function validLocation(p){
+    return !!p&&typeof p.lat==='number'&&typeof p.lon==='number'&&isFinite(p.lat)&&isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;
+  }
+  function validWeather(w){
+    return !!w&&typeof w.temperature==='number'&&isFinite(w.temperature)&&typeof w.code==='number'&&isFinite(w.code);
+  }
+  function weatherKind(code){
+    if(window.CastleWeather&&typeof window.CastleWeather.kind==='function'){
+      const k=window.CastleWeather.kind(code,1);
+      return k==='thunder'?'storm':k==='partly-cloudy'?'cloudy':k==='clear-day'||k==='clear-night'?'clear':k;
+    }
+    if(code===95||code===96||code===99)return 'storm';
+    if((code>=71&&code<=77)||code===85||code===86)return 'snow';
+    if((code>=51&&code<=67)||(code>=80&&code<=82))return 'rain';
+    if(code===45||code===48)return 'fog';
+    if(code===0)return 'clear';
+    return 'cloudy';
+  }
+  let override=null;
+  try{override=new URLSearchParams(location.search).get('splashWeather');}catch(e){}
+  function conditions(){
+    const now=new Date();
+    let w=stored('castle_maps_weather_v1');
+    if(!validWeather(w))w=null;
+    // Very old observations should not determine today's scene.
+    if(w&&typeof w.time==='number'&&now.getTime()-w.time>12*60*60*1000)w=null;
+    const last=stored('eink_last_coords_v1');
+    const p=w&&validLocation(w)?w:validLocation(last)?last:null;
+    let day=now.getHours()>=6&&now.getHours()<18;
+    if(p){
+      const rise=calcSunEvent(now,p.lat,p.lon,true),set=calcSunEvent(now,p.lat,p.lon,false);
+      if(rise&&set)day=now>=rise&&now<set;
+      else if(w&&(w.isDay===0||w.isDay===1))day=w.isDay===1;
+    }
+    let weather=w?weatherKind(w.code):'clear';
+    let source=w?'cache':'fallback';
+    if(override){
+      const aliases={day:'clear-day',night:'clear-night',thunder:'storm',thunderstorm:'storm',cloud:'cloudy',clouds:'cloudy'};
+      let value=aliases[override]||override;
+      let forced=null;
+      if(value.endsWith('-night')){forced=false;value=value.slice(0,-6);}
+      else if(value.endsWith('-day')){forced=true;value=value.slice(0,-4);}
+      if(['clear','cloudy','rain','storm','snow','fog'].includes(value)){
+        weather=value;source='debug';
+        if(forced!==null)day=forced;
+        else if(value==='clear')day=true;
+      }
+    }
+    return {weather,day,source};
   }
 
+  let seed=27;
+  function random(){seed=(seed*16807)%2147483647;return (seed-1)/2147483646;}
+  const particles=Array.from({length:64},()=>({x:random(),y:random(),v:.65+random()*.7,s:random()}));
+  const sparks=Array.from({length:13},()=>({x:random()*2-1,phase:random(),v:.65+random()*.5}));
+  $('camp-sparks').innerHTML=sparks.map((p,i)=>'<circle r="'+(i%3===0?1.35:.9)+'" fill="'+(i%2?'#E8772E':'#F2B544')+'"/>').join('');
+  const sparkEls=Array.from($('camp-sparks').children);
+  const draws=Array.from(svg.querySelectorAll('.camp-draw'));
+  draws.forEach(e=>e.setAttribute('pathLength','1'));
+  const reveals=Array.from(svg.querySelectorAll('.camp-reveal'));
+
+  function cloud(x,y,s,cls){
+    return '<g transform="translate('+x+' '+y+') scale('+s+')"><g class="'+cls+'">'+
+      '<path d="M-48 8 C-49 0 -40 -5 -32 -3 C-29 -15 -15 -19 -7 -12 C1 -27 23 -25 29 -11 C40 -14 48 -6 48 0 C57 1 61 5 59 9 Q5 13 -48 8 Z" style="fill:var(--camp-cloud);stroke:var(--camp-fine)" stroke-width="1"/>'+
+      '<path d="M-29 3 Q-19 0 -10 2 M0 -1 Q12 -4 23 -1 M30 4 L43 3 M-20 7 l5 -3 M-12 7 l5 -3 M-4 7 l5 -3" style="stroke:var(--camp-fine)" stroke-width=".65"/>'+
+      '</g></g>';
+  }
+  let state=null,clouds=[],rainPath=null,snowEls=[],fogEls=[],lightning=null;
+  function buildWeather(next){
+    if(state&&state.weather===next.weather&&state.day===next.day){
+      state=next;screen.dataset.weatherSource=next.source;return;
+    }
+    state=next;
+    const {weather,day}=state;
+    screen.dataset.camp='true';
+    screen.dataset.weather=weather;
+    screen.dataset.period=day?'day':'night';
+    screen.dataset.weatherSource=state.source;
+    let back='',front='';
+    if(weather==='clear'){
+      if(day){
+        back='<g transform="translate(267 137)" style="stroke:var(--camp-accent)"><circle r="25" fill="#F3D9A6" fill-opacity=".45"/><circle r="19" stroke-width=".6" opacity=".5"/>';
+        for(let i=0;i<12;i++){const a=i*Math.PI/6;back+='<path d="M'+fmt(Math.cos(a)*33)+' '+fmt(Math.sin(a)*33)+' L'+fmt(Math.cos(a)*(i%2?39:42))+' '+fmt(Math.sin(a)*(i%2?39:42))+'"/>';}
+        back+='</g><path d="M76 151 q6 -5 12 0 q6 -5 12 0 M108 166 q4 -4 8 0 q4 -4 8 0" style="stroke:var(--camp-fine)" stroke-width=".9"/>';
+      }else{
+        back='<path d="M278 105 C249 105 239 139 257 157 C270 170 292 164 300 148 C275 155 260 128 278 105 Z" fill="#FFC24A" fill-opacity=".16" style="stroke:#FFC24A" stroke-width="1.2"/>';
+        particles.slice(0,34).forEach((p,i)=>{
+          const x=12+p.x*336,y=35+p.y*190;
+          if(x>235&&x<310&&y>95&&y<175)return;
+          if(i%6===0)back+='<path d="M'+fmt(x-2.5)+' '+fmt(y)+' h5 M'+fmt(x)+' '+fmt(y-2.5)+' v5" stroke="#FFC24A" stroke-width=".8"/>';
+          else back+='<circle cx="'+fmt(x)+'" cy="'+fmt(y)+'" r="'+fmt(.6+p.s*.8)+'" fill="#F2DFB8" opacity="'+fmt(.45+p.s*.5)+'" stroke="none"/>';
+        });
+      }
+    }
+    if(weather==='cloudy'){
+      back=cloud(92,112,1.12,'camp-cloud')+cloud(263,164,.9,'camp-cloud')+cloud(218,76,.65,'camp-cloud')+cloud(65,207,.55,'camp-cloud');
+    }else if(weather==='rain'||weather==='storm'||weather==='snow'){
+      back=cloud(80,112,1.25,'camp-cloud')+cloud(255,133,1.3,'camp-cloud')+cloud(177,83,.95,'camp-cloud');
+    }else if(weather==='fog'){
+      back=cloud(245,139,.85,'camp-cloud');
+    }
+    if(weather==='storm'){
+      back+='<g id="camp-lightning" opacity="0"><rect x="-1500" y="-1500" width="3360" height="3760" fill="#FFF4D6" opacity=".25" stroke="none"/><path d="M190 145 L174 177 L188 176 L177 207 L207 166 L191 168 L202 145 Z" style="fill:var(--camp-accent);stroke:var(--camp-accent)" stroke-width=".8"/></g>';
+    }
+    if(weather==='rain'||weather==='storm'){
+      front='<path id="camp-rain" style="stroke:var(--camp-rain)" stroke-width=".85" opacity=".65"/>';
+    }else if(weather==='snow'){
+      front=particles.slice(0,48).map((p,i)=>'<circle r="'+fmt(1+p.s*1.5)+'" style="fill:var(--camp-snow)" opacity="'+fmt(.55+p.s*.4)+'" stroke="none"/>').join('');
+    }else if(weather==='fog'){
+      back+='<g class="camp-fog"><ellipse cx="100" cy="285" rx="230" ry="65" fill="url(#camp-fog)" stroke="none"/><ellipse cx="280" cy="325" rx="240" ry="70" fill="url(#camp-fog)" stroke="none"/></g>';
+      front='<g class="camp-fog"><ellipse cx="70" cy="455" rx="210" ry="42" fill="url(#camp-fog)" stroke="none"/><ellipse cx="300" cy="490" rx="220" ry="38" fill="url(#camp-fog)" stroke="none"/><path d="M-20 350 Q80 343 170 350 T380 347 M-10 365 Q70 360 135 365 M220 337 Q280 332 370 337 M-20 600 Q65 594 145 600 M235 610 Q300 604 380 609" style="stroke:var(--camp-fine)" stroke-width="1" opacity=".35"/></g>';
+    }
+    $('camp-sky-effects').innerHTML=back;
+    $('camp-weather-front').innerHTML=front;
+    $('camp-tent-snow').style.display=weather==='snow'?'':'none';
+    clouds=Array.from(svg.querySelectorAll('.camp-cloud'));
+    rainPath=$('camp-rain');
+    snowEls=weather==='snow'?Array.from($('camp-weather-front').children):[];
+    fogEls=Array.from(svg.querySelectorAll('.camp-fog'));
+    lightning=$('camp-lightning');
+  }
+  buildWeather(conditions());
+
+  let bounds={x:0,y:0,w:360,h:761};
   function render(ms){
-    const t=Math.max(0,Math.min(DURATION,ms))/1000;
-    const ambient=media.matches?2.9:Math.max(0,ms)/1000;
-    draws.forEach(e=>{
-      const q=seg(t,+e.dataset.delay,+e.dataset.delay + +e.dataset.dur);
-      const v=mix(q,smooth(q),.35);
+    lastMs=ms;
+    const reduced=media.matches;
+    const t=reduced?DURATION/1000:Math.max(0,Math.min(DURATION,ms))/1000;
+    const a=reduced?1.2:Math.max(0,ms)/1000;
+    draws.forEach((e,i)=>{
+      const v=smooth(seg(t,i*.025,.8+i*.025));
       e.style.strokeDasharray='1 2';
       e.style.strokeDashoffset=String(1-v);
-      e.style.opacity=v<=0?'0':(e.classList.contains('cm-cloud')?'.88':'1');
-      if(e.classList.contains('cm-cloud-outline')||e.getAttribute('style')&&e.getAttribute('style').includes('fill:var(--cm-bg)')){
-        e.style.fillOpacity=String(smooth(v));
-      }
+      e.style.fillOpacity=String(v);
+      e.style.opacity=String(v<=0?0:1);
     });
-    $('cm-clouds').setAttribute('transform','translate('+fmt(6-ambient*4)+' 0)');
-
-    const approach=u=>{u=clamp(u);return mix(.5-.5*Math.cos(Math.PI*u),ease5(u),.4);};
-    const w=seg(t,.10,3.40);
-    const depth=approach(w);
-    // A small, damped settling motion after the feet come to rest.
-    const settling=(time,start)=>{
-      const u=seg(time,start,start+.52);
-      return .85*Math.sin(2*Math.PI*u)*Math.pow(Math.sin(Math.PI*u),2);
-    };
-    const settle=settling(t,3.30);
-    const scale=mix(.24,1.20,depth);
-    const pathX=d=>mix(140,128,d)-7*Math.sin(Math.PI*d);
-    const x=pathX(depth)+4*depth;
-    const y=mix(77,220,depth);
-    const amp=1-ease5(seg(t,2.85,3.48));
-    // Integrate a slowing cadence so the legs settle without a jump.
-    const movingT=Math.min(t,3.48);
-    const stopQ=seg(movingT,2.85,3.48);
-    // Integral of a smoothstep slowdown keeps the cadence continuous.
-    const cadence=movingT-.63*(Math.pow(stopQ,3)-.5*Math.pow(stopQ,4));
-    const cycle=cadence*.98;
-    const wind=Math.sin(ambient*5.6)*.65+Math.sin(ambient*8.1+1)*.35;
-    const wind2=Math.sin(ambient*5.6-1.2)*.65+Math.sin(ambient*8.1-.2)*.35;
-    const wind3=Math.sin(ambient*5.6-2.3)*.65+Math.sin(ambient*8.1-1.3)*.35;
-    const bob=-.72*(.5-.5*Math.cos(cycle*Math.PI*4))*amp*ease5(seg(t,0,.55));
-
-    const rider=$('cm-rider');
-    rider.setAttribute('transform','translate('+fmt(x)+' '+fmt(y)+') scale('+scale.toFixed(4)+')');
-    rider.style.opacity=String(ease5(seg(t,.08,.48)));
-
-    // Lateral four-beat walk: near hind, near fore, far hind, far fore.
-    const legs=[
-      ['nh',false,-23,0],
-      ['nf',true,19,.25],
-      ['fh',false,-16,.5],
-      ['ff',true,13,.75]
-    ];
-    for(const [name,front,hx,offset] of legs){
-      const g=gait(cycle+offset,amp,6.2,4.5);
-      const fx=hx+g.x+(front?1:-1);
-      const fy=-g.lift;
-      let pts,widths;
-      if(front){
-        pts=[[hx,-31+bob],[hx+1+g.x*.35,-17+bob*.5-g.lift*.35],[fx-g.lift*.25,-5-g.lift*.8],[fx,fy-1]];
-        widths=[7.5,4.5,3.2,3.5];
-      }else{
-        pts=[[hx,-32+bob],[hx+5+g.x*.3,-20+bob*.5-g.lift*.3],[hx-4+g.x*.65,-12-g.lift*.7],[fx,fy-1]];
-        widths=[10,6,3.4,3.6];
-      }
-      const leg=$('cm-horse-leg-'+name);
-      pts[3]=[fx,fy-2.2];
-      const segments=[];
-      for(let i=0;i<pts.length-1;i++)segments.push(jointSegment(pts[i],pts[i+1],widths[i]+.8,widths[i+1]+.8));
-      // Flat, slightly flared hoof, separated visually by the narrow pastern.
-      segments.push('M'+[
-        [fx-1.9,fy-3.2],[fx+1.7,fy-3.2],[fx+3.3,fy],[fx-2.2,fy]
-      ].map(P).join(' L')+' Z');
-      leg.setAttribute('d',segments.join(' '));
-      leg.setAttribute('stroke-width','.5');
-      leg.dataset.foot=P([fx,fy]);
-    }
-
-    $('cm-horse-body').setAttribute('transform','translate(0 '+fmt(bob+settle)+')');
-    $('cm-cowboy').setAttribute('transform','translate(0 '+fmt(bob+settle)+')');
-
-    set('cm-horse-outline',
-      'M-29 -42'+
-      ' C-23 -47 -15 -44 -7 -43'+
-      ' C3 -42 10 -44 17 -47'+
-      ' C22 -53 25 -62 30 -67'+
-      ' L30 -75 L34 -69 L37 -74 L37 -66'+
-      ' C41 -62 44 -56 49 -51'+
-      ' Q51 -47 47 -45'+
-      ' L42 -46 C38 -47 35 -49 32 -48'+
-      ' C31 -42 31 -35 28 -29'+
-      ' C24 -23 17 -22 10 -22'+
-      ' C-2 -20 -12 -22 -20 -24'+
-      ' C-30 -25 -35 -34 -29 -42 Z');
-
-    set('cm-horse-mane',
-      'M31 -68'+
-      ' C25 -65 23 -57 16 -48'+
-      ' L'+fmt(7+wind2)+' '+fmt(-47+wind)+
-      ' L15 -52'+
-      ' L'+fmt(10+wind3)+' '+fmt(-54+wind2)+
-      ' L20 -57'+
-      ' L'+fmt(15+wind2)+' '+fmt(-60+wind3)+
-      ' L25 -62'+
-      ' L'+fmt(22+wind)+' '+fmt(-66+wind2)+
-      ' Z');
-
-    set('cm-horse-tail',
-      'M-29 -42'+
-      ' C-37 -45 -42 '+fmt(-40+wind)+' '+fmt(-54+wind2)+' '+fmt(-34+wind3*1.5)+
-      ' Q'+fmt(-48+wind3)+' '+fmt(-31+wind2)+' '+fmt(-50+wind2)+' '+fmt(-28+wind2)+
-      ' C-41 -27 -34 -30 -28 -35 Z');
-
-    set('cm-horse-detail',
-      'M37.5 -62.5 h.6'+
-      ' M46.5 -48.5 h.5'+
-      ' M34 -65 L38.5 -49 L46 -48'+
-      ' M27 -61 Q23 -54 18 -47'+
-      ' M-25 -38 Q-19 -33 -23 -27');
-
-    // Upright rider; the long duster streams behind him to the left.
-    set('cm-coat',
-      'M-5 -63 Q0 -65 4 -62'+
-      ' Q6 -54 5 -46'+
-      ' L3 -35 Q-2 -34 -7 -35'+
-      ' C-15 -35 -23 '+fmt(-35+wind2)+' '+fmt(-32+wind3)+' '+fmt(-39+wind3*1.5)+
-      ' L'+fmt(-26+wind2)+' '+fmt(-42+wind2)+
-      ' L'+fmt(-30+wind2)+' '+fmt(-46+wind3)+
-      ' C-20 -45 -13 -47 -8 -49'+
-      ' Q-7 -57 -5 -63 Z');
-
-    set('cm-coat-detail',
-      'M-5 -47 Q0 -46 5 -47'+
-      ' M1 -58 L1 -49 M-3 -58 L-3 -49'+
-      ' M-2 -44 Q-8 -39 '+fmt(-18+wind2)+' '+fmt(-38+wind3)+
-      ' M3 -45 L3 -40');
-    set('cm-bandana-tail',
-      'M-3 -63 C-8 -64 -11 '+fmt(-61+wind)+' '+fmt(-17+wind2)+' '+fmt(-63+wind3*1.2)+
-      ' M-3 -62 Q-9 -59 '+fmt(-14+wind3)+' '+fmt(-58+wind2));
-
-    for(const side of [-1,1]){
-      const dog=$(side<0?'cm-dog-left':'cm-dog-right');
-      const q=n=>dog.querySelector('[data-dog="'+n+'"]');
-      const dw=seg(t,.10+(side<0?.03:.06),3.40+(side<0?.03:.06));
-      const dd=approach(dw);
-      const ds=mix(side<0?.25:.19,side<0?1.34:1.00,dd);
-      const dx=pathX(dd)+side*mix(side<0?17:15,side<0?86:88,dd);
-      const dy=mix(78,229,dd);
-      const moving=1-ease5(seg(t,2.9,3.48));
-      const sit=side<0?ease5(seg(t,3.30,3.70)):0;
-      const dc=cadence*1.5+(side<0?0:.35);
-      const db=-(.5-.5*Math.cos(dc*Math.PI*4))*.6*moving+settling(t,side<0?3.38:3.44)*.65;
-      dog.setAttribute('transform','translate('+fmt(dx)+' '+fmt(dy)+') scale('+ds.toFixed(4)+')');
-      dog.style.opacity=String(ease5(seg(t,.12,.52)));
-
-      const rear=mix(-17,-11,sit);
-      const dogLeg=(hx,offset,top)=>{
-        const g=gait(dc+offset,moving,3.6,2.8);
-        return [
-          jointSegment([hx,top+db],[hx+g.x*.45,-6-g.lift*.4],7.2,5.2),
-          jointSegment([hx+g.x*.45,-6-g.lift*.4],[hx+g.x,-2-g.lift],5.2,4.6),
-          jointSegment([hx+g.x,-1.8-g.lift],[hx+g.x+2,-1.8-g.lift],3.6,3.6)
-        ].join(' ');
-      };
-      q('far').setAttribute('d',
-        dogLeg(-10,.5,rear+5)+' '+dogLeg(10,.25,-13));
-      const hg=gait(dc,moving,3.6,2.8);
-      const walkRear=[[-12,rear+5+db],[-12+hg.x*.45,-6-hg.lift*.4],[-12+hg.x,-1.8-hg.lift],[-10+hg.x,-1.8-hg.lift]];
-      const sitRear=[[-12,-7],[-5,-2.5],[1,-2], [3,-2]];
-      const rearPts=walkRear.map((pt,i)=>[mix(pt[0],sitRear[i][0],sit),mix(pt[1],sitRear[i][1],sit)]);
-      const rearWidths=[7.5,5.5,4.6,3.8].map((v,i)=>mix(v,[8,5.5,4.5,3.8][i],sit));
-      q('near').setAttribute('d',
-        [0,1,2].map(i=>jointSegment(rearPts[i],rearPts[i+1],rearWidths[i],rearWidths[i+1])).join(' ')+
-        ' '+dogLeg(7,.75,-13));
-      if(side<0){
-        q('tail').setAttribute('d',
-          'M-14 '+fmt(rear+2+db)+
-          ' C-20 '+fmt(rear+1+db)+' -24 '+fmt(rear-3+wind*.4)+' '+fmt(-29+wind*.5)+' '+fmt(rear-4+db+wind*.5)+
-          ' Q'+fmt(-30+wind*.5)+' '+fmt(rear-3+db+wind*.5)+' '+fmt(-28.5+wind*.5)+' '+fmt(rear-2+db+wind*.5)+
-          ' C-23 '+fmt(rear-1+db)+' -20 '+fmt(rear+4+db)+' -13 '+fmt(rear+5+db)+' Z');
-      }else{
-        q('tail').setAttribute('d',
-          'M-14 '+fmt(rear+2+db)+
-          ' Q-20 '+fmt(rear+1+db)+' '+fmt(-23+wind*.3)+' '+fmt(rear-3+db)+
-          ' Q'+fmt(-24+wind*.3)+' '+fmt(rear-2+db)+' '+fmt(-22.5+wind*.3)+' '+fmt(rear-1+db)+
-          ' Q-19 '+fmt(rear+4+db)+' -13 '+fmt(rear+5+db)+' Z');
-      }
-      q('body').setAttribute('d',
-        'M-15 '+fmt(rear+3+db)+
-        ' C-18 '+fmt(rear-1+db)+' -11 '+fmt(rear-3+db)+' -5 '+fmt(rear-2+db)+
-        ' Q3 '+fmt(rear-1+db)+' 6 '+fmt(-23+db)+
-        ' L13 '+fmt(-24+db)+
-        ' C20 '+fmt(-20+db)+' 20 -12 16 -8'+
-        ' Q10 -5 4 -7'+
-        ' Q-3 '+fmt(mix(-8,-1,sit)+db)+' -7 '+fmt(mix(-7,-1,sit)+db)+
-        ' Q-17 '+fmt(mix(-5,1,sit)+db)+' -15 '+fmt(rear+3+db)+' Z');
-      q('head').setAttribute('d',
-        'M4 '+fmt(-18+db)+
-        (side<0?
-          ' L4 '+fmt(-27+db)+' L4.5 '+fmt(-35+db)+
-          ' L10 '+fmt(-29+db)+
-          ' L12 '+fmt(-29+db)+' L15 '+fmt(-34.5+db)+
-          ' L16.5 '+fmt(-27+db)+' ':
-          ' L4 '+fmt(-26+db)+' L2.5 '+fmt(-28.5+db)+
-          ' Q6 '+fmt(-30.5+db)+' 9 '+fmt(-29+db)+
-          ' L13 '+fmt(-29+db)+' Q16 '+fmt(-29+db)+' 16.5 '+fmt(-25+db)+' ')+
-        ' L17 '+fmt(-24+db)+
-        ' L23 '+fmt(-23.5+db)+
-        ' L23.5 '+fmt(-18+db)+
-        ' L20 '+fmt(-16+db)+
-        ' L12 '+fmt(-15.5+db)+
-        ' Q6 '+fmt(-14.5+db)+' 4 '+fmt(-18+db)+' Z');
-      q('detail').setAttribute('d',
-        'M13 '+fmt(-25+db)+' h1.3'+
-        ' M16 '+fmt(-19+db)+' L23 '+fmt(-19+db)+
-        ' M21 '+fmt(-22+db)+' h.5'+
-        (side>0?' M4 '+fmt(-27.5+db)+' Q8 '+fmt(-28.5+db)+' 10 '+fmt(-26+db)+' L7 '+fmt(-23.5+db)+' Q5 '+fmt(-24.5+db)+' 4 '+fmt(-27.5+db):''));
-
-      q('body-clip').setAttribute('d',q('body').getAttribute('d'));
-      q('head-clip').setAttribute('d',q('head').getAttribute('d'));
-
-      // Follow the changing back line as Dog A sits down.
-      const coatPoint=(x,y)=>{
-        const back=clamp((-x+3)/18);
-        return [x,y+db+sit*6*back];
-      };
-      const coatSpot=(x,y,rx,ry,k=0)=>{
-        const pt=coatPoint(x,y);
-        return dogSpot(pt[0],pt[1],rx,ry,k);
-      };
-      const coatPath=pts=>pts.map((pt,i)=>(i?'L':'M')+P(coatPoint(pt[0],pt[1]))).join(' ')+' Z';
-
-      if(side<0){
-        const merle=[
-          coatSpot(-12,-16,2.8,2.2,0),coatSpot(-5,-16.5,2.4,1.7,2),
-          coatSpot(1,-17.5,2.7,2.1,1),coatSpot(5,-12,2.1,2.5,3),
-          coatSpot(-2,-10.5,2.5,1.7,4),coatSpot(-10,-10,2.2,2.4,1),
-          coatSpot(10,-20,1.8,2.1,2),coatSpot(-15,-13,1.2,1.5,3),
-          coatSpot(-7,-13,.65,.65),coatSpot(1,-13.5,.7,.7),
-          coatSpot(8,-16,.65,.65),coatSpot(-1,-18.5,.6,.6),
-          coatSpot(2,-8,.6,.6),coatSpot(-14,-7,.6,.6),
-          coatSpot(-8,-18,.55,.55),coatSpot(-4,-13.5,.55,.55),
-          coatSpot(3,-15,.5,.5),coatSpot(7,-10,.6,.6),
-          coatSpot(-12,-5,.6,.6),coatSpot(-6,-6,.5,.5),
-          coatSpot(11,-17,.55,.55),coatSpot(-16,-11,.5,.5)
-        ];
-        q('coat').setAttribute('d',merle.filter((_,i)=>i%3!==1).join(' '));
-        q('coat-light').setAttribute('d',merle.filter((_,i)=>i%3===1).join(' '));
-        q('head-coat').setAttribute('d',[
-          dogSpot(7,-26+db,1.7,1.5,1),dogSpot(18,-22+db,1.2,.8,0),
-          dogSpot(6,-21+db,.6,.6,0),dogSpot(15.5,-30+db,.55,1.1,0)
-        ].join(' '));
-        q('head-light').setAttribute('d',[
-          dogSpot(10,-21+db,1.8,1.4,2),dogSpot(20,-21+db,.55,.5,1),
-          dogSpot(14,-17+db,.7,.45,2),dogSpot(6,-30+db,.6,1.1,1),
-          dogSpot(10.5,-27.5+db,.45,.45,0)
-        ].join(' '));
-        q('blaze').setAttribute('d',coatPath([
-          [13,-16],[16,-17],[19,-13],[18,-8],[14,-6.5],[12,-9],[13.5,-12]
-        ]));
-        const toe=(x,y)=>'M'+P([x-.8,y-1.2])+' L'+P([x+2.8,y-1.2])+
-          ' Q'+P([x+3.2,y-.3])+' '+P([x+2.2,y-.1])+
-          ' L'+P([x-.8,y-.1])+' Z';
-        const fg=gait(dc+.75,moving,3.6,2.8);
-        const ff=gait(dc+.25,moving,3.6,2.8);
-        const hf=gait(dc+.5,moving,3.6,2.8);
-        q('toes').setAttribute('d',
-          toe(7+fg.x,-fg.lift)+' '+toe(10+ff.x,-ff.lift)+' '+
-          toe(-10+hf.x,-hf.lift)+' '+toe(rearPts[3][0]-2,rearPts[3][1]+1.8));
-        q('tail-patch').setAttribute('d','');
-        q('leg-clip').setAttribute('d',q('near').getAttribute('d'));
-        q('leg-coat').setAttribute('d',[
-          dogSpot(7+fg.x*.5,-8-fg.lift*.4,1.3,1.5,1),
-          dogSpot(rearPts[1][0],rearPts[1][1]-1,1.5,1.1,2),
-          dogSpot(7+fg.x,-4-fg.lift,.55,.55,0)
-        ].join(' '));
-        q('leg-light').setAttribute('d',[
-          dogSpot(8+fg.x*.7,-6-fg.lift*.6,.55,.6,0),
-          dogSpot(7+fg.x,-3.5-fg.lift,1,.6,2),
-          dogSpot(rearPts[2][0]-1,rearPts[2][1],1,.65,1)
-        ].join(' '));
-      }else{
-        const smoothCoat=pts=>{
-          const v=pts.map(pt=>coatPoint(pt[0],pt[1]));
-          const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
-          let d='M'+P(mid(v[v.length-1],v[0]));
-          for(let i=0;i<v.length;i++)d+=' Q'+P(v[i])+' '+P(mid(v[i],v[(i+1)%v.length]));
-          return d+' Z';
-        };
-        q('coat').setAttribute('d',smoothCoat([
-          [-8,-23],[7,-23],[6,-17],[3.5,-14.5],[1,-15],[-1,-13.5],[-4,-13],[-6,-15],[-7.5,-17]
-        ]));
-        q('coat-light').setAttribute('d',
-          smoothCoat([[-20,-22],[-10,-22],[-9,-17],[-11,-14],[-12,-10],[-15,-9],[-20,-10]])+' '+
-          smoothCoat([[-11,-10],[-7,-11],[-4.5,-9],[-4,-6],[-6,-4.5],[-10,-4.5],[-12,-7]]));
-        q('brindle').setAttribute('d',[
-          [[-10,-9.5],[-9.3,-5.5]],[[-7.5,-10],[-7,-5.2]],[[-5.5,-9],[-5.2,-6]],
-          [[-16,-17],[-15.5,-12]],[[-13.5,-18],[-13,-14]],[[-17.5,-13],[-16,-11]]
-        ].map(([a,b])=>'M'+P(coatPoint(a[0],a[1]))+' L'+P(coatPoint(b[0],b[1]))).join(' ')+
-        ' M'+P(coatPoint(-4,-18))+' L'+P(coatPoint(-3.5,-14.5))+
-        ' M'+P(coatPoint(-1,-18.5))+' L'+P(coatPoint(-.5,-15))+
-        ' M'+P(coatPoint(2,-19))+' L'+P(coatPoint(2.5,-15.5)));
-        q('head-coat').setAttribute('d','');
-        q('blaze').setAttribute('d','');
-        q('toes').setAttribute('d','');
-        q('tail-patch').setAttribute('d',
-          'M-14 '+fmt(rear+2+db)+' Q-20 '+fmt(rear+1+db)+' '+fmt(-22.5+wind*.3)+' '+fmt(rear-2.3+db)+
-          ' L-21.5 '+fmt(rear-.2+db)+' Q-19 '+fmt(rear+4+db)+' -13 '+fmt(rear+5+db)+' Z');
-      }
-      q('collar').setAttribute('d',
-        'M4.5 '+fmt(-19.5+db)+' Q8 '+fmt(-13.5+db)+' 14.5 '+fmt(-13.5+db));
-    }
-
-    for(const {el,h,width} of halos){
-      if(el.hasAttribute('d'))h.setAttribute('d',el.getAttribute('d'));
-      const sw=parseFloat(el.getAttribute('stroke-width'))||1;
-      h.setAttribute('style','fill:var(--cm-bg);stroke:var(--cm-bg);stroke-width:'+(sw+width)+';stroke-linejoin:round;stroke-linecap:round');
-      if(el.id&&el.id.startsWith('cm-horse-leg'))h.style.fill='none';
-    }
-
-
-    // Front-on approach, followed by a continuous turn into the right-facing profile.
-    function turnPose(front,profile,delay){
-      const q=ease5(seg(t,2.76+delay,3.28+delay));
-      const isProfile=q>=.5;
-      const width=.18+.82*Math.abs(Math.cos(Math.PI*q));
-      front.style.opacity=isProfile?'0':'1';
-      profile.style.opacity=isProfile?'1':'0';
-      front.style.display=isProfile?'none':'';
-      profile.style.display=isProfile?'':'none';
-      const cy=front.id.indexOf('dog')>=0?-15:-40;
-      const lean=Math.sin(Math.PI*q)*2;
-      front.setAttribute('transform','translate(0 '+cy+') rotate('+fmt(lean)+') scale('+width.toFixed(4)+' 1) translate(0 '+(-cy)+')');
-      profile.setAttribute('transform','translate(0 '+cy+') rotate('+fmt(lean)+') scale('+width.toFixed(4)+' 1) translate(0 '+(-cy)+')');
-      return q;
-    }
-
-    function frontLeg(hx,top,side,lift,spread,widths,baseY=0){
-      const fy=baseY-lift;
-      const knee=[hx+side*(spread*.45+lift*.16),mix(top,fy,.48)-lift*.18];
-      const ankle=[hx+side*spread,fy-2.2];
-      const pts=[[hx,top],knee,ankle];
-      const parts=[
-        jointSegment(pts[0],pts[1],widths[0],widths[1]),
-        jointSegment(pts[1],pts[2],widths[1],widths[2])
-      ];
-      parts.push('M'+[
-        [ankle[0]-widths[2]*.55,fy-2.8],
-        [ankle[0]+widths[2]*.55,fy-2.8],
-        [ankle[0]+widths[2]*.72,fy],
-        [ankle[0]-widths[2]*.72,fy]
-      ].map(P).join(' L')+' Z');
-      return {d:parts.join(' '),foot:[ankle[0],fy]};
-    }
-    function frontLift(c,a,h){
-      const u=((c%1)+1)%1;
-      return u<.5?Math.pow(Math.sin(Math.PI*u/.5),2)*h*a:0;
-    }
-
-    const turn=turnPose($('cm-rider-front'),$('cm-rider-profile'),0);
-
-    rider.dataset.pose=turn<=0?'front':turn>=1?'profile':'turning';
-
-    // The head leads the body through a quarter view before and after the swap.
-    const quarter=turn<.5?ease5(seg(turn,.08,.5)):0;
-    $('cm-front-horse-head').setAttribute('transform',
-      'translate('+fmt(7*quarter)+' '+fmt(2-1*quarter)+') rotate('+fmt(-8*quarter)+' 0 -35)');
-    $('cm-front-rider-head').setAttribute('transform','translate('+fmt(3*quarter)+' -7)');
-    const afterTurn=turn>=.5?1-ease5(seg(turn,.5,.92)):0;
-    $('cm-cowboy').setAttribute('transform','translate('+fmt(-2*afterTurn)+' '+fmt(bob+settle)+')');
-
-    // Four-beat front walk: left hind, left fore, right hind, right fore.
-    const frontLegs=[
-      ['lh',-16,-29,-1,.75,3.5,[7,4.8,4],-3],
-      ['lf',-8.5,-27,-1,.25,6.5,[8.5,5.5,4.6],0],
-      ['rh',16,-29,1,.25,3.5,[7,4.8,4],-3],
-      ['rf',8.5,-27,1,.75,6.5,[8.5,5.5,4.6],0]
-    ];
-    // Use distinct quarter-cycle offsets for the four beats.
-    const offsets={lh:0,lf:.25,rh:.5,rf:.75};
-    for(const [name,hx,top,side,unused,height,widths,baseY] of frontLegs){
-      const lift=frontLift(cycle+offsets[name],amp,height);
-      const leg=frontLeg(hx,top+bob,side,lift,1.2,widths,baseY);
-      const el=$('cm-front-leg-'+name);
-      el.setAttribute('d',leg.d);
-      el.dataset.foot=P(leg.foot);
-    }
-    $('cm-front-upper').setAttribute('transform','translate(0 '+fmt(bob+settle)+')');
-    set('cm-front-coat',
-      'M-6 -65 Q0 -67 6 -65 Q10 -64 10 -59 L9 -46 Q12 -40 12 -36 L-9 -36'+
-      ' C-17 -37 -24 '+fmt(-39+wind2)+' '+fmt(-31+wind3)+' '+fmt(-44+wind3*1.5)+
-      ' L'+fmt(-25+wind2)+' '+fmt(-46+wind2)+
-      ' L'+fmt(-29+wind2)+' '+fmt(-50+wind3)+
-      ' C-21 -47 -15 -48 -10 -50 L-10 -59 Q-10 -64 -6 -65 Z');
-    set('cm-front-tail',
-      'M-16 -41 C-23 -43 -26 '+fmt(-39+wind)+' '+fmt(-34+wind2)+' '+fmt(-35+wind3)+
-      ' Q'+fmt(-29+wind3)+' -31 '+fmt(-30+wind2)+' -29'+
-      ' C-24 -29 -19 -31 -16 -34 Z');
-    set('cm-front-mane',
-      'M-2 -48 C-8 -49 -11 '+fmt(-46+wind)+' '+fmt(-16+wind2)+' '+fmt(-45+wind3)+
-      ' L-12 -42 L'+fmt(-15+wind3)+' -40 L-8 -39 L-5 -36 Z');
-    set('cm-front-bandana',
-      'M-3 -63 C-8 -64 -12 '+fmt(-61+wind)+' '+fmt(-19+wind2)+' '+fmt(-63+wind3)+
-      ' M-3 -62 Q-9 -59 '+fmt(-15+wind3)+' '+fmt(-58+wind2));
-    for(const h of $('cm-rider-front').querySelectorAll('[data-halo-for]')){
-      h.setAttribute('d',$(h.getAttribute('data-halo-for')).getAttribute('d'));
-    }
-
-    for(const side of [-1,1]){
-      const name=side<0?'left':'right';
-      const dog=$('cm-dog-'+name);
-      const f=$('cm-dog-'+name+'-front');
-      const p=$('cm-dog-'+name+'-profile');
-      const dq=turnPose(f,p,side<0?.06:.12);
-      dog.dataset.pose=dq<=0?'front':dq>=1?'profile':'turning';
-      const moving=1-ease5(seg(t,2.9,3.48));
-      const dc=cadence*1.5+(side<0?0:.35);
-      const l=frontLift(dc,moving,3.8);
-      const r=frontLift(dc+.5,moving,3.8);
-      const db=-(.5-.5*Math.cos(dc*Math.PI*4))*.6*moving+settling(t,side<0?3.38:3.44)*.65;
-      const q=n=>f.querySelector('[data-front="'+n+'"]');
-      q('upper').setAttribute('transform','translate(0 '+fmt(db)+')');
-      const dogQuarter=dq<.5?ease5(seg(dq,.08,.5)):0;
-      q('head').setAttribute('transform','translate('+fmt(4*dogQuarter)+' 0) rotate('+fmt(-4*dogQuarter)+' 0 -23)');
-      const left=frontLeg(-6.5,-13+db,-1,l,1,[7.4,5.8,5.4]);
-      const right=frontLeg(6.5,-13+db,1,r,1,[7.4,5.8,5.4]);
-      q('left').setAttribute('d',left.d);
-      q('right').setAttribute('d',right.d);
-      q('left').setAttribute('data-foot',P(left.foot));
-      q('right').setAttribute('data-foot',P(right.foot));
-      q('hind').setAttribute('d',
-        frontLeg(-13,-14+db,-1,r*.7,1.5,[6.8,5.2,4.8],-2).d+' '+
-        frontLeg(13,-14+db,1,l*.7,1.5,[6.8,5.2,4.8],-2).d);
-      if(side<0){
-        q('tail').setAttribute('d',
-          'M-13 -18 C-20 -19 -24 -23 '+fmt(-28+wind*.4)+' '+fmt(-27+wind*.4)+
-          ' Q'+fmt(-29+wind*.4)+' '+fmt(-25.5+wind*.4)+' '+fmt(-27.5+wind*.4)+' '+fmt(-25+wind*.4)+
-          ' C-23 -20 -19 -15 -13 -14.5 Z');
-        const toe=(pt)=>'M'+P([pt[0]-2.8,pt[1]-1.6])+' L'+P([pt[0]+2.8,pt[1]-1.6])+
-          ' L'+P([pt[0]+2.8,pt[1]])+' L'+P([pt[0]-2.8,pt[1]])+' Z';
-        // The front legs are inside the bobbing upper group, so toes share that space.
-        q('markings').setAttribute('d',toe(left.foot)+' '+toe(right.foot));
-        q('leg-clip').setAttribute('d',left.d+' '+right.d);
-        q('leg-coat').setAttribute('d',[
-          dogSpot(left.foot[0]-.8,left.foot[1]-4,1.2,1,1),
-          dogSpot(right.foot[0]+.7,right.foot[1]-3.8,1.1,.9,2)
-        ].join(' '));
-        q('leg-light').setAttribute('d',[
-          dogSpot(left.foot[0]+1.2,left.foot[1]-2.8,.5,.5,0),
-          dogSpot(right.foot[0]-1,right.foot[1]-2.7,.55,.5,1)
-        ].join(' '));
-      }else{
-        q('tail').setAttribute('d',
-          'M-13 -18 Q-20 -18 '+fmt(-23+wind*.3)+' '+fmt(-23+wind*.3)+
-          ' Q'+fmt(-24+wind*.3)+' -21.5 '+fmt(-22+wind*.3)+' -20.5'+
-          ' Q-18 -15 -13 -14.5 Z');
-        q('markings').setAttribute('d','');
-        q('tail-patch').setAttribute('d',
-          'M-13 -18 Q-18 -18 '+fmt(-21+wind*.3)+' '+fmt(-21.3+wind*.3)+
-          ' L-19.5 '+fmt(-18.5+wind*.3)+' Q-17 -15 -13 -14.5 Z');
-      }
-    }
-
-    const shadowW=mix(23,36,turn);
-    set('cm-shadow','M'+fmt(x-shadowW*scale)+' '+fmt(y+1)+' Q'+fmt(x)+' '+fmt(y+3)+' '+fmt(x+shadowW*scale)+' '+fmt(y+1));
-    $('cm-shadow').style.opacity=String(.55*ease5(seg(t,.1,.5)));
-
-    let grass='';
-    const tufts=[[12,91],[65,88],[190,86],[244,94],[25,139],[88,126],[177,124],[239,145],[15,184],[76,177],[184,180],[246,190],[12,231],[88,237],[177,238],[247,230],[-100,130],[-160,210],[350,125],[420,205]];
-    tufts.forEach((g,i)=>{
-      const a=wind*(.8+(i%3)*.25);
-      const [gx,gy]=g;
-      grass+='M'+gx+' '+gy+' q-1 -3 '+fmt(-4-a)+' -6'+
-        ' M'+gx+' '+gy+' q1 -4 '+fmt(-1-a)+' -8'+
-        ' M'+gx+' '+gy+' q3 -3 '+fmt(2-a)+' -5 ';
+    reveals.forEach(e=>{
+      const d=+e.dataset.delay;
+      const v=smooth(seg(t,d,d+.85));
+      e.style.opacity=String(v);
+      e.setAttribute('transform','translate(0 '+fmt((1-v)*5)+')');
     });
-    set('cm-grass',grass);
-    $('cm-grass').style.opacity=String(ease5(seg(t,.35,1.05)));
-
-    const screen=document.getElementById('splashScreen');
-    if(screen){
-      const title=screen.querySelector('.splash-title');
-      title.style.opacity=String(smooth(seg(t,.35,1.15)));
-      title.style.transform='translateY('+fmt(6*(1-smooth(seg(t,.35,1.15))))+'px)';
-      const ls=mix(.36,.24,smooth(seg(t,.35,1.15)));
-      title.style.letterSpacing=ls.toFixed(4)+'em';
-      title.style.paddingLeft=ls.toFixed(4)+'em';
-      const line=smooth(seg(t,.65,1.35));
-      screen.querySelectorAll('.splash-rule').forEach(e=>e.style.transform='scaleX('+line.toFixed(4)+')');
-      screen.querySelector('.splash-diamond').style.transform='rotate(45deg) scale('+line.toFixed(4)+')';
-      screen.querySelector('.splash-sub').style.opacity=String(.78*smooth(seg(t,.8,1.5)));
+    $('camp-sky-effects').style.opacity=String(smooth(seg(t,0,.7)));
+    $('camp-weather-front').style.opacity=String(smooth(seg(t,.15,.85)));
+    $('camp-alex-body').setAttribute('transform','rotate('+fmt(reduced?0:Math.sin(a*1.8)*.45)+')');
+    $('camp-wife-body').setAttribute('transform','rotate('+fmt(reduced?0:Math.sin(a*1.6+1)*.45)+')');
+    $('camp-tail-a').setAttribute('transform','rotate('+fmt(reduced?0:Math.sin(a*5)*5)+' -28 -12)');
+    $('camp-tail-b').setAttribute('transform','rotate('+fmt(reduced?0:Math.sin(a*4+1)*6)+' -17 -8)');
+    const f1=reduced?1:1+.065*Math.sin(a*11)+.035*Math.sin(a*17.3);
+    const f2=reduced?1:1+.09*Math.sin(a*13.1+1.4);
+    const f3=reduced?1:1+.08*Math.sin(a*15.7+2);
+    $('camp-flame').setAttribute('transform','scale('+fmt(1+(f2-1)*.4)+' '+fmt(f1)+')');
+    $('camp-flame-mid').setAttribute('transform','scale('+fmt(f3)+' '+fmt(f2)+')');
+    $('camp-flame-core').setAttribute('transform','scale(1 '+fmt(f3)+')');
+    $('camp-fire-glow').style.opacity=String(smooth(seg(t,.4,1.3))*(state.day?.65:.95)*(reduced?1:.92+.08*Math.sin(a*8)));
+    sparkEls.forEach((e,i)=>{
+      const p=sparks[i],q=(a*.43*p.v+p.phase)%1;
+      e.setAttribute('cx',fmt(p.x*15+Math.sin(q*5+i)*7+q*12));
+      e.setAttribute('cy',fmt(-35-q*112));
+      e.setAttribute('opacity',fmt(Math.sin(Math.PI*q)*.9));
+    });
+    clouds.forEach((e,i)=>e.setAttribute('transform','translate('+fmt(reduced?0:Math.sin(a*.35+i)*9+a*(i%2?1.5:2))+' 0)'));
+    fogEls.forEach((e,i)=>e.setAttribute('transform','translate('+fmt(reduced?0:Math.sin(a*.5+i*1.7)*12)+' 0)'));
+    if(rainPath){
+      let d='';
+      const count=state.weather==='storm'?64:46;
+      for(let i=0;i<count;i++){
+        const p=particles[i];
+        const y=bounds.y+((p.y+a*.85*p.v)%1)*bounds.h;
+        const x=bounds.x+p.x*(bounds.w+60)-30-(y-bounds.y)*.12;
+        d+='M'+fmt(x)+' '+fmt(y)+' l-2.5 10 ';
+      }
+      rainPath.setAttribute('d',d);
     }
+    snowEls.forEach((e,i)=>{
+      const p=particles[i];
+      e.setAttribute('cx',fmt(bounds.x+p.x*bounds.w+Math.sin(a*1.2+i)*6));
+      e.setAttribute('cy',fmt(bounds.y+((p.y+a*.075*p.v)%1)*bounds.h));
+    });
+    if(lightning){
+      // A single soft flash, repeated infrequently; never flashes with reduced motion.
+      const phase=a%3.6;
+      const flash=reduced?0:phase>=1.35&&phase<1.95?Math.sin(Math.PI*(phase-1.35)/.6):0;
+      lightning.setAttribute('opacity',fmt(flash));
+    }
+    const title=screen.querySelector('.splash-title');
+    title.style.opacity=String(smooth(seg(t,.35,1.15)));
+    title.style.transform='translateY('+fmt(6*(1-smooth(seg(t,.35,1.15))))+'px)';
+    const ls=mix(.36,.24,smooth(seg(t,.35,1.15)));
+    title.style.letterSpacing=ls.toFixed(4)+'em';
+    title.style.paddingLeft=ls.toFixed(4)+'em';
+    const line=smooth(seg(t,.65,1.35));
+    screen.querySelectorAll('.splash-rule').forEach(e=>e.style.transform='scaleX('+line.toFixed(4)+')');
+    screen.querySelector('.splash-diamond').style.transform='rotate(45deg) scale('+line.toFixed(4)+')';
+    screen.querySelector('.splash-sub').style.opacity=String(.78*smooth(seg(t,.8,1.5)));
   }
 
   function layoutScene(){
-    const screen=document.getElementById('splashScreen');
-    if(!screen)return;
     const W=screen.clientWidth||window.innerWidth;
     const H=screen.clientHeight||window.innerHeight;
     const ar=W/H;
-    const landscape=ar>1.15;
     const caption=screen.querySelector('.splash-caption');
     let w,h,x,y;
-    if(landscape){
-      // Put the lettering beside the scene on wide, short screens.
-      h=365;
+    if(ar>1.15){
+      h=500;w=h*ar;
+      // Keep the whole camp on the right and the lettering on the left.
+      h=Math.max(500,760/Math.max(ar,1)*1.0);
+      h=Math.max(h,360/(ar*.62));
       w=h*ar;
-      x=130-w*.68;
-      y=-112;
-      caption.style.left='23%';
-      caption.style.width=Math.min(360,W*.40)+'px';
-      caption.style.top=Math.max(8,H*.27-caption.offsetHeight/2).toFixed(1)+'px';
+      x=180-w*.68;
+      y=410-h*.5;
+      caption.style.left='21%';
+      caption.style.width=Math.min(360,W*.36)+'px';
+      caption.style.top=Math.max(8,H*.5-caption.offsetHeight/2).toFixed(1)+'px';
     }else{
-      // Preserve the full cast while extending the sky and terrain to every edge.
-      const minH=415;
-      w=Math.max(260,minH*ar);
-      h=w/ar;
-      x=130-w/2;
-      y=-112-Math.max(0,h-minH)*.12;
+      // Fit the full width and reserve the lower portion for the title.
       caption.style.left='50%';
       caption.style.width='';
-      const below=(253-y)/h*H;
-      const desired=Math.max(below,H*.77);
-      const maxTop=H-caption.offsetHeight-Math.max(12,H*.025);
-      caption.style.top=Math.max(8,Math.min(desired,maxTop)).toFixed(1)+'px';
+      const bottomMargin=Math.max(12,H*.025);
+      const captionSpace=caption.offsetHeight+bottomMargin;
+      const contentTop=70,contentBottom=608;
+      const scale=Math.min(W/360,(H-captionSpace)/(contentBottom-contentTop));
+      w=W/scale;h=H/scale;x=180-w/2;
+      if(h>=761){
+        y=-(h-761)*.5;
+      }else{
+        y=Math.min(contentTop,contentBottom-(H-captionSpace)/scale);
+      }
+      const below=(620-y)/h*H;
+      const maxTop=H-captionSpace;
+      caption.style.top=Math.max(8,Math.min(Math.max(below,H*.79),maxTop)).toFixed(1)+'px';
     }
-    svg.setAttribute('viewBox',[x,y,w,h].map(v=>v.toFixed(2)).join(' '));
+    bounds={x,y,w,h};
+    svg.setAttribute('viewBox',[x,y,w,h].map(fmt).join(' '));
   }
   layoutScene();
   window.addEventListener('resize',layoutScene);
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(layoutScene);
 
   function finish(){cancelAnimationFrame(raf);raf=0;render(DURATION);}
-  function stopAnimation(){cancelAnimationFrame(raf);raf=0;}
+  function stopAnimation(){cancelAnimationFrame(raf);raf=0;window.removeEventListener('resize',layoutScene);}
   function play(callback){
     cancelAnimationFrame(raf);
     onDone=typeof callback==='function'?callback:null;
@@ -3051,7 +2769,6 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
       if(elapsed<DURATION){raf=requestAnimationFrame(tick);}
       else{
         if(onDone){const cb=onDone;onDone=null;cb();}
-        const screen=document.getElementById('splashScreen');
         if(screen&&screen.isConnected&&!media.matches){raf=requestAnimationFrame(tick);}
         else{raf=0;}
       }
@@ -3061,13 +2778,11 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
   function seek(ms){cancelAnimationFrame(raf);raf=0;render(ms);}
   media.addEventListener('change',e=>{if(e.matches){finish();if(onDone){const cb=onDone;onDone=null;cb();}}});
   function dismiss(){
-    const screen=document.getElementById('splashScreen');
     if(!screen)return;
     void screen.offsetWidth;
     screen.classList.add('hide');
   }
   function reset(){
-    const screen=document.getElementById('splashScreen');
     if(!screen)return;
     screen.style.transition='none';
     screen.classList.remove('hide');
@@ -3075,7 +2790,23 @@ body.night #cm-dog-left-front,body.night #cm-dog-left-profile {filter:url(#cm-do
     void screen.offsetWidth;
     screen.style.transition='';
   }
-  window.CastleSplash={play,seek,dismiss,reset,stop:stopAnimation,duration:DURATION,fadeDuration:750};
+  function updateWeather(w){
+    if(!screen.isConnected||screen.classList.contains('hide')||!validWeather(w))return;
+    // Only fill in a missing first-launch cache; keep an existing scene stable.
+    if(state.source!=='fallback')return;
+    const next=conditions();
+    if(next.source==='fallback'){
+      // Storage may be unavailable; use the already fetched weather without another request.
+      next.weather=weatherKind(w.code);next.source='cache';
+      if(validLocation(w)){
+        const now=new Date(),rise=calcSunEvent(now,w.lat,w.lon,true),set=calcSunEvent(now,w.lat,w.lon,false);
+        next.day=rise&&set?now>=rise&&now<set:w.isDay!==0;
+      }
+    }
+    buildWeather(next);
+    render(lastMs);
+  }
+  window.CastleSplash={play,seek,dismiss,reset,stop:stopAnimation,updateWeather,duration:DURATION,fadeDuration:750};
   try{
     const savedTheme=localStorage.getItem('eink_theme_mode_v1');
     if(savedTheme==='night'||savedTheme==='day')document.body.classList.toggle('night',savedTheme==='night');
@@ -13174,6 +12905,7 @@ CastleSplash.play();
           hidden = false;
           try { localStorage.setItem(KEY, JSON.stringify(w)); } catch (e) {}
           render();
+          if (window.CastleSplash && window.CastleSplash.updateWeather) window.CastleSplash.updateWeather(w);
         }).catch(function () {
           if (seq !== sequence) return;
           request = null;
