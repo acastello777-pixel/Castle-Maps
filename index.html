@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v36" />
+  <meta name="castle-maps-version" content="v37" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -2921,6 +2921,124 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       #cxExitsPanel:not(.expanded) .cx-filters { padding:4px 0 6px; }
     }
     @media (prefers-reduced-motion:reduce) { .cx-exit-pin .cx-exit-pin-dot { transition:none; } }
+
+    /* v37: Connect tool — ink the driving route between marks */
+    #drawDock .draw-seg-btn.connect-seg-btn svg { width: 16px; height: 16px; }
+    .connect-badge {
+      position: absolute; z-index: 4; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box;
+      border-radius: 9px; display: none; align-items: center; justify-content: center;
+      font-family: var(--font-ui); font-size: 10.5px; font-weight: 500; line-height: 17px; letter-spacing: .02em;
+      background: #A62B22; color: #FBF5E8; border: 1.5px solid #FBF5E8;
+      box-shadow: 0 1px 4px rgba(46,41,36,.28); pointer-events: none;
+    }
+    body.night .connect-badge { background: #FFC24A; color: #16110D; border-color: #16110D; box-shadow: 0 1px 5px rgba(0,0,0,.5); }
+    .ink-x-marker .connect-badge { left: 50%; top: -19px; transform: translateX(-50%); }
+    .fav-pin .connect-badge { left: 15px; top: -8px; }
+    .connect-place-pin .connect-badge { left: 16px; top: -8px; }
+    .connect-selected > .connect-badge { display: inline-flex; }
+    .ink-x-marker.connect-selected .ink-x-svg,
+    .fav-pin.connect-selected .fav-pin-inner,
+    .connect-place-pin.connect-selected .connect-place-inner {
+      filter: drop-shadow(0 0 1.5px #A62B22) drop-shadow(0 0 5px rgba(166,43,34,.55));
+    }
+    body.night .ink-x-marker.connect-selected .ink-x-svg,
+    body.night .fav-pin.connect-selected .fav-pin-inner,
+    body.night .connect-place-pin.connect-selected .connect-place-inner {
+      filter: drop-shadow(0 0 1.5px #FFC24A) drop-shadow(0 0 6px rgba(255,194,74,.55));
+    }
+    body.draw-connect .ink-x-marker, body.draw-connect .fav-pin { cursor: pointer; }
+    body.draw-connect .fav-pin.low-zoom-hidden { opacity: .85; pointer-events: auto; }
+    .connect-place-pin { width: 26px; height: 26px; pointer-events: auto; cursor: pointer; }
+    .connect-place-inner {
+      width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      background: #FBF5E8; color: #A62B22; border: 1px solid rgba(166,43,34,.45);
+      box-shadow: 0 1px 5px rgba(46,41,36,.22);
+    }
+    body.night .connect-place-inner { background: #1C1712; color: #FFC24A; border-color: rgba(255,194,74,.5); }
+    .connect-place-inner svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    #connectBar {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: var(--connect-bar-bottom, 270px); z-index: 31;
+      display: flex; align-items: center; gap: 6px;
+      padding: 5px 5px 5px 14px; border-radius: 18px;
+      background: rgba(251,245,232,.96); color: #2E2924;
+      border: 1px solid rgba(46,41,36,.14);
+      box-shadow: 0 6px 22px rgba(46,41,36,.16);
+      font-family: var(--font-ui); font-size: 12.5px; font-weight: 400; white-space: nowrap;
+      max-width: calc(100vw - 24px); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    }
+    #connectBar.hidden { display: none !important; }
+    body.night #connectBar { background: rgba(24,19,15,.94); color: #EDE4D3; border-color: rgba(255,194,74,.22); box-shadow: 0 6px 22px rgba(0,0,0,.45); }
+    #connectHint { letter-spacing: .01em; overflow: hidden; text-overflow: ellipsis; padding-right: 4px; }
+    #connectBar button {
+      border: 0; border-radius: 13px; min-height: 36px; padding: 0 13px; cursor: pointer;
+      font-family: var(--font-ui); font-size: 12.5px; font-weight: 400; letter-spacing: .02em;
+      background: rgba(46,41,36,.07); color: inherit; -webkit-tap-highlight-color: transparent;
+    }
+    body.night #connectBar button { background: rgba(255,194,74,.10); }
+    #connectBar #connectDoneBtn { background: #2E2924; color: #FBF5E8; font-weight: 500; padding: 0 16px; }
+    body.night #connectBar #connectDoneBtn { background: #FFC24A; color: #16110D; }
+    #connectBar button:disabled { opacity: .38; cursor: default; }
+    #connectBar.connect-loading #connectHint {
+      background: linear-gradient(90deg, currentColor 0%, currentColor 35%, rgba(166,43,34,.95) 50%, currentColor 65%, currentColor 100%);
+      background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+      animation: connectShimmer 1.3s linear infinite;
+    }
+    body.night #connectBar.connect-loading #connectHint {
+      background-image: linear-gradient(90deg, #EDE4D3 0%, #EDE4D3 35%, #FFC24A 50%, #EDE4D3 65%, #EDE4D3 100%);
+      background-size: 220% 100%;
+    }
+    @keyframes connectShimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+    @media (prefers-reduced-motion: reduce) { #connectBar.connect-loading #connectHint { animation: none; color: inherit; background: none; } }
+    #connectFailToast {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: var(--connect-bar-bottom, 270px); z-index: 32;
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 6px 6px 14px; border-radius: 16px;
+      background: #2E2924; color: #FBF5E8; box-shadow: 0 4px 18px rgba(0,0,0,.2);
+      font-family: var(--font-ui); font-size: 12.5px; white-space: nowrap; max-width: calc(100vw - 24px);
+    }
+    #connectFailToast.hidden { display: none !important; }
+    body.night #connectFailToast { background: #EDE4D3; color: #16110D; }
+    #connectFailToast button {
+      border: 0; border-radius: 11px; min-height: 36px; padding: 0 11px; cursor: pointer;
+      font-family: var(--font-ui); font-size: 12.5px; background: rgba(255,255,255,.14); color: inherit;
+    }
+    body.night #connectFailToast button { background: rgba(22,17,13,.10); }
+    #connectFailToast #connectStraightBtn { font-weight: 500; }
+    @media (max-width: 380px) {
+      #connectHint { font-size: 11.5px; }
+      #connectBar button { padding: 0 10px; }
+    }
+    /* v37: five drawing tools with larger touch targets */
+    #drawDock > .draw-dock-row:nth-child(2) { gap: 4px; }
+    #drawDock .draw-seg { flex: 1 1 auto; flex-shrink: 1; min-width: 0; display: flex; gap: 1px; }
+    #drawDock .draw-seg-btn {
+      flex: 1 1 0; min-width: 0; height: 44px; padding: 2px 1px;
+      flex-direction: column; justify-content: center; gap: 1px;
+      font-size: 11px; line-height: 14px; letter-spacing: 0;
+    }
+    #drawDock .draw-seg-btn svg { display: block; width: 16px; height: 16px; }
+    #drawDock .draw-history-group { margin-left: 0; flex-shrink: 0; gap: 0; }
+    #drawDock .draw-history-group button.icon-btn { width: 36px; height: 44px; }
+    #drawDock .draw-done-btn { flex-shrink: 0; height: 40px; padding: 0 10px; }
+    #drawDock .draw-swatch { height: 36px; }
+    #drawDock button.draw-style-btn, #drawDock .draw-tools-group button.icon-btn { height: 40px; }
+    #connectBar button, #connectFailToast button { min-height: 44px; min-width: 44px; }
+    body.draw-connect #connectBar.connect-has-error { bottom: calc(var(--connect-bar-bottom, 270px) + 62px); }
+    #connectBar.connect-loading::before {
+      content: ""; flex: 0 0 14px; height: 14px; border-radius: 50%;
+      border: 1.5px solid rgba(166,43,34,.25); border-top-color: #A62B22;
+      animation: connectSpin .8s linear infinite;
+    }
+    body.night #connectBar.connect-loading::before { border-color: rgba(255,194,74,.25); border-top-color: #FFC24A; }
+    @keyframes connectSpin { to { transform: rotate(360deg); } }
+    @media (max-width: 400px) {
+      #drawDock .draw-history-group button.icon-btn { width: 30px; }
+      #drawDock .draw-seg-btn { font-size: 10.5px; }
+      #drawDock .draw-done-btn { padding: 0 8px; }
+    }
+    @media (prefers-reduced-motion: reduce) { #connectBar.connect-loading::before { animation-duration: 2s; } }
 </style>
 </head>
 <body>
@@ -4319,7 +4437,7 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v36</div>
+              <div id="castleAppVersion">Castle Maps · v37</div>
     </div>
   </div>
 
@@ -4387,6 +4505,10 @@ CastleSplash.play();
           <button type="button" id="drawMarkBtn" class="draw-seg-btn" title="Place X mark with note" onclick="setDrawTool('mark')">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
             <span>Mark</span>
+          </button>
+          <button type="button" id="drawConnectBtn" class="draw-seg-btn connect-seg-btn" title="Connect marks along the roads" aria-label="Connect marks along the roads" onclick="setDrawTool('connect')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M7.2 18H12a3 3 0 0 0 3-3V9a3 3 0 0 1 1.8-2.8"/></svg>
+            <span>Connect</span>
           </button>
           <button type="button" id="eraserBtn" class="draw-seg-btn hidden" title="Erase lines and X marks" onclick="toggleEraser()">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13L11 6l-7 7 5 5h6l3-5z"/><path d="M9 18h11"/></svg>
@@ -11824,7 +11946,7 @@ CastleSplash.play();
       activeAltIndex = idx;
       var miles = route.distance / 1609.344;
       var mpg = parseFloat(document.getElementById('mpgInput').value) || 13.4, range = parseFloat(document.getElementById('rangeInput').value) || 250;
-      routeCoordsLine = route.geometry.coordinates;
+        routeCoordsLine = drivingRouteCoordinates(route);
       addRouteLayers(route.geometry);
       if (shouldFit && routeStartsNearUser) {
         // Start navigation directly in course-up follow mode when the route begins at the user.
@@ -11881,6 +12003,12 @@ CastleSplash.play();
         return '<button type="button" role="tab" aria-selected="' + (i === activeAltIndex ? 'true' : 'false') + '" class="alt-pill' + (i === activeAltIndex ? ' active' : '') + '" onclick="applyRouteAlternative(' + i + ', null, true)">Route ' + (i + 1) + ' · ' + dur + ' · ' + mi + '</button>';
       }).join('');
     }
+    function fetchDrivingRoutes(coords, options) {
+      return fetchJson('https://router.project-osrm.org/route/v1/driving/' + coords.map(function(c) { return c.lon + ',' + c.lat; }).join(';') + '?overview=full' + options);
+    }
+    function drivingRouteCoordinates(route) {
+      return route.geometry && route.geometry.coordinates;
+    }
     async function calculateRoute() {
       var inputs = Array.from(stopsContainer.querySelectorAll('.stop-input')).filter(function(el) { return el.value.trim().length > 0; });
       if (!inputs.length) return;
@@ -11910,7 +12038,7 @@ CastleSplash.play();
           routeMarkers.push(marker);
         });
         if (coords.length === 1) { map.flyTo({ center: [coords[0].lon, coords[0].lat], zoom: 14, pitch: 60 }); tripSummary.textContent = '1 stop pinned'; return; }
-        var rData = await fetchJson('https://router.project-osrm.org/route/v1/driving/' + coords.map(function(c) { return c.lon + ',' + c.lat; }).join(';') + '?overview=full&steps=true&alternatives=true&geometries=geojson&annotations=duration,distance,speed');
+        var rData = await fetchDrivingRoutes(coords, '&steps=true&alternatives=true&geometries=geojson&annotations=duration,distance,speed');
         if (token !== routeCalcToken) return;
         if (!rData.routes || !rData.routes.length) throw new Error('No driving route found');
         routeAlternatives = rData.routes;
@@ -12001,7 +12129,7 @@ CastleSplash.play();
         : (st.lead === '4B' ? 5.6 : 2.6);
       var baseZoom = typeof st.baseZoom === 'number' && isFinite(st.baseZoom) ? st.baseZoom : 15;
       var color = INK_PALETTE[st.color] ? st.color : 'ink';
-      return {
+      var n = {
         id: st.id || ('ink_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
         color: color,
         width: Math.round(width * 100) / 100,
@@ -12009,6 +12137,10 @@ CastleSplash.play();
         dashed: !!st.dashed,
         pts: pts
       };
+      if (st.connect && typeof st.connect === 'object') {
+        n.connect = { from: String(st.connect.from || ''), to: String(st.connect.to || ''), straight: !!st.connect.straight };
+      }
+      return n;
     }
 
     function parseInkPayload(raw) {
@@ -12222,6 +12354,10 @@ CastleSplash.play();
       if (typeof hideInkUndoToast === 'function') hideInkUndoToast();
       closeNoteEditor();
       cancelClearConfirm();
+      if (typeof connectActive === 'function' && connectActive()) {
+        connectReset();
+        connectEnter();
+      }
     }
     function tripWriteLegacyMirror() {
       inkRevision = Math.max(Date.now(), inkRevision + 1);
@@ -12524,7 +12660,7 @@ CastleSplash.play();
     function syncMapDragForDrawMode() {
       if (!mapReady || typeof map === 'undefined' || !map) return;
       try {
-        if (isDrawMode && drawTool !== 'move') {
+        if (isDrawMode && drawTool !== 'move' && drawTool !== 'connect') {
           if (map.dragPan) map.dragPan.disable();
           if (map.doubleClickZoom) map.doubleClickZoom.disable();
           if (map.touchZoomRotate) map.touchZoomRotate.enable();
@@ -12537,7 +12673,7 @@ CastleSplash.play();
     }
 
     function syncDrawIcons() {
-      var lineEnabled = drawTool === 'draw';
+      var lineEnabled = drawTool === 'draw' || drawTool === 'connect';
       [['solidBtn', !dashedInk], ['dashBtn', dashedInk]].forEach(function(pair) {
         var btn = document.getElementById(pair[0]);
         if (!btn) return;
@@ -12582,15 +12718,17 @@ CastleSplash.play();
       if (moveBtn) moveBtn.classList.toggle('active-tool', drawTool === 'move');
       if (markBtn) markBtn.classList.toggle('active-tool', drawTool === 'mark');
       if (eraseBtn) eraseBtn.classList.toggle('active-tool', drawTool === 'erase');
+      var connectBtn = document.getElementById('drawConnectBtn');
+      if (connectBtn) connectBtn.classList.toggle('active-tool', drawTool === 'connect');
       document.body.classList.toggle('draw-tool-move', isDrawMode && drawTool === 'move');
 
-      [['drawPenBtn','draw'],['drawMoveBtn','move'],['drawMarkBtn','mark'],['eraserBtn','erase']].forEach(function(pair) {
+      [['drawPenBtn','draw'],['drawMoveBtn','move'],['drawMarkBtn','mark'],['drawConnectBtn','connect'],['eraserBtn','erase']].forEach(function(pair) {
         var btn = document.getElementById(pair[0]);
         if (btn) btn.setAttribute('aria-pressed', drawTool === pair[1] ? 'true' : 'false');
       });
       document.getElementById('drawDock').setAttribute('data-tool', drawTool);
       document.body.classList.toggle('draw-tool-erase', isDrawMode && drawTool === 'erase');
-      var colorsEnabled = drawTool === 'draw' || drawTool === 'mark';
+      var colorsEnabled = drawTool === 'draw' || drawTool === 'mark' || drawTool === 'connect';
       document.querySelectorAll('.draw-swatch').forEach(function(el) {
         var selected = el.getAttribute('data-ink-color') === inkColor;
         el.classList.toggle('active-swatch', colorsEnabled && selected);
@@ -12622,16 +12760,22 @@ CastleSplash.play();
     }
 
     function setDrawTool(tool) {
-      if (tool !== 'draw' && tool !== 'move' && tool !== 'mark' && tool !== 'erase') tool = 'draw';
+      if (tool !== 'draw' && tool !== 'move' && tool !== 'mark' && tool !== 'erase' && tool !== 'connect') tool = 'draw';
       if (isDrawing) commitLiveStroke();
       activePointerId = null;
       activeTouchId = null;
       if (activeNoteId) saveActiveNote();
+      var wasConnect = drawTool === 'connect';
       drawTool = tool;
       isEraser = (tool === 'erase');
       cancelClearConfirm();
       syncMapDragForDrawMode();
       syncDrawIcons();
+      if (tool === 'connect') {
+        if (!wasConnect) connectEnter();
+        else connectUpdateBar();
+      }
+      else if (wasConnect) connectReset();
     }
     function setInkColor(colorKey) {
       if (!INK_PALETTE[colorKey]) return;
@@ -12650,6 +12794,7 @@ CastleSplash.play();
         closeNoteEditor();
         drawTool = 'draw';
         isEraser = false;
+        if (typeof connectReset === 'function') connectReset();
       }
       document.body.classList.toggle('draw-mode', isDrawMode);
       canvas.classList.toggle('active', isDrawMode);
@@ -12676,7 +12821,7 @@ CastleSplash.play();
     }
     function setInkLineStyle(dashed) {
       dashedInk = dashed === true;
-      if (drawTool !== 'draw') setDrawTool('draw');
+      if (drawTool !== 'draw' && drawTool !== 'connect') setDrawTool('draw');
       else syncDrawIcons();
     }
     function toggleDash() { setInkLineStyle(!dashedInk); }
@@ -13576,9 +13721,63 @@ CastleSplash.play();
         if (drawing && dash.length > 1) paintPencilRibbon(c, dash, width, seed, 1.8);
       }
     }
+    // v37: connected routes get a slight hand wobble in screen pixels (under 1 px),
+    // so the line looks inked by hand but stays on the road at every zoom.
+    function connectScreenSimplify(pts, eps) {
+      var n = pts.length;
+      if (n <= 2) return pts.slice();
+      var keep = new Uint8Array(n);
+      keep[0] = keep[n - 1] = 1;
+      var stack = [[0, n - 1]];
+      while (stack.length) {
+        var range = stack.pop(), first = range[0], last = range[1];
+        var a = pts[first], b = pts[last];
+        var dx = b.x - a.x, dy = b.y - a.y, ll = dx * dx + dy * dy;
+        var max = -1, idx = -1;
+        for (var i = first + 1; i < last; i++) {
+          var t = ll ? Math.max(0, Math.min(1, ((pts[i].x - a.x) * dx + (pts[i].y - a.y) * dy) / ll)) : 0;
+          var d = Math.hypot(pts[i].x - (a.x + t * dx), pts[i].y - (a.y + t * dy));
+          if (d > max) { max = d; idx = i; }
+        }
+        if (idx >= 0 && max > eps) {
+          keep[idx] = 1;
+          stack.push([first, idx], [idx, last]);
+        }
+      }
+      var out = [];
+      for (var j = 0; j < n; j++) if (keep[j]) out.push(pts[j]);
+      return out;
+    }
+    function connectHandWobble(pts, st) {
+      var seed = inkSeed(st.id) * 6.283;
+      var simple = connectScreenSimplify(pts, 0.55);
+      var total = 0;
+      for (var k = 1; k < simple.length; k++) total += Math.hypot(simple[k].x - simple[k - 1].x, simple[k].y - simple[k - 1].y);
+      var step = Math.max(12, total / 600);
+      var sampled = [simple[0]];
+      for (k = 1; k < simple.length; k++) {
+        var a = simple[k - 1], b = simple[k];
+        var count = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step));
+        for (var m = 1; m <= count; m++) {
+          sampled.push(m === count ? b : { x: a.x + (b.x - a.x) * m / count, y: a.y + (b.y - a.y) * m / count });
+        }
+      }
+      var out = [], dist = 0;
+      for (var i = 0; i < sampled.length; i++) {
+        if (i) dist += Math.hypot(sampled[i].x - sampled[i - 1].x, sampled[i].y - sampled[i - 1].y);
+        var p0 = sampled[Math.max(0, i - 1)], p1 = sampled[Math.min(sampled.length - 1, i + 1)];
+        var dx = p1.x - p0.x, dy = p1.y - p0.y, len = Math.hypot(dx, dy) || 1;
+        var fade = total ? Math.min(1, dist / 12, (total - dist) / 12) : 0;
+        var off = Math.max(0, fade) * (0.35 * Math.sin(dist * 0.045 + seed) + 0.15 * Math.sin(dist * 0.13 + seed * 2.3));
+        out.push({ x: sampled[i].x - dy / len * off, y: sampled[i].y + dx / len * off });
+      }
+      if (pts.dashOffset) out.dashOffset = pts.dashOffset;
+      return out;
+    }
     function paintPencilStroke(c, pts, st, isNight) {
       if (!pts || !pts.length) return;
       var col = resolveInkColor(st.color, isNight);
+      if (st.connect && pts.length > 1) pts = connectHandWobble(pts, st);
       var width = Math.max(0.6, Math.min(12, st.width || 1.1)) * inkZoomWidthScale();
       var seed = inkSeed(st.id);
       var zoom = (typeof map !== 'undefined' && map && mapReady) ? map.getZoom() : 14;
@@ -14469,6 +14668,7 @@ CastleSplash.play();
         var paths = clipInkPaths(projectedInkPaths(st.pts), w, h);
         for (var j = 0; j < paths.length; j++) paintPencilStroke(pencilCtx, paths[j], st, night);
       }
+      if (typeof connectDrawPreview === 'function') connectDrawPreview();
     }
     var livePreviewFrame = 0, livePreviewNight = null, livePreviewDirty = false, livePreviewBatch = false;
 
@@ -14592,6 +14792,566 @@ CastleSplash.play();
       return out;
     }
 
+
+    // ===== v37: Connect tool — ink the driving route between marks =====
+    var connectPending = null, connectFinishAfterLoad = false;
+    var connectChain = [], connectSegs = [], connectQueue = [], connectBusy = false;
+    var connectLastTapAt = 0, connectLastTapKey = '', connectToken = 0, connectFailed = null;
+    var connectPlaceMarkers = [], connectPreview = null, connectPreviewFrame = 0;
+
+    function connectActive() { return isDrawMode && drawTool === 'connect'; }
+
+    function connectEnsureUi() {
+      if (document.getElementById('connectBar')) return;
+      var bar = document.createElement('div');
+      bar.id = 'connectBar';
+      bar.className = 'hidden';
+      bar.setAttribute('role', 'toolbar');
+      bar.setAttribute('aria-label', 'Connect marks');
+      bar.innerHTML = '<span id="connectHint" aria-live="polite">Tap a mark to start</span>' +
+        '<button type="button" id="connectUndoBtn">Undo last</button>' +
+        '<button type="button" id="connectDoneBtn">Done</button>';
+      document.body.appendChild(bar);
+      bar.querySelector('#connectUndoBtn').addEventListener('click', function(e) { e.stopPropagation(); connectUndoLast(); });
+      bar.querySelector('#connectDoneBtn').addEventListener('click', function(e) { e.stopPropagation(); connectDone(); });
+      var toast = document.createElement('div');
+      toast.id = 'connectFailToast';
+      toast.className = 'hidden';
+      toast.setAttribute('role', 'status');
+      toast.innerHTML = '<span id="connectFailText">Couldn’t find a driving route</span>' +
+        '<button type="button" id="connectStraightBtn">Draw straight line</button>' +
+        '<button type="button" id="connectFailClose" aria-label="Dismiss">×</button>';
+      document.body.appendChild(toast);
+      toast.querySelector('#connectStraightBtn').addEventListener('click', function(e) { e.stopPropagation(); connectUseStraight(); });
+      toast.querySelector('#connectFailClose').addEventListener('click', function(e) { e.stopPropagation(); connectDismissFailure(); });
+    }
+
+    function connectLayoutBar() {
+      var dock = document.getElementById('drawDock');
+      var bottom = 270;
+      if (dock && !dock.classList.contains('hidden')) {
+        var r = dock.getBoundingClientRect();
+        if (r.height) bottom = Math.ceil(window.innerHeight - r.top + 10);
+      }
+      document.documentElement.style.setProperty('--connect-bar-bottom', bottom + 'px');
+    }
+
+    function connectFavElement(id) {
+      return Array.prototype.find.call(document.querySelectorAll('.fav-pin'), function(el) {
+        return el.getAttribute('data-fav-id') === String(id);
+      }) || null;
+    }
+    function connectHomeWork(slot) {
+      try {
+        if (window.CastleHomeWork && typeof window.CastleHomeWork.get === 'function') return window.CastleHomeWork.get(slot);
+      } catch (e) {}
+      return null;
+    }
+    function connectFavItems() {
+      try { return window.CastleFavorites && window.CastleFavorites.list ? window.CastleFavorites.list() : []; } catch (e) { return []; }
+    }
+    function connectNear(aLat, aLon, bLat, bLon) {
+      return Math.abs(aLat - bLat) < 0.0004 && Math.abs(aLon - bLon) < 0.0005;
+    }
+
+    // Resolve a stored endpoint id back to its element and current position.
+    function connectResolve(id) {
+      if (!id) return null;
+      if (id.indexOf('hw:') === 0) {
+        var slot = id.slice(3);
+        var hw = connectHomeWork(slot);
+        if (!hw) return null;
+        var fav = connectFavItems().find(function(f) { return connectNear(f.lat, f.lon, hw.lat, hw.lon); });
+        var el = fav ? connectFavElement(fav.id) : null;
+        if (!el) {
+          var pm = connectPlaceMarkers.find(function(m) { return m.id === id; });
+          el = pm ? pm.el : null;
+        }
+        return { id: id, lng: hw.lon, lat: hw.lat, el: el, label: slot === 'home' ? 'Home' : 'Work' };
+      }
+      if (id.indexOf('fav:') === 0) {
+        var fid = id.slice(4);
+        var f = connectFavItems().find(function(x) { return x.id === fid; });
+        if (!f) return null;
+        return { id: id, lng: f.lon, lat: f.lat, el: connectFavElement(fid), label: f.name };
+      }
+      var note = inkNotes.find(function(n) { return n.id === id; });
+      if (!note) return null;
+      var entry = inkNoteMarkers[id];
+      return { id: id, lng: note.lng, lat: note.lat, el: entry ? entry.el : null, label: note.text || 'Mark', clustered: !!(entry && entry.clustered) };
+    }
+
+    function connectSyncPlaces() {
+      connectPlaceMarkers.forEach(function(m) { try { m.marker.remove(); } catch (e) {} });
+      connectPlaceMarkers = [];
+      if (!connectActive() || !mapReady) return;
+      var favs = connectFavItems();
+      ['home', 'work'].forEach(function(slot) {
+        var hw = connectHomeWork(slot);
+        if (!hw) return;
+        if (favs.some(function(f) { return connectNear(f.lat, f.lon, hw.lat, hw.lon); })) return;
+        var el = document.createElement('div');
+        el.className = 'connect-place-pin';
+        el.setAttribute('data-connect-id', 'hw:' + slot);
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-label', slot === 'home' ? 'Home' : 'Work');
+        el.innerHTML = slot === 'home'
+          ? '<span class="connect-place-inner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.2 12 4l8.5 7.2"/><path d="M5.8 9.6V20h12.4V9.6"/><path d="M10 20v-5.5h4V20"/></svg></span>'
+          : '<span class="connect-place-inner"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="7.5" width="17.6" height="12" rx="2"/><path d="M8.5 7.5V5.8A1.8 1.8 0 0 1 10.3 4h3.4a1.8 1.8 0 0 1 1.8 1.8v1.7"/></svg></span>';
+        var marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([hw.lon, hw.lat]).addTo(map);
+        connectPlaceMarkers.push({ id: 'hw:' + slot, el: el, marker: marker });
+      });
+    }
+
+    function connectClearHighlights() {
+      document.querySelectorAll('.connect-selected').forEach(function(el) {
+        el.classList.remove('connect-selected');
+        var b = el.querySelector(':scope > .connect-badge');
+        if (b) b.remove();
+      });
+    }
+    function connectPaintHighlights() {
+      connectClearHighlights();
+      if (!connectActive()) return;
+      connectChain.forEach(function(pt, idx) {
+        var r = connectResolve(pt.id);
+        var el = r && r.el;
+        if (!el) return;
+        el.classList.add('connect-selected');
+        var badge = el.querySelector(':scope > .connect-badge');
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'connect-badge';
+          badge.setAttribute('aria-hidden', 'true');
+          el.appendChild(badge);
+        }
+        badge.textContent = String(idx + 1);
+      });
+    }
+
+    var connectRemovedSegs = [];
+    function connectReconcile() {
+      // Keep the numbered chain in step with undo, redo, the eraser and deletion.
+      while (connectSegs.length && !strokes.some(function(s) { return s.id === connectSegs[connectSegs.length - 1]; })) {
+        var removed = connectSegs.pop();
+        var point = connectChain.pop();
+        connectRemovedSegs.push({ id: removed, point: point });
+      }
+      while (connectRemovedSegs.length && connectChain.length) {
+        var prev = connectRemovedSegs[connectRemovedSegs.length - 1];
+        var st = strokes.find(function(s) { return s.id === prev.id; });
+        if (!st || !st.connect || st.connect.from !== connectChain[connectChain.length - 1].id) break;
+        connectRemovedSegs.pop();
+        connectSegs.push(st.id);
+        connectChain.push(prev.point);
+      }
+      if (connectSegs.length > Math.max(0, connectChain.length - 1)) connectSegs.length = Math.max(0, connectChain.length - 1);
+    }
+
+    function connectUpdateBar() {
+      connectEnsureUi();
+      var bar = document.getElementById('connectBar');
+      var hint = document.getElementById('connectHint');
+      var undo = document.getElementById('connectUndoBtn');
+      if (!connectActive()) {
+        bar.classList.add('hidden');
+        return;
+      }
+      connectReconcile();
+      bar.classList.remove('hidden');
+      var loading = connectBusy || (connectQueue.length > 0 && !connectFailed);
+      bar.classList.toggle('connect-loading', loading);
+      bar.classList.toggle('connect-has-error', !!connectFailed);
+      if (loading) hint.textContent = 'Inking route…';
+      else if (connectFailed) hint.textContent = 'Route unavailable';
+      else if (!connectChain.length) hint.textContent = 'Tap a mark to start';
+      else if (connectChain.length === 1) hint.textContent = 'Now tap the next mark';
+      else hint.textContent = 'Tap another mark to continue';
+      undo.disabled = !connectChain.length && !connectFailed;
+      connectLayoutBar();
+      connectPaintHighlights();
+    }
+
+    function connectHideFailure() {
+      var t = document.getElementById('connectFailToast');
+      if (t) t.classList.add('hidden');
+    }
+    function connectShowFailure(from, to, offline) {
+      connectEnsureUi();
+      connectFailed = { from: from, to: to };
+      var t = document.getElementById('connectFailToast');
+      document.getElementById('connectFailText').textContent = offline ? 'You’re offline — no route found' : 'Couldn’t find a driving route';
+      connectLayoutBar();
+      t.classList.remove('hidden');
+      connectUpdateBar();
+    }
+    function connectDismissFailure() {
+      connectFailed = null;
+      connectHideFailure();
+      connectUpdateBar();
+      connectProcessQueue();
+    }
+
+    function connectReset() {
+      connectRemovedSegs = [];
+      connectToken++;
+      connectPending = null;
+      connectFinishAfterLoad = false;
+      connectChain = [];
+      connectSegs = [];
+      connectQueue = [];
+      connectBusy = false;
+      connectFailed = null;
+      connectPreview = null;
+      connectHideFailure();
+      connectClearHighlights();
+      connectSyncPlaces();
+      var bar = document.getElementById('connectBar');
+      if (bar) bar.classList.add('hidden');
+      document.body.classList.remove('draw-connect');
+      if (connectPreviewFrame) cancelAnimationFrame(connectPreviewFrame);
+      connectPreviewFrame = 0;
+      renderPencilInk(true);
+    }
+
+    function connectEnter() {
+      connectRemovedSegs = [];
+      connectEnsureUi();
+      connectChain = [];
+      connectSegs = [];
+      connectQueue = [];
+      connectFailed = null;
+      connectHideFailure();
+      if (activeNoteId) saveActiveNote();
+      closeNoteEditor();
+      revealInkForNewMarking();
+      document.body.classList.add('draw-connect');
+      connectSyncPlaces();
+      connectUpdateBar();
+    }
+
+    function connectDone() {
+      if (!connectActive()) return;
+      if (connectBusy || connectQueue.length) {
+        connectFinishAfterLoad = true;
+        return;
+      }
+      setDrawTool('move');
+    }
+
+    function connectSimplifyRoute(coords) {
+      if (coords.length <= 2) return coords.slice();
+      var kx = Math.cos(coords[0][1] * Math.PI / 180) * 111320;
+      var planar = coords.map(function(p, i) { return { x: p[0] * kx, y: p[1] * 111320, i: i }; });
+      // Keep stored routes within about 3 metres of the driving route.
+      return connectScreenSimplify(planar, 3).map(function(p) { return coords[p.i]; });
+    }
+
+    function connectRound(pts) {
+      var out = [];
+      pts.forEach(function(p) {
+        var lng = Math.round(Number(p[0]) * 1e6) / 1e6, lat = Math.round(Number(p[1]) * 1e6) / 1e6;
+        if (!isFinite(lng) || !isFinite(lat)) return;
+        if (out.length && out[out.length - 1][0] === lng && out[out.length - 1][1] === lat) return;
+        out.push([lng, lat]);
+      });
+      return out;
+    }
+
+    function connectAddStroke(from, to, pts, straight) {
+      pts = connectRound(pts);
+      if (pts.length < 2) return null;
+      revealInkForNewMarking();
+      var before = inkSnapshot();
+      var st = {
+        id: 'ink_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        color: inkColor,
+        width: Math.round((INK_WIDTHS[inkWidthIdx] || 1.1) * 1.02 * 100) / 100,
+        baseZoom: Math.round(map.getZoom() * 100) / 100,
+        dashed: dashedInk === true,
+        pts: pts,
+        connect: { from: from.id, to: to.id, straight: !!straight }
+      };
+      strokes.push(st);
+      recordInkChange(before);
+      connectRemovedSegs = [];
+      connectChain.push({ id: to.id, lng: to.lng, lat: to.lat });
+      connectSegs.push(st.id);
+      saveInkCache();
+      renderStrokes();
+      return st;
+    }
+
+    async function connectFetchRoute(from, to) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        var off = new Error('offline'); off.offline = true; throw off;
+      }
+      var data = await fetchDrivingRoutes([{ lon: from.lng, lat: from.lat }, { lon: to.lng, lat: to.lat }], '&geometries=geojson');
+      if (!data || (data.code && data.code !== 'Ok') || !data.routes || !data.routes.length) throw new Error('No driving route found');
+      var coords = drivingRouteCoordinates(data.routes[0]);
+      if (!Array.isArray(coords) || coords.length < 2) throw new Error('No driving route found');
+      return coords;
+    }
+
+    function connectPreviewLoop() {
+      connectPreviewFrame = 0;
+      if (!connectPreview) return;
+      renderPencilInk(true);
+      connectPreviewFrame = requestAnimationFrame(connectPreviewLoop);
+    }
+    function connectStartPreview(from, to) {
+      connectPreview = { from: [from.lng, from.lat], to: [to.lng, to.lat], start: performance.now() };
+      if (!connectPreviewFrame) connectPreviewFrame = requestAnimationFrame(connectPreviewLoop);
+    }
+    function connectStopPreview() {
+      connectPreview = null;
+      if (connectPreviewFrame) cancelAnimationFrame(connectPreviewFrame);
+      connectPreviewFrame = 0;
+      renderPencilInk(true);
+    }
+    function connectDrawPreview() {
+      if (!connectPreview || !pencilCtx || !inkVisible) return;
+      var a = map.project(connectPreview.from), b = map.project(connectPreview.to);
+      var night = document.body.classList.contains('night');
+      var t = ((performance.now() - connectPreview.start) % 1100) / 1100;
+      pencilCtx.save();
+      pencilCtx.lineCap = 'round';
+      pencilCtx.setLineDash([2, 7]);
+      pencilCtx.lineDashOffset = -t * 18;
+      pencilCtx.lineWidth = 2.2;
+      pencilCtx.strokeStyle = night ? 'rgba(255,194,74,.85)' : 'rgba(166,43,34,.75)';
+      pencilCtx.beginPath();
+      pencilCtx.moveTo(a.x, a.y);
+      pencilCtx.lineTo(b.x, b.y);
+      pencilCtx.stroke();
+      pencilCtx.restore();
+    }
+
+    function connectSettle() {
+      connectProcessQueue();
+      if (connectFinishAfterLoad && !connectBusy && !connectQueue.length && !connectFailed && connectActive()) {
+        connectFinishAfterLoad = false;
+        setDrawTool('move');
+      }
+    }
+
+    async function connectLink(target) {
+      var token = connectToken;
+      connectReconcile();
+      if (!connectChain.length) {
+        connectChain.push({ id: target.id, lng: target.lng, lat: target.lat });
+        connectUpdateBar();
+        return;
+      }
+      var last = connectChain[connectChain.length - 1];
+      if (last.id === target.id) { connectSettle(); return; }
+      var from = connectResolve(last.id) || last;
+      from = { id: last.id, lng: from.lng, lat: from.lat };
+      var style = { color: inkColor, widthIdx: inkWidthIdx, dashed: dashedInk };
+      connectBusy = true;
+      connectPending = { target: target, from: from, style: style };
+      connectStartPreview(from, target);
+      connectUpdateBar();
+      var coords = null, offline = false;
+      try {
+        coords = await connectFetchRoute(from, target);
+      } catch (e) {
+        offline = !!(e && e.offline) || (typeof navigator !== 'undefined' && navigator.onLine === false) || (e instanceof TypeError);
+      }
+      if (token !== connectToken) return;
+      connectBusy = false;
+      connectPending = null;
+      connectStopPreview();
+      connectReconcile();
+      var current = connectChain[connectChain.length - 1];
+      if (!current || current.id !== from.id || !connectResolve(from.id) || !connectResolve(target.id)) {
+        connectFinishAfterLoad = false;
+        connectSettle();
+        return;
+      }
+      if (!coords) {
+        connectFinishAfterLoad = false;
+        connectShowFailure(from, target, offline);
+        if (connectFailed) connectFailed.style = style;
+        return;
+      }
+      var simple = connectSimplifyRoute(coords.map(function(c) { return [Number(c[0]), Number(c[1])]; }));
+      // Begin and end exactly at the marks, with a short lead from the road.
+      var pts = [[from.lng, from.lat]].concat(simple, [[target.lng, target.lat]]);
+      connectAddStyled(from, target, pts, false, style);
+      connectSettle();
+    }
+
+    function connectAddStyled(from, target, pts, straight, style) {
+      if (!style) return connectAddStroke(from, target, pts, straight);
+      var previous = { color: inkColor, widthIdx: inkWidthIdx, dashed: dashedInk };
+      var result;
+      try {
+        inkColor = style.color; inkWidthIdx = style.widthIdx; dashedInk = style.dashed;
+        result = connectAddStroke(from, target, pts, straight);
+      } finally {
+        inkColor = previous.color; inkWidthIdx = previous.widthIdx; dashedInk = previous.dashed;
+      }
+      syncDrawIcons();
+      return result;
+    }
+
+    function connectProcessQueue() {
+      if (connectBusy || connectFailed || !connectQueue.length) { connectUpdateBar(); return; }
+      var next = connectQueue.shift();
+      if (!connectResolve(next.id)) { connectProcessQueue(); return; }
+      connectLink(next);
+    }
+
+    function connectTap(target) {
+      if (!connectActive() || !target) return;
+      var now = Date.now();
+      if (target.id === connectLastTapKey && now - connectLastTapAt < 450) return;
+      connectLastTapAt = now;
+      connectLastTapKey = target.id;
+      connectReconcile();
+      var tail = connectQueue.length ? connectQueue[connectQueue.length - 1] :
+        (connectPending ? connectPending.target : (connectChain.length ? connectChain[connectChain.length - 1] : null));
+      if (tail && tail.id === target.id) return;
+      if (connectFailed) {
+        // A new choice replaces the failed attempt.
+        connectFailed = null;
+        connectHideFailure();
+        connectQueue = [];
+      }
+      if (connectBusy || connectQueue.length) {
+        connectQueue.push(target);
+        connectUpdateBar();
+        return;
+      }
+      connectLink(target);
+    }
+
+    function connectUseStraight() {
+      if (!connectFailed) return;
+      var f = connectFailed;
+      connectFailed = null;
+      connectHideFailure();
+      connectAddStyled(f.from, f.to, [[f.from.lng, f.from.lat], [f.to.lng, f.to.lat]], true, f.style);
+      connectSettle();
+    }
+
+    function connectUndoLast() {
+      if (!connectActive()) return;
+      connectFinishAfterLoad = false;
+      if (connectFailed) { connectDismissFailure(); return; }
+      if (connectQueue.length) { connectQueue.pop(); connectUpdateBar(); return; }
+      if (connectBusy) {
+        connectToken++;
+        connectBusy = false;
+        connectPending = null;
+        connectStopPreview();
+        connectUpdateBar();
+        return;
+      }
+      connectReconcile();
+      if (connectSegs.length) {
+        var id = connectSegs.pop();
+        var last = undoStack[undoStack.length - 1];
+        var isLatest = last && last.after && last.before &&
+          last.after.strokes.some(function(st) { return st.id === id; }) &&
+          !last.before.strokes.some(function(st) { return st.id === id; }) &&
+          last.after.strokes.length === last.before.strokes.length + 1;
+        connectChain.pop();
+        if (isLatest) {
+          undoStroke();
+        } else {
+          var before = inkSnapshot();
+          strokes = strokes.filter(function(st) { return st.id !== id; });
+          recordInkChange(before);
+          saveInkCache();
+          renderStrokes();
+        }
+      } else if (connectChain.length) {
+        connectChain.pop();
+      }
+      connectUpdateBar();
+    }
+
+    function connectTargetFromEvent(ev) {
+      var t = ev.target;
+      if (!t || !t.closest) return null;
+      var place = t.closest('.connect-place-pin');
+      if (place) return connectResolve(place.getAttribute('data-connect-id'));
+      var fav = t.closest('.fav-pin');
+      if (fav) {
+        var fid = fav.getAttribute('data-fav-id');
+        var f = connectFavItems().find(function(x) { return x.id === fid; });
+        if (f) {
+          var slot = ['home', 'work'].find(function(s) { var hw = connectHomeWork(s); return hw && connectNear(f.lat, f.lon, hw.lat, hw.lon); });
+          if (slot) return { id: 'hw:' + slot, lng: f.lon, lat: f.lat };
+        }
+        return connectResolve('fav:' + fid);
+      }
+      var mark = t.closest('.ink-x-marker');
+      if (mark) {
+        if (!inkVisible) return null;
+        var nid = mark.getAttribute('data-note-id');
+        var entry = inkNoteMarkers[nid];
+        if (entry && entry.clustered) return null;
+        return connectResolve(nid);
+      }
+      return null;
+    }
+
+    function connectNearestMark(clientX, clientY) {
+      // Forgiving thumb target: nearest visible mark or saved place within 24 px.
+      var best = null, bestD = 24;
+      if (inkVisible) inkNotes.forEach(function(n) {
+        var entry = inkNoteMarkers[n.id];
+        if (!entry || entry.clustered) return;
+        var r = entry.el.querySelector('.ink-x-svg').getBoundingClientRect();
+        var d = Math.hypot(clientX - (r.left + r.width / 2), clientY - (r.top + r.height / 2));
+        if (d < bestD) { bestD = d; best = n.id; }
+      });
+      document.querySelectorAll('#map .fav-pin, #map .connect-place-pin').forEach(function(el) {
+        var cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return;
+        var r = el.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        var d = Math.hypot(clientX - (r.left + r.width / 2), clientY - (r.top + r.height / 2));
+        if (d < bestD) {
+          var t = connectTargetFromEvent({ target: el });
+          if (t) { bestD = d; best = t.id; }
+        }
+      });
+      return best ? connectResolve(best) : null;
+    }
+
+    (function bindConnect() {
+      var surface = map.getCanvasContainer();
+      var down = null;
+      surface.addEventListener('pointerdown', function(ev) {
+        if (!connectActive()) return;
+        if (ev.isPrimary === false || (ev.pointerType === 'mouse' && ev.button !== 0)) {
+          down = null;
+          return;
+        }
+        down = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, t: Date.now() };
+      }, true);
+      surface.addEventListener('pointerup', function(ev) {
+        if (!connectActive() || !down || down.id !== ev.pointerId) return;
+        var moved = Math.hypot(ev.clientX - down.x, ev.clientY - down.y);
+        down = null;
+        if (moved > 10) return;
+        if (ev.target && ev.target.closest && ev.target.closest('.ink-cluster-marker')) return;
+        var target = connectTargetFromEvent(ev) || connectNearestMark(ev.clientX, ev.clientY);
+        if (target) connectTap(target);
+      }, true);
+      // Swallow the click that follows a connect tap so notes/favorites don't open.
+      surface.addEventListener('click', function(ev) {
+        if (!connectActive()) return;
+        if (ev.target && ev.target.closest && ev.target.closest('.ink-cluster-marker')) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+      }, true);
+    })();
+
     function renderStrokes() {
       if (typeof applyInkRoadDim === 'function') applyInkRoadDim();
       canvas.classList.toggle('ink-hidden', !inkVisible);
@@ -14600,6 +15360,7 @@ CastleSplash.play();
       syncDrawIcons();
       if (isDrawing && currentStroke) renderLiveStroke();
       else clearLiveCanvas();
+      if (typeof connectActive === 'function' && connectActive()) connectUpdateBar();
     }
 
     map.on('move', function() {
@@ -15196,7 +15957,7 @@ CastleSplash.play();
     }
 
     drawSurface.addEventListener('touchstart', function(e) {
-      if (!isDrawMode || !mapReady || drawTool === 'move') return;
+      if (!isDrawMode || !mapReady || drawTool === 'move' || drawTool === 'connect') return;
       if (penActive) return;
       if (e.touches.length >= 2) {
         cancelInkMarkPress();
@@ -15222,7 +15983,7 @@ CastleSplash.play();
     }, { capture: true, passive: false });
 
     drawSurface.addEventListener('touchmove', function(e) {
-      if (!isDrawMode || !mapReady || drawTool === 'move' || penActive) return;
+      if (!isDrawMode || !mapReady || drawTool === 'move' || drawTool === 'connect' || penActive) return;
       if (e.touches.length >= 2 || multiTouchActive) {
         if (isDrawing && activeTouchId !== null) {
           var elapsed = Date.now() - strokeStartMs;
@@ -15285,7 +16046,7 @@ CastleSplash.play();
         activeTouchId = null;
         multiTouchActive = false;
       }
-      if (!isDrawMode || !mapReady || drawTool === 'move') return;
+      if (!isDrawMode || !mapReady || drawTool === 'move' || drawTool === 'connect') return;
       var sideErase = isPenSideEraser(e);
       if (e.pointerType !== 'pen' && e.button !== 0) return;
       if (e.pointerType === 'pen' && e.buttons === 0 && !sideErase) return;
@@ -15305,7 +16066,7 @@ CastleSplash.play();
         if (e.buttons === 0) return;
       }
       if (!isDrawing || e.pointerId !== activePointerId) return;
-      if (!isDrawMode || !mapReady || drawTool === 'move') return;
+      if (!isDrawMode || !mapReady || drawTool === 'move' || drawTool === 'connect') return;
       e.preventDefault();
       var evs = (typeof e.getCoalescedEvents === 'function') ? e.getCoalescedEvents() : null;
       if (!evs || !evs.length) evs = [e];
@@ -15467,6 +16228,10 @@ CastleSplash.play();
       if (note) {
         var nv = noteBottom + 'px';
         if (note.style.getPropertyValue('--draw-note-bottom') !== nv) note.style.setProperty('--draw-note-bottom', nv);
+      }
+      if (typeof connectActive === 'function' && connectActive()) {
+        connectLayoutBar();
+        noteBottom += 62;
       }
       var toast = document.getElementById('inkUndoToast');
       if (toast) {
@@ -19681,7 +20446,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v36';
+      var VERSION = 'castle-maps-v37';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
