@@ -1,4 +1,4 @@
-var CACHE_VERSION = 'castle-maps-v37';
+var CACHE_VERSION = 'castle-maps-v38';
 var NETWORK_TIMEOUT_MS = 3000;
 var APP_SCOPE = self.registration.scope;
 
@@ -13,7 +13,8 @@ var APP_SHELL = [
   appUrl('./sw.js'),
   appUrl('./icon-192.png'),
   appUrl('./icon-512.png'),
-  appUrl('./icon-maskable-512.png')
+  appUrl('./icon-maskable-512.png'),
+  appUrl('./apple-touch-icon.png')
 ];
 
 var FONT_ORIGINS = [
