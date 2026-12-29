@@ -1,4 +1,4 @@
-var CACHE_VERSION = 'castle-maps-v35';
+var CACHE_VERSION = 'castle-maps-v36';
 var NETWORK_TIMEOUT_MS = 3000;
 var APP_SCOPE = self.registration.scope;
 

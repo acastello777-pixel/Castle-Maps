@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v35" />
+  <meta name="castle-maps-version" content="v36" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1261,7 +1261,7 @@ body.night #splashScreen .splash-sub {color:inherit;}
       background: rgba(46, 41, 36, 0.04); border-color: rgba(46, 41, 36, 0.16); color: rgba(46, 41, 36, 0.40);
     }
     body.night .speed-limit.unknown {
-      background: rgba(237, 228, 211, 0.06); border-color: rgba(233, 166, 59, 0.18); color: rgba(237, 228, 211, 0.38);
+      background: rgba(237, 228, 211, 0.06); border-color: rgba(233, 166, 59, 0.30); color: rgba(243, 230, 200, 0.82);
     }
 
     /* Slim, collision-proof bottom trip strip */
@@ -1815,7 +1815,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     }
     #mapSearchInput::-webkit-search-cancel-button, #mapSearchInput::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
     #mapSearchInput::placeholder { color: rgba(46, 41, 36, 0.48); font-weight: 300; }
-    body.night #mapSearchInput::placeholder { color: rgba(237, 228, 211, 0.46); }
+    body.night #mapSearchInput::placeholder { color: rgba(243, 230, 200, 0.80); }
     #mapSearchClearBtn {
       width: 30px; height: 30px; flex-shrink: 0;
       border: 0; border-radius: 50%;
@@ -2602,7 +2602,9 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       position: absolute; left: 0; top: 0; pointer-events: none;
       filter: drop-shadow(0 0 1px rgba(251,245,232,.8));
     }
-    body.night .ink-x-note-art { filter: drop-shadow(0 0 1px rgba(10,8,6,.9)); }
+    body.night .ink-x-note-art {
+      filter: drop-shadow(0 0 1px rgba(10,8,6,1)) drop-shadow(0 0 2px rgba(10,8,6,.9));
+    }
     .ink-x-marker.ink-pressing { opacity: .65; }
     /* v31: marks scale with zoom; labels are positioned without collisions */
     .ink-x-marker { position: absolute; }
@@ -2771,6 +2773,154 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     body.night #followBtn[data-loc-state="follow"], body.night #followBtn[data-loc-state="heading"] { color: #FFC24A; }
     #followBtn .loc-beam { fill: currentColor; opacity: .38; stroke: none; }
     #followBtn.loc-waiting { opacity: .55; }
+    /* v36: readable secondary text at night; fonts stay thin. */
+    body.night #drawNoteInput::placeholder { color: #F3E6C8; opacity: .8; }
+    body.night .speed-current span { opacity: .9; }
+    body.night .speed-limit.unknown span { opacity: 1; }
+    body.night .speed-limit span { font-size: 8px; }
+    body.night #drawTripName { color: rgba(243,230,200,.85); }
+    body.night .trip-open-sub { opacity: .85; }
+    body.night .hw-chip .hw-sub { opacity: .85; }
+    body.night .cm-label, body.night #parchmentStatus { opacity: .85; }
+    body.night .trip-stat span { opacity: .85; }
+    /* v36: compact Exits ahead sheet; the map and navigation bars remain visible. */
+    body.cx-exits-open { --cx-exits-h: min(226px, 29dvh); }
+    #cxExitsPanel {
+      --ex-accent:#A62B22; --ex-bg:#FBF5E8; --ex-ink:#2E2924;
+      --ex-muted:#655B4E; --ex-line:rgba(46,41,36,.12); --ex-card:rgba(255,253,246,.72);
+      left:8px; right:8px; max-width:520px; box-sizing:border-box; z-index:16;
+      bottom:calc(var(--hud-bottom) + 2px);
+      height:var(--cx-exits-h, min(226px, 29dvh)); max-height:30dvh;
+      padding:0 12px 12px; border-radius:22px;
+      background:var(--ex-bg); color:var(--ex-ink);
+      border:1px solid var(--ex-line);
+      box-shadow:0 10px 32px rgba(20,14,8,.22);
+      font-family:var(--font-ui); overflow:hidden;
+    }
+    body.night #cxExitsPanel {
+      --ex-accent:#FFC24A; --ex-bg:#17130F; --ex-ink:#F3E8D0;
+      --ex-muted:#D0C2AA; --ex-line:rgba(255,194,74,.20); --ex-card:rgba(255,255,255,.035);
+      box-shadow:0 10px 32px rgba(0,0,0,.45);
+    }
+    body.navigating #cxExitsPanel { bottom:calc(var(--trip-height, 64px) + 6px); }
+    #cxExitsPanel.expanded {
+      height:min(68dvh, calc(100dvh - var(--panel-top, 110px) - var(--trip-height, 64px) - 68px));
+      max-height:calc(100dvh - var(--panel-top, 110px) - var(--trip-height, 64px) - 68px);
+    }
+    #cxExitsPanel .cx-exits-handle {
+      flex:0 0 18px; display:flex; align-items:center; justify-content:center;
+      cursor:grab; touch-action:none;
+    }
+    #cxExitsPanel .cx-exits-handle span { width:36px; height:4px; border-radius:4px; background:var(--ex-muted); opacity:.55; }
+    #cxExitsPanel .cx-panel-head { flex:0 0 auto; align-items:center; gap:8px; touch-action:none; }
+    #cxExitsPanel .cx-exits-toggle {
+      flex:1; min-width:0; display:flex; align-items:baseline; gap:10px;
+      padding:2px 0; border:0; background:none; color:inherit; text-align:left; cursor:pointer;
+      font-family:var(--font-ui);
+    }
+    #cxExitsPanel h2 { font-size:19px; font-weight:300; line-height:28px; }
+    #cxExitsPanel .cx-exits-hint { font-size:11px; font-weight:300; color:var(--ex-muted); }
+    #cxExitsPanel .cx-close { width:32px; height:32px; color:var(--ex-ink); background:var(--cx-soft); font-size:22px; }
+    #cxExitsPanel .cx-filters { flex:0 0 auto; gap:6px; padding:7px 0 9px; border:0; }
+    #cxExitsPanel .cx-filters button {
+      flex:0 0 auto; min-width:48px; height:28px; padding:0 13px; border-radius:20px;
+      border:1px solid var(--ex-line); color:var(--ex-ink); background:transparent;
+      font-size:12px; font-weight:300;
+    }
+    #cxExitsPanel .cx-filters button.active {
+      background:var(--ex-accent); border-color:var(--ex-accent); color:#FFF9ED; font-weight:400;
+    }
+    body.night #cxExitsPanel .cx-filters button.active { color:#1B150C; }
+    #cxExitsPanel .cx-exits-list {
+      flex:1; min-height:0; max-height:none; display:flex; gap:9px;
+      overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory;
+      overscroll-behavior:contain; scrollbar-width:none; touch-action:pan-x;
+    }
+    #cxExitsPanel .cx-exits-list::-webkit-scrollbar { display:none; }
+    #cxExitsPanel .cx-exit-card {
+      flex:0 0 min(310px, 72vw); min-width:0; box-sizing:border-box;
+      display:flex; flex-direction:column; scroll-snap-align:start;
+      border:1px solid var(--ex-line); border-radius:15px; background:var(--ex-card);
+      position:relative;
+    }
+    #cxExitsPanel .cx-exit-card.selected { border-color:var(--ex-accent); background:var(--cx-soft); box-shadow:inset 0 0 0 .5px var(--ex-accent); }
+    #cxExitsPanel .cx-exit-select {
+      flex:1; min-width:0; display:flex; flex-direction:column; align-items:stretch; gap:3px;
+      width:100%; border:0; padding:10px 12px 4px; background:none; color:inherit;
+      text-align:left; cursor:pointer; font-family:var(--font-ui);
+    }
+    #cxExitsPanel .cx-exit-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:16px; font-weight:400; line-height:1.25; }
+    #cxExitsPanel .cx-exit-meta { display:flex; align-items:center; gap:6px; min-width:0; color:var(--ex-muted); font-size:11.5px; font-weight:300; line-height:1.3; }
+    #cxExitsPanel .cx-exit-meta > span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #cxExitsPanel .cx-exit-meta svg, #cxExitsPanel .cx-exit-amenities svg {
+      width:14px; height:14px; flex:0 0 auto; fill:none; stroke:var(--ex-accent);
+      stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round;
+    }
+    #cxExitsPanel .cx-exit-meta svg { display:block; }
+    #cxExitsPanel .cx-exit-distance { color:var(--ex-accent); font-size:15px; font-weight:300; line-height:32px; padding-right:105px; margin-top:auto; padding-bottom:0; white-space:nowrap; }
+    #cxExitsPanel .cx-exit-add {
+      position:absolute; right:9px; bottom:9px; height:32px; padding:0 11px;
+      border:1px solid var(--ex-line); border-radius:18px; background:var(--ex-bg);
+      color:var(--ex-accent); font-family:var(--font-ui); font-size:12px; font-weight:400; cursor:pointer; white-space:nowrap;
+    }
+    #cxExitsPanel .cx-exit-amenities { display:inline-flex; align-items:center; gap:4px; flex:0 0 auto; }
+    #cxExitsPanel .cx-exit-amenities span { display:inline-flex; }
+    #cxExitsPanel .cx-group { padding:10px 3px 5px; color:var(--ex-accent); font-size:10.5px; letter-spacing:.08em; }
+    #cxExitsPanel.expanded .cx-exits-list { flex-direction:column; overflow-x:hidden; overflow-y:auto; scroll-snap-type:none; touch-action:pan-y; gap:7px; }
+    #cxExitsPanel.expanded .cx-group { flex:0 0 auto; padding:4px 3px 0; }
+    #cxExitsPanel.expanded .cx-exit-card { flex:0 0 auto; }
+    #cxExitsPanel.expanded .cx-exit-select { display:grid; grid-template-columns:minmax(0,1fr); padding:9px 116px 9px 12px; gap:2px; }
+    #cxExitsPanel.expanded .cx-exit-distance { padding-right:0; font-size:13px; }
+    #cxExitsPanel.expanded .cx-exit-add { top:50%; bottom:auto; transform:translateY(-50%); }
+    #cxExitsPanel .cx-empty { flex:1; display:flex; flex-wrap:wrap; gap:5px; align-items:center; justify-content:center; align-content:center; padding:12px; color:var(--ex-muted); }
+
+    .cx-exit-pin {
+      --pin-bg:#A62B22; --pin-fg:#FFF9ED; width:30px; height:30px; cursor:pointer; z-index:3;
+      appearance:none; -webkit-appearance:none; margin:0; padding:0; border:0; background:transparent; box-shadow:none;
+    }
+    body.night .cx-exit-pin { --pin-bg:#FFC24A; --pin-fg:#1B150C; }
+    .cx-exit-pin .cx-exit-pin-dot {
+      position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+      box-sizing:border-box; border-radius:50%; background:var(--pin-bg); color:var(--pin-fg);
+      border:2px solid #FFF9ED; box-shadow:0 2px 7px rgba(0,0,0,.32);
+      transition:transform .16s ease;
+    }
+    body.night .cx-exit-pin .cx-exit-pin-dot { border-color:#17130F; }
+    .cx-exit-pin svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
+    .cx-exit-pin.selected { z-index:5; }
+    .cx-exit-pin.selected .cx-exit-pin-dot { transform:scale(1.4); box-shadow:0 0 0 4px rgba(166,43,34,.22),0 3px 10px rgba(0,0,0,.35); }
+    body.night .cx-exit-pin.selected .cx-exit-pin-dot { box-shadow:0 0 0 4px rgba(255,194,74,.25),0 3px 10px rgba(0,0,0,.45); }
+    .cx-exit-pin-label {
+      display:none; position:absolute; bottom:calc(100% + 10px); left:50%; transform:translateX(-50%);
+      max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+      padding:5px 10px; border-radius:10px; background:#FBF5E8; color:#2E2924;
+      border:1px solid rgba(46,41,36,.14); box-shadow:0 3px 12px rgba(0,0,0,.2);
+      font:400 12px/1.3 var(--font-ui); pointer-events:none;
+    }
+    body.night .cx-exit-pin-label { background:#17130F; color:#F3E8D0; border-color:rgba(255,194,74,.3); }
+    .cx-exit-pin.selected .cx-exit-pin-label { display:block; }
+    .cx-exit-pin:focus-visible { outline:2px solid var(--pin-bg); outline-offset:4px; border-radius:50%; }
+
+    body.cx-exits-open:not(.cx-exits-expanded) #bottomLeft,
+    body.cx-exits-open:not(.cx-exits-expanded) #bottomRight {
+      transform:translateY(calc(-1 * (var(--cx-exits-h) + 10px)));
+    }
+    body.cx-exits-open #cxHudTools,
+    body.cx-exits-open #bottomLeft > .draw-controls,
+    body.cx-exits-open #bottomLeft > .top-left,
+    body.cx-exits-open #scaleBox,
+    body.cx-exits-open #navSearchBtn,
+    body.cx-exits-open #northBtn,
+    body.cx-exits-expanded #bottomLeft,
+    body.cx-exits-expanded #bottomRight,
+    body.cx-exits-open #hudAttribution { display:none !important; }
+    body.cx-exits-open:not(.cx-exits-expanded) #speedBox { visibility:visible !important; opacity:1 !important; }
+    @media (max-height:700px) {
+      #cxExitsPanel:not(.expanded) .cx-exit-select { padding:6px 10px 3px; gap:1px; }
+      #cxExitsPanel:not(.expanded) .cx-exit-name { font-size:14px; }
+      #cxExitsPanel:not(.expanded) .cx-filters { padding:4px 0 6px; }
+    }
+    @media (prefers-reduced-motion:reduce) { .cx-exit-pin .cx-exit-pin-dot { transition:none; } }
 </style>
 </head>
 <body>
@@ -4169,7 +4319,7 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v35</div>
+              <div id="castleAppVersion">Castle Maps · v36</div>
     </div>
   </div>
 
@@ -4179,10 +4329,13 @@ CastleSplash.play();
     <button type="button" class="cx-close" aria-label="Dismiss range warning" onclick="cxDismissFuel()">×</button>
   </div>
 
-  <section id="cxExitsPanel" class="cx-panel hidden" role="dialog" aria-label="Exits ahead">
+  <section id="cxExitsPanel" class="cx-panel hidden" role="dialog" aria-modal="false" aria-label="Exits ahead">
+    <div class="cx-exits-handle" aria-hidden="true"><span></span></div>
     <div class="cx-panel-head">
-      <div><h2>Exits ahead</h2><p>Tap a place to add it as a stop</p></div>
-      <button type="button" class="cx-close" aria-label="Close exits ahead" onclick="cxClosePanels()">×</button>
+      <button type="button" class="cx-exits-toggle" aria-expanded="false" aria-controls="cxExitsList">
+        <h2>Exits ahead</h2><span id="cxExitsHint" class="cx-exits-hint">Show list</span>
+      </button>
+      <button type="button" class="cx-close" aria-label="Close exits ahead" onclick="cxDismissExits()">×</button>
     </div>
     <div class="cx-filters" role="group" aria-label="Filter places ahead">
       <button type="button" data-cx-filter="all" class="active" onclick="cxSetExitFilter('all')">All</button>
@@ -4252,10 +4405,10 @@ CastleSplash.play();
       </div>
       <div class="draw-dock-row">
         <div class="draw-swatches" role="group" aria-label="Ink color">
-          <button type="button" class="draw-swatch active-swatch" data-ink-color="ink" style="--swatch-day:#2E2924;--swatch-night:#FFC24A" title="Ink" aria-label="Default ink" onclick="setInkColor('ink')"></button>
-          <button type="button" class="draw-swatch" data-ink-color="crimson" style="--swatch-day:#A62B22;--swatch-night:#E85D4A" title="Crimson" aria-label="Crimson ink" onclick="setInkColor('crimson')"></button>
-          <button type="button" class="draw-swatch" data-ink-color="cobalt" style="--swatch-day:#24557A;--swatch-night:#5DA9E9" title="Cobalt" aria-label="Cobalt ink" onclick="setInkColor('cobalt')"></button>
-          <button type="button" class="draw-swatch" data-ink-color="forest" style="--swatch-day:#2E6647;--swatch-night:#62B882" title="Forest" aria-label="Forest ink" onclick="setInkColor('forest')"></button>
+          <button type="button" class="draw-swatch active-swatch" data-ink-color="ink" style="--swatch-day:#2E2924;--swatch-night:#F3E6C8" title="Ink" aria-label="Default ink" onclick="setInkColor('ink')"></button>
+          <button type="button" class="draw-swatch" data-ink-color="crimson" style="--swatch-day:#A62B22;--swatch-night:#FF9C8A" title="Crimson" aria-label="Crimson ink" onclick="setInkColor('crimson')"></button>
+          <button type="button" class="draw-swatch" data-ink-color="cobalt" style="--swatch-day:#24557A;--swatch-night:#8CC8F5" title="Cobalt" aria-label="Cobalt ink" onclick="setInkColor('cobalt')"></button>
+          <button type="button" class="draw-swatch" data-ink-color="forest" style="--swatch-day:#2E6647;--swatch-night:#A3D8AF" title="Forest" aria-label="Forest ink" onclick="setInkColor('forest')"></button>
         </div>
         <span class="draw-sep" aria-hidden="true"></span>
         <div class="draw-tools-group">
@@ -4960,6 +5113,14 @@ CastleSplash.play();
               map.setPaintProperty(layer.id, 'text-color', isSketch ? (isNight ? '#D4BE94' : '#3E362E') : (isNight ? (isNav ? '#9E8D74' : '#CBB99B') : (isNav ? '#6B6258' : '#4A433B')));
               map.setPaintProperty(layer.id, 'text-halo-color', isSketch ? (isNight ? '#120F0B' : '#F6EFE0') : (isNight ? '#14110E' : '#F4F0E8'));
               map.setPaintProperty(layer.id, 'text-halo-width', isNight ? 1.4 : 1.0);
+              if (isNight) {
+                // v36: brighter night labels, keeping the same thin fonts.
+                var waterLabel = srcLayer === 'water_name' || srcLayer === 'water' || srcLayer === 'waterway' || id.indexOf('water') !== -1;
+                var nightLabelColor = waterLabel ? '#C8E1EC' : ((isNav && !isSketch) ? '#E2D3B7' : '#F3E8D0');
+                map.setPaintProperty(layer.id, 'text-color', nightLabelColor);
+                map.setPaintProperty(layer.id, 'text-halo-color', '#0E0C09');
+                map.setPaintProperty(layer.id, 'text-halo-width', 1.7);
+              }
             }
           }
         });
@@ -9133,6 +9294,7 @@ CastleSplash.play();
     }
     function locationButtonTap() {
       if (!mapReady) return;
+      if (typeof cxExitsIsOpen === 'function' && cxExitsIsOpen()) { cxDismissExits(); return; }
       var st = locationCurrentState();
       if (!userCoords) {
         try { geolocate.trigger(); } catch (e) {}
@@ -9472,6 +9634,7 @@ CastleSplash.play();
     }
 
     function shouldAutoRecenter() {
+      if (typeof cxExitsIsOpen === 'function' && cxExitsIsOpen()) return false;
       if (!getAutoRecenter()) return false;
       if (isFollowing || !userCoords) return false;
       if (!(hudNavigating || wasFollowingBeforePan)) return false;
@@ -9491,6 +9654,7 @@ CastleSplash.play();
     }
 
     function startAutoRecenterCountdown(pausedUntilRelease) {
+      if (typeof cxExitsIsOpen === 'function' && cxExitsIsOpen()) return;
       if (!getAutoRecenter() || isFollowing || !userCoords || !(hudNavigating || wasFollowingBeforePan)) return;
       stopAutoRecenterTimers();
       autoRecenterPending = true;
@@ -11774,10 +11938,10 @@ CastleSplash.play();
     var INK_IDB_STORE = 'ink';
     var INK_IDB_KEY = 'strokes_v2';
     var INK_PALETTE = {
-      ink:     { day: '#2E2924', night: '#FFC24A' },
-      crimson: { day: '#A62B22', night: '#E85D4A' },
-      cobalt:  { day: '#24557A', night: '#5DA9E9' },
-      forest:  { day: '#2E6647', night: '#62B882' }
+      ink:     { day: '#2E2924', night: '#F3E6C8' },
+      crimson: { day: '#A62B22', night: '#FF9C8A' },
+      cobalt:  { day: '#24557A', night: '#8CC8F5' },
+      forest:  { day: '#2E6647', night: '#A3D8AF' }
     };
     var INK_VIS_KEY = 'castle_maps_ink_visible_v1';
     var INK_WIDTHS = [1.1, 2.2, 3.8, 6.0]; // Extra-Fine (default), Fine, Medium, Bold
@@ -11791,9 +11955,31 @@ CastleSplash.play();
     var inkRevision = 0, inkChangedSinceLoad = false;
     var inkCssW = window.innerWidth, inkCssH = window.innerHeight, inkDpr = 1;
 
+    // Display colors only: saved trips keep their original palette keys.
     function resolveInkColor(colorKey, isNight) {
       var entry = INK_PALETTE[colorKey] || INK_PALETTE.ink;
-      return isNight ? entry.night : entry.day;
+      if (!isNight) return entry.day;
+      if (!INK_PALETTE[colorKey] && typeof colorKey === 'string') {
+        var m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colorKey.trim());
+        if (m) {
+          var hex = m[1].toUpperCase();
+          if (hex.length === 3) hex = hex.replace(/./g, function(ch) { return ch + ch; });
+          for (var k in INK_PALETTE) {
+            if (INK_PALETTE[k].day.toUpperCase() === '#' + hex) return INK_PALETTE[k].night;
+          }
+          var rgb = [0, 2, 4].map(function(i) { return parseInt(hex.slice(i, i + 2), 16); });
+          var linear = rgb.map(function(v) {
+            v /= 255;
+            return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+          });
+          var lum = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+          if (lum >= 0.45) return '#' + hex;
+          return '#' + rgb.map(function(v) {
+            return Math.round(v + (255 - v) * 0.62).toString(16).padStart(2, '0');
+          }).join('').toUpperCase();
+        }
+      }
+      return entry.night;
     }
 
     function normalizeInkStroke(st) {
@@ -12453,6 +12639,7 @@ CastleSplash.play();
       syncDrawIcons();
     }
     function setDrawMode(on) {
+      if (on && typeof cxExitsIsOpen === 'function' && cxExitsIsOpen()) cxDismissExits();
       var prev = isDrawMode;
       isDrawMode = !!on;
       if (!isDrawMode) {
@@ -13412,7 +13599,7 @@ CastleSplash.play();
 
     function renderGraphiteMark(entry, note, col) {
       var dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
-      var key = [col, note.text || '', dpr, document.fonts && document.fonts.check('500 21px Caveat')].join('|');
+      var key = [document.body.classList.contains('night') ? 'night' : 'day', col, note.text || '', dpr, document.fonts && document.fonts.check('500 21px Caveat')].join('|');
       if (entry.artKey === key) return;
       entry.artKey = key;
       var seed = inkSeed(note.id);
@@ -13470,6 +13657,16 @@ CastleSplash.play();
         }
         lc.translate(2, h / 2);
         lc.rotate((seed - 0.5) * 0.035);
+        if (markNight) {
+          // v36: solid light handwriting with a dark outline on the night map.
+          lc.save();
+          lc.lineJoin = 'round';
+          lc.lineWidth = 3.2;
+          lc.strokeStyle = 'rgba(10,8,6,0.96)';
+          lc.strokeText(text, 0, 0.5);
+          lc.restore();
+          lc.fillStyle = col;
+        }
         lc.fillText(text, 0, 0.5);
       }
     }
@@ -13708,8 +13905,16 @@ CastleSplash.play();
       paintPencilRibbon(c, pts, 2.6, .31, 5);
       c.font = (count > 99 ? '11px' : count > 9 ? '14px' : '17px') + " 'Caveat', 'Segoe Print', cursive";
       c.textAlign = 'center'; c.textBaseline = 'middle';
+      if (night) {
+        c.save();
+        c.lineJoin = 'round';
+        c.lineWidth = 2.4;
+        c.strokeStyle = 'rgba(10,8,6,0.96)';
+        c.strokeText(String(count), 16, 16.5);
+        c.restore();
+      }
       c.fillStyle = col;
-      c.globalAlpha = .94;
+      c.globalAlpha = night ? 1 : .94;
       c.fillText(String(count), 16, 16.5);
     }
 
@@ -13988,7 +14193,9 @@ CastleSplash.play();
       if (inkVisible) return;
       inkVisible = true;
       try { localStorage.setItem(INK_VIS_KEY, '1'); } catch (e) {}
+      canvas.classList.remove('ink-hidden');
       applyInkVisibility();
+      if (typeof syncDrawIcons === 'function') syncDrawIcons();
     }
     function placeXMarkAt(sx, sy) {
       var ll = map.unproject([sx, sy]);
@@ -14263,11 +14470,34 @@ CastleSplash.play();
         for (var j = 0; j < paths.length; j++) paintPencilStroke(pencilCtx, paths[j], st, night);
       }
     }
+    var livePreviewFrame = 0, livePreviewNight = null, livePreviewDirty = false, livePreviewBatch = false;
+
     function clearLiveCanvas() {
+      if (livePreviewFrame) cancelAnimationFrame(livePreviewFrame);
+      livePreviewFrame = 0;
+      livePreviewDirty = false;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.beginPath();
       canvas.style.visibility = 'hidden';
+    }
+
+    // Keep the active preview restored and in the current theme until release.
+    function scheduleLiveStroke() {
+      if (livePreviewFrame || !isDrawing || !currentStroke || inkGestureErase) return;
+      livePreviewFrame = requestAnimationFrame(function() {
+        livePreviewFrame = 0;
+        if (!isDrawing || !currentStroke || inkGestureErase) return;
+        var night = document.body.classList.contains('night');
+        var dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
+        if (dpr !== inkDpr && typeof resizeCanvas === 'function') {
+          resizeCanvas();
+        } else if (livePreviewDirty || canvas.style.visibility !== 'visible' || canvas.classList.contains('ink-hidden') !== !inkVisible ||
+                   livePreviewNight !== night) {
+          renderLiveStroke();
+        }
+        scheduleLiveStroke();
+      });
     }
 
     function renderLiveStroke() {
@@ -14279,6 +14509,10 @@ CastleSplash.play();
         return;
       }
       canvas.style.visibility = 'visible';
+      canvas.classList.toggle('ink-hidden', !inkVisible);
+      livePreviewDirty = false;
+      livePreviewNight = document.body.classList.contains('night');
+      scheduleLiveStroke();
       var pts = currentStroke.rawGeo.map(function(p) { return map.project(p); }).filter(function(p) {
         return isFinite(p.x) && isFinite(p.y);
       });
@@ -14488,7 +14722,7 @@ CastleSplash.play();
       return {
         line: sketch ? (night ? '#C9B28A' : '#51483D') : (night ? '#B8A88E' : '#655B4E'),
         country: sketch ? (night ? '#E0C99E' : '#393129') : (night ? '#D2C1A5' : '#4D453C'),
-        text: night ? '#D8C8AC' : '#51483E',
+        text: night ? '#EFE3CB' : '#51483E',
         halo: sketch ? (night ? '#120F0B' : '#F6EFE0') : (night ? '#14110E' : '#F4F0E8'),
         dash: sketch ? [0.1, 3.2] : [3.2, 2.6]
       };
@@ -14500,7 +14734,7 @@ CastleSplash.play();
       var key = id.slice('castle-state-label:'.length).split('|')[0];
       var night = key.indexOf('night') === 0, sketch = key.indexOf('sketch') !== -1;
       var theme = {
-        text: night ? '#D8C8AC' : '#51483E',
+        text: night ? '#EFE3CB' : '#51483E',
         halo: sketch ? (night ? '#120F0B' : '#F6EFE0') : (night ? '#14110E' : '#F4F0E8')
       };
       var scale = 2, size = 11;
@@ -14900,7 +15134,13 @@ CastleSplash.play();
       }
       currentStroke.rawScreen.push({ x: sx, y: sy });
       currentStroke.rawGeo.push([Math.round(ll.lng * 1e6) / 1e6, Math.round(ll.lat * 1e6) / 1e6]);
-      renderLiveStroke();
+      // Show the beginning immediately. Longer strokes are redrawn once per frame.
+      if (currentStroke.rawGeo.length > 2 && !finalPoint && (livePreviewBatch || currentStroke.rawGeo.length > 80)) {
+        livePreviewDirty = true;
+        scheduleLiveStroke();
+      } else {
+        renderLiveStroke();
+      }
     }
 
     function commitLiveStroke() {
@@ -15069,11 +15309,18 @@ CastleSplash.play();
       e.preventDefault();
       var evs = (typeof e.getCoalescedEvents === 'function') ? e.getCoalescedEvents() : null;
       if (!evs || !evs.length) evs = [e];
-      for (var i = 0; i < evs.length; i++) {
-        var ce = evs[i];
-        var pt = getMapLocalPoint(ce.clientX, ce.clientY);
-        extendLiveStrokeAt(pt.x, pt.y, e.pointerType === 'pen' ? (ce.pressure || e.pressure) : 0.5, false);
+      livePreviewBatch = evs.length > 1;
+      try {
+        for (var i = 0; i < evs.length; i++) {
+          var ce = evs[i];
+          var pt = getMapLocalPoint(ce.clientX, ce.clientY);
+          extendLiveStrokeAt(pt.x, pt.y, e.pointerType === 'pen' ? (ce.pressure || e.pressure) : 0.5, false);
+        }
+      } finally {
+        livePreviewBatch = false;
       }
+      // Flush a short combined stroke now; keep long ones on the animation frame.
+      if (livePreviewDirty && currentStroke && currentStroke.rawGeo.length <= 80) renderLiveStroke();
     }, { capture: true });
 
     window.addEventListener('pointerup', function(e) {
@@ -15127,6 +15374,11 @@ CastleSplash.play();
     }
 
     function resumeNavigation(duration) {
+      if (typeof cxExitsIsOpen === 'function' && cxExitsIsOpen()) {
+        cxExitsToken++;
+        cxShow('cxExitsPanel', false);
+        cxEndExitsView(false);
+      }
       clearManualManeuverZoom();
       var d = typeof duration === 'number' ? duration : 800;
       cancelAutoRecenterCountdown(true);
@@ -15681,11 +15933,14 @@ CastleSplash.play();
     var CX_ICONS = {
       gas: '<svg viewBox="0 0 24 24"><path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h14M5 10h10M15 8l3 2v7a1.5 1.5 0 0 0 3 0V9l-3-3"/></svg>',
       food: '<svg viewBox="0 0 24 24"><path d="M7 3v7M4 3v4a3 3 0 0 0 6 0V3M7 10v11M17 21V3c-3 3-3 8-3 10h3"/></svg>',
-      rest: '<svg viewBox="0 0 24 24"><path d="M12 3 5 13h4l-5 7h16l-5-7h4zM12 20v2"/></svg>'
+      rest: '<svg viewBox="0 0 24 24"><path d="M3 18V6m0 8h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5M3 18h18"/><circle cx="7" cy="11" r="2"/></svg>',
+      coffee: '<svg viewBox="0 0 24 24"><path d="M4 8h13v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8zM17 9h1a3 3 0 0 1 0 6h-1M7 3v2m4-2v2"/></svg>',
+      lodging: '<svg viewBox="0 0 24 24"><path d="M3 19V5m0 10h18v4M5 15v-4h16v4M7 11V8h4v3"/></svg>'
     };
     function cxClosePanels() {
       cxExitsToken++;
       cxShow('cxExitsPanel', false);
+      if (typeof cxEndExitsView === 'function') cxEndExitsView(false);
     }
     async function cxOpenExits() {
       var g = getNavGeometry();
@@ -15694,11 +15949,15 @@ CastleSplash.play();
       closePinSheet();
       cxShow('tripRecap', false);
       cxShow('cxExitsPanel', true);
+      cxBeginExitsView();
+      cxClearExitPins();
+      cxExitView.selected = null;
       cxExitFilter = 'all';
       cxExits = [];
       var token = ++cxExitsToken, line = routeCoordsLine, start = cxProgress();
       cx$('cxExitsList').innerHTML = '<div class="cx-empty">Looking ahead…</div>';
       cxRenderExitFilters();
+      cxFitExits();
       try {
         var windows = [35 * CX_MI, 100 * CX_MI], collected = [];
         for (var w = 0; w < windows.length; w++) {
@@ -15706,6 +15965,7 @@ CastleSplash.play();
           var area = cxCorridorQuery(g, start, end, 1200);
           var elements = await cxOverpass(
             'nwr["amenity"~"^(fuel|restaurant|fast_food|cafe)$"]' + area + ';' +
+            'nwr["tourism"~"^(hotel|motel|hostel|guest_house)$"]' + area + ';' +
             'nwr["highway"~"^(rest_area|services|motorway_junction)$"]' + area + ';'
           );
           if (token !== cxExitsToken || line !== routeCoordsLine) return;
@@ -15714,6 +15974,7 @@ CastleSplash.play();
         }
         cxExits = collected;
         cxRenderExits();
+        cxFitExits();
       } catch (e) {
         if (token !== cxExitsToken) return;
         cx$('cxExitsList').innerHTML = '<div class="cx-empty">' +
@@ -15733,15 +15994,18 @@ CastleSplash.play();
         }
         var cat = tags.amenity === 'fuel' ? 'gas' :
           /^(restaurant|fast_food|cafe)$/.test(tags.amenity || '') ? 'food' :
-          /^(rest_area|services)$/.test(tags.highway || '') ? 'rest' : null;
+          /^(rest_area|services)$/.test(tags.highway || '') ? 'rest' :
+          /^(hotel|motel|hostel|guest_house)$/.test(tags.tourism || '') ? 'rest' : null;
         if (!cat) return;
         var match = cxProject(g, p[0], p[1], start, end, 1200);
         if (!match || match.along <= start + 20) return;
-        var name = tags.name || tags.brand || tags.operator || (cat === 'gas' ? 'Gas station' : cat === 'food' ? 'Food' : tags.highway === 'services' ? 'Service area' : 'Rest area');
+        var lodging = /^(hotel|motel|hostel|guest_house)$/.test(tags.tourism || '') && !/^(fuel|restaurant|fast_food|cafe)$/.test(tags.amenity || '') && !/^(rest_area|services)$/.test(tags.highway || '');
+        var name = tags.name || tags.brand || tags.operator || (cat === 'gas' ? 'Gas station' : cat === 'food' ? 'Food' : lodging ? 'Lodging' : tags.highway === 'services' ? 'Service area' : 'Rest area');
         var key = cat + '|' + name.toLowerCase() + '|' + p[1].toFixed(3) + '|' + p[0].toFixed(3);
         if (seen[key]) return;
         seen[key] = true;
-        places.push({ name: name, cat: cat, lon: p[0], lat: p[1], along: match.along, off: match.dist });
+        places.push({ name: name, cat: cat, lon: p[0], lat: p[1], along: match.along, off: match.dist,
+          detail: lodging ? 'lodging' : tags.amenity === 'cafe' ? 'coffee' : cat });
       });
       exits.sort(function(a, b) { return a.along - b.along; });
       places.sort(function(a, b) { return a.along - b.along; });
@@ -15781,6 +16045,16 @@ CastleSplash.play();
         chosen.sort(function(a, b) { return a.along - b.along; });
         chosen.forEach(function(p) { p.group = gi; p.groupLabel = gr.label; out.push(p); });
       });
+      out.forEach(function(item) {
+        var amenities = [];
+        [item].concat(places.filter(function(other) {
+          return other !== item && haversineMeters(item.lon, item.lat, other.lon, other.lat) <= 500;
+        })).forEach(function(other) {
+          var key = other.detail || other.cat;
+          if (amenities.indexOf(key) === -1) amenities.push(key);
+        });
+        item.amenities = amenities;
+      });
       return out;
     }
     function cxRenderExitFilters() {
@@ -15789,31 +16063,447 @@ CastleSplash.play();
         b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
     }
-    function cxSetExitFilter(f) { cxExitFilter = f; cxRenderExitFilters(); cxRenderExits(); }
-    function cxRenderExits() {
-      var list = cx$('cxExitsList'), progress = cxProgress(), lastGroup = -1;
-      list.innerHTML = '';
+    var cxExitView = { active:false, markers:Object.create(null), selected:null, bearing:0, pitch:0, padding:null };
+    function cxExitsIsOpen() { return !!(typeof cxExitView !== 'undefined' && cxExitView && cxExitView.active); }
+    function cxExitVisible() {
+      var progress = cxProgress();
+      var items = [];
       cxExits.forEach(function(p, idx) {
         if (p.along <= progress + 5) return;
         if (cxExitFilter !== 'all' && p.cat !== cxExitFilter) return;
-        if (p.group !== lastGroup) {
-          var h = document.createElement('div'); h.className = 'cx-group'; h.textContent = p.groupLabel;
-          list.appendChild(h); lastGroup = p.group;
-        }
-        var b = document.createElement('button');
-        b.type = 'button'; b.className = 'cx-place'; b.dataset.category = p.cat;
-        b.setAttribute('aria-label', 'Add ' + p.name + ' as a stop');
-        b.innerHTML = '<span class="cx-place-icon">' + CX_ICONS[p.cat] + '</span>' +
-          '<span class="cx-place-copy"><span class="cx-place-name">' + escapeHtml(p.name) + '</span><span class="cx-place-sub">' +
-          ({ gas: 'Gas', food: 'Food', rest: 'Rest' })[p.cat] + (p.off >= 160 ? ' · ' + cxMiles(p.off) + ' off route' : '') +
-          '</span></span><span class="cx-place-dist">' + cxMiles(p.along - progress) + '</span><span class="cx-plus" aria-hidden="true">+</span>';
-        b.onclick = function() { cxAddExitStop(idx); };
-        list.appendChild(b);
+        items.push({ p:p, idx:idx });
       });
-      if (!list.children.length) list.innerHTML = '<div class="cx-empty">No ' +
-        (cxExitFilter === 'all' ? 'gas, food or rest stops' : cxExitFilter === 'rest' ? 'rest areas' : cxExitFilter + ' stops') +
-        ' found ahead near this route.</div>';
+      return items;
     }
+    function cxExitFeet(m) {
+      var ft = Math.max(10, Math.round(m * 3.28084 / 10) * 10);
+      return ft + ' ft';
+    }
+    function cxExitDistance(p, progress) {
+      var along = Math.max(0, p.along - progress);
+      if (along < 0.05 * CX_MI) {
+        var direct = along;
+        if (userCoords && routeStartsNearUser) direct = haversineMeters(userCoords.lon, userCoords.lat, p.lon, p.lat);
+        if (direct <= 35) return 'Here';
+        if (direct <= 160) return 'Across the street';
+        return direct < 0.1 * CX_MI ? cxExitFeet(direct) : cxMiles(direct);
+      }
+      if (along < 0.1 * CX_MI) return cxExitFeet(along);
+      return cxMiles(along);
+    }
+    function cxExitCategory(p) {
+      if (p.detail === 'lodging') return 'Lodging';
+      return ({ gas:'Gas', food:'Food', rest:'Rest' })[p.cat] || 'Stop';
+    }
+    function cxExitIcon(p) {
+      if (p.detail === 'lodging') return CX_ICONS.lodging;
+      return CX_ICONS[p.cat] || CX_ICONS.rest;
+    }
+    function cxExitUserPoint() {
+      if (userCoords && routeStartsNearUser) {
+        if (typeof freeDotMarker !== 'undefined' && freeDotMarker) {
+          var ll = freeDotMarker.getLngLat();
+          return [ll.lng, ll.lat];
+        }
+        return [userCoords.lon, userCoords.lat];
+      }
+      var g = getNavGeometry();
+      if (g) return cxPoint(g, cxProgress());
+      var c = map.getCenter();
+      return [c.lng, c.lat];
+    }
+    function cxExitPadding(collapsed) {
+      var H = map.getContainer().getBoundingClientRect().height || window.innerHeight;
+      var top = 70, turn = cx$('turnBanner');
+      if (turn && document.body.classList.contains('navigating')) {
+        var tr = turn.getBoundingClientRect();
+        if (tr.height) top = tr.bottom + 48;
+      } else {
+        var hud = cx$('topHud');
+        if (hud && hud.getBoundingClientRect().height) top = hud.getBoundingClientRect().bottom + 48;
+      }
+      var panel = cx$('cxExitsPanel');
+      var panelTop = panel.getBoundingClientRect().top;
+      if (collapsed || panel.classList.contains('expanded')) {
+        var trip = cx$('tripStrip');
+        var base = document.body.classList.contains('navigating') && trip ? trip.getBoundingClientRect().top - 6 : H - 12;
+        panelTop = base - Math.min(226, H * .29);
+      }
+      // Leave room above the sheet for the speedometer and location control.
+      var bottom = Math.max(40, H - panelTop + 82);
+      if (top + bottom > H - 120) {
+        top = Math.min(top, H * .25);
+        bottom = Math.max(40, H - top - 120);
+      }
+      return { top:Math.round(top), bottom:Math.round(bottom), left:0, right:0 };
+    }
+    function cxExitDuration() {
+      return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650;
+    }
+    function cxFitExits(focusIdx) {
+      if (!cxExitsIsOpen() || !mapReady) return;
+      var items = cxExitVisible(), user = cxExitUserPoint();
+      var bounds = new maplibregl.LngLatBounds(user, user);
+      var chosen = [];
+      if (typeof focusIdx === 'number') {
+        var startAt = items.findIndex(function(it) { return it.idx === focusIdx; });
+        if (startAt >= 0) items = items.slice(startAt);
+      }
+      // Show nearby places in detail. Distant places remain on the map and in the cards.
+      if (items.length) {
+        var firstDist = haversineMeters(user[0], user[1], items[0].p.lon, items[0].p.lat);
+        var limit = Math.max(1200, firstDist * 1.8);
+        for (var i = 0; i < items.length; i++) {
+          var p = items[i].p, d = haversineMeters(user[0], user[1], p.lon, p.lat);
+          if (i > 0 && d > limit) break;
+          chosen.push(p);
+          bounds.extend([p.lon, p.lat]);
+        }
+      }
+      var pad = cxExitPadding(true);
+      var side = 48;
+      map.stop();
+      map.jumpTo({ padding:{ top:0, bottom:0, left:0, right:0 } });
+      var fit = map.cameraForBounds(bounds, {
+        padding:{ top:pad.top + 18, bottom:pad.bottom, left:side, right:side },
+        bearing:0, maxZoom:17
+      });
+      var zoom = fit ? fit.zoom : 16;
+      var center = bounds.getCenter();
+      map.easeTo({
+        center:[center.lng, center.lat], zoom:Math.min(17, zoom),
+        bearing:0, pitch:0, padding:pad, duration:cxExitDuration(), essential:true
+      });
+    }
+    function cxClearExitPins() {
+      Object.keys(cxExitView.markers).forEach(function(k) {
+        try { cxExitView.markers[k].remove(); } catch (e) {}
+      });
+      cxExitView.markers = Object.create(null);
+    }
+    function cxSyncExitSelection(scrollCard) {
+      var sel = cxExitView.selected;
+      Object.keys(cxExitView.markers).forEach(function(k) {
+        var el = cxExitView.markers[k].getElement(), on = sel !== null && String(sel) === String(k);
+        el.classList.toggle('selected', on);
+        el.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      var list = cx$('cxExitsList');
+      Array.from(list.querySelectorAll('.cx-exit-card')).forEach(function(card) {
+        var on = sel !== null && card.dataset.idx === String(sel);
+        card.classList.toggle('selected', on);
+        var b = card.querySelector('.cx-exit-select');
+        if (b) b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (on && scrollCard) {
+          var behavior = cxExitDuration() ? 'smooth' : 'auto';
+          if (cx$('cxExitsPanel').classList.contains('expanded')) {
+            var top = card.offsetTop - list.offsetTop;
+            if (card.offsetTop < list.scrollTop + list.offsetTop || card.offsetTop + card.offsetHeight > list.scrollTop + list.offsetTop + list.clientHeight)
+              list.scrollTo({ top:Math.max(0, top - 8), behavior:behavior });
+          } else {
+            list.scrollTo({ left:Math.max(0, card.offsetLeft - list.offsetLeft), behavior:behavior });
+          }
+        }
+      });
+    }
+    function cxSelectExit(idx, fromPin) {
+      if (!cxExitsIsOpen()) return;
+      var p = cxExits[idx];
+      if (!p) return;
+      cxExitView.selected = idx;
+      var panel = cx$('cxExitsPanel');
+      if (panel.classList.contains('expanded') && !fromPin) cxSetExitsExpanded(false);
+      cxSyncExitSelection(true);
+      if (!fromPin) {
+        var pad = cxExitPadding(false);
+        map.stop();
+        map.easeTo({
+          center:[p.lon, p.lat], zoom:Math.max(map.getZoom(), 16),
+          pitch:0, bearing:0, padding:pad, duration:cxExitDuration(), essential:true
+        });
+      } else {
+        // Keep a tapped pin in view and clear of the sheet.
+        var pt = map.project([p.lon, p.lat]), pad2 = cxExitPadding(false);
+        var el = cxExitView.markers[idx] && cxExitView.markers[idx].getElement();
+        var r = el ? el.getBoundingClientRect() : null;
+        if (r && (r.top < pad2.top - 20 || r.bottom > window.innerHeight - pad2.bottom + 60 || r.left < 12 || r.right > window.innerWidth - 12)) {
+          map.easeTo({ center:[p.lon,p.lat], padding:pad2, duration:cxExitDuration(), essential:true });
+        }
+      }
+    }
+    function cxSetExitsExpanded(on) {
+      var panel = cx$('cxExitsPanel'), list = cx$('cxExitsList');
+      panel.classList.toggle('expanded', !!on);
+      document.body.classList.toggle('cx-exits-expanded', !!on && cxExitsIsOpen());
+      var b = panel.querySelector('.cx-exits-toggle');
+      if (b) b.setAttribute('aria-expanded', on ? 'true' : 'false');
+      cx$('cxExitsHint').textContent = on ? 'Show map' : 'Show list';
+      if (cxExitsIsOpen()) {
+        cxRenderExits();
+        list.scrollTop = 0;
+        if (!on) list.scrollLeft = 0;
+        cxSyncExitSelection(true);
+      }
+    }
+    function cxBeginExitsView() {
+      if (cxExitsIsOpen()) return;
+      cxExitView.active = true;
+      cxExitView.selected = null;
+      cxExitView.bearing = map.getBearing();
+      cxExitView.pitch = map.getPitch();
+      cxExitView.padding = Object.assign({}, map.getPadding());
+      cxExitView.wasFollowing = isFollowing;
+      if (typeof isDrawMode !== 'undefined' && isDrawMode) setDrawMode(false);
+      if (typeof finishRouteFitting === 'function') finishRouteFitting();
+      cancelAutoRecenterCountdown(true);
+      isFollowing = false;
+      navMotion.flyBack = null;
+      document.getElementById('followBtn').classList.remove('active-tool');
+      document.body.classList.add('cx-exits-open');
+      document.body.classList.remove('cx-exits-expanded');
+      cxSetExitsExpanded(false);
+      syncDotMode();
+      if (typeof syncLocationButton === 'function') syncLocationButton();
+      if (typeof syncHud === 'function') syncHud();
+    }
+    function cxEndExitsView(resume) {
+      if (!cxExitsIsOpen()) return;
+      var wasFollowing = cxExitView.wasFollowing;
+      cxExitView.active = false;
+      cxClearExitPins();
+      cxExitView.selected = null;
+      document.body.classList.remove('cx-exits-open', 'cx-exits-expanded');
+      var panel = cx$('cxExitsPanel');
+      if (panel) {
+        panel.classList.remove('expanded');
+        panel.style.transform = '';
+        var b = panel.querySelector('.cx-exits-toggle');
+        if (b) b.setAttribute('aria-expanded','false');
+      }
+      if (mapReady) {
+        map.stop();
+        var old = cxExitView.padding || { top:0, bottom:0, left:0, right:0 };
+        map.jumpTo({ padding:{ top:old.top || 0, bottom:0, left:0, right:0 } });
+      }
+      if (resume) {
+        if (userCoords) {
+          resumeNavigation(650);
+        } else {
+          map.easeTo({ padding:cxExitView.padding || {top:0,bottom:0,left:0,right:0}, bearing:cxExitView.bearing, pitch:cxExitView.pitch, duration:400 });
+        }
+      } else if (wasFollowing && activeRoute && routeCoordsLine) {
+        // Internal changes (adding a stop, opening directions) keep their own camera,
+        // but the route should not stay permanently unfollowed.
+        isFollowing = true;
+        document.getElementById('followBtn').classList.add('active-tool');
+      }
+      syncDotMode();
+      if (typeof syncLocationButton === 'function') syncLocationButton();
+      if (typeof syncHud === 'function') syncHud();
+      if (typeof wakeHudControls === 'function') wakeHudControls();
+    }
+    function cxDismissExits() {
+      cxExitsToken++;
+      cxShow('cxExitsPanel', false);
+      cxEndExitsView(true);
+    }
+
+    function cxSetExitFilter(f) {
+      cxExitFilter = f;
+      cxExitView.selected = null;
+      cxRenderExitFilters();
+      cxRenderExits();
+      cx$('cxExitsList').scrollLeft = 0;
+      cxFitExits();
+    }
+    function cxRenderExits() {
+      var list = cx$('cxExitsList'), progress = cxProgress();
+      var expanded = cx$('cxExitsPanel').classList.contains('expanded');
+      var scrollLeft = list.scrollLeft, scrollTop = list.scrollTop;
+      var items = cxExitVisible();
+      list.innerHTML = '';
+      cxClearExitPins();
+      if (cxExitView.selected !== null && !items.some(function(it) { return it.idx === cxExitView.selected; })) cxExitView.selected = null;
+
+      function makeCard(it) {
+        var p = it.p, idx = it.idx;
+        var card = document.createElement('div');
+        card.className = 'cx-exit-card'; card.dataset.idx = String(idx); card.dataset.category = p.cat;
+        var cat = cxExitCategory(p);
+        var off = p.off >= 50 ? (p.off < .1 * CX_MI ? cxExitFeet(p.off) : cxMiles(p.off)) + ' off route' : '';
+        var group = p.groupLabel && p.groupLabel !== 'Along the route' ? p.groupLabel : '';
+        var details = [cat, group, off].filter(Boolean).join(' · ');
+        var amenities = (p.amenities || []).filter(function(a) { return a !== (p.cat === 'food' && a === 'food' ? 'food' : p.detail) && a !== p.cat; });
+        var amenityNames = { gas:'Gas', food:'Food', coffee:'Coffee', lodging:'Lodging', rest:'Rest' };
+        var extra = amenities.map(function(a) {
+          return '<span title="' + (amenityNames[a] || '') + ' nearby" aria-label="' + (amenityNames[a] || '') + ' nearby">' + (CX_ICONS[a] || '') + '</span>';
+        }).join('');
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'cx-exit-select';
+        b.setAttribute('aria-label', 'Show ' + p.name + ' on map');
+        b.innerHTML = '<span class="cx-exit-name">' + escapeHtml(p.name) + '</span>' +
+          '<span class="cx-exit-meta">' + cxExitIcon(p) + '<span>' + escapeHtml(details) + '</span><span class="cx-exit-amenities">' + extra + '</span></span>' +
+          '<span class="cx-exit-distance">' + cxExitDistance(p, progress) + '</span>';
+        b.onclick = function() { cxSelectExit(idx, false); };
+        var add = document.createElement('button');
+        add.type = 'button'; add.className = 'cx-exit-add';
+        add.textContent = '+ Add stop';
+        add.setAttribute('aria-label', 'Add ' + p.name + ' as a stop');
+        add.onclick = function(e) { e.stopPropagation(); cxAddExitStop(idx); };
+        card.appendChild(b); card.appendChild(add);
+
+        if (cxExitsIsOpen() && mapReady) {
+          var el = document.createElement('button');
+          el.type = 'button'; el.className = 'cx-exit-pin'; el.dataset.idx = String(idx);
+          el.setAttribute('aria-label', cat + ': ' + p.name);
+          el.innerHTML = '<span class="cx-exit-pin-dot">' + cxExitIcon(p) + '</span><span class="cx-exit-pin-label">' + escapeHtml(p.name) + '</span>';
+          ['click','dblclick','pointerdown','touchstart'].forEach(function(type) {
+            el.addEventListener(type, function(e) { e.stopPropagation(); });
+          });
+          el.addEventListener('click', function() { cxSelectExit(idx, true); });
+          cxExitView.markers[idx] = new maplibregl.Marker({ element:el, anchor:'center' }).setLngLat([p.lon,p.lat]).addTo(map);
+          // MapLibre assigns a generic marker label when the marker is added.
+          el.setAttribute('aria-label', cat + ': ' + p.name);
+        }
+        return card;
+      }
+
+      if (expanded) {
+        // Merge repeated generic headings into one section.
+        var sections = [];
+        items.forEach(function(it) {
+          var label = it.p.groupLabel || 'Along the route';
+          var section = sections.find(function(sec) { return sec.label === label; });
+          if (!section) { section = { label:label, items:[] }; sections.push(section); }
+          section.items.push(it);
+        });
+        sections.forEach(function(sec) {
+          var h = document.createElement('div'); h.className = 'cx-group'; h.textContent = sec.label;
+          list.appendChild(h);
+          sec.items.forEach(function(it) { list.appendChild(makeCard(it)); });
+        });
+      } else {
+        items.forEach(function(it) { list.appendChild(makeCard(it)); });
+      }
+      if (!items.length) list.innerHTML = '<div class="cx-empty">No ' +
+        (cxExitFilter === 'all' ? 'stops' : cxExitFilter === 'rest' ? 'rest stops' : cxExitFilter + ' stops') +
+        ' found ahead near this route.</div>';
+      list.scrollLeft = scrollLeft; list.scrollTop = scrollTop;
+      cxSyncExitSelection(false);
+    }
+    function cxUpdateExitProgress() {
+      var g = getNavGeometry();
+      if (!cxExitsIsOpen()) return;
+      var progress = cxProgress();
+      var items = cxExitVisible();
+      var cards = cx$('cxExitsList').querySelectorAll('.cx-exit-card');
+      if (cards.length !== items.length) { cxRenderExits(); return; }
+      Array.from(cards).forEach(function(card) {
+        var p = cxExits[Number(card.dataset.idx)], d = card.querySelector('.cx-exit-distance');
+        if (p && d) {
+          var text = cxExitDistance(p, progress);
+          if (d.textContent !== text) d.textContent = text;
+        }
+      });
+      // If driving has carried the user out of the overview, bring the overview back.
+      if (g && userCoords && routeStartsNearUser && cxExitView.selected === null && !map.isMoving()) {
+        var u = map.project(cxExitUserPoint()), pad = cxExitPadding(false);
+        if (u.x < 16 || u.x > window.innerWidth - 16 || u.y < pad.top - 30 || u.y > window.innerHeight - pad.bottom + 55)
+          cxFitExits();
+      }
+    }
+
+
+    (function() {
+      var panel = cx$('cxExitsPanel');
+      if (!panel) return;
+      var toggle = panel.querySelector('.cx-exits-toggle');
+      var handle = panel.querySelector('.cx-exits-handle');
+      var head = panel.querySelector('.cx-panel-head');
+      var list = cx$('cxExitsList');
+      var drag = null, suppressClickUntil = 0;
+
+      function down(e) {
+        if (e.target.closest('.cx-close')) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        drag = { id:e.pointerId, x:e.clientX, y:e.clientY, dy:0 };
+      }
+      function move(e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        drag.dy = e.clientY - drag.y;
+      }
+      function up(e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        var dy = e.clientY - drag.y, dx = e.clientX - drag.x;
+        drag = null;
+        if (Math.abs(dy) < 35 || Math.abs(dy) < Math.abs(dx)) return;
+        suppressClickUntil = Date.now() + 400;
+        if (dy > 0) cxDismissExits();
+        else if (!panel.classList.contains('expanded')) cxSetExitsExpanded(true);
+      }
+      [handle, head].forEach(function(el) {
+        el.addEventListener('pointerdown', down);
+      });
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', function() { drag = null; });
+      toggle.addEventListener('click', function() {
+        if (Date.now() < suppressClickUntil) return;
+        cxSetExitsExpanded(!panel.classList.contains('expanded'));
+      });
+      handle.addEventListener('click', function() {
+        if (Date.now() < suppressClickUntil) return;
+        cxSetExitsExpanded(!panel.classList.contains('expanded'));
+      });
+
+      // Swipe down on the compact cards area also closes; expanded lists scroll normally.
+      var touch = null;
+      panel.addEventListener('touchstart', function(e) {
+        touch = null;
+        if (e.touches.length !== 1 || e.target.closest('.cx-exits-handle,.cx-panel-head')) return;
+        if (panel.classList.contains('expanded') && list.scrollTop > 0) return;
+        touch = { x:e.touches[0].clientX, y:e.touches[0].clientY };
+      }, { passive:true });
+      panel.addEventListener('touchend', function(e) {
+        if (!touch || !e.changedTouches.length) return;
+        var t = e.changedTouches[0], dx = t.clientX - touch.x, dy = t.clientY - touch.y;
+        touch = null;
+        if (dy > 65 && dy > Math.abs(dx) * 1.5) {
+          suppressClickUntil = Date.now() + 400;
+          cxDismissExits();
+        }
+      }, { passive:true });
+
+      // When the user swipes to a place that is off screen, show that place.
+      var userScroll = false, scrollTimer = null;
+      list.addEventListener('touchstart', function() { userScroll = true; }, { passive:true });
+      list.addEventListener('wheel', function() { userScroll = true; }, { passive:true });
+      list.addEventListener('scroll', function() {
+        if (!userScroll || panel.classList.contains('expanded') || !cxExitsIsOpen()) return;
+        clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(function() {
+          userScroll = false;
+          if (!cxExitsIsOpen() || panel.classList.contains('expanded')) return;
+          var lr = list.getBoundingClientRect(), best = null, bestD = Infinity;
+          Array.from(list.querySelectorAll('.cx-exit-card')).forEach(function(card) {
+            var d = Math.abs(card.getBoundingClientRect().left - lr.left);
+            if (d < bestD) { bestD = d; best = card; }
+          });
+          if (!best) return;
+          // At the right end, the last cards may never reach the left edge.
+          var idx = Number(best.dataset.idx), p = cxExits[idx];
+          if (!p) return;
+          var pt = map.project([p.lon,p.lat]), pad = cxExitPadding(false);
+          if (pt.x < 20 || pt.x > window.innerWidth - 20 || pt.y < pad.top - 30 || pt.y > lr.top - 20)
+            cxFitExits(idx);
+        }, 220);
+      }, { passive:true });
+
+      window.addEventListener('resize', function() {
+        if (cxExitsIsOpen() && cxExitView.selected === null) cxFitExits();
+      });
+    })();
+
     function cxAddExitStop(idx) {
       var p = cxExits[idx], g = getNavGeometry();
       if (!p || !g) return;
@@ -16517,11 +17207,7 @@ CastleSplash.play();
         cxLastRender = now;
         cxRenderFuel();
         if (!cx$('cxExitsPanel').classList.contains('hidden') && cxExits.length) {
-          // Update distances without replacing buttons under the user's finger.
-          var visible = cxExits.filter(function(p) { return p.along > cxProgress() + 5 && (cxExitFilter === 'all' || p.cat === cxExitFilter); });
-          var buttons = cx$('cxExitsList').querySelectorAll('.cx-place');
-          if (buttons.length !== visible.length) cxRenderExits();
-          else buttons.forEach(function(b, i) { b.querySelector('.cx-place-dist').textContent = cxMiles(visible[i].along - cxProgress()); });
+            cxUpdateExitProgress();
         }
       }
     }
@@ -16663,7 +17349,7 @@ CastleSplash.play();
       if (document.visibilityState === 'hidden') cxSaveTrip(true);
     });
     document.addEventListener('keydown', function(e) {
-      if (e.key === 'Escape' && !cx$('cxExitsPanel').classList.contains('hidden')) cxClosePanels();
+      if (e.key === 'Escape' && !cx$('cxExitsPanel').classList.contains('hidden')) cxDismissExits();
     });
     cxRenderHistory();
     cxRenderHud();
@@ -18995,7 +19681,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v35';
+      var VERSION = 'castle-maps-v36';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
