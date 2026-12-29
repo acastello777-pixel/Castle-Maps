@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v38" />
+  <meta name="castle-maps-version" content="v39" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -2761,6 +2761,14 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     .cm-label { display: block; margin: 0 0 6px; font-size: 12px; font-weight: 300; opacity: .7; }
     #parchmentPreviewWrap { margin: 12px 0 0; display: flex; justify-content: center; }
     #parchmentPreview { max-width: 100%; max-height: 46dvh; border-radius: 6px; box-shadow: 0 8px 24px rgba(46,41,36,.28); }
+    /* v39: optional parchment date range */
+    .parchment-dates { display: flex; gap: 10px; margin-top: 10px; }
+    .parchment-date { flex: 1 1 0; min-width: 0; }
+    .parchment-date .cm-label { margin-bottom: 4px; }
+    .parchment-date .cm-label span { opacity: .7; }
+    .parchment-date input[type="date"] { height: 40px; padding: 0 8px; font-size: 13.5px; min-width: 0; -webkit-appearance: none; appearance: none; color-scheme: light; }
+    body.night .parchment-date input[type="date"] { color-scheme: dark; }
+    .parchment-date input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; margin: 0; padding: 0; }
     #parchmentStatus { margin-top: 8px; font-size: 12px; font-weight: 300; opacity: .7; text-align: center; min-height: 15px; }
     #homeWorkChips { display: none; gap: 8px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; padding: 1px 2px; }
     #homeWorkChips.show { display: flex; }
@@ -4450,7 +4458,7 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v38</div>
+              <div id="castleAppVersion">Castle Maps · v39</div>
     </div>
   </div>
 
@@ -5734,6 +5742,8 @@ CastleSplash.play();
     }
 
     function automaticSearchReference() {
+      // v39: name searches are biased to the user's GPS position when it is known.
+      if (userCoords && isFinite(userCoords.lat) && isFinite(userCoords.lon)) return { lat: Number(userCoords.lat), lon: Number(userCoords.lon) };
       return hasSearchRoute() ? searchReference() : visibleSearchReference();
     }
 
@@ -7214,7 +7224,7 @@ CastleSplash.play();
 
     function namePhoton(query, ref, local) {
       if (Date.now() < namePhotonDownUntil) return Promise.reject(new Error('Photon temporarily unavailable'));
-      var url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=' + (local ? '12' : '20') + '&lang=en';
+      var url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=' + (local ? '15' : '25') + '&lang=en';
       if (local) {
         url += '&lat=' + Number(ref.lat).toFixed(4) + '&lon=' + Number(ref.lon).toFixed(4) +
           '&location_bias_scale=0.2&zoom=12&bbox=' + searchBbox(ref, 40000);
@@ -7308,12 +7318,13 @@ CastleSplash.play();
       var out = [];
       ranked.forEach(function(p) {
         var duplicate = out.some(function(x) {
-          return sameSearchPlace(x, p) ||
-            (nameNorm(x.name) === nameNorm(p.name) && haversineMeters(x.lon, x.lat, p.lon, p.lat) < 300);
+          return haversineMeters(x.lon, x.lat, p.lon, p.lat) < 50;
         });
         if (!duplicate) out.push(p);
       });
-      return out.slice(0, 12);
+      // v39: branches of a chain stay separate; nearest first within the same tier.
+      out.sort(function(a, b) { return a._nameTier - b._nameTier || a.distance - b.distance; });
+      return out.slice(0, 15);
     }
 
     function namePlacesFromMap(ref) {
@@ -7338,6 +7349,19 @@ CastleSplash.play();
         });
       } catch (e) {}
       return out;
+    }
+
+
+    // v39: POI name search around the user, used when the geocoders return few nearby matches.
+    async function nameOverpassPlaces(query, ref, radius) {
+      var words = nameNorm(query).split(' ').filter(function(w) { return w.length > 1; });
+      if (!words.length) return [];
+      var pattern = words.map(function(w) { return w.replace(/[^a-z0-9 ]/g, ''); }).join('.*');
+      pattern = pattern.replace(/"/g, '');
+      var area = '(around:' + Math.round(radius) + ',' + Number(ref.lat).toFixed(5) + ',' + Number(ref.lon).toFixed(5) + ')';
+      var clauses = 'nwr["name"~"' + pattern + '",i]' + area + ';nwr["brand"~"' + pattern + '",i]' + area + ';';
+      var elements = await searchOverpassPlaces(clauses);
+      return osmSearchPlaces(elements, ref, null).filter(function(p) { return p && p.name; });
     }
 
     async function searchNamedPlaces(query, ref, options) {
@@ -7502,6 +7526,18 @@ CastleSplash.play();
       if (!good() && !cancelled()) {
         var mapped = namePlacesFromMap(ref);
         if (mapped.length) add(mapped);
+      }
+      // v39: if few matches are near the user, look for POIs with this name around them.
+      if (submitted && !stopped()) {
+        function nearNameCount(limit) {
+          return all.filter(function(p) {
+            return p && isFinite(p.lat) && haversineMeters(ref.lon, ref.lat, p.lon, p.lat) <= limit && nameSimilarity(query, p, city) >= 60;
+          }).length;
+        }
+        if (nearNameCount(80000) < 3) {
+          await collect(function() { return nameOverpassPlaces(query, ref, 50000); });
+          if (nearNameCount(160000) < 3 && !stopped()) await collect(function() { return nameOverpassPlaces(query, ref, 160000); });
+        }
       }
       if (ahead.length && !stopped()) {
         try { await geoDeadline(Promise.all(ahead), Math.max(1, 20000 - (Date.now() - started))); } catch (e) {}
@@ -12719,6 +12755,13 @@ CastleSplash.play();
       if (pb) pb.addEventListener('click', function(e) { if (e.target === pb) closeParchmentExport(); });
       var pi = document.getElementById('parchmentTitleInput');
       if (pi) pi.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); renderParchmentPreview(); } });
+      if (pi) pi.addEventListener('input', function() { parchmentSchedulePreview(); });
+      ['parchmentStartInput', 'parchmentEndInput'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('change', function() { parchmentSaveDates(); parchmentSchedulePreview(60); });
+        el.addEventListener('input', function() { parchmentSaveDates(); parchmentSchedulePreview(60); });
+      });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindTripsUi); else bindTripsUi();
     window.CastleTrips = {
@@ -12963,12 +13006,89 @@ CastleSplash.play();
       }
       return { name: 'My trip', strokes: tripClone(strokes), notes: tripClone(inkNotes) };
     }
+
+    // ===== v39: parchment date range =====
+    var PARCHMENT_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var PARCHMENT_MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    function parchmentParseDate(v) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || '').trim());
+      if (!m) return null;
+      var y = +m[1], mo = +m[2], d = +m[3];
+      if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+      return { y: y, m: mo, d: d, key: y * 10000 + mo * 100 + d };
+    }
+    function parchmentDateText(dt, short, withYear) {
+      var name = (short ? PARCHMENT_MONTHS_SHORT : PARCHMENT_MONTHS)[dt.m - 1];
+      return name + ' ' + dt.d + (withYear === false ? '' : ', ' + dt.y);
+    }
+    // Returns an array of candidate strings, longest first (abbreviated fallbacks last).
+    function parchmentDateRangeOptions(startVal, endVal, today) {
+      var a = parchmentParseDate(startVal), b = parchmentParseDate(endVal);
+      if (!a && !b) {
+        var t = today || new Date();
+        return [t.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })];
+      }
+      if (!a || !b || a.key === b.key) {
+        var one = a || b;
+        return [parchmentDateText(one, false), parchmentDateText(one, true)];
+      }
+      if (a.key > b.key) { var tmp = a; a = b; b = tmp; }
+      if (a.y === b.y && a.m === b.m) {
+        var mn = PARCHMENT_MONTHS[a.m - 1], ms = PARCHMENT_MONTHS_SHORT[a.m - 1];
+        return [mn + ' ' + a.d + ' \u2013 ' + b.d + ', ' + a.y, ms + ' ' + a.d + ' \u2013 ' + b.d + ', ' + a.y];
+      }
+      if (a.y === b.y) {
+        return [
+          PARCHMENT_MONTHS[a.m - 1] + ' ' + a.d + ' \u2013 ' + PARCHMENT_MONTHS[b.m - 1] + ' ' + b.d + ', ' + a.y,
+          parchmentDateText(a, false) + ' \u2013 ' + parchmentDateText(b, false),
+          parchmentDateText(a, true) + ' \u2013 ' + parchmentDateText(b, true)
+        ];
+      }
+      return [parchmentDateText(a, false) + ' \u2013 ' + parchmentDateText(b, false), parchmentDateText(a, true) + ' \u2013 ' + parchmentDateText(b, true)];
+    }
+    function parchmentFormatDateRange(startVal, endVal, today) {
+      return parchmentDateRangeOptions(startVal, endVal, today)[0];
+    }
+    function parchmentTripForDates() {
+      if (!tripsReady || !tripsState) return null;
+      var id = parchmentState.tripId;
+      return tripsState.trips.find(function(x) { return x.id === id; }) || tripActive();
+    }
+    function parchmentLoadDates() {
+      var t = parchmentTripForDates();
+      var si = document.getElementById('parchmentStartInput'), ei = document.getElementById('parchmentEndInput');
+      if (si) si.value = (t && parchmentParseDate(t.parchmentStart)) ? t.parchmentStart : '';
+      if (ei) ei.value = (t && parchmentParseDate(t.parchmentEnd)) ? t.parchmentEnd : '';
+    }
+    function parchmentSaveDates() {
+      var t = parchmentTripForDates();
+      if (!t) return;
+      var si = document.getElementById('parchmentStartInput'), ei = document.getElementById('parchmentEndInput');
+      var sv = si ? si.value : '', ev = ei ? ei.value : '';
+      var changed = false;
+      if (sv && parchmentParseDate(sv)) { if (t.parchmentStart !== sv) { t.parchmentStart = sv; changed = true; } }
+      else if (!sv && t.parchmentStart) { delete t.parchmentStart; changed = true; }
+      if (ev && parchmentParseDate(ev)) { if (t.parchmentEnd !== ev) { t.parchmentEnd = ev; changed = true; } }
+      else if (!ev && t.parchmentEnd) { delete t.parchmentEnd; changed = true; }
+      if (changed) persistTrips();
+    }
+    function parchmentCurrentDates() {
+      var si = document.getElementById('parchmentStartInput'), ei = document.getElementById('parchmentEndInput');
+      return { start: si ? si.value : '', end: ei ? ei.value : '' };
+    }
+    var parchmentPreviewTimer = null;
+    function parchmentSchedulePreview(delay) {
+      clearTimeout(parchmentPreviewTimer);
+      parchmentPreviewTimer = setTimeout(function() { parchmentPreviewTimer = null; renderParchmentPreview(); }, delay == null ? 450 : delay);
+    }
+
     function openParchmentExport(tripId) {
       var data = parchmentTripData(tripId || (tripsState && tripsState.activeId));
       parchmentState.tripId = tripId || (tripsState && tripsState.activeId) || null;
       var bd = document.getElementById('parchmentBackdrop');
       var inp = document.getElementById('parchmentTitleInput');
       inp.value = data.name || '';
+      parchmentLoadDates();
       document.getElementById('parchmentStatus').textContent = '';
       bd.classList.add('show');
       bd.setAttribute('aria-hidden', 'false');
@@ -12979,6 +13099,8 @@ CastleSplash.play();
       bd.classList.remove('show');
       bd.setAttribute('aria-hidden', 'true');
       parchmentState.token++;
+      if (parchmentPreviewTimer) { clearTimeout(parchmentPreviewTimer); parchmentPreviewTimer = null; }
+      parchmentSaveDates();
     }
     async function exportInkPng() { openParchmentExport(tripsState && tripsState.activeId); }
 
@@ -13342,14 +13464,456 @@ CastleSplash.play();
       ctx.restore();
     }
 
-    function parchmentDrawInk(ctx, data, project, scale, ox, oy) {
+
+    // ===== v39: collision-aware parchment labels, numbered discs and Waypoints legend =====
+    function parchmentBoxHit(a, b, pad) {
+      pad = pad || 0;
+      return a.l < b.r + pad && a.r > b.l - pad && a.t < b.b + pad && a.b > b.t - pad;
+    }
+    function parchmentSegHitsBox(x1, y1, x2, y2, b) {
+      // Liang-Barsky clip
+      var t0 = 0, t1 = 1, dx = x2 - x1, dy = y2 - y1;
+      var p = [-dx, dx, -dy, dy], q = [x1 - b.l, b.r - x1, y1 - b.t, b.b - y1];
+      for (var i = 0; i < 4; i++) {
+        if (p[i] === 0) { if (q[i] < 0) return false; }
+        else {
+          var r = q[i] / p[i];
+          if (p[i] < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+          else { if (r < t0) return false; if (r < t1) t1 = r; }
+        }
+      }
+      return true;
+    }
+    function parchmentSegDist(px, py, x1, y1, x2, y2) {
+      var dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy;
+      var t = L ? Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / L)) : 0;
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+    function parchmentSegsCross(a, b) {
+      function o(px, py, qx, qy, rx, ry) { return (qx - px) * (ry - py) - (qy - py) * (rx - px); }
+      var d1 = o(a[0], a[1], a[2], a[3], b[0], b[1]), d2 = o(a[0], a[1], a[2], a[3], b[2], b[3]);
+      var d3 = o(b[0], b[1], b[2], b[3], a[0], a[1]), d4 = o(b[0], b[1], b[2], b[3], a[2], a[3]);
+      return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0));
+    }
+    function parchmentBoxPoint(b, px, py) {
+      var x = Math.max(b.l, Math.min(b.r, px)), y = Math.max(b.t, Math.min(b.b, py));
+      return { x: x, y: y };
+    }
+
+    // Lay out labels for the X marks. Returns drawing instructions.
+    function parchmentLayoutLabels(ctx, marks, env) {
+      var s = env.s, fs = env.fs;
+      var frame = env.frame;
+      var obstacles = env.obstacles.slice();
+      var markBoxes = marks.map(function(m) {
+        var r = 11.5 * s;
+        return { l: m.x - r, r: m.x + r, t: m.y - r, b: m.y + r };
+      });
+      var route = env.route || [];
+      function inside(b) { return b.l >= frame.l && b.r <= frame.r && b.t >= frame.t && b.b <= frame.b; }
+      function hitsAny(b, list, pad) { return list.some(function(o) { return parchmentBoxHit(b, o, pad); }); }
+      function routeHits(b) {
+        var e = { l: b.l - 2 * s, r: b.r + 2 * s, t: b.t - 2 * s, b: b.b + 2 * s };
+        for (var ri = 0; ri < route.length; ri++) {
+          var g = route[ri];
+          if (parchmentSegHitsBox(g[0], g[1], g[2], g[3], e)) return true;
+        }
+        return false;
+      }
+      ctx.save();
+      ctx.font = '500 ' + fs + 'px Caveat, "Segoe Script", cursive';
+      marks.forEach(function(m) {
+        m.lines = null;
+        if (!m.text) return;
+        var words = String(m.text).split(/\s+/).filter(Boolean);
+        var full = words.join(' ');
+        var w = ctx.measureText(full).width;
+        m.lines = [{ text: full, w: w }];
+        m.tw = w;
+        // wrap long names onto two balanced lines
+        if (w > 150 * s && words.length > 1) {
+          var best = null;
+          for (var k = 1; k < words.length; k++) {
+            var a = words.slice(0, k).join(' '), b2 = words.slice(k).join(' ');
+            var wa = ctx.measureText(a).width, wb = ctx.measureText(b2).width;
+            var mx = Math.max(wa, wb);
+            if (!best || mx < best.mx) best = { mx: mx, a: a, b: b2, wa: wa, wb: wb };
+          }
+          m.lines = [{ text: best.a, w: best.wa }, { text: best.b, w: best.wb }];
+          m.tw = best.mx;
+        }
+      });
+      ctx.restore();
+
+      var lineH = fs * 1.02;
+      function labelBox(m, cx, cy, align) {
+        var h = m.lines.length * lineH;
+        var w = m.tw;
+        var l = align === 'left' ? cx : (align === 'right' ? cx - w : cx - w / 2);
+        return { l: l, r: l + w, t: cy - h / 2, b: cy + h / 2, cx: l + w / 2, cy: cy, align: align, ax: cx };
+      }
+      var DIRS = [
+        { n: 'right', dx: 1, dy: 0, align: 'left', pen: 0 },
+        { n: 'left', dx: -1, dy: 0, align: 'right', pen: 1.5 },
+        { n: 'above', dx: 0, dy: -1, align: 'center', pen: 4 },
+        { n: 'below', dx: 0, dy: 1, align: 'center', pen: 5 },
+        { n: 'ne', dx: 1, dy: -1, align: 'left', pen: 3 },
+        { n: 'se', dx: 1, dy: 1, align: 'left', pen: 3.5 },
+        { n: 'nw', dx: -1, dy: -1, align: 'right', pen: 4.5 },
+        { n: 'sw', dx: -1, dy: 1, align: 'right', pen: 5 }
+      ];
+      var RINGS = [0, 1, 2, 3];
+      function candidates(m, i) {
+        var out = [];
+        var mr = 12 * s;
+        var h = m.lines.length * lineH;
+        RINGS.forEach(function(ring) {
+          DIRS.forEach(function(d) {
+            var gap = (7 + ring * 15) * s;
+            var cx, cy;
+            if (d.dx !== 0 && d.dy === 0) {
+              cx = m.x + d.dx * (mr + gap);
+              cy = m.y;
+            } else if (d.dx === 0) {
+              cx = m.x;
+              cy = m.y + d.dy * (mr + gap + h / 2 - 2 * s);
+            } else {
+              var k = 0.78;
+              cx = m.x + d.dx * (mr * 0.8 + gap * k + (d.align === 'center' ? m.tw / 2 : 0));
+              // anchor at the near edge for side aligned labels
+              if (d.align === 'left') cx = m.x + (mr * 0.75 + gap * k);
+              if (d.align === 'right') cx = m.x - (mr * 0.75 + gap * k);
+              cy = m.y + d.dy * (mr * 0.75 + gap * k + h / 2 - 3 * s);
+            }
+            // small vertical slides for side labels
+            var slides = (d.dy === 0) ? [0, -0.55, 0.55] : [0];
+            slides.forEach(function(sl) {
+              var b = labelBox(m, cx, cy + sl * h, d.align);
+              b.dir = d.n; b.ring = ring; b.slide = sl;
+              b.pen = d.pen + ring * 9 + Math.abs(sl) * 2.5;
+              out.push(b);
+            });
+          });
+        });
+        return out;
+      }
+      function leaderFor(m, b) {
+        var near = parchmentBoxPoint(b, m.x, m.y);
+        var dist = Math.hypot(near.x - m.x, near.y - m.y);
+        if (dist <= 24 * s) return null;
+        var ux = (near.x - m.x) / dist, uy = (near.y - m.y) / dist;
+        var start = 13 * s;
+        var endGap = 4 * s;
+        if (dist - start - endGap < 6 * s) return null;
+        return [m.x + ux * start, m.y + uy * start, near.x - ux * endGap, near.y - uy * endGap];
+      }
+      function leaderOk(ld, placedLabels, placedLeaders, ownIndex) {
+        if (!ld) return true;
+        var lb = { l: Math.min(ld[0], ld[2]), r: Math.max(ld[0], ld[2]), t: Math.min(ld[1], ld[3]), b: Math.max(ld[1], ld[3]) };
+        if (hitsAny(lb, obstacles, 0) && obstacles.some(function(o) { return parchmentSegHitsBox(ld[0], ld[1], ld[2], ld[3], o); })) return false;
+        for (var j = 0; j < markBoxes.length; j++) {
+          if (j === ownIndex) continue;
+          if (parchmentSegHitsBox(ld[0], ld[1], ld[2], ld[3], markBoxes[j])) return false;
+        }
+        for (var k = 0; k < placedLabels.length; k++) {
+          if (placedLabels[k] && parchmentSegHitsBox(ld[0], ld[1], ld[2], ld[3], placedLabels[k].box)) return false;
+        }
+        for (var q = 0; q < placedLeaders.length; q++) {
+          if (placedLeaders[q] && parchmentSegsCross(ld, placedLeaders[q])) return false;
+        }
+        return true;
+      }
+
+      var labeled = marks.map(function(m) { return !!m.lines; });
+      var choice = marks.map(function() { return null; });
+      var order = marks.map(function(_, i) { return i; }).filter(function(i) { return labeled[i]; });
+      // most crowded marks choose first
+      function crowd(i) {
+        var c = 0;
+        for (var j = 0; j < marks.length; j++) if (j !== i && Math.hypot(marks[j].x - marks[i].x, marks[j].y - marks[i].y) < 170 * s) c++;
+        return c;
+      }
+      order.sort(function(a, b) { return crowd(b) - crowd(a) || a - b; });
+
+      function placedLabelBoxes(except) {
+        var arr = [];
+        choice.forEach(function(c, i) { if (c && i !== except) arr.push(c.box); });
+        return arr;
+      }
+      function routeHitsLabel(b) { return routeHits(b); }
+      function tryPlace(i, discs, avoidRoute) {
+        var m = marks[i];
+        var others = placedLabelBoxes(i);
+        var otherLeaders = choice.map(function(c, j) { return (c && j !== i) ? c.leader : null; }).filter(Boolean);
+        var best = null;
+        candidates(m, i).forEach(function(b) {
+          if (best && b.pen >= best.pen) return;
+          if (!inside(b)) { return; }
+          var pad = 3 * s;
+          if (hitsAny(b, others, pad)) { return; }
+          if (hitsAny(b, obstacles, 1 * s)) { return; }
+          for (var j = 0; j < markBoxes.length; j++) { if (j !== i && parchmentBoxHit(b, markBoxes[j], 2 * s)) { return; } }
+          if (discs && hitsAny(b, discs, 2 * s)) { return; }
+          // don't sit on another label's leader
+          for (var q = 0; q < otherLeaders.length; q++) {
+            var L = otherLeaders[q];
+            if (parchmentSegHitsBox(L[0], L[1], L[2], L[3], b)) return;
+          }
+          var ld = leaderFor(m, b);
+          if (ld && discs && discs.some(function(dbx) { return parchmentSegHitsBox(ld[0], ld[1], ld[2], ld[3], dbx); })) return;
+          if (!leaderOk(ld, choice.map(function(c, j) { return (c && j !== i) ? c : null; }), otherLeaders, i)) return;
+          if (avoidRoute && routeHits(b)) { return; }
+          var pen = b.pen + (routeHits(b) ? 7 : 0) + (ld ? 4 : 0);
+          if (!best || pen < best.pen) best = { box: b, leader: ld, pen: pen };
+        });
+        return best;
+      }
+
+      // iterate: place, demote failures to numbered discs, place discs, re-check
+      var numbered = marks.map(function() { return false; });
+      var discs = marks.map(function() { return null; });
+      var discR = 12.5 * s;
+      function discCandidates(m) {
+        var out = [];
+        var angles = [0, 180, -90, 90, -45, 45, -135, 135, -22, 22, -67, 67, -112, 112, -157, 157, 202, 158];
+        [0, 1, 2, 3, 4, 5].forEach(function(ring) {
+          angles.forEach(function(a, ai) {
+            var d = (20 + ring * 11) * s + discR * 0.2;
+            var rad = a * Math.PI / 180;
+            out.push({ x: m.x + Math.cos(rad) * (d + 4 * s), y: m.y + Math.sin(rad) * (d + 4 * s), pen: ai + ring * 8 });
+          });
+        });
+        return out;
+      }
+      function placeDiscs() {
+        var boxes = [];
+        marks.forEach(function(m, i) { discs[i] = null; });
+        var idx = marks.map(function(_, i) { return i; }).filter(function(i) { return numbered[i]; });
+        idx.forEach(function(i) {
+          var m = marks[i];
+          var best = null;
+          discCandidates(m).forEach(function(c) {
+            if (best && c.pen >= best.pen) return;
+            var b = { l: c.x - discR, r: c.x + discR, t: c.y - discR, b: c.y + discR };
+            if (!inside(b)) return;
+            if (hitsAny(b, obstacles, 1 * s)) return;
+            if (hitsAny(b, boxes, 2 * s)) return;
+            var lab = placedLabelBoxes(-1);
+            if (hitsAny(b, lab, 2 * s)) return;
+            // the line from the mark to its disc should not run through a label
+            var ddx = c.x - m.x, ddy = c.y - m.y, ddl = Math.hypot(ddx, ddy) || 1;
+            var lseg = [m.x + ddx / ddl * 12 * s, m.y + ddy / ddl * 12 * s, c.x - ddx / ddl * (discR + 2 * s), c.y - ddy / ddl * (discR + 2 * s)];
+            if (lab.some(function(lb) { return parchmentSegHitsBox(lseg[0], lseg[1], lseg[2], lseg[3], lb); })) return;
+            for (var j = 0; j < markBoxes.length; j++) {
+              var mb = markBoxes[j];
+              var mcx = (mb.l + mb.r) / 2, mcy = (mb.t + mb.b) / 2;
+              if (Math.hypot(c.x - mcx, c.y - mcy) < discR + 12.5 * s + 2 * s) return;
+            }
+            // the disc must be clearly nearer its own mark than any other mark
+            var own = Math.hypot(c.x - m.x, c.y - m.y), other = Infinity;
+            for (var q = 0; q < marks.length; q++) if (q !== i) other = Math.min(other, Math.hypot(c.x - marks[q].x, c.y - marks[q].y));
+            if (other < own - 3 * s) return;
+            var amb = other < own * 1.2 + 4 * s ? 6 : 0;
+            var pen = c.pen + amb + (routeHits(b) ? 2 : 0);
+            if (!best || pen < best.pen) best = { x: c.x, y: c.y, box: b, pen: pen };
+          });
+          if (!best) {
+            // fallback: nearest spot to this mark that does not cover any X mark
+            discCandidates(m).forEach(function(c) {
+              var b = { l: c.x - discR, r: c.x + discR, t: c.y - discR, b: c.y + discR };
+              var clear = Infinity;
+              for (var j = 0; j < marks.length; j++) clear = Math.min(clear, Math.hypot(c.x - marks[j].x, c.y - marks[j].y));
+              if (clear < discR + 10 * s) return;
+              var pen = Math.hypot(c.x - m.x, c.y - m.y) + (inside(b) ? 0 : 1000);
+              if (!best || pen < best.pen) best = { x: c.x, y: c.y, box: b, pen: pen };
+            });
+            if (!best) { var fx = m.x, fy = m.y + 30 * s; best = { x: fx, y: fy, box: { l: fx - discR, r: fx + discR, t: fy - discR, b: fy + discR }, pen: 99 }; }
+          }
+          discs[i] = best;
+          boxes.push(best.box);
+        });
+        return boxes;
+      }
+
+      for (var iter = 0; iter < 4; iter++) {
+        var discBoxes = discs.filter(Boolean).map(function(d) { return d.box; });
+        order.forEach(function(i) {
+          if (numbered[i]) { choice[i] = null; return; }
+          choice[i] = tryPlace(i, discBoxes, true) || tryPlace(i, discBoxes, false);
+          if (!choice[i]) numbered[i] = true;
+        });
+        var before = numbered.join(',');
+        placeDiscs();
+        // labels that now collide with discs get another chance, else become numbered
+        order.forEach(function(i) {
+          if (!choice[i]) return;
+          var db = discs.filter(Boolean).map(function(d) { return d.box; });
+          if (hitsAny(choice[i].box, db, 2 * s)) {
+            choice[i] = tryPlace(i, db, true) || tryPlace(i, db, false);
+            if (!choice[i]) numbered[i] = true;
+          }
+        });
+        if (numbered.join(',') === before && iter > 0) break;
+      }
+      placeDiscs();
+      (function() {
+        var db = discs.filter(Boolean).map(function(d) { return d.box; });
+        order.forEach(function(i) {
+          var c = choice[i];
+          if (!c || !c.leader) return;
+          var L = c.leader;
+          if (db.some(function(dbx) { return parchmentSegHitsBox(L[0], L[1], L[2], L[3], dbx); })) {
+            var alt = tryPlace(i, db, true) || tryPlace(i, db, false);
+            // keep the current spot (dropping its leader) rather than move onto the route or far away
+            if (alt && !(routeHitsLabel(alt.box) && !routeHitsLabel(c.box)) && alt.pen <= c.pen + 6) choice[i] = alt;
+            else c.leader = null;
+          }
+        });
+      })();
+      placeDiscs();
+
+      // numbers in trip order
+      var n = 0, legend = [];
+      marks.forEach(function(m, i) {
+        if (numbered[i]) { n++; m.num = n; legend.push({ num: n, text: m.text, index: i }); }
+      });
+      return { choice: choice, discs: discs, numbered: numbered, legend: legend, discR: discR, markBoxes: markBoxes };
+    }
+
+    function parchmentDrawDisc(ctx, x, y, r, num, s) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(240,226,192,0.94)';
+      ctx.fill();
+      ctx.lineWidth = 1.6 * s;
+      ctx.strokeStyle = '#5A3A1E';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, y, r - 3.2 * s, 0, Math.PI * 2);
+      ctx.lineWidth = 0.7 * s;
+      ctx.strokeStyle = 'rgba(90,58,30,0.75)';
+      ctx.stroke();
+      ctx.fillStyle = '#3B2916';
+      ctx.font = '600 ' + Math.round(r * (num > 9 ? 1.0 : 1.2)) + 'px "EB Garamond", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(num), x, y + r * 0.06);
+      ctx.restore();
+    }
+
+    function parchmentLegendSize(ctx, legend, s) {
+      var titleSize = Math.round(15 * s);
+      var rowSize = Math.round(19 * s);
+      var rowH = 25 * s;
+      ctx.save();
+      ctx.font = '500 ' + rowSize + 'px Caveat, "Segoe Script", cursive';
+      var maxW = 0;
+      legend.forEach(function(e) { maxW = Math.max(maxW, ctx.measureText(e.text).width); });
+      ctx.font = '600 ' + titleSize + 'px Cinzel, Georgia, serif';
+      var titleW = ctx.measureText('WAYPOINTS').width + 8 * s;
+      ctx.restore();
+      var w = Math.max(maxW + 34 * s + 30 * s, titleW + 50 * s);
+      var h = 20 * s + titleSize * 1.6 + 8 * s + legend.length * rowH + 12 * s;
+      return { w: w, h: h, titleSize: titleSize, rowSize: rowSize, rowH: rowH };
+    }
+
+    function parchmentDrawLegend(ctx, box, legend, sz, s) {
+      var x = box.l, y = box.t, w = box.r - box.l, h = box.b - box.t;
+      ctx.save();
+      ctx.fillStyle = 'rgba(238,223,188,0.90)';
+      ctx.strokeStyle = '#4A3420';
+      ctx.lineWidth = 1.8 * s;
+      var r = 7 * s;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.lineWidth = 0.8 * s;
+      ctx.strokeRect(x + 5 * s, y + 5 * s, w - 10 * s, h - 10 * s);
+      var cx = x + w / 2;
+      var ty = y + 14 * s + sz.titleSize * 0.6;
+      ctx.fillStyle = '#3B2916';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '600 ' + sz.titleSize + 'px Cinzel, Georgia, serif';
+      try { ctx.letterSpacing = Math.round(2 * s) + 'px'; } catch (e) {}
+      ctx.fillText('WAYPOINTS', cx, ty);
+      try { ctx.letterSpacing = '0px'; } catch (e) {}
+      // divider with a small diamond
+      var dy = ty + sz.titleSize * 0.75 + 4 * s;
+      ctx.strokeStyle = 'rgba(74,52,32,0.8)';
+      ctx.lineWidth = 0.9 * s;
+      ctx.beginPath();
+      ctx.moveTo(x + 18 * s, dy); ctx.lineTo(cx - 8 * s, dy);
+      ctx.moveTo(cx + 8 * s, dy); ctx.lineTo(x + w - 18 * s, dy);
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(cx, dy); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#4A3420';
+      ctx.fillRect(-2.6 * s, -2.6 * s, 5.2 * s, 5.2 * s);
+      ctx.restore();
+      var ry = dy + 8 * s + sz.rowH / 2;
+      legend.forEach(function(e) {
+        parchmentDrawDisc(ctx, x + 16 * s + 11 * s, ry, 10.5 * s, e.num, s);
+        ctx.fillStyle = '#4A2A1C';
+        ctx.font = '500 ' + sz.rowSize + 'px Caveat, "Segoe Script", cursive';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(e.text, x + 16 * s + 28 * s, ry + 1 * s);
+        ry += sz.rowH;
+      });
+      ctx.restore();
+    }
+
+    function parchmentPlaceLegend(lay, sz, env, decor, marks, s) {
+      var frame = env.frame;
+      var pad = 10 * s;
+      var occ = [];
+      lay.choice.forEach(function(c) { if (c) occ.push(c.box); });
+      lay.discs.forEach(function(d, i) { if (d && lay.numbered[i]) occ.push(d.box); });
+      lay.markBoxes.forEach(function(b) { occ.push(b); });
+      env.obstacles.forEach(function(b) { occ.push(b); });
+      var best = null;
+      var step = 14 * s;
+      var x0 = frame.l + pad, x1 = frame.r - pad - sz.w;
+      var y0 = frame.t + pad, y1 = frame.b - pad - sz.h;
+      for (var y = y0; y <= y1; y += step) {
+        for (var x = x0; x <= x1; x += step) {
+          var box = { l: x, t: y, r: x + sz.w, b: y + sz.h };
+          var hard = false, score = 0;
+          for (var i = 0; i < occ.length; i++) {
+            if (parchmentBoxHit(box, occ[i], 6 * s)) { hard = true; break; }
+          }
+          if (hard) continue;
+          var big = { l: box.l - 30 * s, r: box.r + 30 * s, t: box.t - 30 * s, b: box.b + 30 * s };
+          for (var k = 0; k < env.route.length; k++) {
+            var g = env.route[k];
+            if (parchmentSegHitsBox(g[0], g[1], g[2], g[3], box)) { score += 40; }
+            else if (parchmentSegHitsBox(g[0], g[1], g[2], g[3], big)) { score += 2; }
+          }
+          var cx = (box.l + box.r) / 2, cy = (box.t + box.b) / 2;
+          score += (frame.r - cx) / (frame.r - frame.l) * 30;
+          var nx = 0, ny = 0, nn = 0;
+          lay.numbered.forEach(function(f, j) { if (f) { nx += marks[j].x; ny += marks[j].y; nn++; } });
+          if (nn) score += Math.hypot(cx - nx / nn, cy - ny / nn) / s * 0.05;
+          if (!best || score < best.score) best = { box: box, score: score };
+        }
+      }
+      return best ? best.box : null;
+    }
+
+    function parchmentDrawInk(ctx, data, project, scale, ox, oy, decor) {
       data.strokes.forEach(function(st) {
         if (!st || !st.pts || !st.pts.length) return;
         var pts = st.pts.map(function(p) { var q = project(p[0], p[1]); return { x: ox + q.x * scale, y: oy + q.y * scale }; });
         var copy = Object.assign({}, st, { width: Math.max(0.8, (st.width || 1.1) * scale * 0.9) });
         paintPencilStroke(ctx, pts, copy, false);
       });
-      var placed = [];
       data.notes.forEach(function(nt) {
         var q = project(nt.lng, nt.lat);
         var x = ox + q.x * scale, y = oy + q.y * scale;
@@ -13371,31 +13935,115 @@ CastleSplash.play();
         stroke(4.5, 4.8 + seed, 12.2 + seed, 11.5, 21.2, 21.0 - seed * 0.7, 2.25, seed);
         stroke(20.5 - seed * 0.6, 4.3, 13.4, 13.8, 5.0, 20.7 + seed * 0.6, 1.95, seed + 0.37);
         ctx.restore();
-        if (nt.text) {
-          ctx.save();
-          var fs = Math.round(21 * s);
-          ctx.font = '500 ' + fs + 'px Caveat, "Segoe Script", cursive';
-          var tw = ctx.measureText(nt.text).width;
-          var lx = x + 15 * s, ly = y;
-          // simple collision avoidance: nudge label vertically if overlapping a previous one
-          for (var tries = 0; tries < 8; tries++) {
-            var box = { l: lx, r: lx + tw, t: ly - fs * 0.6, b: ly + fs * 0.6 };
-            var hit = placed.some(function(b) { return box.l < b.r && box.r > b.l && box.t < b.b && box.b > b.t; });
-            if (!hit) break;
-            ly += (tries % 2 === 0 ? 1 : -1) * fs * (Math.floor(tries / 2) + 1) * 0.9;
-          }
-          placed.push({ l: lx, r: lx + tw, t: ly - fs * 0.6, b: ly + fs * 0.6 });
-          ctx.fillStyle = graphiteFill(ctx, col);
-          ctx.textBaseline = 'middle';
-          ctx.translate(lx, ly);
-          ctx.rotate((seed - 0.5) * 0.035);
-          ctx.fillText(nt.text, 0, 0);
-          ctx.restore();
-        }
       });
+    
+      // v39: labels, numbered discs and legend
+      var s = scale * 1.05;
+      var fs = Math.round(21 * s);
+      var marks = [];
+      data.notes.forEach(function(nt) {
+        var q = project(nt.lng, nt.lat);
+        marks.push({ x: ox + q.x * scale, y: oy + q.y * scale, text: String(nt.text || '').trim(), color: resolveInkColor(nt.color, false), seed: inkSeed(nt.id) });
+      });
+      var routeSegs = [];
+      data.strokes.forEach(function(st) {
+        if (!st || !st.pts || st.pts.length < 2) return;
+        var prev = null;
+        st.pts.forEach(function(p) {
+          var q = project(p[0], p[1]);
+          var cur = [ox + q.x * scale, oy + q.y * scale];
+          if (prev) routeSegs.push([prev[0], prev[1], cur[0], cur[1]]);
+          prev = cur;
+        });
+      });
+      decor = decor || {};
+      var frame = decor.frame || { l: ox + 6 * scale, t: oy + 6 * scale, r: ox + 1e9, b: oy + 1e9 };
+      var obstacles = (decor.obstacles || []).slice();
+      var env = { s: s, fs: fs, frame: frame, obstacles: obstacles, route: routeSegs };
+      var lay = parchmentLayoutLabels(ctx, marks, env);
+      var legendBox = null, legendSize = null;
+      if (lay.legend.length && decor.map) {
+        legendSize = parchmentLegendSize(ctx, lay.legend, s);
+        legendBox = parchmentPlaceLegend(lay, legendSize, env, decor, marks, s);
+        if (legendBox) {
+          env.obstacles = obstacles.concat([legendBox]);
+          lay = parchmentLayoutLabels(ctx, marks, env);
+          if (lay.legend.length) {
+            legendSize = parchmentLegendSize(ctx, lay.legend, s);
+            legendBox = parchmentPlaceLegend(lay, legendSize, env, decor, marks, s) || legendBox;
+          } else legendBox = null;
+        }
+      }
+      lay.choice.forEach(function(c, i) {
+        if (!c || !c.leader) return;
+        var L = c.leader;
+        ctx.save();
+        ctx.strokeStyle = marks[i].color;
+        ctx.globalAlpha = 0.7;
+        ctx.lineWidth = 1.1 * s;
+        ctx.setLineDash([3.2 * s, 3.4 * s]);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(L[0], L[1]);
+        ctx.lineTo(L[2], L[3]);
+        ctx.stroke();
+        ctx.restore();
+      });
+      lay.choice.forEach(function(c, i) {
+        if (!c) return;
+        var m = marks[i], b = c.box;
+        ctx.save();
+        ctx.font = '500 ' + fs + 'px Caveat, "Segoe Script", cursive';
+        ctx.fillStyle = graphiteFill(ctx, m.color);
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        var lh = fs * 1.02;
+        var y0 = b.cy - (m.lines.length - 1) * lh / 2;
+        m.lines.forEach(function(ln, k) {
+          var lx = b.align === 'left' ? b.l : (b.align === 'right' ? b.r - ln.w : b.cx - ln.w / 2);
+          ctx.save();
+          ctx.translate(lx, y0 + k * lh);
+          ctx.rotate((m.seed - 0.5) * 0.035);
+          ctx.fillText(ln.text, 0, 0);
+          ctx.restore();
+        });
+        ctx.restore();
+      });
+      lay.discs.forEach(function(d, i) {
+        if (!d || !lay.numbered[i]) return;
+        var m = marks[i];
+        var dist = Math.hypot(d.x - m.x, d.y - m.y);
+        if (dist > 40 * s) {
+          var ux = (d.x - m.x) / dist, uy = (d.y - m.y) / dist;
+          var x1 = m.x + ux * 14 * s, y1 = m.y + uy * 14 * s;
+          var x2 = d.x - ux * (lay.discR + 3 * s), y2 = d.y - uy * (lay.discR + 3 * s);
+          if (Math.hypot(x2 - x1, y2 - y1) > 4 * s && (x2 - x1) * ux + (y2 - y1) * uy > 0) {
+            ctx.save();
+            ctx.strokeStyle = m.color;
+            ctx.globalAlpha = 0.7;
+            ctx.lineWidth = 1.1 * s;
+            ctx.setLineDash([3.2 * s, 3.4 * s]);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+        parchmentDrawDisc(ctx, d.x, d.y, lay.discR, marks[i].num, s);
+      });
+      if (legendBox && lay.legend.length) parchmentDrawLegend(ctx, legendBox, lay.legend, legendSize, s);
+      try {
+        window.__parchmentLayout = {
+          labels: lay.choice.map(function(c, i) { return c ? { text: marks[i].text, box: c.box, leader: c.leader } : null; }).filter(Boolean),
+          discs: lay.discs.map(function(d, i) { return d && lay.numbered[i] ? { num: marks[i].num, text: marks[i].text, box: d.box } : null; }).filter(Boolean),
+          marks: lay.markBoxes, legend: legendBox, obstacles: obstacles, frame: frame
+        };
+      } catch (e) {}
     }
 
-    async function buildParchment(data, title) {
+    async function buildParchment(data, title, dates) {
       try { if (document.fonts && document.fonts.load) { await Promise.all([document.fonts.load('600 40px Cinzel'), document.fonts.load('500 24px Caveat'), document.fonts.load('italic 20px "EB Garamond"')]); } } catch (e) {}
       var b = parchmentBounds(data);
       var bb = b.bounds;
@@ -13455,7 +14103,23 @@ CastleSplash.play();
         ctx.globalAlpha = 0.92;
         ctx.drawImage(layer, ox, oy);
         ctx.restore();
-        if (base.projection) parchmentDrawInk(ctx, data, base.projection, S, ox, oy);
+        if (base.projection) {
+          // v39: reserve the title cartouche, compass rose and frame for label layout
+          var tcw = Math.min(MW * 0.62, Math.max(MW * 0.36, String(title || '').length * MW * 0.022 + MW * 0.12)) * S;
+          var tch = MW * 0.085 * S;
+          var tcx = ox + tcw / 2 + 14 * S, tcy = oy + tch / 2 + 14 * S;
+          var cR = MW * 0.055 * S;
+          var ccx = ox + MW * S - cR * 1.7, ccy = oy + MH * S - cR * 1.9;
+          var decor = {
+            map: { l: ox, t: oy, r: ox + MW * S, b: oy + MH * S },
+            frame: { l: ox + 4 * S, t: oy + 4 * S, r: ox + MW * S - 4 * S, b: oy + MH * S - 4 * S },
+            obstacles: [
+              { l: tcx - tcw / 2 - 6 * S, t: tcy - tch / 2 - 6 * S, r: tcx + tcw / 2 + 6 * S, b: tcy + tch / 2 + 6 * S },
+              { l: ccx - cR * 1.25, t: ccy - cR * 1.5, r: ccx + cR * 1.25, b: ccy + cR * 1.2 }
+            ]
+          };
+          parchmentDrawInk(ctx, data, base.projection, S, ox, oy, decor);
+        }
       }
       // neat line frame around the map area
       ctx.save();
@@ -13476,12 +14140,23 @@ CastleSplash.play();
       drawCompassRose(ctx, ox + MW * S - R * 1.7, oy + MH * S - R * 1.9, R, S);
 
       // date, bottom margin, engraved italic
-      var dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+      var dateOpts = parchmentDateRangeOptions(dates && dates.start, dates && dates.end);
       ctx.save();
       ctx.fillStyle = '#3E2A16';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = 'italic 500 ' + Math.round(MW * 0.024 * S) + 'px "EB Garamond", Georgia, serif';
+      var dateSize = Math.round(MW * 0.024 * S);
+      var dateStr = dateOpts[0];
+      var maxDateW = W - 2 * (m + 30 * S);
+      for (var di = 0; di < dateOpts.length; di++) {
+        ctx.font = 'italic 500 ' + dateSize + 'px "EB Garamond", Georgia, serif';
+        if (ctx.measureText(dateOpts[di]).width <= maxDateW) { dateStr = dateOpts[di]; break; }
+        dateStr = dateOpts[di];
+      }
+      while (ctx.measureText(dateStr).width > maxDateW && dateSize > 14) {
+        dateSize -= 1;
+        ctx.font = 'italic 500 ' + dateSize + 'px "EB Garamond", Georgia, serif';
+      }
       ctx.fillText(dateStr, W / 2, oy + MH * S + (border * S) * 0.52);
       ctx.font = '500 ' + Math.round(MW * 0.013 * S) + 'px Cinzel, Georgia, serif';
       ctx.globalAlpha = 0.7;
@@ -13502,8 +14177,10 @@ CastleSplash.play();
       btn.disabled = true;
       var data = parchmentTripData(parchmentState.tripId);
       var title = document.getElementById('parchmentTitleInput').value.trim() || data.name || 'My trip';
+      var dates = parchmentCurrentDates();
+      parchmentSaveDates();
       try {
-        var res = await buildParchment(data, title);
+        var res = await buildParchment(data, title, dates);
         if (token !== parchmentState.token) return;
         parchmentState.canvas = res.canvas;
         parchmentState.title = title;
@@ -13524,6 +14201,11 @@ CastleSplash.play();
       return base + '-parchment.png';
     }
     async function shareParchment() {
+      if (parchmentPreviewTimer) {
+        clearTimeout(parchmentPreviewTimer);
+        parchmentPreviewTimer = null;
+        await renderParchmentPreview();
+      }
       if (!parchmentState.blob) return;
       var status = document.getElementById('parchmentStatus');
       var name = parchmentFileName(parchmentState.title);
@@ -18453,7 +19135,7 @@ CastleSplash.play();
         var matchingRecents = msGetRecent().filter(function(r) {
           return r.label && r.label.toLowerCase().indexOf(qLow) !== -1 &&
             !catMatches.some(function(c) { return c.label.toLowerCase() === r.label.toLowerCase(); });
-        }).slice(0, 2);
+        }).slice(0, 1);
         if (parseGeoAddress(trimmed) || geoExtractAddress(trimmed)) matchingRecents = [];
         matchingRecents.forEach(function(r) {
           var idx = itemsData.length;
@@ -18527,7 +19209,7 @@ CastleSplash.play();
               places = (await geoDeadline(searchNamedPlaces(q, ref, {
                 submitted: false,
                 cancelled: function() { return token !== msSuggestToken; }
-              }), 22000)).slice(0, 6);
+              }), 22000)).slice(0, 12);
             } else {
               var url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=6&lat=' + ref.lat + '&lon=' + ref.lon;
               var pair = await Promise.all([
@@ -19050,7 +19732,7 @@ CastleSplash.play();
           } catch (e) {
             msShowSearchMessage('No matches nearby. Try fewer words');
           }
-        }, 24000);
+        }, 12000);
 
         if (!opts.silent) {
           dropdown.innerHTML = '<div class="ms-dd-status">Searching ' + msEsc(cat ? cat.label : q) + (useCorridor ? ' along route…' : '…') + '</div>';
@@ -19156,6 +19838,22 @@ CastleSplash.play();
                 return g.distance <= NAME_NEARBY_METERS || geoBrandQuery(q);
               }));
               places = rankNamedPlaces(q, places, ref, '', false);
+              // v39: while navigating, branches ahead along the route come first (soonest first), then the rest by distance.
+              places.forEach(function(p) {
+                var info = null;
+                try { info = msPointToRouteInfo(p.lon, p.lat); } catch (e) {}
+                if (info && info.off <= 4828 && !info.behind) {
+                  p.onRoute = true; p.routeAhead = info.ahead; p.routeOff = info.off; p.nearbyFallback = false;
+                } else {
+                  p.onRoute = false; p.routeAhead = null; p.routeOff = null;
+                }
+              });
+              places = places.map(function(p, i) { return { p: p, i: i }; }).sort(function(a, b) {
+                var ar = a.p.onRoute ? 0 : 1, br = b.p.onRoute ? 0 : 1;
+                if (ar !== br) return ar - br;
+                if (!ar) return (a.p.routeAhead - b.p.routeAhead) || (a.p.routeOff - b.p.routeOff) || (a.i - b.i);
+                return (a.p.distance - b.p.distance) || (a.i - b.i);
+              }).map(function(x) { return x.p; });
             }
           } else {
             places.forEach(function(p) {
@@ -19201,7 +19899,7 @@ CastleSplash.play();
         var token = msSearchToken;
         var timer;
         var guard = new Promise(function(resolve) {
-          timer = setTimeout(resolve, 24050);
+          timer = setTimeout(resolve, 12050);
         });
         return Promise.race([inner, guard]).catch(function() {
           if (token === msSearchToken) msShowSearchMessage('No matches nearby. Try fewer words');
@@ -19281,12 +19979,8 @@ CastleSplash.play();
           var rr = entry.recent;
           if (rr.type === 'category' && SEARCH_CATEGORIES[rr.category]) {
             msExecuteSearch(rr.label, { category: SEARCH_CATEGORIES[rr.category] });
-          } else if (rr.type === 'place' && isFinite(rr.lon) && isFinite(rr.lat)) {
-            var ref2 = searchReference();
-            var pp = { name: rr.label, lon: rr.lon, lat: rr.lat, address: rr.address || '', kind: '', distance: haversineMeters(ref2.lon, ref2.lat, rr.lon, rr.lat) };
-            input.value = pp.name;
-            msCategory = null;
-            msShowResults([pp], pp.name, {});
+          } else if (false && rr.type === 'place' && isFinite(rr.lon) && isFinite(rr.lat)) {
+            // v39: a Recent row shown while typing re-runs the search so nearby branches are not replaced.
           } else {
             msExecuteSearch(rr.query || rr.label, {});
           }
@@ -20544,7 +21238,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v38';
+      var VERSION = 'castle-maps-v39';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
@@ -20828,6 +21522,10 @@ CastleSplash.play();
       <div class="cm-sheet-head"><h3 id="parchmentTitle">Parchment map</h3><button type="button" class="cm-sheet-close" aria-label="Close" onclick="closeParchmentExport()">×</button></div>
       <label class="cm-label" for="parchmentTitleInput">Title</label>
       <input id="parchmentTitleInput" class="cm-input" type="text" maxlength="60" autocomplete="off" />
+      <div class="parchment-dates">
+        <div class="parchment-date"><label class="cm-label" for="parchmentStartInput">Start <span>(optional)</span></label><input id="parchmentStartInput" class="cm-input" type="date" /></div>
+        <div class="parchment-date"><label class="cm-label" for="parchmentEndInput">End <span>(optional)</span></label><input id="parchmentEndInput" class="cm-input" type="date" /></div>
+      </div>
       <div id="parchmentPreviewWrap"><img id="parchmentPreview" alt="Parchment map preview" /></div>
       <div id="parchmentStatus" role="status"></div>
       <div class="cm-sheet-actions" style="margin:12px 0 0"><button type="button" class="cm-btn" id="parchmentRedrawBtn" onclick="renderParchmentPreview()">Redraw</button><button type="button" class="cm-btn primary" id="parchmentShareBtn" onclick="shareParchment()">Save / Share</button></div>
