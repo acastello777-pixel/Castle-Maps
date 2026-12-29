@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v41" />
+  <meta name="castle-maps-version" content="v42" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -271,7 +271,7 @@ body.night #splashScreen .splash-sub {color:inherit;}
     #inkQuickVisBtn svg { width: 17px; height: 17px; stroke-width: 1.75; }
     #inkQuickVisBtn.hidden { display: none !important; }
     #turnBanner[data-reroute] #turnDist { font-size: 16px; letter-spacing: 0; }
-    #inkQuickVisBtn { transition: opacity .4s ease, visibility .4s ease; }
+    #inkQuickVisBtn { transition: opacity .28s ease, visibility .28s ease; }
     body.nav-idle #inkQuickVisBtn { opacity: 0; visibility: hidden; pointer-events: none; }
 
     /* Hand-drawn X marks with Caveat handwritten notes */
@@ -1338,6 +1338,11 @@ body.night #splashScreen .splash-sub {color:inherit;}
       letter-spacing: 0.06em; margin-top: 2px; opacity: 0.72; color: inherit;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    /* v42: on multi-stop trips the existing arrival caption names the stop being counted down to. */
+    #tripStrip #etaBox[data-stop-caption]::after { content: attr(data-stop-caption); }
+    #tripStrip[data-stop-mode] .trip-stat, #tripStrip[data-stop-mode] #tripEtaSlot {
+      cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    }
     #endNavBtn {
       min-width: 44px; height: 38px; padding: 0 11px; border-radius: 8px; cursor: pointer;
       background: rgba(142, 53, 45, 0.12); color: #8E352D; border: 1px solid rgba(142, 53, 45, 0.28);
@@ -1346,7 +1351,7 @@ body.night #splashScreen .splash-sub {color:inherit;}
     body.night #endNavBtn { background: rgba(233, 166, 59, 0.10); color: #E8C08B; border-color: rgba(233, 166, 59, 0.26); }
 
     /* During navigation, secondary controls sit above the speed badge and auto-hide when idle. */
-    body.navigating #bottomLeft > .top-left { display: flex; gap: 4px; pointer-events: auto; position: static; }
+    body.navigating #bottomLeft > .top-left { display: none; }
     body.navigating #hudToolbar { display: none; }
     #recenterBtn { display: none; }
     body.navigating:not(.nav-following) #recenterBtn,
@@ -1387,10 +1392,9 @@ body.night #splashScreen .splash-sub {color:inherit;}
     body.navigating.nav-following #followBtn { display: none; }
     body.navigating #bottomRight #northBtn.visible { display: inline-flex; }
 
-    #nightBtn, #wakeBtn, #fsBtn, #drawBtn, #scaleBox, #northBtn, #gpsBtn, #hudAttribution {
-      transition: opacity .4s ease, visibility .4s ease;
+    #drawBtn, #scaleBox, #northBtn, #gpsBtn, #hudAttribution {
+      transition: opacity .28s ease, visibility .28s ease;
     }
-    body.nav-idle #nightBtn, body.nav-idle #wakeBtn, body.nav-idle #fsBtn,
     body.nav-idle #drawBtn, body.nav-idle #scaleBox, body.nav-idle #gpsBtn,
     body.nav-idle #northBtn, body.nav-idle #hudAttribution {
       opacity: 0; visibility: hidden; pointer-events: none;
@@ -1431,7 +1435,7 @@ body.night #splashScreen .splash-sub {color:inherit;}
       .turn-road { font-size: 13px; -webkit-line-clamp: 1; }
     }
     @media (prefers-reduced-motion: reduce) {
-      #topHud #sunBox, #nightBtn, #wakeBtn, #fsBtn, #drawBtn, #scaleBox, #northBtn, #hudAttribution { transition: none; }
+      #topHud #sunBox, #drawBtn, #scaleBox, #northBtn, #hudAttribution { transition: none; }
     }
 
 
@@ -1457,7 +1461,7 @@ body.night #splashScreen .splash-sub {color:inherit;}
       align-items: end; gap: 6px;
     }
     body.navigating #bottomLeft > .top-left { grid-column: 1; grid-row: 2; }
-    body.navigating #bottomLeft > .draw-controls { grid-column: 2; grid-row: 2; }
+    body.navigating #bottomLeft > .draw-controls { grid-column: 1; grid-row: 2; }
     body.navigating #bottomLeft > .speed-box { grid-column: 1 / -1; grid-row: 3; }
 
     #bottomHud .speed-box { justify-self: start; width: max-content; max-width: 100%; }
@@ -1493,22 +1497,35 @@ body.night #splashScreen .splash-sub {color:inherit;}
       cursor: pointer; white-space: nowrap;
     }
     .cx-pill svg { width: 15px; height: 15px; fill: none; stroke: var(--cx-accent); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-    #cxOfflineBtn { min-height: 26px; padding: 3px 10px; font-size: 10.5px; color: var(--cx-muted); box-shadow: none; }
-    #cxOfflineBtn svg { width: 12px; height: 12px; }
-    #cxOfflineBtn[data-state="saved"] { cursor: default; }
-    #cxOfflineBtn:not([data-state="saved"]) { display: none !important; }
-    #cxOfflineBtn[data-state="saved"] { background: transparent; border-color: transparent; pointer-events: none; }
-    #cxOfflineBtn[data-state="saved"].cx-quiet { opacity: 0; visibility: hidden; pointer-events: none; }
-    #cxOfflineBtn { transition: opacity .4s ease, visibility .4s ease; }
-    body.nav-idle #cxOfflineBtn[data-state="saved"] { opacity: 0; visibility: hidden; pointer-events: none; }
-    #cxExitsBtn { transition: transform .4s ease; }
-    body.navigating.nav-idle #cxOfflineBtn { opacity: 0; visibility: hidden; pointer-events: none; }
-    body.navigating.nav-idle #cxExitsBtn {
-      transform: translate(var(--cx-dock-x, 0px), var(--cx-dock-y, 0px));
-    }
+    /* v42: offline status lives in the menu; the old map badge stays in the DOM, hidden. */
+    #cxHudTools, #cxOfflineBtn { display: none !important; }
+    #cxOfflineSaveRow { justify-content: flex-start; }
     @media (prefers-reduced-motion: reduce) {
-      #cxExitsBtn, .eink-pin.route-pin { transition: none; }
+      .eink-pin.route-pin { transition: none; }
     }
+
+    /* v42: Exits ahead lives on the right of the turn banner, beside Gas and Skip. */
+    #bannerActions { flex: 0 0 auto; display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+    #turnBanner #cxExitsBtn {
+      flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      min-width: 34px; min-height: 32px; padding: 4px 9px; border-radius: 8px; cursor: pointer;
+      background: transparent; color: inherit; border: 1px solid rgba(46, 41, 36, 0.28);
+      font-family: var(--font-ui); font-size: 11px; font-weight: 500; letter-spacing: 0.03em; white-space: nowrap;
+    }
+    body.night #turnBanner #cxExitsBtn { border-color: rgba(233, 166, 59, 0.32); }
+    #cxExitsBtn svg { width: 14px; height: 14px; flex: none; fill: none; stroke: var(--cx-accent); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    #bannerActions[data-count="2"] > button, #bannerActions[data-count="3"] > button { min-height: 28px; padding: 2px 8px; }
+    #bannerActions[data-count="2"] #cxExitsBtn, #bannerActions[data-count="3"] #cxExitsBtn { min-height: 28px; padding: 2px 8px; }
+    #bannerActions[data-count="2"] #cxExitsBtn span, #bannerActions[data-count="3"] #cxExitsBtn span { display: none; }
+    #bannerActions[data-count="3"] { display: grid; grid-template-columns: auto auto; }
+    #bannerActions[data-count="3"] #cxExitsBtn { grid-column: 1 / -1; }
+    #bannerActions[data-count="3"] #cxExitsBtn span { display: inline; }
+    @media (max-width: 400px) {
+      #bannerActions[data-count="3"] { display: flex; }
+      #bannerActions[data-count="3"] > button, #bannerActions[data-count="3"] #cxExitsBtn { min-height: 26px; padding: 1px 8px; }
+      #bannerActions[data-count="3"] #cxExitsBtn span { display: none; }
+    }
+    body.cx-exits-open #turnBanner #cxExitsBtn { background: var(--cx-soft); border-color: var(--cx-accent); pointer-events: none; }
 
     #cxSheetTools { display: flex; gap: 8px; margin: 10px 0 0; }
     #cxSheetTools button {
@@ -1856,6 +1873,8 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       width: 17px; height: 17px; stroke: currentColor; stroke-width: 1.75; fill: none;
       stroke-linecap: round; stroke-linejoin: round;
     }
+    #navSearchBtn { transition: opacity .28s ease, visibility .28s ease; }
+    @media (prefers-reduced-motion: reduce) { #navSearchBtn { transition: none; } }
     body.nav-idle #navSearchBtn { opacity: 0; visibility: hidden; pointer-events: none; }
 
     /* Autocomplete dropdown */
@@ -2487,7 +2506,16 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     .main-menu-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 12px 16px 8px; font-size: 14px; font-weight: 300; }
     #mainMenuBack { justify-self: start; padding-left: 0; }
     .main-menu-body { overflow-y: auto; padding: 12px clamp(16px, 4vw, 20px) max(20px, var(--safe-bottom)); display: flex; flex-direction: column; gap: 22px; }
-    #vehicleSection, #preferencesSection { display: flex; flex-direction: column; gap: 10px; }
+    #displaySection, #vehicleSection, #preferencesSection { display: flex; flex-direction: column; gap: 10px; }
+    /* v42: theme, keep-awake and full screen moved from the map into the menu. */
+    #nightBtn { flex: 0 0 auto; width: 168px; max-width: 62%; padding: 2px; border-radius: 10px; }
+    #nightBtn .seg-btn { min-height: 32px; padding: 0 4px; border-radius: 8px; }
+    #displaySection .btn-tag { display: none; }
+    #displaySection .sheet-toggle-copy { min-width: 0; }
+    #wakeDot { display: none; position: static; margin-right: 5px; vertical-align: 1px; }
+    #wakeDot.err { display: inline-block; }
+    #wakeSub[data-state="err"] { color: var(--sheet-accent); }
+    #fsBtn:disabled { opacity: .45; cursor: default; }
     .main-menu-heading { margin: 0; font-family: var(--font-ui); font-size: 12px; font-weight: 300; letter-spacing: .06em; color: var(--sheet-muted); }
     #mainMenuPanel .cx-setting { background: transparent; border: 0; padding: 0; }
     .main-menu-voice { display: flex; }
@@ -4513,8 +4541,11 @@ CastleSplash.play();
         <div id="turnNext" class="turn-next"></div>
         <div id="laneStrip" class="lane-strip"></div>
       </div>
+      <div id="bannerActions" data-count="1">
       <button id="bannerGasBtn" class="banner-gas-btn hidden" onclick="findCorridorGas()">Gas</button>
       <button id="skipStopBtn" class="skip-stop-btn hidden" onclick="skipNextStop()">Skip</button>
+      <button type="button" id="cxExitsBtn" aria-label="Exits ahead" title="Exits ahead" onclick="cxOpenExits()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V4m0 10c0-5 10-3 10-10m-4 4 4-4 4 4"/></svg><span>Exits</span></button>
+      </div>
     </div>
     <div class="leg-progress-wrap" role="progressbar" aria-label="Trip progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="legProgressFill" class="leg-progress-fill"></div></div>
   </div>
@@ -4522,11 +4553,6 @@ CastleSplash.play();
     <div id="hudToolbar">
   <div class="top-left">
     <button id="routeToggleBtn" class="icon-btn" aria-label="Itinerary" title="Itinerary" onclick="toggleRoutePanel()">☰</button>
-    <button id="nightBtn" class="icon-btn" title="Theme: Auto / Night / Day" onclick="toggleNight()">◐<span id="nightTag" class="btn-tag"></span></button>
-    <button id="wakeBtn" class="icon-btn" title="Keep Screen Awake" onclick="toggleWakeLock()">
-      <span id="wakeDot" class="wake-dot"></span>☀<span id="wakeTag" class="btn-tag"></span>
-    </button>
-    <button id="fsBtn" class="icon-btn" title="Always Full Screen" onclick="toggleFullScreen()">⛶<span id="fsTag" class="btn-tag"></span></button>
   </div>
 
   <div class="top-right">
@@ -4698,6 +4724,30 @@ CastleSplash.play();
       <span>Menu</span>
     </div>
     <div class="main-menu-body">
+      <section id="displaySection" aria-labelledby="displayHeading">
+        <h3 id="displayHeading" class="main-menu-heading">Display</h3>
+        <div class="sheet-toggle-row">
+          <div class="sheet-toggle-copy">
+            <span class="sheet-toggle-title" id="themeTitle">Theme</span>
+            <span class="sheet-toggle-sub" id="themeSub">Follows sunrise and sunset</span>
+          </div>
+          <div id="nightBtn" class="segmented-control" role="radiogroup" aria-labelledby="themeTitle"><button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme-mode="day" onclick="chooseThemeMode('day')">Day</button><button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme-mode="night" onclick="chooseThemeMode('night')">Night</button><button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme-mode="auto" onclick="chooseThemeMode('auto')">Auto</button><span id="nightTag" class="btn-tag"></span></div>
+        </div>
+        <div class="sheet-toggle-row">
+          <div class="sheet-toggle-copy">
+            <span class="sheet-toggle-title">Keep screen awake</span>
+            <span class="sheet-toggle-sub" id="wakeSub"><span id="wakeDot" class="wake-dot"></span><span id="wakeSubText">Stop the screen dimming or locking</span></span>
+          </div>
+          <button id="wakeBtn" type="button" class="sheet-switch" role="switch" aria-checked="false" aria-label="Keep screen awake" onclick="toggleWakeLock()"><span id="wakeTag" class="btn-tag"></span></button>
+        </div>
+        <div class="sheet-toggle-row">
+          <div class="sheet-toggle-copy">
+            <span class="sheet-toggle-title">Full screen</span>
+            <span class="sheet-toggle-sub" id="fsSub">Hide the browser bars</span>
+          </div>
+          <button id="fsBtn" type="button" class="sheet-switch" role="switch" aria-checked="false" aria-label="Full screen" onclick="toggleFullScreen()"><span id="fsTag" class="btn-tag"></span></button>
+        </div>
+      </section>
       <section id="vehicleSection" aria-labelledby="vehicleHeading">
         <h3 id="vehicleHeading" class="main-menu-heading">Vehicle</h3>
               <div class="settings-grid">
@@ -4745,6 +4795,9 @@ CastleSplash.play();
                     <button type="button" class="cx-link hidden" id="cxOfflineRemove" onclick="cxRemoveOffline()">Remove</button>
                   </div>
                 </div>
+                <div class="cx-setting-row hidden" id="cxOfflineSaveRow">
+                  <button type="button" class="cx-link" id="cxOfflineSave" onclick="cxOfflineAction()">Save this route offline</button>
+                </div>
                 <div class="cx-setting-row">
                   <span class="sheet-toggle-sub">Automatically save new routes</span>
                   <button id="cxAutoOfflineToggle" type="button" class="sheet-switch" role="switch" aria-checked="true" aria-label="Automatically save offline routes" onclick="cxToggleAutoOffline()"></button>
@@ -4758,7 +4811,7 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v41</div>
+              <div id="castleAppVersion">Castle Maps · v42</div>
     </div>
   </div>
 
@@ -4804,7 +4857,6 @@ CastleSplash.play();
   <div id="bottomHud">
     <div id="bottomLeft">
       <div id="cxHudTools" class="hidden">
-        <button type="button" id="cxExitsBtn" class="cx-pill" onclick="cxOpenExits()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V4m0 10c0-5 10-3 10-10m-4 4 4-4 4 4"/></svg><span>Exits ahead</span></button>
         <button type="button" id="cxOfflineBtn" class="cx-pill hidden" onclick="cxOfflineAction()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3"/></svg><span class="cx-offline-label">Save offline</span></button>
       </div>
   <div class="draw-controls">
@@ -5051,7 +5103,12 @@ CastleSplash.play();
       var active = !!(document.fullscreenElement || document.webkitFullscreenElement || isStandaloneApp());
       var fsWanted = getAlwaysFs() && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
       var tag = document.getElementById('fsTag');
-      document.getElementById('fsBtn').classList.toggle('active-tool', active || fsWanted);
+      var btn = document.getElementById('fsBtn'), sub = document.getElementById('fsSub');
+      var supported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+      btn.classList.toggle('active-tool', active || fsWanted);
+      btn.setAttribute('aria-checked', active || fsWanted ? 'true' : 'false');
+      btn.disabled = isStandaloneApp() || !supported;
+      if (sub) sub.textContent = isStandaloneApp() ? 'Already full screen in app mode' : (!supported ? 'Add Castle Maps to your Home Screen for full screen' : 'Hide the browser bars');
       if (tag) tag.textContent = isStandaloneApp() ? 'APP' : (fsWanted ? 'ON' : '');
     }
     async function requestFsSilent() {
@@ -5287,14 +5344,28 @@ CastleSplash.play();
       var mode = getThemeMode(), tag = document.getElementById('nightTag');
       if (tag) tag.textContent = mode === 'auto' ? 'A' : (mode === 'night' ? 'N' : 'D');
       document.getElementById('nightBtn').classList.toggle('active-tool', shouldBeNight);
+      syncThemeControl();
       if (document.body.classList.contains('night') === shouldBeNight) return;
       document.body.classList.toggle('night', shouldBeNight);
       var meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute('content', shouldBeNight ? '#14110E' : '#F4F0E8');
       if (mapReady) { applyMapTheme(); renderStrokes(); }
     }
+    function syncThemeControl() {
+      var mode = getThemeMode(), seg = document.getElementById('nightBtn');
+      if (!seg) return;
+      seg.querySelectorAll('[data-theme-mode]').forEach(function(b) {
+        var on = b.getAttribute('data-theme-mode') === mode;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+      var sub = document.getElementById('themeSub');
+      if (sub) sub.textContent = mode === 'auto' ? 'Follows sunrise and sunset' : (mode === 'night' ? 'Always night' : 'Always day');
+    }
+    function chooseThemeMode(m) { setThemeMode(m); checkAutoNight(); }
     function checkAutoNight() {
       var mode = getThemeMode();
+      syncThemeControl();
       if (mode === 'night') return applyThemeState(true);
       if (mode === 'day') return applyThemeState(false);
       var c = userCoords || getLastCoords(), now = new Date();
@@ -9667,8 +9738,7 @@ CastleSplash.play();
       try {
         document.getElementById('skipStopBtn').classList.toggle('hidden', !getNavStopEntries().some(function(entry) { return !isNavStopDone(entry); }));
       } catch (e) { console.error(e); }
-      var rangeMi = parseFloat(document.getElementById('rangeInput').value) || 250;
-      var gasText = '';
+      var gasLeftMi = null;
       if (activeRoute && activeRoute.miles > 0) {
         var pct = Math.min(100, Math.max(0, (stepIndex / Math.max(1, routeSteps.length - 1)) * 100));
         if (navProgress) pct = navProgress.progress * 100;
@@ -9676,13 +9746,41 @@ CastleSplash.play();
         pct = Math.min(100, Math.max(0, pct));
         document.getElementById('legProgressFill').style.width = pct.toFixed(1) + '%';
         document.querySelector('.leg-progress-wrap').setAttribute('aria-valuenow', String(Math.round(pct)));
-        if (activeRoute.miles * (1 - pct / 100) > rangeMi) gasText = 'GAS ~' + Math.round(rangeMi) + ' MI';
+        gasLeftMi = activeRoute.miles * (1 - pct / 100);
       }
-      document.getElementById('turnGas').textContent = gasText;
-      document.getElementById('bannerGasBtn').classList.toggle('hidden', !gasText);
+      renderBannerGas(gasLeftMi);
+      try { syncNextStopAdvance(); } catch (e) { console.error(e); }
       banner.classList.add('active');
       if (typeof cxVoiceUpdate === 'function') cxVoiceUpdate(step, distMeters, navProgress, navG);
     }
+    // v42: the banner counts down the estimated range left since the last refuel.
+    var bannerGas = { route: null, left: null, shown: false, full: 0, epoch: 0 };
+    function renderBannerGas(leftMi) {
+      var ready = typeof cxFuelOdo !== 'undefined' && !!cxFuelOdo;
+      var full = ready ? cxRange() : (parseFloat(document.getElementById('rangeInput').value) || 250);
+      var rangeMi = ready ? cxRemainingRange() : full;
+      var epoch = ready ? cxFuelOdo.epoch : 0;
+      var text = '';
+      if (leftMi !== null && activeRoute) {
+        var held = bannerGas.shown && bannerGas.route === activeRoute && bannerGas.full === full && bannerGas.epoch === epoch;
+        // Route progress and the GPS odometer drift apart slightly; a small margin stops flicker.
+        var show = leftMi > rangeMi || (held && leftMi > 0.5 && leftMi > rangeMi - Math.min(1, full * 0.1));
+        bannerGas.shown = show;
+        if (show) text = 'GAS ~' + Math.round(rangeMi) + ' MI';
+      } else bannerGas.shown = false;
+      bannerGas.route = activeRoute; bannerGas.left = leftMi; bannerGas.full = full; bannerGas.epoch = epoch;
+      var el = document.getElementById('turnGas');
+      if (el.textContent !== text) el.textContent = text;
+      var btn = document.getElementById('bannerGasBtn');
+      if (btn.classList.contains('hidden') === !!text) btn.classList.toggle('hidden', !text);
+    }
+    function refreshBannerGas() {
+      var banner = document.getElementById('turnBanner');
+      if (!activeRoute || bannerGas.route !== activeRoute || bannerGas.left === null) return;
+      if (!banner.classList.contains('active') || banner.hasAttribute('data-reroute')) return;
+      renderBannerGas(bannerGas.left);
+    }
+
     function skipNextStop() {
       var progress = getEtaProgress();
       updateReachedStops(progress);
@@ -9706,6 +9804,9 @@ CastleSplash.play();
     function setWakeWanted(v) { try { localStorage.setItem(WAKE_KEY, v ? '1' : '0'); } catch (e) {} }
     function setWakeUi(state) {
       document.getElementById('wakeBtn').classList.toggle('active-tool', state === 'on');
+      document.getElementById('wakeBtn').setAttribute('aria-checked', state === 'on' ? 'true' : 'false');
+      document.getElementById('wakeSub').setAttribute('data-state', state);
+      document.getElementById('wakeSubText').textContent = state === 'err' ? 'Could not keep the screen awake. Try again' : 'Stop the screen dimming or locking';
       document.getElementById('wakeTag').textContent = state === 'on' ? 'ON' : (state === 'err' ? 'ERR' : '');
       document.getElementById('wakeDot').className = 'wake-dot' + (state === 'on' ? ' on' : (state === 'err' ? ' err' : ''));
     }
@@ -12142,11 +12243,98 @@ CastleSplash.play();
       });
     }
 
+    // v42: next-stop countdown in the navigation bar.
+    var nextStopView = { key: null, final: false, active: false, seconds: 0, miles: 0 };
+    function findNextNavStop() {
+      if (!activeRoute) return null;
+      var stops = ensureRouteStops();
+      if (stops.length < 3) return null;
+      var done = {};
+      getNavStopEntries().forEach(function(en) { if (en.index > 0 && en.input.classList.contains('done')) done[en.index] = true; });
+      for (var i = 1; i < stops.length - 1; i++) {
+        var s = stops[i];
+        if (!s || s.reached || done[i]) continue;
+        var key = (s.lon != null && s.lat != null ? Number(s.lon).toFixed(4) + ',' + Number(s.lat).toFixed(4) : '') + '|' + (s.label || '');
+        return { index: i, stop: s, key: key, count: stops.length };
+      }
+      return null;
+    }
+    function nextStopCaption(next) {
+      var name = String(next.stop.label || '').split(',')[0].replace(/\s+/g, ' ').trim();
+      if (!name || /^(dropped pin|pinned location|pin|stop( \d+)?|destination|waypoint( \d+)?|unknown.*)$/i.test(name) ||
+          /^-?\d+(\.\d+)?$/.test(name) || isCurrentLocationLabel(name)) return 'Stop ' + next.index;
+      return name.length > 28 ? name.slice(0, 27).trim() + '…' : name;
+    }
+    function getNextStopEstimate(next, live, totalSec, planning) {
+      var tl = live ? live.timeline : getEtaTimeline();
+      if (!tl || !etaValidNumber(tl.total)) return null;
+      var legs = activeRoute.legs || [], end = null, miles = null;
+      var legOk = legs.length === next.count - 1 && tl.legEnds && tl.legEnds.length === legs.length &&
+        legs.every(function(l) { return l && etaValidNumber(l.distance) && etaValidNumber(l.duration); });
+      if (legOk) end = tl.legEnds[next.index - 1];
+      else {
+        var g = getNavGeometry(), at = g ? getNavStopPositions(g)[next.index] : null;
+        if (!g || !(g.total > 0) || at === null || at === undefined) return null;
+        var f = Math.max(0, Math.min(1, at / g.total));
+        end = { progress: f, time: etaTimeAtProgress(tl, f) };
+      }
+      var progress = live ? live.progress : 0, elapsed = live ? live.elapsed : 0, seconds;
+      if (!live && !planning && routeStartsNearUser) {
+        // Briefly off the line (e.g. while rerouting): hold the last known position.
+        var held = 0;
+        if (etaTrack && etaTrack.route === activeRoute && etaTrack.line === routeCoordsLine && etaTrack.along !== null && etaTrack.total > 0) held = etaTrack.along / etaTrack.total;
+        else if (routeTrim && routeTrim.route === activeRoute && routeTrim.total > 0) held = routeTrim.along / routeTrim.total;
+        if (held > 0) { progress = Math.min(1, held); elapsed = etaTimeAtProgress(tl, progress); }
+      }
+      var toStop = Math.max(0, end.time - elapsed);
+      if (live) {
+        // Same pace and smoothing as the whole-trip estimate.
+        seconds = live.baseline > 0 ? totalSec * Math.min(1, toStop / live.baseline) : 0;
+      } else seconds = toStop;
+      var left = Math.max(0, end.progress - progress);
+      if (legOk) {
+        var sumD = 0;
+        for (var k = 0; k < legs.length; k++) sumD += legs[k].distance;
+        miles = sumD > 0 ? left * sumD / 1609.344 : activeRoute.miles * left;
+      } else miles = activeRoute.miles * left;
+      return { seconds: seconds, miles: miles };
+    }
+    function setNextStopCaption(caption, mode) {
+      var strip = document.getElementById('tripStrip');
+      if (!strip || !etaBox) return;
+      if (caption) {
+        if (etaBox.getAttribute('data-stop-caption') !== caption) etaBox.setAttribute('data-stop-caption', caption);
+        if (strip.getAttribute('data-stop-mode') !== mode) strip.setAttribute('data-stop-mode', mode);
+      } else {
+        etaBox.removeAttribute('data-stop-caption');
+        strip.removeAttribute('data-stop-mode');
+      }
+      if (typeof hudNavigating !== 'undefined' && hudNavigating) {
+        var title = caption ? (mode === 'final' ? 'Show next stop' : 'Show final destination') : 'Show sunrise and sunset';
+        if (etaBox.title !== title) etaBox.title = title;
+        if (caption) etaBox.removeAttribute('aria-controls');
+        else if (!etaBox.hasAttribute('aria-controls')) etaBox.setAttribute('aria-controls', 'sunBox');
+      }
+    }
+    function syncNextStopAdvance() {
+      if (!activeRoute) return;
+      var next = findNextNavStop(), key = next ? next.key : null;
+      if (key !== (nextStopView.seen || null)) updateTripSummary();
+    }
+    function toggleNextStopView() {
+      if (!nextStopView.active || !activeRoute) return false;
+      nextStopView.final = !nextStopView.final;
+      updateTripSummary();
+      return true;
+    }
+
     function updateTripSummary() {
       etaLastSummaryAt = Date.now();
       if (etaSummaryTimer) { clearTimeout(etaSummaryTimer); etaSummaryTimer = null; }
       var hintEl = document.getElementById('timingResultHint');
       if (!activeRoute) {
+        nextStopView.active = false; nextStopView.seen = null;
+        setNextStopCaption('', '');
         stopLegContext = null;
         renderStopLegs();
         etaBox.style.display = 'none';
@@ -12214,10 +12402,30 @@ CastleSplash.play();
       syncRouteActionButton();
       var fullEtaText = 'ETA ' + liveEta;
       var compactEtaText = typeof formatEtaCompact === 'function' ? formatEtaCompact(liveEtaDate, depart) : liveEta;
+      var stripSec = totalSec, stripMiles = live ? live.miles : activeRoute.miles;
+      try {
+        updateReachedStops(getEtaProgress());
+        var nextStop = findNextNavStop();
+        var stopEst = nextStop ? getNextStopEstimate(nextStop, live, totalSec, planning) : null;
+        nextStopView.seen = nextStop ? nextStop.key : null;
+        if (!stopEst || nextStop.key !== nextStopView.key) nextStopView.final = false;
+        nextStopView.key = stopEst ? nextStop.key : null;
+        nextStopView.active = !!stopEst;
+        if (stopEst && !nextStopView.final) {
+          stripSec = stopEst.seconds; stripMiles = stopEst.miles;
+          compactEtaText = formatEtaCompact(new Date(depart.getTime() + stripSec * 1000), depart);
+          setNextStopCaption(nextStopCaption(nextStop), 'stop');
+        } else if (stopEst) setNextStopCaption('Final stop', 'final');
+        else setNextStopCaption('', '');
+      } catch (e) {
+        console.error(e);
+        nextStopView.active = false; setNextStopCaption('', '');
+      }
+      nextStopView.seconds = stripSec; nextStopView.miles = stripMiles;
       if (etaBox.dataset) { etaBox.dataset.fullEta = fullEtaText; etaBox.dataset.compactEta = compactEtaText; }
       etaBox.textContent = (typeof hudNavigating !== 'undefined' && hudNavigating) ? compactEtaText : fullEtaText;
       etaBox.style.display = 'block';
-      if (typeof renderTripStrip === 'function') renderTripStrip(totalSec, live ? live.miles : activeRoute.miles);
+      if (typeof renderTripStrip === 'function') renderTripStrip(stripSec, stripMiles);
     }
 
     // v33: the location arrow must appear whenever a GPS fix arrives, even if an
@@ -12710,6 +12918,7 @@ CastleSplash.play();
       var input = wrap.querySelector('.stop-input');
       input.classList.toggle('done');
       saveTripState();
+      if (activeRoute) { try { syncNextStopAdvance(); } catch (e) {} }
     }
     function moveStop(btn, delta) {
       var wrap = btn.closest('.stop-wrapper'), target = delta < 0 ? wrap.previousElementSibling : wrap.nextElementSibling;
@@ -13002,6 +13211,8 @@ CastleSplash.play();
       pendingRouteStops = null; offRouteTicks = 0;
       if (typeof cancelAutoRecenterCountdown === 'function') cancelAutoRecenterCountdown(true);
       activeRoute = null; routeCoordsLine = null; routeStartsNearUser = true; routeSteps = []; stepIndex = 0; lastSpokenKey = '';
+      nextStopView = { key: null, final: false, active: false, seconds: 0, miles: 0 };
+      setNextStopCaption('', '');
       stopsDirty = false;
       resetRouteTrim(false);
       routeAlternatives = []; activeAltIndex = 0; renderAltRoutePills();
@@ -17946,27 +18157,15 @@ CastleSplash.play();
       syncHud();
     }
 
-    function layoutDockedPills() {
-      var tools = document.getElementById('cxHudTools');
-      var exits = document.getElementById('cxExitsBtn');
-      var speed = document.getElementById('speedBox');
-      if (!tools || !exits || !speed || !document.body.classList.contains('navigating')) return;
-      var e = exits.getBoundingClientRect(), sp = speed.getBoundingClientRect();
-      if (!e.width || !sp.width) return;
-      var transform = getComputedStyle(exits).transform;
-      var dx = 0, dy = 0;
-      if (transform && transform !== 'none') {
-        var matrix = new DOMMatrixReadOnly(transform);
-        dx = matrix.m41; dy = matrix.m42;
-      }
-      var gap = parseFloat(getComputedStyle(document.getElementById('bottomLeft')).rowGap);
-      if (!isFinite(gap)) gap = 6;
-      var x = sp.left - (e.left - dx);
-      var y = sp.top - gap - (e.bottom - dy);
-      tools.style.setProperty('--cx-dock-x', x.toFixed(2) + 'px');
-      tools.style.setProperty('--cx-dock-y', Math.max(0, y).toFixed(2) + 'px');
+    // v42: condense the banner's action group when Gas or Skip share it with Exits.
+    function syncBannerActions() {
+      var box = document.getElementById('bannerActions');
+      if (!box) return;
+      var n = String(Array.prototype.filter.call(box.children, function(b) { return !b.classList.contains('hidden'); }).length);
+      if (box.getAttribute('data-count') !== n) box.setAttribute('data-count', n);
     }
-
+    new MutationObserver(syncBannerActions).observe(document.getElementById('bannerActions'), { attributes: true, subtree: true, attributeFilter: ['class'] });
+    syncBannerActions();
 
     function layoutDrawDock() {
       var dock = document.getElementById('drawDock');
@@ -18060,7 +18259,6 @@ CastleSplash.play();
         scheduleInkMarkLayout();
       }
       layoutDrawDock();
-      layoutDockedPills();
       var top = hudTop.getBoundingClientRect();
       document.documentElement.style.setProperty('--panel-top', Math.ceil(top.bottom + 8) + 'px');
       document.documentElement.style.setProperty('--trip-height', Math.ceil(hudNavigating ? hudTrip.getBoundingClientRect().height : 0) + 'px');
@@ -18091,7 +18289,7 @@ CastleSplash.play();
         if ((hudNavigating || isFollowing) && !hudPanel.classList.contains('open') && !isDrawMode && splashDismissed && !document.body.classList.contains('map-search-active') && !document.body.classList.contains('nav-search-expanded')) {
           document.body.classList.add('nav-idle');
         }
-      }, 5000);
+      }, 2500); // v42: was 5000
     }
 
     function syncHud() {
@@ -18116,6 +18314,7 @@ CastleSplash.play();
           etaBox.title = 'Show sunrise and sunset';
           etaBox.setAttribute('aria-controls', 'sunBox');
           if (etaBox.dataset.compactEta) etaBox.textContent = etaBox.dataset.compactEta;
+          if (etaBox.hasAttribute('data-stop-caption')) setNextStopCaption(etaBox.getAttribute('data-stop-caption'), hudTrip.getAttribute('data-stop-mode'));
         } else {
           hudLeft.insertBefore(hudMenu, hudLeft.firstChild);
           hudRight.insertBefore(hudSun, hudRight.firstChild);
@@ -18139,12 +18338,22 @@ CastleSplash.play();
       layoutHud();
     }
 
-    etaBox.addEventListener('click', function() { showHudSun(); });
+    function onEtaBoxActivate() {
+      if (hudNavigating && toggleNextStopView()) return;
+      showHudSun();
+    }
+    etaBox.addEventListener('click', onEtaBoxActivate);
     etaBox.addEventListener('keydown', function(e) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showHudSun(); }
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onEtaBoxActivate(); }
+    });
+    hudTrip.addEventListener('click', function(e) {
+      if (!hudNavigating || !nextStopView.active || !e.target.closest || etaBox.contains(e.target)) return;
+      if (e.target.closest('.trip-stat, #tripEtaSlot')) toggleNextStopView();
     });
     if (hudMenu) hudMenu.addEventListener('click', function() { showHudSun(); });
     document.addEventListener('pointerdown', wakeHudControls, { capture: true, passive: true });
+    // Count from the release too, so a held press doesn't eat into the shorter delay.
+    document.addEventListener('pointerup', function() { if (!document.body.classList.contains('nav-idle')) wakeHudControls(); }, { capture: true, passive: true });
     document.addEventListener('keydown', function(e) {
       wakeHudControls();
       if (!isFollowing) return;
@@ -18182,25 +18391,6 @@ CastleSplash.play();
     document.addEventListener('fullscreenchange', function() { showHudSun(); wakeHudControls(); layoutHud(); });
     document.addEventListener('webkitfullscreenchange', function() { showHudSun(); wakeHudControls(); layoutHud(); });
     window.addEventListener('resize', layoutHud);
-
-    (function() {
-      var scheduled = false;
-      function schedule() {
-        if (scheduled) return;
-        scheduled = true;
-        requestAnimationFrame(function() { scheduled = false; layoutDockedPills(); });
-      }
-      new MutationObserver(layoutDockedPills).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-      var tools = document.getElementById('cxHudTools');
-      if (tools) new MutationObserver(schedule).observe(tools, { attributes: true, subtree: true, attributeFilter: ['class', 'data-state'] });
-      if (window.ResizeObserver) {
-        var ro = new ResizeObserver(schedule);
-        ['cxHudTools', 'cxExitsBtn', 'cxOfflineBtn', 'speedBox', 'bottomLeft'].forEach(function(id) {
-          var el = document.getElementById(id); if (el) ro.observe(el);
-        });
-      }
-      window.addEventListener('resize', schedule);
-    })();
 
     var hudObserver = new MutationObserver(syncHud);
     hudObserver.observe(hudBanner, { attributes: true, attributeFilter: ['class'] });
@@ -19113,12 +19303,34 @@ CastleSplash.play();
       var r = parseFloat(cx$('rangeInput').value);
       return r > 0 ? r : 250;
     }
+    // v42: distance since the last refuel lives outside any one trip.
+    var CX_ODO_KEY = 'castle_maps_fuel_odometer_v1';
+    var cxFuelOdo = (function() {
+      var saved = cxRead(CX_ODO_KEY, null), m = 0;
+      if (saved && typeof saved.meters === 'number' && isFinite(saved.meters) && saved.meters >= 0) m = saved.meters;
+      else if (cxTrip && isFinite(cxTrip.meters)) {
+        m = Math.max(0, cxTrip.meters - (cxTrip.fuelBase || 0));
+        cxWrite(CX_ODO_KEY, { meters: m });
+      }
+      return { meters: m, saved: m, epoch: 0 };
+    })();
+    function cxSaveFuelOdo() {
+      if (!cxFuelOdo || cxFuelOdo.saved === cxFuelOdo.meters) return;
+      if (cxWrite(CX_ODO_KEY, { meters: cxFuelOdo.meters })) cxFuelOdo.saved = cxFuelOdo.meters;
+    }
+    function cxResetFuelOdo() {
+      if (cxTrip) cxTrip.fuelBase = cxTrip.meters;
+      cxFuelOdo.meters = 0; cxFuelOdo.epoch++;
+      if (cxWrite(CX_ODO_KEY, { meters: 0 })) cxFuelOdo.saved = 0;
+      refreshBannerGas();
+    }
     function cxRemainingRange() {
-      var used = cxTrip ? Math.max(0, cxTrip.meters - (cxTrip.fuelBase || 0)) / CX_MI : 0;
+      var used = cxFuelOdo ? cxFuelOdo.meters / CX_MI : 0;
       return Math.max(0, cxRange() - used);
     }
     function cxMarkRefueled() {
-      if (cxTrip) { cxTrip.fuelBase = cxTrip.meters; cxSaveTrip(true); }
+      cxResetFuelOdo();
+      if (cxTrip) cxSaveTrip(true);
       cxRenderFuel();
       showErr('Range reset to a full tank');
     }
@@ -19192,7 +19404,12 @@ CastleSplash.play();
       cxShow('cxFuelWarning', !!text && !dismissed);
 
       var status = cx$('cxFuelStatus');
-      if (!g) { status.textContent = ''; cxShow('cxFuelSettings', false); return; }
+      if (!g) {
+        // Range now carries between trips, so allow a reset before the next one.
+        var carried = !!cxFuelOdo && cxFuelOdo.meters / CX_MI >= 0.5;
+        status.innerHTML = carried ? '<div>Estimated range left: ' + Math.round(cxRemainingRange()) + ' mi</div>' : '';
+        cxShow('cxFuelSettings', carried); return;
+      }
       cxShow('cxFuelSettings', true);
       var mpg = parseFloat(cx$('mpgInput').value) || 13.4;
       var remainingMiles = Math.max(0, g.total - cxProgress()) / CX_MI;
@@ -19357,7 +19574,7 @@ CastleSplash.play();
       var line = g.line, sig = routeTrimSignature(line), start = cxProgress();
       cxOfflineStatus = 'Preparing offline map…';
       cxRenderOffline();
-      var cache = null, capped = false, fatal = false;
+      var cache = null, capped = false, fatal = false, outcome = '';
       try {
         cache = await caches.open(CX_MAP_CACHE);
         var styleUrl = 'https://tiles.openfreemap.org/styles/positron';
@@ -19461,6 +19678,7 @@ CastleSplash.play();
         };
         cxWrite(CX_OFFLINE_KEY, cxOffline);
         cxOfflineStatus = '';
+        outcome = state === 'saved' ? 'saved' : (state === 'partial' && capped && !fatal && !job.failed ? 'capped' : 'incomplete');
         // Ensure the app shell itself is available even on the first visit.
         try {
           var reg = await navigator.serviceWorker.getRegistration('./');
@@ -19468,6 +19686,7 @@ CastleSplash.play();
         } catch (e) {}
       } catch (e) {
         if (!job.cancelled) {
+          outcome = 'incomplete';
           cxOfflineStatus = navigator.onLine === false ? 'Offline · map not fully saved' : 'Couldn’t save offline map';
           if (!cxOffline || cxOffline.sig !== sig) {
             cxOffline = { sig: sig, state: 'error', tiles: 0, bytes: 0, time: Date.now() };
@@ -19477,7 +19696,16 @@ CastleSplash.play();
       } finally {
         if (cxOfflineJob === job) cxOfflineJob = null;
         if (routeCoordsLine === line || !routeCoordsLine) cxRenderOffline();
+        if (outcome && !job.cancelled && routeCoordsLine === line) cxOfflineToast(outcome, manual);
       }
+    }
+    // v42: one brief note when a save ends. Automatic re-saves after reroutes stay quiet.
+    var cxOfflineToasted = {};
+    function cxOfflineToast(outcome, manual) {
+      var key = (cxTrip ? cxTrip.id : '') + ':' + outcome;
+      if (!manual && cxOfflineToasted[key]) return;
+      cxOfflineToasted[key] = true;
+      showErr(outcome === 'saved' ? 'Route saved offline' : outcome === 'capped' ? 'Part of this route saved offline' : 'Offline save incomplete, retry in menu');
     }
     async function cxRemoveOffline() {
       cxCancelOffline();
@@ -19505,24 +19733,32 @@ CastleSplash.play();
       var label = 'Save offline', detail = 'Save maps along this route for areas without service.';
       if (cxOfflineJob) {
         label = cxOfflineStatus || 'Saving offline…';
-        detail = 'Downloading map tiles along your route.';
+        detail = label;
       } else if (current && current.state === 'saved') {
         label = 'Saved offline';
         detail = current.tiles + ' map tiles · ' + Math.max(0.1, current.bytes / 1048576).toFixed(1) + ' MB';
       } else if (current && current.state === 'partial') {
         label = current.capped ? 'Partly saved offline' : 'Offline save incomplete';
         detail = (current.capped ? 'Storage limit reached. ' : 'Some map data could not be downloaded. ') +
-          current.tiles + ' map tiles · ' + Math.max(0.1, current.bytes / 1048576).toFixed(1) + ' MB. Tap to save from your current position.';
+          current.tiles + ' map tiles · ' + Math.max(0.1, current.bytes / 1048576).toFixed(1) + ' MB.';
       } else if (cxOfflineStatus) {
         label = cxOfflineStatus;
+        detail = cxOfflineStatus;
       } else if (current && current.state === 'error') {
         label = 'Retry offline save';
+        detail = 'Couldn’t save offline map';
       }
       var btn = cx$('cxOfflineBtn');
       btn.querySelector('.cx-offline-label').textContent = label;
       btn.dataset.state = cxOfflineJob ? 'saving' : current ? current.state : 'idle';
       btn.title = cxOfflineJob ? 'Pause saving' : detail;
       cxShow('cxOfflineBtn', !!(g && !(cxTrip && cxTrip.completed)));
+      var saveBtn = cx$('cxOfflineSave');
+      if (saveBtn) {
+        saveBtn.textContent = cxOfflineJob ? 'Pause saving' : !current ? 'Save this route offline' :
+          current.state === 'partial' && current.capped ? 'Save from your current position' : 'Retry offline save';
+        cxShow('cxOfflineSaveRow', !!cxOfflineJob || !!(g && !(current && current.state === 'saved')));
+      }
       cx$('cxOfflineDetail').textContent = g || cxOffline ? detail : 'Set a route to save its map.';
       if (!g && cxOffline) cx$('cxOfflineDetail').textContent = 'Previous route map is stored on this device.';
       cxShow('cxOfflineRemove', !!cxOffline);
@@ -19618,6 +19854,7 @@ CastleSplash.play();
       if (!force && now - cxLastSave < 5000) return;
       cxLastSave = now;
       cxWrite(CX_TRIP_KEY, cxTrip);
+      cxSaveFuelOdo();
     }
     function cxDestination() {
       if (!activeRoute || !routeCoordsLine || !routeCoordsLine.length) return null;
@@ -19659,7 +19896,7 @@ CastleSplash.play();
         changed = true;
         if (cxFuel && s.lon !== null && s.lat !== null && cxFuel.stations.some(function(f) {
           return haversineMeters(f.lon, f.lat, s.lon, s.lat) < 60;
-        })) cxTrip.fuelBase = cxTrip.meters;
+        })) cxResetFuelOdo();
       }
       getNavStopEntries().forEach(function(entry) {
         var inp = entry.input;
@@ -19693,6 +19930,7 @@ CastleSplash.play();
           if (plausible) {
             if (!t.startedAt) t.startedAt = t.anchor.time;
             t.meters += d;
+            cxFuelOdo.meters += d;
             var segmentTime = elapsedAnchor;
             if (segmentTime > 120) segmentTime = speed && speed > 1 ? d / speed : d / 20;
             else if (t.stationarySince && t.stationarySince < t.anchor.time + 1000) {
@@ -19710,6 +19948,7 @@ CastleSplash.play();
         t.last = { lon: lon, lat: lat, time: now };
       }
       cxRecordStops();
+      refreshBannerGas();
 
       var g = getNavGeometry();
       if (g && t.startedAt && t.meters >= Math.min(100, g.total * 0.5)) {
@@ -19862,6 +20101,7 @@ CastleSplash.play();
       var has = !!(activeRoute && routeCoordsLine && routeCoordsLine.length > 1);
       var completed = !!(cxTrip && cxTrip.completed);
       cxShow('cxHudTools', has && !completed);
+      cxShow('cxExitsBtn', has && !completed);
       cxRenderFuel();
       cxRenderOffline();
       cxSyncOfflineMirror();
@@ -19878,6 +20118,7 @@ CastleSplash.play();
       try {
         cxClosePanels();
         cxBeginTrip(restored);
+        refreshBannerGas();
         cxCancelOffline();
         cxLoadFuel(restored ? 1800 : 1200);
         if (!(cxTrip && cxTrip.completed)) cxScheduleOffline(isRerouting ? 5000 : 1800);
@@ -19890,6 +20131,7 @@ CastleSplash.play();
       cxCancelOffline();
       clearTimeout(cxFuelTimer); cxFuelToken++; cxFuel = null;
       cxClosePanels();
+      cxSaveFuelOdo();
       cxTrip = null; cxVoice = {};
       try { localStorage.removeItem(CX_TRIP_KEY); } catch (e) {}
       cxOfflineStatus = '';
@@ -21609,6 +21851,7 @@ CastleSplash.play();
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       closeAllStopMenus();
       var menu = document.getElementById('mainMenuPanel');
+      syncFsUi(); syncThemeControl();
       menu.classList.add('open');
       menu.setAttribute('aria-hidden', 'false');
     }
@@ -22142,7 +22385,7 @@ CastleSplash.play();
         } catch (e) {}
         return 'clear';
       }
-      function active() { return enabled && ['rain','snow','fog','storm'].indexOf(weather) !== -1; }
+      function active() { return enabled && ['rain','snow','fog','storm'].indexOf(weather) !== -1 && !document.body.classList.contains('driver-view'); }
       function routing() { return typeof activeRoute !== 'undefined' && !!activeRoute; }
       function stop() { if (timer) clearTimeout(timer); timer = 0; last = 0; }
       function clear() {
@@ -22298,7 +22541,7 @@ CastleSplash.play();
       window.CastleMapWeather={
         refresh:function(){
           // Avoid restarting the animation when unrelated route or weather renders occur.
-          if(readWeather()!==weather)sync();
+          if(readWeather()!==weather||(!active()&&canvas.style.display==='block')||(active()&&canvas.style.display==='none'))sync();
           else if(!document.hidden&&active()){
             draw(performance.now());
             if(!timer)schedule();
@@ -22317,7 +22560,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v41';
+      var VERSION = 'castle-maps-v42';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
@@ -22787,7 +23030,7 @@ CastleSplash.play();
   </script>
   <style id="driverViewStyle">
   /* v41: Driver View */
-  #driverViewBtn { display: none; align-items: center; justify-content: center; transition: opacity .4s ease, visibility .4s ease; }
+  #driverViewBtn { display: none; align-items: center; justify-content: center; transition: opacity .28s ease, visibility .28s ease; }
   body.navigating:not(.nav-search-expanded):not(.map-search-active):not(.draw-mode) #driverViewBtn { display: inline-flex; }
   body.cx-exits-open #driverViewBtn { display: none !important; }
   #driverViewBtn svg { width: 19px; height: 19px; stroke: currentColor; stroke-width: 1.6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -22882,7 +23125,6 @@ CastleSplash.play();
   body.driver-view #bottomLeft { margin-left: 18px; }
   body.driver-view #bottomRight { margin-right: 18px; }
   body.driver-view #bottomRight #northBtn.visible { display: none; }
-  body.driver-view.navigating.nav-idle #cxExitsBtn { transform: translateY(var(--dv-dock, 46px)); }
   body.driver-view #tripStrip { background: #F3EBDA; box-shadow: none; }
   body.night.driver-view #tripStrip { background: #15110D; box-shadow: none; }
   body.driver-view.navigating #bottomHud #hudAttribution { left: auto !important; right: calc(var(--hud-right) + 68px) !important; transform: none !important; bottom: calc(var(--trip-height, 64px) + var(--dv-lift, 0px) + 18px) !important; }
@@ -23091,21 +23333,44 @@ var driverView = (function() {
     o.push('<g transform="translate(' + f1(sx) + ' ' + iy + ')"><circle class="dv-face" r="20"/><circle class="dv-line" r="20"/><path class="dv-accent" d="M0 -20V-15"/>' +
       '<text id="dvCompass" x="0" y="1">N</text><text class="dv-label" style="font-size:7.5px;letter-spacing:.08em" x="0" y="34">HEADING</text></g>');
 
-    // Steering wheel
+    // Steering wheel: flat-bottom sports wheel
     o.push('<g transform="translate(0 ' + wy + ')"><g id="dvWheel">');
-    var ring = 'M' + (-R) + ' 0a' + R + ' ' + R + ' 0 1 0 ' + 2 * R + ' 0a' + R + ' ' + R + ' 0 1 0 ' + (-2 * R) + ' 0ZM' + (-ri) + ' 0a' + ri + ' ' + ri + ' 0 1 0 ' + 2 * ri + ' 0a' + ri + ' ' + ri + ' 0 1 0 ' + (-2 * ri) + ' 0Z';
-    var e2 = ri + 4, m2 = ri * 0.68;
-    o.push('<path class="dv-rim" d="M-22 70L-16 ' + ri + 'H16L22 70Z"/>');
-    var sp = 'M' + (-e2) + ' 6C' + (-m2) + ' 10 -70 22 -48 28Q0 34 48 28C70 22 ' + m2 + ' 10 ' + e2 + ' 6L' + (e2 - 6) + ' 44C' + m2 + ' 44 70 52 50 74Q0 100 -50 74C-70 52 ' + (-m2) + ' 44 ' + (-e2 + 6) + ' 44Z';
+    var wt = t + 2, wi = R - wt, fb = Math.min(R * 0.73, 102), fbi = fb - wt + 6, hy = 53;
+    // D outline: round top and sides, rounded corners into a flat base
+    function dShape(r, b, c) {
+      var a = 112 * Math.PI / 180, x = f1(r * Math.sin(a)), y = f1(-r * Math.cos(a));
+      var kx = f1(x - (b - y) * 0.42), fx = f1(kx - c);
+      return 'M' + (-fx) + ' ' + f1(b) + 'Q' + (-kx) + ' ' + f1(b) + ' ' + (-x) + ' ' + y + 'A' + f1(r) + ' ' + f1(r) + ' 0 1 1 ' + x + ' ' + y + 'Q' + kx + ' ' + f1(b) + ' ' + fx + ' ' + f1(b) + 'Z';
+    }
+    var dOut = dShape(R, fb, 26), dIn = dShape(wi, fbi, 16);
+    var se = wi + 6, sm = wi * 0.66;
+    // slim lower spoke with a split
+    o.push('<path class="dv-rim" d="M-17 ' + (hy + 12) + 'L-9 ' + (fbi + 4) + 'H9L17 ' + (hy + 12) + 'Z"/>');
+    o.push('<path class="dv-faint" d="M0 ' + (hy + 21) + 'V' + (fbi - 1) + '"/>');
+    // angled side spokes
+    var sp = 'M' + (-se) + ' 14C' + (-sm) + ' 16 -62 30 -34 ' + (hy - 20) + 'Q0 ' + (hy - 26) + ' 34 ' + (hy - 20) + 'C62 30 ' + sm + ' 16 ' + se + ' 14L' + (se - 4) + ' 44C' + (-0 + sm) + ' 46 58 ' + (hy + 4) + ' 30 ' + (hy + 16) + 'Q0 ' + (hy + 26) + ' -30 ' + (hy + 16) + 'C-58 ' + (hy + 4) + ' ' + (-sm) + ' 46 ' + (-se + 4) + ' 44Z';
     o.push('<path class="dv-rim" d="' + sp + '"/>');
-    o.push('<path class="dv-faint" d="M' + (-ri + 10) + ' 26Q' + (-m2) + ' 28 -62 42M' + (ri - 10) + ' 26Q' + m2 + ' 28 62 42"/>');
-    o.push('<circle r="' + (R - t / 2) + '" cy="4" style="fill:none;stroke:var(--dv-shadow);stroke-width:' + (t + 3) + '"/>');
-    o.push('<path class="dv-rim" style="stroke-width:1.4" fill-rule="evenodd" d="' + ring + '"/>');
+    [-1, 1].forEach(function(m) {
+      o.push('<g transform="scale(' + m + ' 1)"><path class="dv-well" d="M' + f1(wi - 12) + ' 26Q' + f1(sm - 4) + ' 30 58 40L60 47Q' + f1(sm) + ' 40 ' + f1(wi - 14) + ' 37Z"/>' +
+        '<path class="dv-accent" style="stroke-width:1.8" d="M44 45L52 42.5"/></g>');
+    });
+    o.push('<path transform="translate(0 4)" d="' + dShape(R - wt / 2, fb - wt / 2, 21) + '" style="fill:none;stroke:var(--dv-shadow);stroke-width:' + (wt + 3) + '"/>');
+    // thumb grips at 9 and 3
+    [-1, 1].forEach(function(m) {
+      var g0 = polar(0, 0, wi + 3, 62), g1 = polar(0, 0, wi + 3, 100);
+      o.push('<path class="dv-rim" transform="scale(' + m + ' 1)" d="M' + g0 + 'C' + f1(wi * 0.9) + ' -36 ' + f1(wi - 16) + ' -26 ' + f1(wi - 12) + ' -8Q' + f1(wi - 10) + ' 8 ' + g1 + 'Z"/>');
+    });
+    o.push('<path id="dvWheelRim" class="dv-rim" style="stroke-width:1.4" fill-rule="evenodd" d="' + dOut + dIn + '"/>');
     o.push('<path class="dv-hilite" d="' + arc(0, 0, R - 4, -70, 70) + '"/>');
-    o.push('<path class="dv-faint" stroke-dasharray="2 5" d="' + arc(0, 0, ri + 5, -85, -8) + arc(0, 0, ri + 5, 8, 85) + '"/>');
-    o.push('<path d="' + arc(0, 0, R - t / 2, -2.5, 2.5) + '" style="fill:none;stroke:var(--dv-accent);stroke-width:' + (t - 1.5) + '"/>');
-    o.push('<circle class="dv-face" cy="60" r="27"/><circle class="dv-line" cy="60" r="27"/><circle class="dv-faint" cy="60" r="22"/>');
-    o.push('<path class="dv-accent" transform="translate(0 59)" d="M-9 9V-7H-4.5V-2.5H-2V-7H2V-2.5H4.5V-7H9V9Z"/>');
+    o.push('<path class="dv-faint" stroke-dasharray="2 5" d="' + arc(0, 0, wi + 5, -85, -8) + arc(0, 0, wi + 5, 8, 85) + '"/>');
+    // sculpted grip seams and flat-base trim
+    [-1, 1].forEach(function(m) {
+      o.push('<path class="dv-faint" d="M' + polar(0, 0, wi + 1, m * 60) + 'L' + polar(0, 0, R - 1, m * 64) + 'M' + f1(m * 34) + ' ' + f1(fbi + 1) + 'L' + f1(m * 38) + ' ' + f1(fb - 1) + '"/>');
+    });
+    o.push('<path class="dv-faint" d="M-24 ' + f1((fb + fbi) / 2) + 'H24"/>');
+    o.push('<path d="' + arc(0, 0, R - wt / 2, -2.2, 2.2) + '" style="fill:none;stroke:var(--dv-accent);stroke-width:' + (wt - 1.5) + '"/>');
+    o.push('<circle class="dv-face" cy="' + hy + '" r="19"/><circle class="dv-line" cy="' + hy + '" r="19"/><circle class="dv-faint" cy="' + hy + '" r="15.5"/>');
+    o.push('<path class="dv-accent" transform="translate(0 ' + (hy - 0.8) + ') scale(.74)" style="stroke-width:1.7" d="M-9 9V-7H-4.5V-2.5H-2V-7H2V-2.5H4.5V-7H9V9Z"/>');
     o.push('</g></g></g></g>');
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     svg.innerHTML = o.join('');
@@ -23125,8 +23390,6 @@ var driverView = (function() {
     root.style.setProperty('--dv-beam', Math.round((L.dash - L.horizon) * 0.7) + 'px');
     document.documentElement.style.setProperty('--dv-lift', Math.round(L.dashH + (L.short ? 8 : 40)) + 'px');
     draw(L);
-    var ex = $('cxExitsBtn');
-    if (ex && ex.offsetHeight) document.documentElement.style.setProperty('--dv-dock', Math.max(0, hudBottomLeft.offsetHeight - (ex.offsetTop - hudBottomLeft.offsetTop) - ex.offsetHeight) + 'px');
     readNav(); paint();
     if (isFollowing && !navMotion.flyBack) startMotionLoop();
   }
@@ -23415,6 +23678,690 @@ var driverView = (function() {
   window.addEventListener('resize', function() { layout(false); });
   syncButton(); sync();
   return { state: st, toggle: toggle, sync: sync, refresh: tick, isOn: function() { return st.on; } };
+})();
+  </script>
+  <style id="driverFxStyle">
+  /* Driver View windshield weather and high-speed effect */
+  #dvFx, #dvFxBack { position: absolute; left: 0; top: 0; pointer-events: none !important; }
+  #dvFxBack { width: 100%; height: 100%; overflow: visible; }
+  #dvFxGauge { position: absolute; pointer-events: none !important; }
+  body.driver-view #mapWeatherCanvas { display: none !important; }
+  #driverView.dv-jump #dvArc { stroke: #5FB8FF; stroke-width: 3.4 !important; }
+  #driverView.dv-jump #dvSpeed { fill: #2F7FC4; }
+  body.night #driverView.dv-jump #dvSpeed { fill: #BFE4FF; }
+  #driverView.dv-jump88 #dvSpeed { opacity: 0; }
+  #dvFx88 { position: absolute; transform: translate(-50%, -78%); font: 400 28px var(--font-ui); line-height: 1; color: #2F7FC4; text-shadow: 0 0 8px rgba(95,184,255,.8); pointer-events: none !important; }
+  body.night #dvFx88 { color: #D6EEFF; text-shadow: 0 0 10px rgba(95,184,255,.95); }
+  </style>
+  <script id="driverFxScript">
+// ===== Driver View windshield effects: weather and the 88 mph surprise =====
+(function() {
+  var dv = window.driverView, root = document.getElementById('driverView');
+  if (!dv || !root || !window.Path2D) return;
+  var body = document.body, cabin = document.getElementById('dvCabin'), frameSvg = document.getElementById('dvFrame');
+  var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function reduced() { return !!(mq && mq.matches); }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  var seed = 7;
+  function rnd() { seed = (seed + 0x6D2B79F5) | 0; var t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+  var TAU = Math.PI * 2, DEG = Math.PI / 180;
+
+  // rate: drops per second on a phone-sized windshield; sweep: seconds per full wipe; rest: seconds parked between wipes
+  var MODES = {
+    drizzle: { rate: 5, max: 34, size: 0.8, sweep: 1.7, rest: 4.2, fall: 8, veil: 0.03 },
+    rain:    { rate: 13, max: 56, size: 1, sweep: 1.5, rest: 1.3, fall: 16, veil: 0.06 },
+    heavy:   { rate: 30, max: 84, size: 1.15, sweep: 0.95, rest: 0.12, fall: 28, veil: 0.11 },
+    storm:   { rate: 26, max: 80, size: 1.12, sweep: 1.05, rest: 0.2, fall: 26, veil: 0.13 },
+    snow:    { rate: 7, max: 44, size: 1.25, sweep: 2.8, rest: 2.6, fall: 22, veil: 0.05 },
+    fog:     { rate: 0 }
+  };
+  var JUMP_ON = 88, JUMP_OFF = 85, JUMP_HOLD = 1.5, CHARGE = 1.4, RUSH = 4.5;
+
+  var S = { override: null, mode: 'clear', night: false, on: false, poll: 0, raf: 0, last: 0, held: false,
+    t: 0, frames: 0, drops: [], spawn: 0, cleared: 0, wipes: 0, phase: 'rest', wt: 0, ang: 0, prevAng: 0,
+    drift: 0, flashAt: 5, flashT: -1, flash: 0, key: '',
+    jForce: null, jOn: false, jHold: 0, jT: 0, jLevel: 0, jFlash: 0, bolts: [], boltAt: 0, trail: null, trailAt: 0 };
+  var cv = null, ctx = null, back = null, backG = null, G = null, sprites = {}, veil = null, gcv = null, gctx = null, tag = null;
+  var fall = [], rush = [];
+  for (var i = 0; i < 28; i++) fall.push({ x: rnd(), y: rnd(), v: rnd(), p: rnd() * TAU });
+  for (i = 0; i < 34; i++) {
+    // keep the corridor straight below the vanishing point clear for the route
+    var a = (rnd() * 300 + 120) % 360;
+    rush.push({ a: a * DEG, z: rnd(), v: 0.7 + rnd() * 0.8, c: rnd() });
+  }
+
+  // ---- Weather state (shared with the weather pill and map effects) ----
+  function modeFor(c) {
+    c = Number(c);
+    if (c === 95 || c === 96 || c === 99) return 'storm';
+    if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snow';
+    if (c === 45 || c === 48) return 'fog';
+    if (c === 65 || c === 67 || c === 82) return 'heavy';
+    if (c === 51 || c === 53 || c === 56 || c === 61 || c === 80) return 'drizzle';
+    if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+    return 'clear';
+  }
+  function liveMode() {
+    try {
+      var mw = window.CastleMapWeather && window.CastleMapWeather.status();
+      if (mw && !mw.enabled) return 'clear';
+      if (mw && mw.override) return MODES[mw.override] ? mw.override : 'clear';
+      var w = JSON.parse(localStorage.getItem('castle_maps_weather_v1') || 'null');
+      if (!w || typeof w.code !== 'number' || !isFinite(w.code)) return 'clear';
+      if (typeof w.time === 'number' && Date.now() - w.time > 12 * 3600 * 1000) return 'clear';
+      return modeFor(w.code);
+    } catch (e) { return 'clear'; }
+  }
+  function wet() { return !!(MODES[S.mode] && MODES[S.mode].rate); }
+
+  // ---- Geometry ----
+  function geometry() {
+    var L = dv.state.L, clip = document.querySelector('#dvGlassClip path');
+    if (!L || !clip) return null;
+    var W = L.W, u = L.short ? 0.6 : clamp(W / 473, 0.75, 1.25);
+    var crown = L.short ? 10 : 22 * u, base = L.dash + crown;
+    var it = (L.short ? 60 : 64) * u, ib = (L.short ? 34 : 30) * u;
+    var xl = L.s.l + it, xr = W - L.s.r - it, bl = L.s.l * 0.6 + ib, br = W - L.s.r * 0.6 - ib;
+    var g = { L: L, W: W, u: u, cx: W / 2, top: L.roof, dash: L.dash, base: base, crown: crown, xl: xl, xr: xr, bl: bl, br: br,
+      gw: br - bl, gh: L.dash - L.roof, hz: L.horizon, path: new Path2D(clip.getAttribute('d')), y0: Math.floor(L.roof - 12) };
+    g.h = Math.ceil(base + 4 - g.y0);
+    g.area = clamp(g.gw * g.gh / 240000, 0.6, 1.6);
+    // Two tandem wipers. On tall phone glass the sweep is stretched upward a little so it covers the view.
+    var R = Math.min(g.gw * 0.56, g.gh * 0.95);
+    var sy = clamp(g.gh * 0.66 / R, 1, 1.55);
+    g.wipers = [0.17, 0.52].map(function(f) {
+      var px = bl + g.gw * f;
+      return { x: px, y: edgeY(g, px) + 4 * u, R: R, sy: sy };
+    });
+    g.a0 = 5 * DEG; g.a1 = 95 * DEG;
+    return g;
+  }
+  function edgeY(g, x) { // dashboard edge
+    var q = clamp(x / g.W, 0, 1) * 2 - 1;
+    return g.dash + 1 + (g.crown + 1) * q * q;
+  }
+  function sideX(g, y, right) {
+    var q = clamp((y - g.top) / (g.base - g.top), 0, 1);
+    return right ? g.xr + (g.br - g.xr) * q : g.xl + (g.bl - g.xl) * q;
+  }
+  function wiperPolar(w, x, y) { var dx = x - w.x, dy = (w.y - y) / w.sy; return { r: Math.sqrt(dx * dx + dy * dy) / w.R, a: Math.atan2(dy, dx) }; }
+  function swept(x, y) {
+    for (var i = 0; i < G.wipers.length; i++) { var p = wiperPolar(G.wipers[i], x, y); if (p.r > 0.2 && p.r < 1 && p.a > G.a0 && p.a < G.a1) return true; }
+    return false;
+  }
+
+  // ---- Sprites ----
+  function mk(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  function dropSprite(glow) {
+    var c = mk(48, 48), x = c.getContext('2d');
+    if (S.night && glow) {
+      var gr = x.createRadialGradient(24, 24, 2, 24, 24, 24);
+      gr.addColorStop(0, 'rgba(255,194,74,.45)'); gr.addColorStop(1, 'rgba(255,194,74,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, 48, 48);
+    }
+    x.beginPath(); x.ellipse(24, 24, 9, 10.5, 0, 0, TAU);
+    if (S.night) {
+      x.fillStyle = glow ? 'rgba(255,200,110,.22)' : 'rgba(200,180,150,.10)'; x.fill();
+      x.lineWidth = 2; x.strokeStyle = glow ? 'rgba(255,204,110,.85)' : 'rgba(220,200,165,.42)'; x.stroke();
+      x.fillStyle = glow ? '#FFE9B8' : 'rgba(240,225,195,.6)';
+    } else {
+      x.fillStyle = 'rgba(251,245,232,.55)'; x.fill();
+      x.lineWidth = 2.2; x.strokeStyle = 'rgba(96,70,52,.42)'; x.stroke();
+      x.beginPath(); x.ellipse(24, 24, 8, 9.5, 0, 0.15, Math.PI - 0.15);
+      x.lineWidth = 2.6; x.strokeStyle = 'rgba(140,62,48,.55)'; x.stroke();
+      x.fillStyle = '#FFFFFF';
+    }
+    x.beginPath(); x.arc(20.5, 20, 2.6, 0, TAU); x.fill();
+    return c;
+  }
+  function flakeSprite() {
+    var c = mk(48, 48), x = c.getContext('2d');
+    function star() { x.beginPath(); for (var i = 0; i < 3; i++) { var a = i * Math.PI / 3 + 0.3, dx = Math.cos(a) * 15, dy = Math.sin(a) * 15; x.moveTo(24 - dx, 24 - dy); x.lineTo(24 + dx, 24 + dy); } }
+    x.lineCap = 'round';
+    if (!S.night) { star(); x.lineWidth = 8; x.strokeStyle = 'rgba(110,88,70,.38)'; x.stroke(); }
+    star(); x.lineWidth = 4; x.strokeStyle = S.night ? 'rgba(245,232,205,.9)' : '#FFFFFF'; x.stroke();
+    x.beginPath(); x.arc(24, 24, 6, 0, TAU); x.fillStyle = S.night ? 'rgba(245,232,205,.95)' : '#FFFFFF'; x.fill();
+    return c;
+  }
+  function buildVeil() {
+    var k = 0.5, c = mk(Math.ceil(G.W * k), Math.ceil(G.h * k)), x = c.getContext('2d');
+    x.scale(k, k); x.translate(0, -G.y0);
+    var top = G.y0, bot = G.y0 + G.h, span = bot - top, hz = clamp((G.hz - top) / span, 0.1, 0.8);
+    var gr = x.createLinearGradient(0, top, 0, bot);
+    if (S.mode === 'fog') {
+      var f = S.night ? '74,64,53' : '236,229,216', dim = S.night ? '20,16,12' : '150,136,118';
+      gr.addColorStop(0, 'rgba(' + f + ',.55)');
+      gr.addColorStop(hz, 'rgba(' + f + ',.88)');
+      gr.addColorStop(Math.min(0.95, hz + 0.18), 'rgba(' + f + ',.4)');
+      gr.addColorStop(1, 'rgba(' + f + ',.04)');
+      x.fillStyle = gr; x.fillRect(0, top, G.W, span);
+      var d = x.createLinearGradient(0, top, 0, bot);
+      d.addColorStop(0, 'rgba(' + dim + ',.10)'); d.addColorStop(hz, 'rgba(' + dim + ',.20)'); d.addColorStop(Math.min(0.97, hz + 0.25), 'rgba(' + dim + ',0)');
+      x.fillStyle = d; x.fillRect(0, top, G.W, span);
+      x.save(); x.translate(G.cx, G.hz); x.scale(G.gw * 0.75, G.gh * 0.7);
+      var v = x.createRadialGradient(0, 0, 0.45, 0, 0, 1.1);
+      v.addColorStop(0, 'rgba(' + f + ',0)'); v.addColorStop(1, 'rgba(' + f + ',.5)');
+      x.fillStyle = v; x.fillRect(-2, -2, 4, 4); x.restore();
+    } else if (wet()) {
+      var m = MODES[S.mode].veil, col = S.night ? '10,8,6' : (S.mode === 'snow' ? '200,196,190' : '110,98,86');
+      var k2 = S.night ? 2 : 1;
+      gr.addColorStop(0, 'rgba(' + col + ',' + m * 1.6 * k2 + ')');
+      gr.addColorStop(hz, 'rgba(' + col + ',' + m * 1.3 * k2 + ')');
+      gr.addColorStop(1, 'rgba(' + col + ',' + m * 0.4 * k2 + ')');
+      x.fillStyle = gr; x.fillRect(0, top, G.W, span);
+    }
+    veil = c;
+  }
+  function buildArt() {
+    sprites = { drop: dropSprite(false), glow: S.night ? dropSprite(true) : null, flake: flakeSprite() };
+    buildVeil();
+  }
+
+  // ---- Layer lifecycle ----
+  function mount() {
+    if (cv) return true;
+    G = geometry(); if (!G) return false;
+    cv = document.createElement('canvas'); cv.id = 'dvFx';
+    ctx = cv.getContext('2d');
+    if (!ctx) { cv = null; return false; }
+    back = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); back.id = 'dvFxBack';
+    cabin.insertBefore(back, frameSvg); cabin.insertBefore(cv, frameSvg);
+    fit();
+    return true;
+  }
+  function fit() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    G.dpr = dpr;
+    cv.width = Math.round(G.W * dpr); cv.height = Math.round(G.h * dpr);
+    cv.style.top = G.y0 + 'px'; cv.style.width = G.W + 'px'; cv.style.height = G.h + 'px';
+    // Keep the hood and glass reflections behind the drops.
+    var g = frameSvg.querySelector('g[clip-path="url(#dvGlassClip)"]');
+    back.setAttribute('viewBox', frameSvg.getAttribute('viewBox'));
+    if (g) { back.textContent = ''; back.appendChild(g); backG = g; }
+    S.key = dv.state.layoutKey;
+    buildArt();
+  }
+  function unmount() {
+    stopLoop();
+    if (backG && !frameSvg.querySelector('g[clip-path="url(#dvGlassClip)"]') && frameSvg.firstChild) frameSvg.insertBefore(backG, frameSvg.firstChild.nextSibling);
+    backG = null;
+    if (cv) cv.remove(); if (back) back.remove();
+    cv = ctx = back = null; veil = null;
+    dropGauge();
+  }
+  function dropGauge() {
+    if (gcv) gcv.remove(); if (tag) tag.remove();
+    gcv = gctx = tag = null;
+    root.classList.remove('dv-jump', 'dv-jump88');
+  }
+
+  // ---- Drops and wipers ----
+  function addDrop(age) {
+    var m = MODES[S.mode], y = G.top + 10 + rnd() * (G.gh - 6);
+    var l = sideX(G, y, false), r = sideX(G, y, true), x = l + 6 + rnd() * (r - l - 12);
+    var s = (2 + rnd() * rnd() * 3.8) * m.size * Math.max(0.8, G.u);
+    var inSweep = swept(x, y);
+    var d = { x: x, y: y, s: s, age: age || 0, life: inSweep ? 14 : 5 + rnd() * 5, slide: 0, wait: 0.4 + rnd() * 2.5, trail: 0, dir: 1, inSweep: inSweep };
+    if (S.mode !== 'snow' && s > 3.1 * m.size && rnd() < 0.75) d.slide = 18 + rnd() * 40;
+    S.drops.push(d);
+    return d;
+  }
+  function resetWeather(prime) {
+    S.drops = []; S.spawn = 0; S.phase = 'rest'; S.wt = 0; S.ang = S.prevAng = 0; S.drift = 0; S.flashT = -1; S.flash = 0; S.flashAt = S.t + 4 + rnd() * 4;
+    if (!wet() || !G) return;
+    var m = MODES[S.mode];
+    S.wt = Math.max(0, m.rest - 2.2);
+    var n = reduced() ? Math.round(m.max * 0.45) : prime ? Math.round(m.max * 0.35) : 0;
+    for (var i = 0; i < n * G.area; i++) addDrop(1);
+    if (S.mode === 'snow') S.drift = reduced() ? 0.6 : prime ? 0.4 : 0.15;
+  }
+  function stepWeather(dt) {
+    var m = MODES[S.mode], i;
+    var mph = Number(currentMph) || 0;
+    S.spawn += m.rate * G.area * dt;
+    while (S.spawn >= 1) { S.spawn--; if (S.drops.length < m.max * G.area) addDrop(0); }
+    if (S.mode === 'snow') S.drift = Math.min(1, S.drift + dt / 25);
+    S.wt += dt; S.prevAng = S.ang;
+    if (S.phase === 'rest') {
+      if (S.wt >= m.rest) { S.phase = 'sweep'; S.wt = 0; }
+    } else {
+      var q = Math.min(1, S.wt / m.sweep);
+      S.ang = 0.5 - 0.5 * Math.cos(q * TAU);
+      if (q >= 1) { S.phase = 'rest'; S.wt = 0; S.ang = 0; S.wipes++; }
+    }
+    var lo = G.a0 + (G.a1 - G.a0) * Math.min(S.prevAng, S.ang) - 0.03, hi = G.a0 + (G.a1 - G.a0) * Math.max(S.prevAng, S.ang) + 0.03;
+    var moving = S.ang !== S.prevAng;
+    var keep = [];
+    for (i = 0; i < S.drops.length; i++) {
+      var d = S.drops[i];
+      d.age += dt;
+      if (d.age > d.life) continue;
+      if (d.slide && d.age > d.wait) {
+        if (d.age - dt <= d.wait) d.dir = mph > 45 ? -1 : 1; // airflow pushes drops up at speed
+        var mv = d.slide * dt * (0.6 + 0.4 * Math.sin(d.age * 7 + d.x));
+        d.y += mv * d.dir; d.trail = Math.min(46, d.trail + mv);
+        if (d.y > G.base || d.y < G.top) continue;
+      }
+      if (moving) {
+        var hit = false;
+        for (var j = 0; j < G.wipers.length && !hit; j++) {
+          var p = wiperPolar(G.wipers[j], d.x, d.y);
+          if (p.r > 0.12 && p.r < 1.02 && p.a >= lo && p.a <= hi) hit = true;
+        }
+        if (hit) { S.cleared++; continue; }
+      }
+      keep.push(d);
+    }
+    S.drops = keep;
+    if (S.mode === 'storm') {
+      if (S.flashT < 0 && S.t >= S.flashAt) S.flashT = 0;
+      if (S.flashT >= 0) {
+        S.flashT += dt;
+        var f = S.flashT;
+        S.flash = f < 0.08 ? f / 0.08 : f < 0.2 ? 1 - (f - 0.08) / 0.12 * 0.6 : f < 0.28 ? 0.4 + (f - 0.2) / 0.08 * 0.4 : Math.max(0, 0.8 * (1 - (f - 0.28) / 0.6));
+        if (f > 0.9) { S.flashT = -1; S.flash = 0; S.flashAt = S.t + 9 + rnd() * 10; }
+      }
+    }
+  }
+
+  // ---- 88 mph effect ----
+  function stepJump(dt) {
+    var mph = Number(currentMph) || 0;
+    if (S.jForce !== null) S.jOn = S.jForce;
+    else if (!S.jOn) {
+      S.jHold = mph >= JUMP_ON ? S.jHold + dt : 0;
+      if (S.jHold >= JUMP_HOLD) { S.jOn = true; S.jT = 0; S.bolts = []; S.boltAt = 0; }
+    } else if (mph < JUMP_OFF) { S.jOn = false; S.jHold = 0; }
+    if (reduced()) { S.jLevel = S.jOn ? 1 : 0; S.jFlash = 0; return; }
+    if (S.jOn || S.jLevel > 0) {
+      S.jT += dt;
+      S.jLevel = S.jOn ? 1 : Math.max(0, S.jLevel - dt / 1.2);
+      var f = S.jT - CHARGE;
+      S.jFlash = f < 0 ? 0 : f < 0.06 ? f / 0.06 : Math.max(0, 1 - (f - 0.06) / 0.7);
+      S.jFlash *= S.jFlash;
+      for (var i = 0; i < rush.length; i++) { var r = rush[i]; r.z += dt * r.v * 1.1; if (r.z > 1) r.z -= 1; }
+      if (G && S.t >= S.boltAt) { S.boltAt = S.t + 0.07; makeBolts(); }
+      if (G && S.t >= S.trailAt) { S.trailAt = S.t + 0.1; S.trail = sampleTrail(); }
+    } else S.jFlash = 0;
+  }
+  function chargeAmt() { return S.jT < CHARGE ? S.jT / CHARGE : Math.max(0, 1 - (S.jT - CHARGE) / 1.2); }
+  function bolt(x0, y0, x1, y1, jit, n) {
+    var pts = [x0, y0], dx = x1 - x0, dy = y1 - y0, len = Math.sqrt(dx * dx + dy * dy) || 1;
+    for (var i = 1; i < n; i++) { var o = (rnd() - 0.5) * jit; pts.push(x0 + dx * i / n - dy / len * o, y0 + dy * i / n + dx / len * o); }
+    pts.push(x1, y1); return pts;
+  }
+  function makeBolts() {
+    S.bolts = [];
+    var c = chargeAmt(); if (c <= 0.02) return;
+    var n = Math.round(2 + c * 7), u = G.u;
+    for (var i = 0; i < n; i++) {
+      var e = Math.floor(rnd() * 4), len = (50 + rnd() * 90) * u, inset = (6 + rnd() * 16) * u, b;
+      if (e < 2) {
+        var y = G.top + 20 + rnd() * (G.gh - len - 20), s = e ? -1 : 1;
+        b = bolt(sideX(G, y, e) + s * inset, y, sideX(G, y + len, e) + s * inset * (0.6 + rnd()), y + len, 16 * u, 7);
+      } else if (e === 2) {
+        var x = G.xl + 20 + rnd() * (G.xr - G.xl - len - 40);
+        b = bolt(x, G.top + inset, x + len, G.top + inset, 14 * u, 7);
+      } else {
+        var x2 = G.bl + 10 + rnd() * (G.gw - len - 20);
+        b = bolt(x2, edgeY(G, x2) - inset - 14 * u, x2 + len, edgeY(G, x2 + len) - inset - 14 * u, 14 * u, 7);
+      }
+      S.bolts.push(b);
+    }
+    S.gbolts = [];
+    for (i = 0; i < Math.round(1 + c * 3); i++) {
+      var a = rnd() * TAU, span = 0.7 + rnd() * 0.8, pts = [];
+      for (var k = 0; k <= 7; k++) { var aa = a + span * k / 7, rr = 1.08 + (rnd() - 0.5) * 0.12; pts.push(Math.cos(aa) * rr, Math.sin(aa) * rr); }
+      S.gbolts.push(pts);
+    }
+  }
+  // Centre line of the road ahead in screen space, following the route when it is usable.
+  function sampleTrail() {
+    var pts = [], near = G.dash + 30, far = G.hz + 8;
+    try {
+      var g = getNavGeometry();
+      if (g && !navMotion.rawOffRoute && navMotion.routeLine === routeCoordsLine && typeof navMotion.dispAlong === 'number') {
+        var mt = motionTrack.cum[motionTrack.cum.length - 1], a0 = navMotion.dispAlong * g.total / mt;
+        [4, 8, 14, 22, 34, 50, 75, 110, 160, 230, 320, 450].forEach(function(m) {
+          if (a0 + m > g.total) return;
+          var p = map.project(cxPoint(g, a0 + m));
+          if (isFinite(p.x) && isFinite(p.y) && p.y > far && p.y < G.base + 200 && Math.abs(p.x - G.cx) < G.gw) pts.push([p.x, p.y]);
+        });
+      }
+    } catch (e) { pts = []; }
+    if (pts.length < 3) { pts = []; [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 1].forEach(function(q) { pts.push([G.cx, near + (far + 10 - near) * q]); }); }
+    else if (pts[0][1] < near) { // extend down under the dash
+      var dx = pts[0][0] - pts[1][0], dy = Math.max(1, pts[0][1] - pts[1][1]);
+      pts.unshift([pts[0][0] + clamp(dx / dy, -1, 1) * (near - pts[0][1]), near]);
+    }
+    var end = pts[pts.length - 1], stop = G.hz + (G.dash - G.hz) * 0.12;
+    if (end[1] > stop + 4) {
+      var prev = pts[pts.length - 2], slope = clamp((end[0] - prev[0]) / Math.max(1, prev[1] - end[1]), -0.6, 0.6);
+      pts.push([end[0] + slope * (end[1] - stop) * 0.6, stop]);
+    }
+    // resample evenly in screen space
+    var out = [], N = 14;
+    for (var i = 0; i <= N; i++) {
+      var q = i / N, y = pts[0][1] + (pts[pts.length - 1][1] - pts[0][1]) * q, k = 0;
+      while (k < pts.length - 2 && pts[k + 1][1] > y) k++;
+      var A = pts[k], B = pts[k + 1], f = clamp((A[1] - y) / Math.max(0.01, A[1] - B[1]), 0, 1);
+      out.push([A[0] + (B[0] - A[0]) * f, y]);
+    }
+    return out;
+  }
+
+  // ---- Drawing ----
+  function stroke(pts) { ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (var i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.stroke(); }
+  function drawFalling() {
+    var m = MODES[S.mode], n = Math.round(m.fall * Math.min(1.3, G.area)), i, p;
+    var snow = S.mode === 'snow';
+    ctx.beginPath();
+    for (i = 0; i < Math.min(n, fall.length); i++) {
+      p = fall[i];
+      if (snow) {
+        var z = (p.y + S.t * (0.18 + p.v * 0.2)) % 1, ang = p.x * TAU, rr = z * z * G.gh * 0.8;
+        var sx = G.cx + Math.cos(ang) * rr * 0.8, sy = G.hz + Math.sin(ang) * rr + z * 30, rad = 0.6 + z * 1.8;
+        ctx.moveTo(sx + rad, sy); ctx.arc(sx, sy, rad, 0, TAU);
+      } else {
+        var len = 10 + p.v * 12, y = G.top + ((p.y + S.t * (1.1 + p.v * 0.6)) % 1) * G.gh, x = G.bl + p.x * G.gw;
+        var lean = (x - G.cx) / G.gw * 8;
+        ctx.moveTo(x, y); ctx.lineTo(x + lean, y + len);
+      }
+    }
+    if (snow) { ctx.fillStyle = S.night ? 'rgba(240,225,195,.35)' : 'rgba(130,108,90,.28)'; ctx.fill(); }
+    else { ctx.lineWidth = 1; ctx.strokeStyle = S.night ? 'rgba(230,200,150,.13)' : 'rgba(110,80,62,.16)'; ctx.stroke(); }
+  }
+  function drawDrops() {
+    var snow = S.mode === 'snow', still = reduced();
+    if (!snow) {
+      ctx.beginPath();
+      for (var i = 0; i < S.drops.length; i++) { var d = S.drops[i]; if (d.trail > 2) { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x, d.y - d.trail * d.dir); } }
+      ctx.lineWidth = 1.6; ctx.strokeStyle = S.night ? 'rgba(255,205,130,.16)' : 'rgba(110,80,62,.14)'; ctx.stroke();
+    }
+    for (var j = 0; j < S.drops.length; j++) {
+      var e = S.drops[j];
+      var pop = e.age < 0.12 ? 1.5 - e.age / 0.12 * 0.5 : 1;
+      var al = Math.min(1, (e.life - e.age) / 1.2) * (still ? 0.6 : 0.95);
+      // lighter over the middle of the road so the route stays crisp
+      if (e.y > G.hz && Math.abs(e.x - G.cx) < 26) al *= 0.55;
+      var spr = snow ? sprites.flake : sprites.drop, k = snow ? 4.2 : 4.8;
+      if (!snow && S.night) {
+        var lx = (e.x - G.cx) / (G.W * 0.42), ly = (G.dash - e.y) / ((G.dash - G.hz) * 0.85);
+        if (lx * lx + ly * ly < 1) spr = sprites.glow;
+      }
+      var sz = e.s * k * pop;
+      ctx.globalAlpha = al;
+      ctx.drawImage(spr, e.x - sz / 2, e.y - sz / 2, sz, sz);
+    }
+    ctx.globalAlpha = 1;
+  }
+  function drawDrift() {
+    var a = S.drift, u = G.u; if (a <= 0) return;
+    ctx.fillStyle = S.night ? 'rgba(226,214,190,.55)' : 'rgba(255,255,255,.92)';
+    ctx.strokeStyle = S.night ? 'rgba(255,214,140,.25)' : 'rgba(120,98,80,.35)'; ctx.lineWidth = 1.2;
+    [0, 1].forEach(function(r) {
+      var s = r ? -1 : 1, cx0 = r ? G.br : G.bl, h = (30 + 70 * a) * u, w = (30 + 60 * a) * u;
+      var y1 = G.base - h, x1 = sideX(G, y1, r), x2 = cx0 + s * w, y2 = edgeY(G, x2);
+      ctx.beginPath(); ctx.moveTo(x1 - s * 4, y1);
+      ctx.bezierCurveTo(x1 + s * w * 0.3, y1 + h * 0.5, x1 + s * w * 0.55, y2 - h * 0.22, x2, y2 + 3);
+      ctx.lineTo(cx0 - s * 10, G.base + 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+      var tx = r ? G.xr : G.xl, tw = (8 + 22 * a) * u;
+      ctx.beginPath(); ctx.moveTo(tx - s * 10, G.top + tw * 1.5);
+      ctx.quadraticCurveTo(tx + s * tw * 0.5, G.top + tw * 0.6, tx + s * tw * 2.6, G.top - 8);
+      ctx.lineTo(tx - s * 10, G.top - 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+    });
+  }
+  function drawWipers() {
+    var a = G.a0 + (G.a1 - G.a0) * S.ang, u = Math.max(0.75, G.u);
+    var ink = S.night ? '#0B0907' : '#3A322B', edge = S.night ? 'rgba(255,194,74,.6)' : 'rgba(251,245,232,.55)';
+    ctx.globalAlpha = reduced() ? 0.6 : 0.9;
+    G.wipers.forEach(function(w) {
+      var dx = Math.cos(a) * w.R, dy = -Math.sin(a) * w.R * w.sy;
+      function at(f) { return [w.x + dx * f, w.y + dy * f]; }
+      var p0 = at(0), p1 = at(0.2), pm = at(0.58), p2 = at(1);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = edge; ctx.lineWidth = 6.2 * u; stroke([p1[0], p1[1], p2[0], p2[1]]);
+      ctx.strokeStyle = ink; ctx.lineWidth = 2.4 * u; stroke([p0[0], p0[1], pm[0], pm[1]]);
+      ctx.lineWidth = 4.2 * u; stroke([p1[0], p1[1], p2[0], p2[1]]);
+      ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(pm[0], pm[1], 3.6 * u, 0, TAU); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+  function edgeGlow(rgb, al) {
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(' + rgb + ',' + al * 0.16 + ')';
+    for (var w = 64; w > 4; w -= 10) { ctx.lineWidth = w * G.u; ctx.stroke(G.path); }
+    ctx.restore();
+  }
+  function drawJump() {
+    var lv = S.jLevel; if (lv <= 0) return;
+    var blue = S.night ? '110,190,255' : '50,140,230';
+    if (reduced()) { edgeGlow(blue, 0.45); return; }
+    var c = chargeAmt(), after = S.jT - CHARGE;
+    if (c > 0) {
+      edgeGlow(blue, 0.35 * c * lv);
+      ctx.lineJoin = 'round';
+      ctx.globalAlpha = lv * (0.5 + 0.5 * c);
+      ctx.strokeStyle = 'rgba(' + blue + ',.35)'; ctx.lineWidth = 6; S.bolts.forEach(stroke);
+      ctx.strokeStyle = 'rgba(' + blue + ',.95)'; ctx.lineWidth = 2.4; S.bolts.forEach(stroke);
+      ctx.strokeStyle = '#F4FBFF'; ctx.lineWidth = 1; S.bolts.forEach(stroke);
+      ctx.globalAlpha = 1;
+    }
+    if (after > 0) {
+      var grow = clamp(after / 0.5, 0, 1);
+      var pts = S.trail || (S.trail = sampleTrail());
+      var depth = G.dash - G.hz;
+      var n = Math.max(2, Math.ceil(pts.length * grow));
+      [-1, 1].forEach(function(s) {
+        function ribbon(width, wob) {
+          var L1 = [], R1 = [];
+          for (var i = 0; i < n; i++) {
+            var P = pts[i], k = clamp((P[1] - G.hz) / depth, 0, 1.3);
+            var x = P[0] + s * (2 + k * 58 * G.u), tip = Math.min(1, (n - 1 - i) / 4);
+            var fl = 1 + wob * Math.sin(S.t * 19 + i * 2.3 + s * 2);
+            var w = (0.5 + k * 3.4) * G.u * width * tip * fl;
+            L1.push(x - w, P[1]); R1.push(x + w, P[1]);
+          }
+          ctx.beginPath(); ctx.moveTo(L1[0], L1[1]);
+          for (i = 2; i < L1.length; i += 2) ctx.lineTo(L1[i], L1[i + 1]);
+          for (i = R1.length - 2; i >= 0; i -= 2) ctx.lineTo(R1[i], R1[i + 1]);
+          ctx.closePath(); ctx.fill();
+        }
+        ctx.globalAlpha = lv * (0.9 + 0.1 * Math.sin(S.t * 17 + s));
+        ctx.fillStyle = S.night ? 'rgba(255,110,30,.25)' : 'rgba(214,84,30,.2)'; ribbon(2.6, 0.25);
+        ctx.fillStyle = S.night ? '#FF7A24' : '#D2501E'; ribbon(1.15, 0.3);
+        ctx.fillStyle = S.night ? '#FFE08A' : '#FFB347'; ribbon(0.45, 0.2);
+      });
+      ctx.globalAlpha = 1;
+      var ra = after < RUSH ? 1 : Math.max(0, 1 - (after - RUSH) / 1.5);
+      if (ra > 0) {
+        var far = Math.max(G.gw, G.gh) * 0.85;
+        for (var i = 0; i < rush.length; i++) {
+          var r = rush[i], z0 = r.z * r.z, z1 = Math.min(1.3, (r.z + 0.16) * (r.z + 0.16));
+          var r0 = 30 + z0 * far, r1 = 30 + z1 * far, cs = Math.cos(r.a), sn = Math.sin(r.a);
+          ctx.globalAlpha = lv * ra * Math.min(1, r.z * 3) * (S.night ? 0.75 : 0.6);
+          ctx.strokeStyle = r.c < 0.3 ? 'rgb(' + blue + ')' : S.night ? (r.c < 0.7 ? '#FFC24A' : '#FFF6E0') : (r.c < 0.75 ? '#B5473C' : '#FFFFFF');
+          ctx.lineWidth = 0.8 + r.z * 1.6;
+          stroke([G.cx + cs * r0, G.hz + sn * r0, G.cx + cs * r1, G.hz + sn * r1]);
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+    if (S.jFlash > 0.01) {
+      ctx.fillStyle = 'rgba(' + (S.night ? '200,230,255' : '235,246,255') + ',' + (S.jFlash * (S.night ? 0.45 : 0.7) * lv) + ')';
+      ctx.fillRect(0, G.y0, G.W, G.h);
+    }
+  }
+  function drawGauge() {
+    var on = S.jLevel > 0;
+    root.classList.toggle('dv-jump', on && (reduced() || S.jT > CHARGE * 0.5));
+    var show88 = on && !reduced() && S.jT >= CHARGE && S.jT < CHARGE + 1.3;
+    var c = on && !reduced() ? chargeAmt() : 0;
+    if ((c > 0.02 || show88) && !gcv) {
+      var arcEl = document.getElementById('dvArc'), sp = document.getElementById('dvSpeed');
+      var face = arcEl && arcEl.previousElementSibling && arcEl.previousElementSibling.previousElementSibling;
+      if (!face || !sp) return;
+      var fr = face.getBoundingClientRect(), rr = cabin.getBoundingClientRect(), sr = sp.getBoundingClientRect();
+      var rad = fr.width / 2, half = rad * 1.35;
+      gcv = document.createElement('canvas'); gcv.id = 'dvFxGauge';
+      gcv.width = gcv.height = Math.round(half * 2);
+      gcv.style.cssText = 'left:' + (fr.left + rad - half - rr.left) + 'px;top:' + (fr.top + rad - half - rr.top) + 'px;width:' + half * 2 + 'px;height:' + half * 2 + 'px';
+      gcv._r = rad; gctx = gcv.getContext('2d'); cabin.appendChild(gcv);
+      tag = document.createElement('div'); tag.id = 'dvFx88'; tag.textContent = '88';
+      var k = dv.state.L.dashH / 230;
+      tag.style.left = (sr.left + sr.width / 2 - rr.left) + 'px'; tag.style.top = (fr.top + rad - rr.top + 11 * k) + 'px'; tag.style.fontSize = 28 * k + 'px';
+      cabin.appendChild(tag);
+    }
+    if (!gcv) return;
+    if (c <= 0.02 && !show88) { gcv.remove(); tag.remove(); gcv = gctx = tag = null; root.classList.remove('dv-jump88'); return; }
+    root.classList.toggle('dv-jump88', show88);
+    tag.style.display = show88 ? 'block' : 'none';
+    var h = gcv.width / 2, R = gcv._r;
+    gctx.clearRect(0, 0, gcv.width, gcv.height);
+    if (c > 0.02 && S.gbolts) {
+      gctx.lineJoin = 'round'; gctx.globalAlpha = S.jLevel * (0.5 + 0.5 * c);
+      [['rgba(80,165,255,.35)', 5], ['rgba(70,160,245,.95)', 2], ['#F4FBFF', 0.8]].forEach(function(s) {
+        gctx.strokeStyle = s[0]; gctx.lineWidth = s[1];
+        S.gbolts.forEach(function(b) { gctx.beginPath(); for (var i = 0; i < b.length; i += 2) gctx[i ? 'lineTo' : 'moveTo'](h + b[i] * R, h + b[i + 1] * R); gctx.stroke(); });
+      });
+      gctx.globalAlpha = 1;
+    }
+  }
+  function render() {
+    if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, -G.y0 * G.dpr);
+    ctx.save(); ctx.clip(G.path); ctx.lineCap = 'round';
+    if (veil && S.mode !== 'clear') ctx.drawImage(veil, 0, G.y0, G.W, G.h);
+    if (S.flash > 0) { ctx.fillStyle = 'rgba(255,250,235,' + S.flash * (S.night ? 0.16 : 0.4) + ')'; ctx.fillRect(0, G.y0, G.W, G.h); }
+    drawJump();
+    if (wet()) {
+      if (!reduced()) drawFalling();
+      drawDrops();
+      if (S.mode === 'snow') drawDrift();
+      drawWipers();
+    }
+    ctx.restore();
+    drawGauge();
+    S.frames++;
+  }
+
+  // ---- Loop ----
+  function animated() { return !reduced() && (wet() || S.jLevel > 0); }
+  function step(dt) {
+    S.t += dt;
+    stepJump(dt);
+    ensureLayer();
+    if (cv && wet() && !reduced()) stepWeather(dt);
+  }
+  function loop(now) {
+    S.raf = 0;
+    if (!S.on || S.held || document.hidden) return;
+    var el = (now - S.last) / 1000;
+    // Full rate while something sweeps; about 30 fps while drops just gather.
+    var busy = S.phase === 'sweep' || S.flashT >= 0 || (S.jLevel > 0 && S.jT < CHARGE + RUSH + 1.6) || (S.jLevel > 0 && !S.jOn);
+    if (el >= (busy ? 0.012 : 0.031)) {
+      S.last = now;
+      step(clamp(el, 0, 0.1));
+      render();
+    }
+    if (animated()) S.raf = requestAnimationFrame(loop);
+  }
+  function startLoop() { if (!S.raf && S.on && !S.held && !document.hidden && animated()) { S.last = performance.now(); S.raf = requestAnimationFrame(loop); } }
+  function stopLoop() { if (S.raf) cancelAnimationFrame(S.raf); S.raf = 0; }
+
+  function ensureLayer() {
+    var need = S.on && (S.mode !== 'clear' || S.jLevel > 0);
+    if (need && !cv) { if (mount()) { cv.setAttribute('data-weather', S.mode); if (S.jOn && !reduced()) { makeBolts(); S.trail = sampleTrail(); } } }
+    else if (!need && cv) unmount();
+  }
+  function sync() {
+    var on = dv.isOn();
+    if (on !== S.on) {
+      S.on = on;
+      if (window.CastleMapWeather) { try { window.CastleMapWeather.refresh(); } catch (e) {} }
+      if (on) { S.mode = S.override || liveMode(); S.night = body.classList.contains('night'); if (!S.poll) S.poll = setInterval(poll, 250); S.polled = performance.now(); ensureLayer(); resetWeather(true); render(); }
+      else {
+        clearInterval(S.poll); S.poll = 0;
+        S.jOn = false; S.jHold = 0; S.jLevel = 0; S.jFlash = 0; S.jT = 0; S.drops = [];
+        unmount(); return;
+      }
+    }
+    if (!on) return;
+    var dirty = false, mode = S.override || liveMode(), night = body.classList.contains('night');
+    if (cv && S.key !== dv.state.layoutKey) {
+      var old = G; G = geometry() || old; fit();
+      S.drops.forEach(function(d) { d.x = d.x / old.W * G.W; d.y = G.top + (d.y - old.top) / old.gh * G.gh; });
+      dropGauge(); dirty = true;
+    }
+    if (night !== S.night) { S.night = night; if (cv) buildArt(); dirty = true; }
+    if (mode !== S.mode) { S.mode = mode; ensureLayer(); if (cv) { cv.setAttribute('data-weather', mode); buildVeil(); } resetWeather(false); dirty = true; }
+    if (dirty) render();
+    startLoop();
+  }
+  function poll() {
+    var now = performance.now(), dt = clamp((now - S.polled) / 1000, 0, 1); S.polled = now;
+    if (document.hidden) return;
+    sync();
+    if (S.on && !S.held && !S.raf) { step(dt); if (cv && (S.jLevel > 0 || S.wasJ)) render(); startLoop(); }
+    S.wasJ = S.jLevel > 0;
+  }
+
+  // A slight camera push during the rush.
+  var oZoom = getFollowZoom;
+  getFollowZoom = function(mph) {
+    var z = oZoom(mph);
+    if (S.on && S.jOn && !reduced() && S.jT > CHARGE && S.jT < CHARGE + RUSH && !maneuverZoom.paused) return z - 0.25;
+    return z;
+  };
+
+  new MutationObserver(function() { if (dv.isOn() !== S.on || (S.on && body.classList.contains('night') !== S.night)) sync(); })
+    .observe(body, { attributes: true, attributeFilter: ['class'] });
+  document.addEventListener('visibilitychange', function() { if (document.hidden) stopLoop(); else { S.polled = performance.now(); sync(); } });
+  window.addEventListener('pagehide', stopLoop);
+  window.addEventListener('pageshow', function() { sync(); });
+  function onMotion() { if (!S.on) return; stopLoop(); S.jLevel = S.jOn ? 1 : 0; S.jFlash = 0; ensureLayer(); resetWeather(true); render(); startLoop(); }
+  if (mq && mq.addEventListener) mq.addEventListener('change', onMotion);
+
+  function kick() { sync(); if (S.on) { step(0); render(); startLoop(); } }
+  window.CastleDriverWeather = {
+    // set('drizzle'|'rain'|'heavy'|'snow'|'fog'|'storm'|'clear'); set(null) or set('auto') returns to live weather
+    set: function(k) {
+      if (k === 'thunder') k = 'storm';
+      if (k === 'mist') k = 'fog';
+      S.override = (k === 'clear' || MODES[k]) ? k : null;
+      kick(); return S.override || liveMode();
+    },
+    // force the 88 mph effect on or off; null returns to GPS speed
+    jump: function(v) {
+      S.jForce = v === null || v === undefined ? null : !!v;
+      if (S.jForce && !S.jOn) { S.jT = 0; S.bolts = []; S.boltAt = 0; S.trail = null; }
+      kick();
+    },
+    // manual clock for previews and tests
+    hold: function(v) { S.held = !!v; if (S.held) stopLoop(); else { S.polled = performance.now(); startLoop(); } },
+    advance: function(ms) {
+      sync();
+      for (var left = ms / 1000; left > 1e-6; left -= 1 / 30) step(Math.min(left, 1 / 30));
+      render();
+    },
+    reseed: function(n, delay) { seed = n || 7; if (cv) { resetWeather(false); if (delay !== undefined && wet()) S.wt = MODES[S.mode].rest - delay; render(); } },
+    flash: function() { if (S.mode === 'storm') S.flashAt = S.t; },
+    modeFor: modeFor,
+    drops: function() { return S.drops.map(function(d) { return { x: d.x, y: d.y, age: d.age, inSweep: swept(d.x, d.y) }; }); },
+    status: function() {
+      var m = MODES[S.mode] || {};
+      return { active: !!cv, weather: S.on ? S.mode : (S.override || liveMode()), override: S.override, night: S.night, reduced: reduced(),
+        running: !!S.raf, frames: S.frames, drops: S.drops.length, cleared: S.cleared, wipes: S.wipes,
+        wipers: !!cv && wet(), wiperPhase: S.phase, wiperAngle: S.ang, sweep: m.sweep || 0, rest: m.rest || 0,
+        cycle: m.sweep ? m.sweep + m.rest : 0, drift: S.drift, flash: S.flash,
+        jump: S.jOn, jumpLevel: S.jLevel, jumpTime: S.jT, jumpFlash: S.jFlash, jumpHold: S.jHold,
+        jumpPhase: S.jLevel <= 0 ? 'off' : reduced() ? 'glow' : !S.jOn ? 'fade' : S.jT < CHARGE ? 'charge' : S.jT < CHARGE + RUSH ? 'rush' : 'cruise' };
+    }
+  };
+  sync();
 })();
   </script>
 </body>
