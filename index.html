@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v39" />
+  <meta name="castle-maps-version" content="v40" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -270,6 +270,9 @@ body.night #splashScreen .splash-sub {color:inherit;}
     }
     #inkQuickVisBtn svg { width: 17px; height: 17px; stroke-width: 1.75; }
     #inkQuickVisBtn.hidden { display: none !important; }
+    #turnBanner[data-reroute] #turnDist { font-size: 16px; letter-spacing: 0; }
+    #inkQuickVisBtn { transition: opacity .4s ease, visibility .4s ease; }
+    body.nav-idle #inkQuickVisBtn { opacity: 0; visibility: hidden; pointer-events: none; }
 
     /* Hand-drawn X marks with Caveat handwritten notes */
     .ink-x-marker {
@@ -1886,6 +1889,8 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       font-family: var(--font-ui); font-size: 11px; font-weight: 400;
       cursor: pointer; padding: 2px 4px; text-transform: none; letter-spacing: 0;
     }
+    .ms-dd-clear { position: relative; }
+    .ms-dd-clear::after { content: ''; position: absolute; inset: -9px -14px -5px -16px; }
     .ms-dd-item {
       width: 100%; border: 0; background: transparent; color: inherit;
       display: flex; align-items: center; gap: 11px;
@@ -4458,7 +4463,7 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v39</div>
+              <div id="castleAppVersion">Castle Maps · v40</div>
     </div>
   </div>
 
@@ -4749,9 +4754,10 @@ CastleSplash.play();
     function setAlwaysFs(v) { try { localStorage.setItem(FS_KEY, v ? '1' : '0'); } catch (e) {} }
     function syncFsUi() {
       var active = !!(document.fullscreenElement || document.webkitFullscreenElement || isStandaloneApp());
+      var fsWanted = getAlwaysFs() && !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
       var tag = document.getElementById('fsTag');
-      document.getElementById('fsBtn').classList.toggle('active-tool', active || getAlwaysFs());
-      if (tag) tag.textContent = isStandaloneApp() ? 'APP' : (getAlwaysFs() ? 'ON' : '');
+      document.getElementById('fsBtn').classList.toggle('active-tool', active || fsWanted);
+      if (tag) tag.textContent = isStandaloneApp() ? 'APP' : (fsWanted ? 'ON' : '');
     }
     async function requestFsSilent() {
       if (isStandaloneApp() || document.fullscreenElement || document.webkitFullscreenElement) { syncFsUi(); return; }
@@ -4765,6 +4771,8 @@ CastleSplash.play();
     async function toggleFullScreen() {
       if (isStandaloneApp()) { showErr('Already in fullscreen app mode'); return; }
       var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      var fsRoot = document.documentElement;
+      if (!fsRoot.requestFullscreen && !fsRoot.webkitRequestFullscreen) { showErr('Add Castle Maps to your Home Screen for full screen'); return; }
       if (isFs) { setAlwaysFs(false); if (document.exitFullscreen) await document.exitFullscreen(); }
       else { setAlwaysFs(true); await requestFsSilent(); }
       syncFsUi();
@@ -5368,6 +5376,8 @@ CastleSplash.play();
           if (typeof base === 'number') {
             dim = ['interpolate', ['linear'], ['zoom'], 3, base * 0.30, 6, base * 0.36, 8.5, base * 0.62, 10.5, base];
           } else if (Array.isArray(base)) {
+          // v40: MapLibre rejects a zoom expression nested inside another one.
+          if (JSON.stringify(base).indexOf('["zoom"]') !== -1) return;
             dim = ['interpolate', ['linear'], ['zoom'], 3, ['*', 0.30, base], 6, ['*', 0.36, base], 8.5, ['*', 0.62, base], 10.5, base];
           } else {
             return;
@@ -6088,7 +6098,7 @@ CastleSplash.play();
         var name = p.name || (cat ? cat.label : (p.street || query));
         name = String(name || '').split(';')[0].trim();
         if (!name) return null;
-        var sub = [p.housenumber, p.street, p.city, p.state, p.postcode].filter(Boolean).join(', ');
+        var sub = [[p.housenumber, p.street].filter(Boolean).join(' '), p.city, p.state, p.postcode].filter(Boolean).join(', ');
         return { name: name, lon: Number(coords[0]), lat: Number(coords[1]), address: sub,
           kind: String(p.osm_value || '').replace(/_/g, ' '),
           full: sub && sub !== name ? name + ', ' + sub : name,
@@ -8047,13 +8057,21 @@ CastleSplash.play();
         osc.connect(gain); gain.connect(actx.destination); osc.start(); osc.stop(actx.currentTime + 0.36);
       } catch (e) {}
     }
-    function cycleVoiceMode() {
-      voiceMode = voiceMode === 'off' ? 'chime' : (voiceMode === 'chime' ? 'tts' : 'off');
+    var VOICE_KEY = 'castle_maps_voice_mode_v1';
+    function syncVoiceUi() {
       var btn = document.getElementById('voiceBtn');
       var lbl = document.getElementById('voiceBtnLabel');
       var txt = voiceMode === 'off' ? 'Voice: Off' : (voiceMode === 'chime' ? 'Voice: Chime' : 'Voice: On');
       if (lbl) lbl.textContent = txt; else if (btn) btn.textContent = txt;
       if (btn) btn.classList.toggle('on', voiceMode !== 'off');
+    }
+    try { var savedVoice = localStorage.getItem(VOICE_KEY); if (savedVoice === 'chime' || savedVoice === 'tts') voiceMode = savedVoice; } catch (e) {}
+    syncVoiceUi();
+    function cycleVoiceMode() {
+      voiceMode = voiceMode === 'off' ? 'chime' : (voiceMode === 'chime' ? 'tts' : 'off');
+      try { localStorage.setItem(VOICE_KEY, voiceMode); } catch (e) {}
+      if (voiceMode !== 'tts' && 'speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+      syncVoiceUi();
       if (voiceMode === 'chime') playChime(); else if (voiceMode === 'tts' && routeSteps[stepIndex]) updateTurnBanner();
     }
     function speakStep(step, force) {
@@ -8436,7 +8454,7 @@ CastleSplash.play();
     }
 
     var navGeometry = null, pendingRouteStops = null, lastRerouteAt = 0;
-    var REROUTE_COOLDOWN_MS = 20000, REROUTE_REQUIRED_FIXES = 3;
+    var REROUTE_COOLDOWN_MS = 6000, REROUTE_REQUIRED_FIXES = 3;
 
     function navValidDistance(n) { return typeof n === 'number' && isFinite(n) && n >= 0; }
 
@@ -8598,24 +8616,205 @@ CastleSplash.play();
       }
     }
 
-    function maybeReroute(lon, lat) {
-      if (!activeRoute || !routeStartsNearUser || !routeCoordsLine || routeCoordsLine.length < 2 || isRerouting) return;
-      if (distanceToPolylineMeters(lon, lat, routeCoordsLine) <= 75) { offRouteTicks = 0; return; }
-      offRouteTicks++;
-      var now = Date.now();
-      if (offRouteTicks < REROUTE_REQUIRED_FIXES) return;
-      if (lastRerouteAt && now - lastRerouteAt < REROUTE_COOLDOWN_MS) return;
-      offRouteTicks = 0; isRerouting = true; lastRerouteAt = now;
-      updateReachedStops(getEtaProgress());
-      removeReachedStops();
-      setRouteStartToUser();
-      calculateRoute().finally(function() {
-        isRerouting = false;
-        lastRerouteAt = Date.now();
-        offRouteTicks = 0;
-        if (typeof syncHud === 'function') syncHud();
-      });
+    // ===== v40: rerouting =====
+    var REROUTE_OFF_METERS = 60, REROUTE_RETRY_MS = [2000, 4000, 8000, 15000, 30000], REROUTE_TIMEOUT_MS = 10000;
+    var reroute = { state: '', failures: 0, timer: null, seq: 0, ctrl: null, track: [], wrongWay: 0, route: null };
+    function resetReroute() {
+      clearTimeout(reroute.timer);
+      reroute.timer = null; reroute.seq++;
+      if (reroute.ctrl) { try { reroute.ctrl.abort(); } catch (e) {} }
+      reroute.ctrl = null; reroute.state = ''; reroute.failures = 0; reroute.wrongWay = 0; reroute.route = null;
+      isRerouting = false; offRouteTicks = 0;
+      var b = document.getElementById('turnBanner');
+      if (b) b.removeAttribute('data-reroute');
     }
+    function recordRerouteFix(lon, lat) {
+      var tr = reroute.track, now = Date.now(), last = tr[tr.length - 1];
+      if (last && now - last.t > 15000) tr.length = 0;
+      if (!tr.length || haversineMeters(tr[tr.length - 1].lon, tr[tr.length - 1].lat, lon, lat) >= 4) tr.push({ lon: lon, lat: lat, t: now });
+      if (tr.length > 12) tr.shift();
+    }
+    // Direction of travel from recent movement, so it works when the phone reports no heading.
+    function rerouteCourse() {
+      var tr = reroute.track, end = tr[tr.length - 1];
+      if (!end || Date.now() - end.t > 10000) return null;
+      for (var i = tr.length - 2; i >= 0; i--) {
+        var d = haversineMeters(tr[i].lon, tr[i].lat, end.lon, end.lat);
+        if (d >= 25) return speedBearing([tr[i].lon, tr[i].lat], [end.lon, end.lat]);
+      }
+      return currentMph >= 10 && validFollowHeading(currentHeading) ? (currentHeading + 360) % 360 : null;
+    }
+    function rerouteOffRoute(lon, lat) {
+      var acc = routeTrimAccuracy || 0;
+      if (acc > 100) return null;
+      var limit = Math.max(REROUTE_OFF_METERS, Math.min(120, acc * 1.5));
+      var tr = routeTrim;
+      if (!tr || tr.route !== activeRoute || tr.line !== routeCoordsLine || !tr.initialized) {
+        return distanceToPolylineMeters(lon, lat, routeCoordsLine) > limit;
+      }
+      // Only the part of the route still ahead counts. Driving back over the part already
+      // travelled used to look "on route", so no new route was ever requested.
+      var ahead = routeTrimMatch(tr, lon, lat, Math.max(0, tr.along - 30), tr.total, true, limit);
+      if (!ahead) {
+        // A route that began some distance away (parking lot, private drive) gets that much slack.
+        if (tr.along < 30 && reroute.slackRoute === activeRoute && haversineMeters(lon, lat, tr.line[0][0], tr.line[0][1]) < reroute.slack) return false;
+        return true;
+      }
+      // Sustained wrong-way driving along the route.
+      var course = rerouteCourse();
+      if (course !== null && tr.along > 60) {
+        var near = routeTrimMatch(tr, lon, lat, Math.max(0, tr.along - 400), Math.min(tr.total, tr.along + 300), true, limit);
+        var g = getNavGeometry(), at = near ? near.along : 0;
+        if (near && g && tr.along - at > 15 && speedAngleDiff(course, speedBearing(cxPoint(g, Math.max(0, at - 20)), cxPoint(g, at + 20))) > 135) reroute.wrongWay++;
+        else reroute.wrongWay = 0;
+      } else reroute.wrongWay = 0;
+      return reroute.wrongWay >= 3;
+    }
+    function showRerouteBanner() {
+      if (!reroute.state) return false;
+      var banner = document.getElementById('turnBanner');
+      var failed = reroute.state === 'retry';
+      banner.setAttribute('data-reroute', reroute.state);
+      document.getElementById('turnArrow').textContent = '↻';
+      document.getElementById('turnDist').textContent = failed ? "Can't reroute, retrying" : 'Rerouting…';
+      document.getElementById('turnRoad').textContent = failed ? (navigator.onLine === false ? 'No connection' : 'Route service unavailable') : 'Finding a new route';
+      document.getElementById('turnNext').textContent = '';
+      document.getElementById('turnGas').textContent = '';
+      document.getElementById('bannerGasBtn').classList.add('hidden');
+      var lanes = document.getElementById('laneStrip');
+      if (lanes) lanes.innerHTML = '';
+      banner.classList.add('active');
+      return true;
+    }
+    function maybeReroute(lon, lat) {
+      recordRerouteFix(lon, lat);
+      if (!activeRoute || !routeStartsNearUser || !routeCoordsLine || routeCoordsLine.length < 2 || routeCalcPending) return;
+      if (reroute.route && reroute.route !== activeRoute) resetReroute();
+      if (isRerouting) return;
+      var off = rerouteOffRoute(lon, lat);
+      if (off === null) return;
+      if (!off) {
+        offRouteTicks = 0;
+        if (reroute.state) resetReroute();
+        return;
+      }
+      if (reroute.state === 'retry') return;
+      offRouteTicks++;
+      if (offRouteTicks < REROUTE_REQUIRED_FIXES) return;
+      reroute.route = activeRoute;
+      var wait = lastRerouteAt ? REROUTE_COOLDOWN_MS - (Date.now() - lastRerouteAt) : 0;
+      if (wait > 0) {
+        if (!reroute.timer) {
+          reroute.state = 'pending';
+          reroute.timer = setTimeout(function() { reroute.timer = null; runReroute(); }, wait);
+        }
+        return;
+      }
+      runReroute();
+    }
+    async function fetchReroute(coords, course, seq) {
+      var base = 'https://router.project-osrm.org/route/v1/driving/' + coords.map(function(c) { return c.lon + ',' + c.lat; }).join(';') +
+        '?overview=full&steps=true&alternatives=false&geometries=geojson&annotations=duration,distance,speed';
+      async function ask(url) {
+        var ctrl = new AbortController(); reroute.ctrl = ctrl;
+        var timer = setTimeout(function() { ctrl.abort(); }, REROUTE_TIMEOUT_MS);
+        try {
+          var res = await fetch(url, { signal: ctrl.signal });
+          if (!res.ok) { var err = new Error('Service error (' + res.status + ')'); err.status = res.status; throw err; }
+          var data = await res.json();
+          var line = data && data.routes && data.routes[0] && drivingRouteCoordinates(data.routes[0]);
+          if (!line || line.length < 2) throw new Error('No driving route found');
+          return data;
+        } finally { clearTimeout(timer); if (reroute.ctrl === ctrl) reroute.ctrl = null; }
+      }
+      if (course !== null) {
+        try {
+          return await ask(base + '&bearings=' + (Math.round(course) % 360) + ',60' + new Array(coords.length).join(';'));
+        } catch (e) {
+          // No road matches this heading: ask again without it.
+          if (seq !== reroute.seq || !(e.status === 400 || e.message === 'No driving route found')) throw e;
+        }
+      }
+      return ask(base);
+    }
+    async function runReroute() {
+      clearTimeout(reroute.timer); reroute.timer = null;
+      if (isRerouting) return;
+      if (!activeRoute || activeRoute !== reroute.route || !userCoords || routeCalcPending) { resetReroute(); return; }
+      var seq = ++reroute.seq, token = routeCalcToken, old = activeRoute;
+      isRerouting = true; offRouteTicks = 0;
+      if (reroute.state !== 'retry') reroute.state = 'pending';
+      showRerouteBanner();
+      try {
+        var coords = [{ lon: userCoords.lon, lat: userCoords.lat }], labels = ['Current location'];
+        try { updateReachedStops(getEtaProgress()); } catch (e) {}
+        getNavStopEntries().forEach(function(en) { if (en.stop && en.input.classList.contains('done')) en.stop.reached = true; });
+        var stops = ensureRouteStops();
+        if (stopsDirty || stops.length < 2) {
+          var inputs = filledStopInputs();
+          for (var k = 1; k < inputs.length; k++) {
+            if (k < inputs.length - 1 && inputs[k].classList.contains('done')) continue;
+            var pt = await resolveStop(inputs[k]);
+            coords.push(pt); labels.push(inputs[k].value.trim());
+          }
+        } else {
+          for (var s = 1; s < stops.length; s++) {
+            var st = stops[s];
+            if (s < stops.length - 1 && st.reached) continue;
+            if (st.lon === null || st.lat === null || !isFinite(st.lon) || !isFinite(st.lat)) {
+              var end = routeCoordsLine[routeCoordsLine.length - 1];
+              if (s < stops.length - 1) continue;
+              coords.push({ lon: end[0], lat: end[1] });
+            } else coords.push({ lon: st.lon, lat: st.lat });
+            labels.push(st.label || 'Destination');
+          }
+        }
+        if (seq !== reroute.seq) return;
+        if (coords.length < 2) throw new Error('No destination');
+        var data = await fetchReroute(coords, rerouteCourse(), seq);
+        if (seq !== reroute.seq) return;
+        if (token !== routeCalcToken || activeRoute !== old) { resetReroute(); return; }
+        // Swap in the new route only now that it has arrived.
+        stopsContainer.innerHTML = '';
+        coords.forEach(function(c, idx) {
+          addStop(labels[idx], idx === 0);
+          var el = stopsContainer.lastElementChild.querySelector('.stop-input');
+          el.dataset.lon = c.lon; el.dataset.lat = c.lat;
+        });
+        renumberStops(); saveTripState();
+        routeMarkers.forEach(function(m) { m.remove(); }); routeMarkers = [];
+        coords.forEach(function(c, idx) {
+          if (idx === 0) return;
+          var pin = document.createElement('div'); pin.className = 'eink-pin route-pin'; pin.textContent = idx;
+          var marker = new maplibregl.Marker({ element: pin }).setLngLat([c.lon, c.lat]).addTo(map);
+          marker._castleStopIndex = idx; routeMarkers.push(marker);
+        });
+        routeAlternatives = [data.routes[0]];
+        routeStartsNearUser = true;
+        reroute.state = ''; reroute.failures = 0; reroute.wrongWay = 0; reroute.route = null;
+        document.getElementById('turnBanner').removeAttribute('data-reroute');
+        pendingRouteStops = coords.map(function(c, idx) { return { label: labels[idx], lon: c.lon, lat: c.lat, reached: false }; });
+        reroute.slackRoute = null;
+        var first = drivingRouteCoordinates(data.routes[0])[0];
+        reroute.slack = haversineMeters(coords[0].lon, coords[0].lat, first[0], first[1]) + 60;
+        try { applyRouteAlternative(0, labels, true); }
+        catch (applyErr) { console.error(applyErr); }
+        finally { pendingRouteStops = null; }
+        reroute.slackRoute = activeRoute;
+        gmapsLink.href = buildGoogleMapsUrl(coords); gmapsLink.style.display = 'inline-flex';
+        isRerouting = false; lastRerouteAt = Date.now();
+        syncRouteActionButton(); syncHud();
+      } catch (e) {
+        if (seq !== reroute.seq) return;
+        isRerouting = false;
+        if (activeRoute !== old) { resetReroute(); return; }
+        var delay = REROUTE_RETRY_MS[Math.min(reroute.failures, REROUTE_RETRY_MS.length - 1)];
+        reroute.failures++; reroute.state = 'retry';
+        reroute.timer = setTimeout(function() { reroute.timer = null; runReroute(); }, delay);
+        showRerouteBanner();
+      }
+    }
+    window.addEventListener('online', function() { if (reroute.state === 'retry' && !isRerouting) runReroute(); });
 
     function stepRoadName(step) {
       if (!step || step.type === 'arrive') return '';
@@ -8629,6 +8828,7 @@ CastleSplash.play();
 
     function updateTurnBanner() {
       var banner = document.getElementById('turnBanner');
+      if (reroute.state && activeRoute && reroute.route === activeRoute && showRerouteBanner()) return;
       if (!routeSteps.length && activeRoute && activeRoute.legs) {
         routeSteps = parseRouteSteps(activeRoute.legs);
         stepIndex = 0;
@@ -8730,8 +8930,8 @@ CastleSplash.play();
       } catch (e) { wakeLock = null; setWakeUi('err'); return false; }
     }
     async function toggleWakeLock() {
-      if (wakeLock || getWakeWanted()) { setWakeWanted(false); if (wakeLock) await wakeLock.release(); wakeLock = null; setWakeUi('off'); }
-      else { setWakeWanted(true); await requestScreenWake(true); }
+      if (wakeLock) { setWakeWanted(false); if (wakeLock) await wakeLock.release(); wakeLock = null; setWakeUi('off'); }
+      else { setWakeWanted(true); if (!(await requestScreenWake(true))) showErr('Could not keep the screen awake'); }
     }
     document.addEventListener('visibilitychange', function() {
       if (document.visibilityState === 'visible') {
@@ -11362,7 +11562,7 @@ CastleSplash.play();
       }
     }
 
-    function clearHistory() { try { localStorage.removeItem(HISTORY_KEY); } catch (e) {} renderHistory(); }
+    function clearHistory() { try { localStorage.removeItem(HISTORY_KEY); localStorage.removeItem('castle_maps_recent_searches_v1'); } catch (e) {} renderHistory(); }
     function isStopInputFocused() {
       var el = document.activeElement;
       return !!(el && el.classList && el.classList.contains('stop-input'));
@@ -11728,6 +11928,10 @@ CastleSplash.play();
       var tmpV = fIn.value, tmpLon = fIn.dataset.lon || '', tmpLat = fIn.dataset.lat || '';
       fIn.value = lIn.value; fIn.dataset.lon = lIn.dataset.lon || ''; fIn.dataset.lat = lIn.dataset.lat || '';
       lIn.value = tmpV; lIn.dataset.lon = tmpLon; lIn.dataset.lat = tmpLat;
+      for (var mid = wrappers.length - 2; mid >= 1; mid--) stopsContainer.insertBefore(wrappers[mid], last);
+      var fDone = fIn.classList.contains('done');
+      fIn.classList.toggle('done', lIn.classList.contains('done')); lIn.classList.toggle('done', fDone);
+      renumberStops();
       markStopsDirty(); saveTripState(); calculateRoute();
     }
     function fetchSuggestions(query, input, sugBox) {
@@ -11915,6 +12119,7 @@ CastleSplash.play();
     }
 
     function applyItineraryEdit(originalFirst) {
+      resetReroute();
       var hasRoute = !!(activeRoute || routeCalcPending || routeEditRetry || routeMarkers.length);
       renumberStops(); markStopsDirty(); saveTripState();
       if (!hasRoute) return;
@@ -11988,6 +12193,7 @@ CastleSplash.play();
     renderHistory(); renderPresets(); syncRouteActionButton();
 
     function clearRoute() {
+      resetReroute();
       clearManualManeuverZoom();
       maneuverZoom.speed = null;
       routeCalcToken++; routeCalcPending = false; routeEditRetry = false;
@@ -12008,10 +12214,11 @@ CastleSplash.play();
       stopsContainer.innerHTML = ''; addStop('', true); addStop('', false);
       syncRouteActionButton(); renderHistory();
       try { localStorage.removeItem(TRIP_STATE_KEY); localStorage.removeItem(ROUTE_CACHE_KEY); } catch (e) {}
+      saveTripState(); // v40: keep MPG and tank range after a route ends
       if (typeof cxRouteCleared === 'function') cxRouteCleared();
     }
     async function resolveStop(input) {
-      if (input.dataset.lon && input.dataset.lat) { var pt = { lon: parseFloat(input.dataset.lon), lat: parseFloat(input.dataset.lat) }; saveToHistory(input.value.trim(), pt.lon, pt.lat); return pt; }
+      if (input.dataset.lon && input.dataset.lat) { var pt = { lon: parseFloat(input.dataset.lon), lat: parseFloat(input.dataset.lat) }; if (!isRerouting) saveToHistory(input.value.trim(), pt.lon, pt.lat); return pt; }
       var q = input.value.trim(), c = userCoords || map.getCenter(), lon = c.lon !== undefined ? c.lon : c.lng;
       var category = detectCategoryQuery(q);
       if (category && category.match === 'exact') {
@@ -12074,6 +12281,7 @@ CastleSplash.play();
     function applyRouteAlternative(idx, labels, shouldFit) {
       var route = routeAlternatives[idx];
       if (!route) return;
+      if (reroute.state) resetReroute();
       activeAltIndex = idx;
       var miles = route.distance / 1609.344;
       var mpg = parseFloat(document.getElementById('mpgInput').value) || 13.4, range = parseFloat(document.getElementById('rangeInput').value) || 250;
@@ -12142,7 +12350,8 @@ CastleSplash.play();
     }
     async function calculateRoute() {
       var inputs = Array.from(stopsContainer.querySelectorAll('.stop-input')).filter(function(el) { return el.value.trim().length > 0; });
-      if (!inputs.length) return;
+      if (!inputs.length) { if (!isRerouting) showErr('Add a destination first'); return; }
+      resetReroute();
       var token = ++routeCalcToken;
       routeCalcPending = true; routeEditRetry = false;
       saveTripState(); clearPoiMarkers(); closePinSheet(); document.getElementById('poiList').classList.remove('show');
@@ -12186,6 +12395,8 @@ CastleSplash.play();
         if (itineraryReroute || itineraryNavigating) {
           routeEditRetry = true;
           showErr('Could not update route — try again');
+        } else if (!document.getElementById('routePanel').classList.contains('open')) {
+          showErr(navigator.onLine === false || /failed to fetch|load failed|networkerror/i.test(e.message || '') ? 'Could not get directions — check your connection' : 'Could not get directions — ' + (e.message || 'try again'));
         }
       } finally {
         if (token === routeCalcToken) routeCalcPending = false;
@@ -18974,6 +19185,8 @@ CastleSplash.play();
 
       function msClearRecent() {
         try { localStorage.removeItem(RECENT_KEY); } catch (e) {}
+        // v40: the list is backfilled from route history, so clear that too.
+        if (typeof clearHistory === 'function') clearHistory();
         msRenderDropdown('', [], []);
       }
 
@@ -19221,12 +19434,12 @@ CastleSplash.play();
             }
             if (token !== msSuggestToken) return;
             msRenderDropdown(q, catMatches, places, false);
-            if (!places.length && !catMatches.length && !isAddressSearch(q)) msShowSearchMessage('No matches nearby. Try fewer words');
+            if (!places.length && !catMatches.length && !isAddressSearch(q) && !(dropdown._items && dropdown._items.length)) msShowSearchMessage('No matches nearby. Try fewer words');
           } catch (e) {
             if (token !== msSuggestToken) return;
             try {
               msRenderDropdown(q, catMatches, [], false);
-              if (!catMatches.length) msShowSearchMessage('No matches nearby. Try fewer words');
+              if (!catMatches.length && !(dropdown._items && dropdown._items.length)) msShowSearchMessage(navigator.onLine === false ? 'You are offline. Search needs a connection' : 'No matches nearby. Try fewer words');
             } catch (renderError) {
               msShowSearchMessage('No matches nearby. Try fewer words');
             }
@@ -19544,6 +19757,7 @@ CastleSplash.play();
 
       function msActionDirections(place) {
         if (!place) return;
+        if (window.CastleHomeWork && window.CastleHomeWork.cancel) window.CastleHomeWork.cancel();
         msSaveRecent({ type: 'place', label: place.name, lon: place.lon, lat: place.lat, address: place.address || '' });
         msClearAll({ skipResume: true });
         var ref = searchReference();
@@ -19566,13 +19780,46 @@ CastleSplash.play();
         calculateRoute();
       }
 
+      // v40: a stop along the current route goes before the destination, like Exits ahead.
+      function msStopInsertBefore(place) {
+        if (!activeRoute) return null;
+        var g = getNavGeometry(), info = msPointToRouteInfo(place.lon, place.lat);
+        if (!g || !info || info.behind || info.along >= g.total - 50) return null;
+        var progress = cxProgress();
+        if (routeStartsNearUser && userCoords && (progress > 50 || currentMph >= 5)) {
+          updateReachedStops(getEtaProgress());
+          removeReachedStops();
+          setRouteStartToUser();
+        }
+        var inputs = filledStopInputs(), entries = getNavStopEntries(), positions = getNavStopPositions(g);
+        for (var i = 0; i < entries.length; i++) {
+          var at = entries[i].index >= 0 ? positions[entries[i].index] : null;
+          if (at != null && at > info.along) return entries[i].input;
+        }
+        return inputs.length >= 2 ? inputs[inputs.length - 1] : null;
+      }
       function msActionAddStop(place) {
         if (!place) return;
         msSaveRecent({ type: 'place', label: place.name, lon: place.lon, lat: place.lat, address: place.address || '' });
         var hadRoute = !!(activeRoute || filledStopInputs().length >= 2);
         msClearAll({ skipResume: true });
-        addStop(place.name, false);
-        var added = stopsContainer.lastElementChild && stopsContainer.lastElementChild.querySelector('.stop-input');
+        var before = null, added = null;
+        try { before = msStopInsertBefore(place); } catch (eIns) { before = null; }
+        if (!hadRoute) {
+          // v40: reuse the empty destination row instead of leaving blanks above the stop.
+          var rows = Array.from(stopsContainer.querySelectorAll('.stop-input'));
+          added = rows.slice(1).find(function(el) { return !el.value.trim(); }) || null;
+          if (added) added.value = place.name;
+          if (rows[0] && !rows[0].value.trim() && userCoords) {
+            rows[0].value = 'Current location'; rows[0].dataset.lon = String(userCoords.lon); rows[0].dataset.lat = String(userCoords.lat);
+          }
+        }
+        if (!added) {
+          addStop(place.name, false);
+          var wrapNew = stopsContainer.lastElementChild;
+          added = wrapNew && wrapNew.querySelector('.stop-input');
+          if (before && wrapNew) stopsContainer.insertBefore(wrapNew, before.closest('.stop-wrapper'));
+        }
         if (added) {
           added.dataset.lon = String(place.lon);
           added.dataset.lat = String(place.lat);
@@ -19588,8 +19835,10 @@ CastleSplash.play();
         }
       }
 
+      function msCancelSuggestions() { msSuggestToken++; clearTimeout(msDebounce); }
       function msShowResults(places, queryLabel, opts) {
         opts = opts || {};
+        msCancelSuggestions();
         msClearPinsOnly();
         msResults = places.slice(0, 20);
         msSelectedIdx = -1;
@@ -19723,11 +19972,20 @@ CastleSplash.play();
         var cat = opts.category || detectCategoryQuery(q);
         msCategory = cat;
         var msPartial = [];
+        function msShowFallbackRecent() {
+          var fr = opts.fallbackRecent;
+          if (!fr) return false;
+          var fref = searchReference();
+          msCategory = null;
+          msShowResults([{ name: fr.label, lon: Number(fr.lon), lat: Number(fr.lat), address: fr.address || '', kind: '', distance: haversineMeters(fref.lon, fref.lat, fr.lon, fr.lat) }], fr.label, {});
+          return true;
+        }
         var watchdog = setTimeout(function() {
           if (token !== msSearchToken) return;
           msSearchToken++;
           try {
             if (msPartial.length) msShowResults(msPartial, cat ? cat.label : q, opts);
+            else if (msShowFallbackRecent()) return;
             else msShowSearchMessage('No matches nearby. Try fewer words');
           } catch (e) {
             msShowSearchMessage('No matches nearby. Try fewer words');
@@ -19761,7 +20019,7 @@ CastleSplash.play();
               }
             }
           } else {
-            msSaveRecent({ type: 'query', label: q, query: q });
+            if (!opts.fallbackRecent) msSaveRecent({ type: 'query', label: q, query: q });
             places = await searchNamedPlaces(q, ref, {
               submitted: true,
               forceArea: !!opts.forceArea,
@@ -19874,6 +20132,7 @@ CastleSplash.play();
             }
           }
 
+          if (!places.length && msShowFallbackRecent()) return;
           if (!places.length) {
             msShowResults([], cat ? cat.label : q, Object.assign({}, opts, { quietEmpty: true }));
             msShowSearchMessage('No matches nearby. Try fewer words');
@@ -19885,7 +20144,7 @@ CastleSplash.play();
           if (token !== msSearchToken) return;
           try {
             if (msPartial.length) msShowResults(msPartial, cat ? cat.label : q, opts);
-            else msShowSearchMessage('No matches nearby. Try fewer words');
+            else if (!msShowFallbackRecent()) msShowSearchMessage('No matches nearby. Try fewer words');
           } catch (renderError) {
             msShowSearchMessage('No matches nearby. Try fewer words');
           }
@@ -19923,6 +20182,7 @@ CastleSplash.play();
 
       clearBtn.addEventListener('click', function(e) {
         e.stopPropagation();
+        if (window.CastleHomeWork && window.CastleHomeWork.cancel) window.CastleHomeWork.cancel();
         msClearAll();
       });
 
@@ -19979,10 +20239,10 @@ CastleSplash.play();
           var rr = entry.recent;
           if (rr.type === 'category' && SEARCH_CATEGORIES[rr.category]) {
             msExecuteSearch(rr.label, { category: SEARCH_CATEGORIES[rr.category] });
-          } else if (false && rr.type === 'place' && isFinite(rr.lon) && isFinite(rr.lat)) {
-            // v39: a Recent row shown while typing re-runs the search so nearby branches are not replaced.
           } else {
-            msExecuteSearch(rr.query || rr.label, {});
+            // v39: a Recent row shown while typing re-runs the search so nearby branches are not replaced.
+            // v40: fall back to the saved place when that search finds nothing.
+            msExecuteSearch(rr.query || rr.label, rr.type === 'place' && isFinite(rr.lon) && isFinite(rr.lat) ? { fallbackRecent: rr } : {});
           }
         } else if (entry.kind === 'place') {
           msSaveRecent({ type: 'place', label: entry.place.name, lon: entry.place.lon, lat: entry.place.lat, address: entry.place.address || '' });
@@ -20079,6 +20339,7 @@ CastleSplash.play();
 
       document.addEventListener('pointerdown', function(e) {
         if (dropdown.classList.contains('show') && !e.target.closest('#mapSearchWrap')) {
+          msCancelSuggestions();
           msCloseDropdown();
         }
       });
@@ -20098,6 +20359,7 @@ CastleSplash.play();
         msHistoryPushed = false;
         if (msPlaceCardOpen && msResults.length > 1) {
           msHidePlaceCard(true);
+          msPushHistory(); // v40: the next Back closes the results instead of leaving the app
         } else if (msResults.length || dropdown.classList.contains('show') || document.body.classList.contains('nav-search-expanded')) {
           msClearAll();
         }
@@ -20105,6 +20367,7 @@ CastleSplash.play();
 
       function msOpenFavorite(fav, shouldFly) {
         if (!fav) return;
+        msDropStaleSearch();
         msClearPinsOnly();
         if (typeof closePinSheet === 'function' && pendingPin) closePinSheet();
         msCloseDropdown();
@@ -20128,7 +20391,17 @@ CastleSplash.play();
         msOpenPlaceCard(0, !!shouldFly);
       }
 
+      // v40: a favorite or dropped pin replaces any earlier search.
+      function msDropStaleSearch() {
+        msCancelSuggestions();
+        msSearchToken++;
+        if (msQuery) input.value = '';
+        msQuery = '';
+        msOriginCenter = null;
+        msOriginZoom = null;
+      }
       function msOpenDroppedPin(lon, lat) {
+        msDropStaleSearch();
         msClearPinsOnly();
         msCloseDropdown();
         areaBtn.classList.remove('show');
@@ -20413,7 +20686,7 @@ CastleSplash.play();
       if (nameInput) {
         nameInput.addEventListener('keydown', function(e) {
           if (e.key === 'Enter') { e.preventDefault(); favSubmitModal(); }
-          else if (e.key === 'Escape') { e.preventDefault(); favCloseModal(); }
+          else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); favCloseModal(); }
         });
       }
 
@@ -21238,7 +21511,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v39';
+      var VERSION = 'castle-maps-v40';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
@@ -21281,6 +21554,7 @@ CastleSplash.play();
           var fav = el('favModalBackdrop');
           if (fav && fav.classList.contains('show')) return true;
           if (visible(el('tripRecap'))) return true;
+        if (document.querySelector('.cm-sheet-backdrop.show')) return true;
           var a = document.activeElement;
           if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable)) {
             if (a.value && String(a.value).trim()) return true;
@@ -21557,7 +21831,7 @@ CastleSplash.play();
         var items = Array.isArray(raw.items) ? raw.items : [];
         var changed = false;
         ['home', 'work'].forEach(function(slot) {
-          if (raw[slot]) return;
+          if (raw[slot] || raw[slot + 'Cleared']) return;
           var f = items.find(function(x) { return x && String(x.name || '').trim().toLowerCase() === slot; });
           if (f) { raw[slot] = { name: f.name, lat: f.lat, lon: f.lon, address: f.address || '', favId: f.id }; changed = true; }
         });
@@ -21616,14 +21890,16 @@ CastleSplash.play();
         if (!pendingSlot) return;
         pendingSlot = null;
         var input = document.getElementById('mapSearchInput');
-        if (input) input.placeholder = 'Search places, food, gas...';
+        if (typeof syncSearchScopeUI === 'function') syncSearchScopeUI(); else if (input) input.placeholder = 'Search places, food, gas...';
         renderChips();
       }
-      var press = null, suppressClick = false;
+      var press = null, suppressClick = false, pressX = 0, pressY = 0;
       chips.addEventListener('pointerdown', function(e) {
+        suppressClick = false;
         var chip = e.target.closest('[data-hw]');
         if (!chip) return;
         clearTimeout(press);
+        pressX = e.clientX; pressY = e.clientY;
         var slot = chip.dataset.hw;
         press = setTimeout(function() {
           suppressClick = true;
@@ -21633,7 +21909,7 @@ CastleSplash.play();
       });
       ['pointerup', 'pointercancel', 'pointerleave', 'pointermove'].forEach(function(ev) {
         chips.addEventListener(ev, function(e) {
-          if (ev === 'pointermove' && press && e.movementX === 0 && e.movementY === 0) return;
+          if (ev === 'pointermove' && press && Math.abs(e.clientX - pressX) <= 10 && Math.abs(e.clientY - pressY) <= 10) return;
           clearTimeout(press);
         });
       });
@@ -21673,20 +21949,21 @@ CastleSplash.play();
           set(slot, { name: place.name, lat: place.lat, lon: place.lon, address: place.address || '', favId: place._favId || null });
           pendingSlot = null;
           var input = document.getElementById('mapSearchInput');
-          if (input) input.placeholder = 'Search places, food, gas...';
+          if (typeof syncSearchScopeUI === 'function') syncSearchScopeUI(); else if (input) input.placeholder = 'Search places, food, gas...';
           decorateCard(place);
         });
       }
       window.CastleHomeWork = {
         get: get, set: set, render: renderChips, decorateCard: decorateCard,
         pending: function() { return pendingSlot; },
+        cancel: cancelSet,
         consumePending: function(place) {
           if (!pendingSlot || !place) return false;
           var slot = pendingSlot;
           set(slot, { name: place.name, lat: place.lat, lon: place.lon, address: place.address || '', favId: place._favId || null });
           pendingSlot = null;
           var input = document.getElementById('mapSearchInput');
-          if (input) input.placeholder = 'Search places, food, gas...';
+          if (typeof syncSearchScopeUI === 'function') syncSearchScopeUI(); else if (input) input.placeholder = 'Search places, food, gas...';
           return slot;
         },
         updateVisibility: updateChipVisibility
