@@ -1,4 +1,4 @@
-var CACHE_VERSION = 'castle-maps-v40';
+var CACHE_VERSION = 'castle-maps-v41';
 var NETWORK_TIMEOUT_MS = 3000;
 var APP_SCOPE = self.registration.scope;
 
@@ -35,7 +35,7 @@ self.addEventListener('install', function(event) {
 });
 
 function isVersionCache(key) {
-  return /^castle-maps-v\d+$/.test(key);
+  return /^castle-maps-v\d+(?:-\d+)?$/.test(key);
 }
 
 self.addEventListener('activate', function(event) {
