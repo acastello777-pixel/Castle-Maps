@@ -24876,6 +24876,9 @@ CastleSplash.play();
   }
   #dvMirrorIcon { color: var(--dv-accent); font-size: 15px; line-height: 1; flex: none; }
   #dvMirrorText { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+  /* COD-59: wide screens (foldables opened, phones sideways) */
+  #driverView.dv-wide #dvMirror { width: min(30vw, 230px); }
+  #driverView.dv-wide .dv-mirror-glass { height: 32px; }
   #driverView.dv-short #dvMirror { display: none; }
   #driverView.dv-sun #dvMirror { opacity: 0; }
   #dvMirror { transition: opacity .3s ease; }
@@ -24966,7 +24969,16 @@ var driverView = (function() {
     if (hudNavigating && !short) roof += 14; // v47: separation from the turn banner
     var avail = floor - top;
     var dashH = short ? clamp(avail * 0.38, 90, 128) : clamp(Math.min(avail * 0.30, W * 0.52), 160, 262);
+    // COD-59: wide screens (foldables opened, phones sideways) get a tall windshield and a slim dash band.
+    var wide = W / H > 0.8;
+    if (wide) {
+      var glass = Math.min(H * 0.68, floor - roof - (H < 500 ? 84 : 120));
+      // With the trip strip below, keep enough dash above it for the gauge and side instruments.
+      var minBand = tr.height ? (H < 500 ? 116 : 150) : (H < 500 ? 84 : 120);
+      dashH = Math.max(floor - roof - glass, minBand);
+    }
     var dash = Math.round(floor - dashH);
+    if (wide) dashH = floor - dash;
     var carY = dash + 10;
     var pad = clamp(Math.round(2 * carY - H), 0, Math.round(H * 0.8));
     var centerY = (pad + H) / 2;
@@ -24976,7 +24988,7 @@ var driverView = (function() {
     var wantH = roof + (dash - roof) * (short ? 0.28 : 0.34);
     var pitch = clamp(90 - Math.atan((centerY - wantH) / focal) * 180 / Math.PI, 74, 82);
     var horizon = centerY - focal * Math.tan((90 - pitch) * Math.PI / 180);
-    return { W: W, H: H, s: s, top: top, floor: floor, roof: roof, dash: dash, dashH: dashH, pad: pad, pitch: f1(pitch), fov: fov, horizon: horizon, short: short };
+    return { wide: wide, W: W, H: H, s: s, top: top, floor: floor, roof: roof, dash: dash, dashH: dashH, pad: pad, pitch: f1(pitch), fov: fov, horizon: horizon, short: short };
   }
 
   // Bottom edge of whatever sits at the top while cruising (toolbar, search, chips), ignoring hidden parts.
@@ -25085,8 +25097,16 @@ var driverView = (function() {
 
     // Cluster in local units: 230 tall, origin at the dash crown
     var CH = 230, k = L.dashH / CH;
+    var wide = !!L.wide;
+    if (wide) {
+      // Size the wheel from the screen height; its lower part runs past the bottom edge like a real wheel.
+      var kWant = clamp(H * 0.64, 170, 420) / 280;
+      // Keep the gauge, odometer and side instruments inside the visible dash; the wheel itself may run past the bottom.
+      k = Math.min(kWant, Math.max(0.3, (fl - d - 4) / 150));
+    }
     var half = (W / 2 - Math.max(L.s.l, L.s.r)) / k;
     var R = S ? 165 : Math.min(140, half * 0.68), t = 21, ri = R - t;
+    if (wide) R = Math.min(140, half * 0.5);
     var wy = R - 18;
     var g = 54, gy = 86;
     o.push('<g clip-path="url(#dvClip)"><g transform="translate(' + cx + ' ' + d + ') scale(' + k.toFixed(4) + ')">');
@@ -25123,9 +25143,11 @@ var driverView = (function() {
 
     // Side instruments and vents
     var sx = S ? R + 100 : (R + 6 + half - 10) / 2;
+    if (wide) sx = R + 62;
     var iy = 112;
     [-1, 1].forEach(function(m) {
       var vx = m * (S ? sx + 110 : sx), vyy = S ? 120 : 186, vwid = S ? 90 : Math.max(30, Math.min(44, half - R - 18));
+      if (wide) { vx = m * Math.min(sx + 118, half - 64); vyy = 112; vwid = 64; }
       o.push('<g transform="translate(' + f1(vx) + ' ' + vyy + ')"><rect class="dv-well" x="' + (-vwid / 2) + '" y="-15" width="' + vwid + '" height="30" rx="8"/>' +
         '<path class="dv-line" style="opacity:.7" d="M' + (-vwid / 2 + 6) + ' -6H' + (vwid / 2 - 6) + 'M' + (-vwid / 2 + 6) + ' 0H' + (vwid / 2 - 6) + 'M' + (-vwid / 2 + 6) + ' 6H' + (vwid / 2 - 6) + '"/>' +
         '<rect x="-5" y="-2.5" width="10" height="5" rx="2" style="fill:var(--dv-accent)"/></g>');
@@ -25186,6 +25208,8 @@ var driverView = (function() {
     if (!force && key === st.layoutKey) return;
     st.layoutKey = key; st.L = L;
     root.classList.toggle('dv-short', L.short);
+    root.classList.toggle('dv-wide', !!L.wide);
+    body.classList.toggle('dv-wide', !!L.wide);
     mirror.style.top = Math.round(L.roof + 1) + 'px';
     root.style.setProperty('--dv-horizon', Math.round(L.horizon) + 'px');
     root.style.setProperty('--dv-dash', L.dash + 'px');
@@ -25612,6 +25636,7 @@ var driverView = (function() {
     if (st.raf) cancelAnimationFrame(st.raf); st.raf = 0;
     setBlink('');
     body.classList.remove('driver-view');
+    body.classList.remove('dv-wide');
     document.documentElement.style.removeProperty('--dv-lift');
     lens(false); unstyleMap(); layoutHud();
     if (isFollowing && userCoords && !routeFitting) { clearManualManeuverZoom(); followCamera(reduced() ? 0 : 700); }
@@ -25669,6 +25694,14 @@ var driverView = (function() {
   syncHud = function() { oSync.apply(this, arguments); sync(); };
   new MutationObserver(sync).observe(body, { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('resize', function() { layout(false); });
+  // COD-59: rotation can settle after the resize event; re-measure once the new size is in place.
+  window.addEventListener('orientationchange', function() {
+    [60, 260, 600].forEach(function(ms) { setTimeout(function() {
+      if (!st.on) return;
+      layout(false);
+      try { if (mapReady) map.resize(); } catch (e) {}
+    }, ms); });
+  });
   syncButton(); sync();
   function endTrip() { fallbackApproach.state = ''; st.approach = ''; }
   return { state: st, toggle: toggle, sync: sync, refresh: tick, endTrip: endTrip, remaining: finalRemaining, isOn: function() { return st.on; } };
