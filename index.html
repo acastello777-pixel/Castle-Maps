@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v49" />
+  <meta name="castle-maps-version" content="v50" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -619,7 +619,7 @@ body.night #splashScreen .splash-sub {color:inherit;}
       display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;
     }
     #tripSummary {
-      display: flex; align-items: center; gap: 6px; min-width: 0;
+      display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap;
       margin: 0; padding: 0; border: 0;
       font-family: var(--font-ui); font-size: 14px; font-weight: 400; font-style: normal;
       line-height: 1.3; letter-spacing: -0.01em; color: var(--sheet-ink);
@@ -630,6 +630,15 @@ body.night #splashScreen .splash-sub {color:inherit;}
     #tripSummary .sum-dot { opacity: 0.38; font-weight: 300; }
     #tripSummary .sum-eta { font-weight: 500; color: var(--sheet-accent); }
 
+    /* v50: avoiding-traffic note on the route preview */
+    .sum-avoid {
+      display: block; flex-basis: 100%; width: 100%; margin-top: 1px;
+      font-family: var(--font-ui); font-size: 11px;
+      order: 9; font-weight: 300; letter-spacing: 0.01em; color: var(--sheet-muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    body.navigating #routePanel:not(.open) .sum-avoid { display: none; }
+    .faster-pill.avoid-offer .faster-pill-main { font-size: 11.5px; white-space: normal; max-width: 210px; text-align: left; line-height: 15px; padding-top: 5px; padding-bottom: 5px; }
     /* v44: traffic delay note and faster-route pill */
     #tripSummary .sum-traffic {
       font-size: 11px; font-weight: 300; letter-spacing: 0.01em; color: var(--sheet-muted);
@@ -5406,6 +5415,28 @@ CastleSplash.play();
               </div>
 
       </section>
+      <section id="routeOptionsSection" aria-labelledby="routeOptionsHeading">
+        <h3 id="routeOptionsHeading" class="main-menu-heading">Route options</h3>
+              <div class="sheet-toggle-row">
+                <div class="sheet-toggle-copy">
+                  <span class="sheet-toggle-title">Avoid traffic</span>
+                  <span class="sheet-toggle-sub">Prefer routes that keep you moving</span>
+                </div>
+                <button id="avoidTrafficToggle" type="button" class="sheet-switch" role="switch" aria-checked="false" aria-label="Avoid traffic" onclick="toggleRouteOption('traffic')"></button>
+              </div>
+              <div class="sheet-toggle-row">
+                <div class="sheet-toggle-copy">
+                  <span class="sheet-toggle-title">Avoid tolls</span>
+                </div>
+                <button id="avoidTollsToggle" type="button" class="sheet-switch" role="switch" aria-checked="false" aria-label="Avoid tolls" onclick="toggleRouteOption('tolls')"></button>
+              </div>
+              <div class="sheet-toggle-row">
+                <div class="sheet-toggle-copy">
+                  <span class="sheet-toggle-title">Avoid highways</span>
+                </div>
+                <button id="avoidHighwaysToggle" type="button" class="sheet-switch" role="switch" aria-checked="false" aria-label="Avoid highways" onclick="toggleRouteOption('highways')"></button>
+              </div>
+      </section>
       <section id="preferencesSection" aria-labelledby="preferencesHeading">
         <h3 id="preferencesHeading" class="main-menu-heading">Preferences</h3>
               <div class="sheet-toggle-row">
@@ -5460,7 +5491,7 @@ CastleSplash.play();
       </section>
               <!-- Castle Maps tour replay -->
               <button type="button" id="castleTourReplay"><span>Take the tour</span><span aria-hidden="true">›</span></button>
-              <div id="castleAppVersion">Castle Maps · v49</div>
+              <div id="castleAppVersion">Castle Maps · v50</div>
               <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
   </div>
@@ -11025,8 +11056,14 @@ CastleSplash.play();
       }
       if (tomtomAllowed() && coords.length >= 2) {
         try {
-          var tt = await tomtomFetchRoute(coords, { alternatives: false, heading: course, planning: false });
-          if (tt && tt.routes && tt.routes.length && drivingRouteCoordinates(tt.routes[0]).length >= 2) return tt;
+          var tt = await tomtomFetchRoute(coords, { alternatives: !!routeOpts.avoidTraffic, heading: course, planning: false });
+          if (tt && tt.routes && tt.routes.length && drivingRouteCoordinates(tt.routes[0]).length >= 2) {
+            if (routeOpts.avoidTraffic) {
+              tt = await avoidTrafficGather(coords, tt, { heading: course, planning: false });
+              avoidTrafficApply(tt, true);
+            }
+            return tt;
+          }
         } catch (e) { /* fall back to OSRM below */ }
       }
       if (course !== null) {
@@ -13980,6 +14017,7 @@ CastleSplash.play();
     map.on('load', function() {
       mapReady = true; map.resize(); ensure3DBuildings(); checkAutoNight(); applyMapTheme(); updateScaleBar();
       initTrafficLayer();
+      syncRouteOptionSwitches();
       if (mapOrientation.mode === 'north-up') map.jumpTo({ bearing: 0 });
       syncNorthButton();
       restoreCachedRoute(); renderStrokes();
@@ -15091,7 +15129,7 @@ CastleSplash.play();
       faster.forRoute = activeRoute; faster.checkedAt = Date.now();
     }
     function clearFasterRoute() {
-      faster.route = null; faster.saving = 0; faster.shownRoute = null;
+      faster.route = null; faster.saving = 0; faster.shownRoute = null; faster.avoid = false; faster.avoidText = '';
       if (faster.marker) { try { faster.marker.remove(); } catch (e) {} faster.marker = null; }
       if (typeof updateRouteDelayPill === 'function') updateRouteDelayPill();
     }
@@ -15129,10 +15167,11 @@ CastleSplash.play();
       }
       var mins = Math.max(1, Math.round(faster.saving / 60));
       var text = mins + ' min faster';
+      if (faster.avoid) text = faster.avoidText || text;
       if (!faster.marker || faster.shownRoute !== faster.route) {
         if (faster.marker) { try { faster.marker.remove(); } catch (e) {} }
         var el = document.createElement('div');
-        el.className = 'faster-pill';
+        el.className = 'faster-pill' + (faster.avoid ? ' avoid-offer' : '');
         el.innerHTML = '<button type="button" class="faster-pill-main"></button><button type="button" class="faster-pill-x" aria-label="Dismiss faster route">×</button>';
         el.querySelector('.faster-pill-main').addEventListener('click', function(ev) { ev.stopPropagation(); acceptFasterRoute(); });
         el.querySelector('.faster-pill-x').addEventListener('click', function(ev) { ev.stopPropagation(); dismissFasterRoute(); });
@@ -15228,7 +15267,7 @@ CastleSplash.play();
       if (faster.busy || !altIsNavigating() || !activeRoute || !routeStartsNearUser || !userCoords || !routeCoordsLine) return;
       if (typeof isRerouting !== 'undefined' && isRerouting) return;
       if (reroute && reroute.state) return;
-      if (!force && Date.now() - faster.checkedAt < FASTER_CHECK_MS) return;
+      if (!force && Date.now() - faster.checkedAt < (routeOpts.avoidTraffic ? AVOID_CHECK_MS : FASTER_CHECK_MS)) return;
       var coords;
       try { coords = fasterRemainingStops(); } catch (e) { return; }
       if (coords.length < 2) return;
@@ -15236,7 +15275,13 @@ CastleSplash.play();
       var routeAtStart = activeRoute;
       try {
         var data = await fasterFetchAlternatives(coords);
-        if (activeRoute === routeAtStart && altIsNavigating()) fasterEvaluate(data);
+        if (routeOpts.avoidTraffic && data && data.source === 'tomtom') {
+          try { data = await avoidTrafficGather(coords, data, { planning: false }); } catch (e) {}
+        }
+        if (activeRoute === routeAtStart && altIsNavigating()) {
+          fasterEvaluate(data);
+          if (routeOpts.avoidTraffic && !faster.route) avoidTrafficEvaluateNav(data);
+        }
       } catch (e) {
       } finally { faster.busy = false; }
     }
@@ -15244,6 +15289,7 @@ CastleSplash.play();
     function altRoutesTick() {
       try {
         renderTrafficDelayNote();
+        renderAvoidTrafficNote();
         if (altIsNavigating()) {
           // New route while driving: compare against the alternatives already fetched (no extra request),
           // then recheck over the network only every ~5 min.
@@ -15251,7 +15297,9 @@ CastleSplash.play();
             faster.forRoute = activeRoute; faster.checkedAt = Date.now(); clearFasterRoute();
             if (routeAlternatives.length > 1) fasterEvaluate({ routes: routeAlternatives.filter(function(r, i) { return i !== activeAltIndex; }) });
           }
-          if (faster.route) {
+          if (faster.route && faster.avoid) {
+            if (!routeOpts.avoidTraffic) clearFasterRoute();
+          } else if (faster.route) {
             var live = fasterCurrentRemaining();
             if (live !== null && live - fasterAltSeconds(faster.route) < FASTER_MIN_SAVING_SEC * 0.66) clearFasterRoute();
             else faster.saving = live !== null ? live - fasterAltSeconds(faster.route) : faster.saving;
@@ -15334,13 +15382,185 @@ CastleSplash.play();
       if (!isFinite(ms) || ms < Date.now() - 60000) return '';
       return '&' + (timingMode === 'leave' ? 'departAt=' : 'arriveAt=') + encodeURIComponent(tomtomLocalIso(ms));
     }
+    // ===== v50: route options (avoid traffic / tolls / highways) =====
+    var ROUTE_OPTS_KEY = 'castle_maps_route_opts_v1';
+    var routeOpts = (function() {
+      var o = { avoidTraffic: false, avoidTolls: false, avoidHighways: false };
+      try {
+        var raw = JSON.parse(localStorage.getItem(ROUTE_OPTS_KEY) || 'null');
+        if (raw && typeof raw === 'object') {
+          o.avoidTraffic = raw.avoidTraffic === true; o.avoidTolls = raw.avoidTolls === true; o.avoidHighways = raw.avoidHighways === true;
+        }
+      } catch (e) {}
+      return o;
+    })();
+    var AVOID_CHECK_MS = 4.5 * 60000;
+    var AVOID_KEYS = { traffic: 'avoidTraffic', tolls: 'avoidTolls', highways: 'avoidHighways' };
+    var AVOID_IDS = { traffic: 'avoidTrafficToggle', tolls: 'avoidTollsToggle', highways: 'avoidHighwaysToggle' };
+    function syncRouteOptionSwitches() {
+      Object.keys(AVOID_KEYS).forEach(function(k) {
+        var el = document.getElementById(AVOID_IDS[k]);
+        if (el) el.setAttribute('aria-checked', routeOpts[AVOID_KEYS[k]] ? 'true' : 'false');
+      });
+    }
+    function toggleRouteOption(which) {
+      var key = AVOID_KEYS[which];
+      if (!key) return;
+      routeOpts[key] = !routeOpts[key];
+      try { localStorage.setItem(ROUTE_OPTS_KEY, JSON.stringify(routeOpts)); } catch (e) {}
+      syncRouteOptionSwitches();
+      try {
+        if (altIsNavigating() && activeRoute) {
+          // While driving, avoid-traffic changes take effect at the next check; toll/highway changes reroute now.
+          if (which === 'traffic') { faster.checkedAt = 0; if (!routeOpts.avoidTraffic && faster.avoid) { clearFasterRoute(); renderAltLines(); } }
+          else if (userCoords && routeStartsNearUser) { reroute.route = activeRoute; runReroute(); }
+        } else if (activeRoute && !routeCalcPending) {
+          calculateRoute();
+        }
+      } catch (e) {}
+    }
+    // TomTom avoid= list for every routing request (planning, reroutes, multi-stop, faster-route checks).
+    function routeAvoidParam(opts) {
+      var list = [];
+      if (routeOpts.avoidTolls) list.push('tollRoads');
+      if (routeOpts.avoidHighways) list.push('motorways');
+      if (opts && opts.avoidMotorways && list.indexOf('motorways') === -1) list.push('motorways');
+      return list.map(function(a) { return '&avoid=' + a; }).join('');
+    }
+    function avoidJamMeters(route) {
+      var secs = Array.isArray(route.trafficSections) ? route.trafficSections : [];
+      var jam = 0;
+      secs.forEach(function(s) {
+        if (s.simpleCategory === 'ROAD_CLOSURE' || s.magnitudeOfDelay >= 2 || (s.simpleCategory === 'JAM' && s.magnitudeOfDelay >= 2)) {
+          jam += Math.max(0, (s.end - s.start)) * (route.distance || 0);
+        }
+      });
+      return jam;
+    }
+    // Stop-and-go cost in seconds: traffic delay plus time spent crawling through jam sections.
+    function avoidStopGo(route) {
+      return Math.max(0, Number(route.trafficDelaySec) || 0) + avoidJamMeters(route) / 8;
+    }
+    function avoidRouteSig(route) {
+      var l = drivingRouteCoordinates(route) || [];
+      var sig = Math.round((route.distance || 0) / 50) + ':' + Math.round(route.duration || 0);
+      [0.25, 0.5, 0.75].forEach(function(f) { var m = l[Math.floor((l.length - 1) * f)] || [0, 0]; sig += ':' + m[0].toFixed(4) + ',' + m[1].toFixed(4); });
+      return sig;
+    }
+    // Adds a back-street candidate (avoid=motorways) to the alternatives, unless highways are already avoided.
+    async function avoidTrafficGather(coords, data, opts) {
+      if (!data || !Array.isArray(data.routes) || !data.routes.length) return data;
+      if (routeOpts.avoidHighways || !tomtomAllowed()) return data;
+      try {
+        var back = await tomtomFetchRoute(coords, Object.assign({}, opts || {}, { alternatives: false, avoidMotorways: true }));
+        if (back && Array.isArray(back.routes) && back.routes.length) {
+          var seen = {};
+          data.routes.forEach(function(r) { seen[avoidRouteSig(r)] = true; });
+          back.routes.forEach(function(r) {
+            r.backStreets = true;
+            if (!seen[avoidRouteSig(r)]) { seen[avoidRouteSig(r)] = true; data.routes.push(r); }
+          });
+        }
+      } catch (e) {}
+      return data;
+    }
+    // Picks the route with the least stop-and-go among those within max(5 min, 15%) of the fastest ETA.
+    function avoidTrafficChoose(routes) {
+      if (!routes || !routes.length) return null;
+      var fastest = routes[0];
+      routes.forEach(function(r) { if (r.duration < fastest.duration) fastest = r; });
+      var allowance = Math.max(300, 0.15 * fastest.duration);
+      var best = fastest, bestCost = avoidStopGo(fastest);
+      routes.forEach(function(r) {
+        if (r === fastest || !(r.duration > 0)) return;
+        if (r.duration > fastest.duration + allowance) return;
+        var c = avoidStopGo(r);
+        // Needs a real improvement (at least 1 min of stop-and-go) to give up the fastest route.
+        if (c < bestCost - 60 || (c < bestCost - 60 + 1 && c < bestCost && r.duration < best.duration && best !== fastest)) {
+          if (c <= bestCost - 60) { best = r; bestCost = c; }
+        }
+      });
+      return { pick: best, fastest: fastest, extra: Math.max(0, best.duration - fastest.duration), allowance: allowance };
+    }
+    var avoidTrafficNote = '';
+    function avoidTrafficApply(data, quiet) {
+      avoidTrafficNote = '';
+      if (!data || !Array.isArray(data.routes) || !data.routes.length) return data;
+      var ch = avoidTrafficChoose(data.routes);
+      if (!ch) return data;
+      var idx = data.routes.indexOf(ch.pick);
+      if (idx > 0) { data.routes.splice(idx, 1); data.routes.unshift(ch.pick); }
+      if (!quiet) {
+        var extraMin = Math.round(ch.extra / 60);
+        if (ch.pick !== ch.fastest && extraMin >= 1) avoidTrafficNote = 'Avoiding traffic · +' + extraMin + ' min, keeps you moving';
+        else if (ch.pick !== ch.fastest) avoidTrafficNote = 'Avoiding traffic · keeps you moving';
+        else avoidTrafficNote = avoidStopGo(ch.pick) >= 180 ? 'Avoiding traffic · fastest route is also the smoothest' : 'Avoiding traffic · on';
+        ch.pick.avoidNote = avoidTrafficNote;
+      }
+      return data;
+    }
+    function renderAvoidTrafficNote() {
+      var sum = document.getElementById('tripSummary');
+      if (!sum) return;
+      var show = '';
+      try {
+        var sel = routeAlternatives && routeAlternatives[activeAltIndex];
+        if (routeOpts.avoidTraffic && activeRoute && sel && sel.avoidNote && sum.querySelector('.sum-eta')) show = sel.avoidNote;
+      } catch (e) {}
+      var wrap = sum;
+      var el = wrap.querySelector('.sum-avoid');
+      if (show) {
+        if (!el) { el = document.createElement('div'); el.className = 'sum-avoid'; wrap.appendChild(el); }
+        if (el.textContent !== show) el.textContent = show;
+      } else if (el) el.remove();
+    }
+    // During nav: offer a smoother route through the faster-route pill when traffic ahead is worse than an alternative.
+    function avoidTrafficEvaluateNav(data) {
+      if (!data || !Array.isArray(data.routes) || data.routes.length < 1 || !activeRoute) return;
+      var frac = 0;
+      try { var pr = getEtaProgress(); if (pr && pr.progress > 0) frac = Math.min(1, pr.progress); } catch (e) {}
+      var curDelay = Math.max(0, Number(activeRoute.trafficDelaySec) || 0);
+      var curJam = 0;
+      (activeRoute.trafficSections || []).forEach(function(s) {
+        if (s.magnitudeOfDelay >= 2 || s.simpleCategory === 'ROAD_CLOSURE') curJam += Math.max(0, (s.end - Math.max(s.start, frac))) * (routeCoordsLine ? 0 : 0);
+      });
+      var curJamM = 0;
+      try {
+        var total = 0, line = routeCoordsLine || [];
+        for (var i = 1; i < line.length; i++) total += ttMeters(line[i - 1], line[i]);
+        (activeRoute.trafficSections || []).forEach(function(s) {
+          if (s.magnitudeOfDelay >= 2 || s.simpleCategory === 'ROAD_CLOSURE') curJamM += Math.max(0, (s.end - Math.max(s.start, frac))) * total;
+        });
+      } catch (e) {}
+      var curCost = curDelay * (1 - frac) + curJamM / 8;
+      var curEta = fasterProviderRemaining();
+      if (curEta === null) curEta = (activeRoute.durationSec || 0) * (1 - frac);
+      var allowance = Math.max(300, 0.15 * curEta);
+      var best = null, bestCost = curCost;
+      data.routes.forEach(function(r) {
+        if (!(r.duration > 0) || !drivingRouteCoordinates(r)) return;
+        if (faster.dismissed.indexOf(altSignature(r)) !== -1) return;
+        if (avoidRouteSig(r) === avoidRouteSig({ distance: activeRoute.miles * 1609.344, duration: activeRoute.durationSec, geometry: { coordinates: routeCoordsLine } })) return;
+        if (r.duration > curEta + allowance) return;
+        var c = avoidStopGo(r);
+        if (c < bestCost) { bestCost = c; best = r; }
+      });
+      var saved = curCost - bestCost;
+      if (best && saved >= 120 && curCost >= 180) {
+        faster.route = best; faster.saving = saved; faster.avoid = true; faster.shownRoute = null;
+        faster.avoidText = 'Traffic ahead. Take back streets? Saves ' + Math.max(1, Math.round(saved / 60)) + ' min of stop-and-go';
+        renderAltLines();
+      }
+    }
+
     async function tomtomFetchRoute(coords, opts) {
       opts = opts || {};
       var path = coords.map(function(c) { return Number(c.lat).toFixed(6) + ',' + Number(c.lon).toFixed(6); }).join(':');
       var url = 'https://api.tomtom.com/routing/1/calculateRoute/' + path + '/json?key=' + encodeURIComponent(TOMTOM_KEY) +
         '&traffic=true&travelMode=car&routeType=fastest&instructionsType=coded&language=en-US' +
         '&sectionType=traffic&sectionType=motorway&sectionType=lanes' +
-        (opts.alternatives ? '&maxAlternatives=2' : '') +
+        (opts.alternatives ? '&maxAlternatives=' + (routeOpts.avoidTraffic ? 4 : 2) : '') +
+        routeAvoidParam(opts) +
         (typeof opts.heading === 'number' && isFinite(opts.heading) ? '&vehicleHeading=' + (Math.round(opts.heading) % 360) : '') +
         tomtomTimeParam(opts.planning);
       var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -15756,7 +15976,10 @@ CastleSplash.play();
     async function fetchDrivingRoutes(coords, options) {
       if (tomtomAllowed() && coords.length >= 2) {
         try {
-          return await tomtomFetchRoute(coords, { alternatives: /alternatives=true/.test(options || ''), planning: true });
+          var alts = /alternatives=true/.test(options || '');
+          var ttOut = await tomtomFetchRoute(coords, { alternatives: alts, planning: true });
+          if (routeOpts.avoidTraffic && alts) ttOut = await avoidTrafficGather(coords, ttOut, { planning: true });
+          return ttOut;
         } catch (e) { /* fall back to the free routing service */ }
       }
       return fetchJson('https://router.project-osrm.org/route/v1/driving/' + coords.map(function(c) { return c.lon + ',' + c.lat; }).join(';') + '?overview=full' + options);
@@ -15798,6 +16021,7 @@ CastleSplash.play();
         var rData = await fetchDrivingRoutes(coords, '&steps=true&alternatives=true&geometries=geojson&annotations=duration,distance,speed');
         if (token !== routeCalcToken) return;
         if (!rData.routes || !rData.routes.length) throw new Error('No driving route found');
+        if (routeOpts.avoidTraffic && rData.source === 'tomtom') avoidTrafficApply(rData, false);
         routeAlternatives = rData.routes;
         routeStartsNearUser = !userCoords || haversineMeters(userCoords.lon, userCoords.lat, coords[0].lon, coords[0].lat) <= 500;
         pendingRouteStops = inputs.map(function(input, idx) {
@@ -25647,7 +25871,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v49';
+      var VERSION = 'castle-maps-v50';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
@@ -26852,6 +27076,61 @@ var driverView = (function() {
     if (m === 'uturn') return 'left';
     return m.indexOf('left') >= 0 ? 'left' : (m.indexOf('right') >= 0 ? 'right' : '');
   }
+  // ---- v50: blinkers show only the imminent maneuver ----
+  var BLINK_SURFACE_M = 150, BLINK_HIGHWAY_M = 400, BLINK_PAST_M = 35, BLINK_GAP_MS = 3000;
+  var bk = { g: null, idx: -1, side: '', on: false, passedAt: null, headAtPass: null, offAt: 0, lastIdx: -1 };
+  function blinkReset() { bk.idx = -1; bk.side = ''; bk.on = false; bk.passedAt = null; bk.headAtPass = null; bk.lastIdx = -1; }
+  function blinkHeading() {
+    if (typeof currentHeading === 'number' && isFinite(currentHeading) && currentMph >= 3) return currentHeading;
+    if (typeof followCourse === 'number' && isFinite(followCourse)) return followCourse;
+    return null;
+  }
+  function blinkIsHighway(g, step) {
+    if ((currentMph || 0) > 45) return true;
+    if (step && step.approachSpeed > 20.1) return true; // ~45 mph on the approach road
+    return false;
+  }
+  function blinkForImminent(g, a) {
+    var now = Date.now();
+    if (bk.g !== g) { var keepOff = bk.g && g && bk.g.route === g.route ? bk.offAt : 0; blinkReset(); bk.g = g; bk.offAt = keepOff; }
+    // Holding a maneuver: keep its direction until the turn is complete.
+    if (bk.on && bk.idx >= 0) {
+      var pos = g.positions[bk.idx];
+      var past = a - pos;
+      if (past >= 0 && bk.passedAt === null) { bk.passedAt = a; bk.headAtPass = blinkHeading(); }
+      var done = past >= BLINK_PAST_M;
+      if (!done && past >= 15) {
+        // Heading settled: compare current heading with the road direction before the maneuver.
+        var h = blinkHeading();
+        var after = brg(g, pos + 8, pos + 30);
+        // Only count as settled if the heading actually turned away from the approach road.
+        var before = brg(g, pos - 40, pos - 8);
+        var turned = h !== null && before !== null && Math.abs(shortestAngleDelta(before, h)) > 30;
+        if (!done && turned && h !== null && after !== null && Math.abs(shortestAngleDelta(after, h)) < 15) done = true;
+      }
+      if (past > 150) done = true;
+      if (!done) return bk.side;
+      bk.on = false; bk.lastIdx = bk.idx; bk.offAt = now;
+      return '';
+    }
+    // Next maneuver ahead (the imminent one, even if it is straight/continue/arrive).
+    var ni = -1;
+    for (var i = 0; i < g.steps.length; i++) {
+      if (i === bk.lastIdx && a - g.positions[i] < BLINK_PAST_M + 5) continue;
+      if (g.positions[i] - a < -8) continue;
+      ni = i; break;
+    }
+    if (ni < 0) return '';
+    var s = g.steps[ni], sd = turnSide(s);
+    if (!sd) return '';
+    var dist = g.positions[ni] - a;
+    var thr = blinkIsHighway(g, s) ? BLINK_HIGHWAY_M : BLINK_SURFACE_M;
+    if (dist > thr) return '';
+    if (bk.offAt && now - bk.offAt < BLINK_GAP_MS) return '';
+    bk.on = true; bk.idx = ni; bk.side = sd; bk.passedAt = null; bk.headAtPass = null;
+    return sd;
+  }
+
   function setText(id, v) { if (st.shown[id] === v) return; var e = $(id); if (e) { e.textContent = v; st.shown[id] = v; } }
   function setBlink(side) {
     st.blink = side;
@@ -26960,19 +27239,14 @@ var driverView = (function() {
     var side = '', target = st.rate * 0.6;
     var step = routeSteps[stepIndex];
     if (cruise) {
-      off = false;
+      off = false; blinkReset();
+
       var cd = currentMph >= 2 ? cruiseCurve() : 0;
       if (cd !== null) target = Math.abs(cd) < 1.5 ? 0 : WHEEL_MAX * Math.tanh(cd / 28);
       if (currentMph < 2) target = 0;
     } else if (g && !off) {
       var a = along(g);
-      for (var i = 0; i < g.steps.length; i++) {
-        var dist = g.positions[i] - a;
-        if (dist < -12) continue;
-        if (dist > BLINK_M) break;
-        side = turnSide(g.steps[i]);
-        if (side) break;
-      }
+      side = blinkForImminent(g, a);
       var look = clamp(30 + (currentMph || 0) * 1.1, 35, 110);
       var b0 = brg(g, a - 12, a + 8), b1 = brg(g, a + look * 0.45, a + look);
       if (b0 !== null && b1 !== null) {
@@ -26981,6 +27255,7 @@ var driverView = (function() {
       }
     }
     st.wheelTarget = reduced() ? 0 : clamp(target, -WHEEL_MAX, WHEEL_MAX);
+    if (off) blinkReset();
     setBlink(side);
     var lim = currentSpeedLimitMph;
     setText('dvLimit', lim ? String(lim) : '—');
