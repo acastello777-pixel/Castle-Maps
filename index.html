@@ -26606,11 +26606,11 @@ var CastleOdometer = (function() {
   [data-castle-tour] {
     --tour-bg: #FBF5E8; --tour-ink: #2E2924; --tour-muted: #756B60;
     --tour-accent: #A62B22; --tour-on-accent: #FBF5E8;
-    --tour-ring: rgba(166,43,34,.17); --tour-glow: rgba(166,43,34,.24);
+    --tour-ring: rgba(166,43,34,.12); --tour-glow: rgba(166,43,34,.22);
     --tour-dim: rgba(54,43,32,.40); --tour-line: rgba(74,56,40,.13);
     --tour-shadow: rgba(43,30,18,.22);
     position: fixed; inset: 0; z-index: 190; overflow: hidden;
-    isolation: isolate; opacity: 0; transition: opacity .38s ease;
+    isolation: isolate; opacity: 1; transition: opacity .38s ease;
     font-family: var(--font-ui, "Inter", sans-serif); font-weight: 300;
     color: var(--tour-ink); touch-action: manipulation;
     -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
@@ -26628,15 +26628,19 @@ var CastleOdometer = (function() {
   [data-castle-tour] * { box-sizing: border-box; }
   [data-castle-tour] .ct-spot {
     position: absolute; left: 0; top: 0; pointer-events: none;
-    box-shadow: 0 0 0 1.5px var(--tour-accent), 0 0 0 5px var(--tour-ring),
-                0 0 28px 6px var(--tour-glow), 0 0 0 200vmax var(--tour-dim);
+    box-shadow: 0 0 0 1.25px var(--tour-accent), 0 0 0 5px var(--tour-ring),
+                0 0 24px 5px var(--tour-glow);
     transition: left .56s cubic-bezier(.22,.8,.24,1), top .56s cubic-bezier(.22,.8,.24,1),
                 width .56s cubic-bezier(.22,.8,.24,1), height .56s cubic-bezier(.22,.8,.24,1),
                 border-radius .56s cubic-bezier(.22,.8,.24,1);
   }
+  [data-castle-tour] .ct-dim {
+    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  }
+  [data-castle-tour] .ct-dim-fill { fill: var(--tour-dim); }
   [data-castle-tour] .ct-card {
     position: absolute; left: 0; top: 0; width: 360px;
-    padding: 20px 22px 14px; border-radius: 20px;
+    padding: 18px 20px 14px; border-radius: 20px;
     background: var(--tour-bg); border: 1px solid var(--tour-line);
     box-shadow: 0 18px 48px -12px var(--tour-shadow), 0 2px 8px rgba(30,22,14,.06);
     transition: left .56s cubic-bezier(.22,.8,.24,1), top .56s cubic-bezier(.22,.8,.24,1);
@@ -26657,10 +26661,10 @@ var CastleOdometer = (function() {
   [data-castle-tour] .ct-count { flex: none; font-size: 12px; font-weight: 300; color: var(--tour-muted); font-variant-numeric: tabular-nums; }
   [data-castle-tour] .ct-text {
     margin: 0; font-family: var(--font-ui, "Inter", sans-serif);
-    font-size: 19px; font-weight: 300; line-height: 1.42; letter-spacing: -.018em;
+    font-size: 18px; font-weight: 300; line-height: 1.42; letter-spacing: -.018em;
     color: var(--tour-ink); text-wrap: pretty;
   }
-  [data-castle-tour] .ct-content.is-changing { animation: ctEnter .38s ease both; }
+  [data-castle-tour] .ct-content.is-changing { animation: ctEnter .3s ease backwards; }
   [data-castle-tour] .ct-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; min-height: 44px; }
   [data-castle-tour] .ct-dots { display: flex; align-items: center; gap: 5px; margin-right: auto; }
   [data-castle-tour] .ct-dots i { display: block; width: 4px; height: 4px; border-radius: 4px; background: var(--tour-muted); opacity: .3; transition: width .3s ease, opacity .3s ease; }
@@ -26688,17 +26692,34 @@ var CastleOdometer = (function() {
   body.night #castleTourReplay { color: #EDE4D3; }
   #castleTourReplay:focus-visible { outline: 1px solid #A62B22; outline-offset: 2px; }
   body.night #castleTourReplay:focus-visible { outline-color: #FFC24A; }
-  @keyframes ctEnter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @keyframes ctEnter { from { opacity: .35; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+  @keyframes ctFade { from { opacity: 0; } to { opacity: 1; } }
+  [data-castle-tour].is-open { animation: ctFade .38s ease backwards; }
   @media (max-width: 380px) {
-    [data-castle-tour] .ct-card { padding: 18px 18px 12px; border-radius: 18px; }
+    [data-castle-tour] .ct-dim {
+    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  }
+  [data-castle-tour] .ct-dim-fill { fill: var(--tour-dim); }
+  [data-castle-tour] .ct-card { padding: 18px 18px 12px; border-radius: 18px; }
     [data-castle-tour] .ct-text { font-size: 17.5px; }
   }
   @media (max-height: 500px) {
-    [data-castle-tour] .ct-card { padding: 14px 18px 10px; }
+    [data-castle-tour] .ct-dim {
+    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+  }
+  [data-castle-tour] .ct-dim-fill { fill: var(--tour-dim); }
+  [data-castle-tour] .ct-card { padding: 14px 18px 10px; }
     [data-castle-tour] .ct-head { margin-bottom: 6px; }
     [data-castle-tour] .ct-text { font-size: 16px; line-height: 1.35; }
     [data-castle-tour] .ct-foot { margin-top: 6px; }
   }
+  body.nav-idle.castle-tour-active #driverViewBtn {
+    opacity: 1; visibility: visible;
+  }
+  body.castle-tour-preview:not(.navigating):not(.map-search-active):not(.draw-mode):not(.cx-exits-open) #driverViewBtn {
+    display: inline-flex;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     [data-castle-tour], [data-castle-tour] *, [data-castle-tour] *::before, [data-castle-tour] *::after {
       animation: none !important; transition: none !important;
@@ -26710,7 +26731,7 @@ var CastleOdometer = (function() {
   var KEY = 'castle_maps_tour_v1';
   var root = null, spot = null, card = null, probe = null;
   var steps = [], index = 0, current = null;
-  var waitTimer = 0, trackTimer = 0, idleTimer = 0, replayTimer = 0, frame = 0;
+  var waitTimer = 0, trackTimer = 0, idleTimer = 0, replayTimer = 0, frame = 0, paintFrame = 0;
   var seenMemory = false, lastAction = 0, previousFocus = null, lastGeometry = '';
   var startedAt = Date.now();
 
@@ -26762,12 +26783,12 @@ var CastleOdometer = (function() {
     },
     {
       name: 'saved', title: 'Home & Work',
-      text: 'Save Home and Work here, then get there with a single tap.',
+      text: 'Save Home and Work here, then tap once to go.',
       target: homeWork
     },
     {
       name: 'routes', title: 'Routes',
-      text: 'Pick a destination to see routes. Tap a faster route pill to switch.',
+      text: 'Choose a destination to see routes. Tap a faster route pill to switch.',
       target: function () {
         var faster = first(selected('.faster-pill'));
         var route = $('routePanel'), place = $('mapPlaceCard'), trip = $('tripStrip');
@@ -26787,7 +26808,7 @@ var CastleOdometer = (function() {
     },
     {
       name: 'menu', title: 'Make it yours',
-      text: 'Traffic, weather effects and more live in the menu.',
+      text: 'Tap here and choose Menu for traffic, weather and more.',
       target: function () { return first([$('routeToggleBtn')]); }
     }
   ];
@@ -26818,6 +26839,8 @@ var CastleOdometer = (function() {
     var old = root;
     clearTimeout(idleTimer); clearInterval(trackTimer); clearTimeout(replayTimer);
     if (frame) { try { cancelAnimationFrame(frame); } catch (e) {} }
+    if (paintFrame) { try { cancelAnimationFrame(paintFrame); } catch (e) {} }
+    paintFrame = 0;
     idleTimer = trackTimer = replayTimer = frame = 0;
     window.removeEventListener('resize', onResize);
     window.removeEventListener('orientationchange', onResize);
@@ -26828,6 +26851,7 @@ var CastleOdometer = (function() {
     window.removeEventListener('keydown', onKey, true);
     root = spot = card = probe = current = null;
     lastGeometry = '';
+    document.body.classList.remove('castle-tour-preview', 'castle-tour-active');
     if (!old) return;
     remember();
     try {
@@ -26889,8 +26913,8 @@ var CastleOdometer = (function() {
       bottom: parseFloat(cs.paddingBottom) || 0, left: parseFloat(cs.paddingLeft) || 0
     };
     var r = targetRect(el, step);
-    var pad = (step.name === 'saved' || step.name === 'menu') ? 1 : 5;
-    var l = Math.max(4, r.left - pad), t = Math.max(4, r.top - pad);
+    var pad = step.name === 'saved' ? 2 : (step.name === 'menu' ? 2 : 4);
+    var l = Math.max(6, r.left - pad), t = Math.max(5, r.top - pad);
     var rr = Math.min(vw - 4, r.right + pad), b = Math.min(vh - 4, r.bottom + pad);
     var w = Math.max(2, rr - l), h = Math.max(2, b - t);
     var targetStyle = getComputedStyle(el);
@@ -26900,7 +26924,7 @@ var CastleOdometer = (function() {
 
     var minX = Math.max(14, safe.left + 10), maxX = vw - Math.max(14, safe.right + 10);
     var minY = Math.max(14, safe.top + 10), maxY = vh - Math.max(16, safe.bottom + 12);
-    var cw = Math.min(vh < 500 ? 380 : 400, maxX - minX);
+    var cw = Math.min(vh < 500 ? 380 : 440, maxX - minX);
     if (cw < 1) throw new Error('No room for tour card');
     card.style.width = cw + 'px';
     card.style.maxHeight = Math.max(80, maxY - minY) + 'px';
@@ -26925,8 +26949,8 @@ var CastleOdometer = (function() {
       y = (t + b) / 2 < vh / 2 ? maxY - ch : minY;
     }
     anchor = (l + rr) / 2;
-    var x = anchor - cw / 2;
-    if (r.width > vw * .65) x = (minX + maxX - cw) / 2;
+    var x = (minX + maxX - cw) / 2;
+    if (vw > vh) x = anchor - cw / 2;
     x = clamp(x, minX, Math.max(minX, maxX - cw));
     y = clamp(y, minY, Math.max(minY, maxY - ch));
 
@@ -26942,6 +26966,35 @@ var CastleOdometer = (function() {
       void root.offsetWidth;
       root.classList.remove('no-motion');
     }
+    paintMask(noMotion || reduced());
+  }
+
+  function paintMask(instant) {
+    if (!root || !spot) return;
+    function draw() {
+      if (!root || !spot) return;
+      var r = spot.getBoundingClientRect();
+      var hole = root.querySelector('.ct-hole');
+      hole.setAttribute('x', r.left);
+      hole.setAttribute('y', r.top);
+      hole.setAttribute('width', r.width);
+      hole.setAttribute('height', r.height);
+      hole.setAttribute('rx', parseFloat(getComputedStyle(spot).borderTopLeftRadius) || 0);
+    }
+    draw();
+    var until = Date.now() + (instant ? 0 : 850);
+    root._tourPaintUntil = until;
+    if (paintFrame) { cancelAnimationFrame(paintFrame); paintFrame = 0; }
+    if (instant) return;
+    function loop() {
+      paintFrame = 0;
+      try {
+        if (!root) return;
+        draw();
+        if (Date.now() < until) paintFrame = requestAnimationFrame(loop);
+      } catch (e) { fail(e); }
+    }
+    paintFrame = requestAnimationFrame(loop);
   }
 
   function show(from) {
@@ -26969,7 +27022,9 @@ var CastleOdometer = (function() {
       void content.offsetWidth;
       content.classList.add('is-changing');
     }
+    root._tourChangedAt = Date.now();
     renderPosition(true, false);
+    wake();
     resetIdle();
     try { card.focus({ preventScroll: true }); } catch (e) {}
   }
@@ -27011,13 +27066,29 @@ var CastleOdometer = (function() {
     else if (e.key === 'Escape') e.stopImmediatePropagation();
   });
 
+  var lastWake = 0;
+  function wake() {
+    if (typeof wakeHudControls === 'function') wakeHudControls();
+  }
+
   function start() {
     clearWaiting();
     if (root) return true;
     document.querySelectorAll('[data-castle-tour]').forEach(function (n) { n.remove(); });
     if (!mapIsReady() || $('splashScreen')) return false;
+    wake();
+    // A new visitor may not have a location fix yet. Show the real cockpit
+    // control for the tour without switching the cockpit on.
+    var driver = $('driverViewBtn');
+    var c = document.body.classList;
+    if (driver && !visible(driver) && !c.contains('navigating') && !c.contains('dv-cruise-ready') &&
+        !c.contains('driver-view') && !c.contains('map-search-active') && !c.contains('draw-mode') &&
+        !c.contains('cx-exits-open') && !c.contains('nav-search-expanded')) {
+      document.body.classList.add('castle-tour-preview');
+      if (!visible(driver)) document.body.classList.remove('castle-tour-preview');
+    }
     steps = definitions.filter(function (s) { return !!s.target(); });
-    if (!steps.length) return false;
+    if (!steps.length) { document.body.classList.remove('castle-tour-preview'); return false; }
     previousFocus = document.activeElement;
     if (previousFocus && previousFocus !== document.body && previousFocus.blur) previousFocus.blur();
 
@@ -27030,6 +27101,7 @@ var CastleOdometer = (function() {
     root.setAttribute('aria-describedby', 'castleTourText');
     root.innerHTML =
       '<div class="ct-probe" aria-hidden="true"></div>' +
+      '<svg class="ct-dim" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><mask id="castleTourMask" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><rect width="100%" height="100%" fill="#fff"/><rect class="ct-hole" x="0" y="0" width="0" height="0" fill="#000"/></mask></defs><rect class="ct-dim-fill" width="100%" height="100%" mask="url(#castleTourMask)"/></svg>' +
       '<div class="ct-spot" aria-hidden="true"></div>' +
       '<div class="ct-card" tabindex="-1">' +
         '<div class="ct-content" aria-live="polite" aria-atomic="true">' +
@@ -27046,6 +27118,7 @@ var CastleOdometer = (function() {
     card.style.outline = 'none';
     probe = root.querySelector('.ct-probe');
     document.body.appendChild(root);
+    document.body.classList.add('castle-tour-active');
 
     root.addEventListener('click', guard(function (e) {
       e.stopPropagation();
@@ -27085,9 +27158,20 @@ var CastleOdometer = (function() {
     var hardTimer = setTimeout(function () {
       if (root === opening) close(true);
     }, 300000);
+    var contentChangedAt = 0;
     trackTimer = setInterval(guard(function () {
       if (!root) return;
       if ($('splashScreen')) { close(true); return; }
+      if (Date.now() - lastWake > 1400 || document.body.classList.contains('nav-idle')) {
+        lastWake = Date.now();
+        wake();
+      }
+      if (Date.now() - (root._tourChangedAt || 0) > 1800 && root.getAnimations) {
+        root.getAnimations({ subtree: true }).forEach(function (a) {
+          try { if (a.playState === 'running') a.finish(); } catch (e) {}
+        });
+        paintMask(true);
+      }
       renderPosition(false, false);
     }), 350);
     return true;
