@@ -2856,6 +2856,26 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     .hw-chip.unset { opacity: .78; border-style: dashed; box-shadow: none; }
     .hw-chip .hw-sub { font-weight: 300; opacity: .6; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
     body.draw-mode #homeWorkChips, body.navigating #homeWorkChips { display: none !important; }
+    /* v48: business place card (TomTom hours, call, website) */
+    .mpc-biz-status { margin-top: 7px; font-size: 13px; font-weight: 400; letter-spacing: 0.01em; color: #2E7D46; }
+    .mpc-biz-status.closed { color: #A62B22; }
+    .mpc-biz-status.soon { color: #A86A00; }
+    body.night .mpc-biz-status { color: #7BE09B; }
+    body.night .mpc-biz-status.closed { color: #FF9A8E; }
+    body.night .mpc-biz-status.soon { color: #FFC24A; }
+    .mpc-biz-hours { margin-top: 8px; border-top: 1px solid rgba(46, 41, 36, 0.08); padding-top: 7px; }
+    body.night .mpc-biz-hours { border-top-color: rgba(237, 228, 211, 0.10); }
+    .mpc-biz-today { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+      background: transparent; border: 0; padding: 3px 0; color: inherit; font: inherit; font-size: 12.5px; font-weight: 300; text-align: left; cursor: pointer; }
+    .mpc-biz-today .lbl { color: var(--sheet-muted); margin-right: 8px; }
+    .mpc-biz-today .chev { color: var(--sheet-muted); font-size: 11px; transition: transform .18s ease; display: inline-block; }
+    .mpc-biz-today[aria-expanded="true"] .chev { transform: rotate(180deg); }
+    .mpc-biz-week { display: none; margin-top: 4px; }
+    .mpc-biz-week.open { display: block; }
+    .mpc-biz-day { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 12.5px; font-weight: 300; color: var(--sheet-muted); }
+    .mpc-biz-day.today { color: inherit; font-weight: 400; }
+    .mpc-biz-links { display: flex; gap: 8px; margin-top: 10px; }
+    .mpc-biz-links .mpc-btn { flex: 1; text-decoration: none; font-size: 12.5px; }
     .mpc-hw-actions { margin-top: 8px; display: flex; gap: 8px; }
     .mpc-hw-actions .mpc-btn { flex: 1; font-size: 12.5px; }
     .mpc-hw-actions .mpc-btn.is-set { border-color: rgba(166,43,34,.5); color: #A62B22; }
@@ -8734,6 +8754,10 @@ CastleSplash.play();
         kind: poi ? ttSearchKind(poi) : ((r.type === 'Point Address' || r.type === 'Address Range') ? '' : r.type === 'Street' ? 'street' : ''),
         phone: poi && poi.phone || '', website: poi && poi.url || '',
         distance: 0, source: 'tomtom', _tomtom: true,
+        _ttId: poi ? String(r.id || '') : '',
+        _ttPoi: !!poi,
+        _ttHours: poi && poi.openingHours && Array.isArray(poi.openingHours.timeRanges) ? poi.openingHours : null,
+        _ttCats: poi && Array.isArray(poi.categories) ? poi.categories.slice(0, 3) : [],
         _rawName: poi && poi.name || '', _house: house, _street: streetName,
         _city: city, _county: ad.countrySecondarySubdivision || '', _state: state,
         _postcode: String(ad.postalCode || ''), _country: ad.country || '',
@@ -8837,7 +8861,8 @@ CastleSplash.play();
           var url = 'https://api.tomtom.com/search/2/search/' + encodeURIComponent(query) + '.json?key=' + encodeURIComponent(TOMTOM_KEY) +
             '&lat=' + ref.lat.toFixed(5) + '&lon=' + ref.lon.toFixed(5) + '&limit=8' +
             (country ? '&countrySet=' + encodeURIComponent(country) : '') +
-            '&typeahead=' + (submitted ? 'false' : 'true') + '&language=en-US';
+            '&typeahead=' + (submitted ? 'false' : 'true') + '&language=en-US' +
+            '&openingHours=nextSevenDays';
           ttSearchQuotaCount();
           var timeout = new Promise(function(resolve, reject) {
             timer = setTimeout(function() {
@@ -22663,8 +22688,180 @@ CastleSplash.play();
         try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return url; }
       }
 
+      // ---- v48: business details from TomTom (hours are local time at the place) ----
+      var ttBizCache = new Map(), ttBizPending = new Map();
+      function ttBizPad(n) { return (n < 10 ? '0' : '') + n; }
+      function ttBizDateKey(d) { return d.getFullYear() + '-' + ttBizPad(d.getMonth() + 1) + '-' + ttBizPad(d.getDate()); }
+      function ttBizParse(t) {
+        if (!t || typeof t.date !== 'string') return null;
+        var m = t.date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m) return null;
+        var h = Number(t.hour) || 0, mi = Number(t.minute) || 0;
+        return new Date(+m[1], +m[2] - 1, +m[3], h, mi, 0, 0).getTime();
+      }
+      function ttBizRanges(hours) {
+        var list = hours && Array.isArray(hours.timeRanges) ? hours.timeRanges : [];
+        return list.map(function(r) {
+          var a = ttBizParse(r && r.startTime), b = ttBizParse(r && r.endTime);
+          return a !== null && b !== null && b > a ? { start: a, end: b } : null;
+        }).filter(Boolean).sort(function(x, y) { return x.start - y.start; });
+      }
+      function ttBizClock(ms) {
+        var d = new Date(ms), h = d.getHours(), m = d.getMinutes();
+        var ap = h >= 12 ? 'PM' : 'AM', hh = h % 12 || 12;
+        return hh + (m ? ':' + ttBizPad(m) : '') + ' ' + ap;
+      }
+      var TT_BIZ_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      function ttBizStatus(hours, nowMs) {
+        var ranges = ttBizRanges(hours);
+        if (!ranges.length) return null;
+        var now = typeof nowMs === 'number' ? nowMs : Date.now();
+        var cur = null;
+        ranges.forEach(function(r) { if (r.start <= now && now < r.end && (!cur || r.end > cur.end)) cur = r; });
+        if (cur) {
+          // Merge ranges that touch, so a 24h place split at midnight doesn't look like it's closing.
+          var end = cur.end, grew = true;
+          while (grew) {
+            grew = false;
+            ranges.forEach(function(r) { if (r.start <= end && r.end > end && r.start >= cur.start) { end = r.end; grew = true; } });
+          }
+          if (end - cur.start >= 23.5 * 3600000 && end - now > 12 * 3600000) return { state: 'open', label: 'Open 24 hours' };
+          var left = end - now;
+          if (left <= 60 * 60000) return { state: 'soon', label: 'Closes soon · ' + ttBizClock(end) };
+          return { state: 'open', label: 'Open · Closes ' + ttBizClock(end) };
+        }
+        var next = null;
+        ranges.forEach(function(r) { if (r.start > now && (!next || r.start < next.start)) next = r; });
+        if (!next) return { state: 'closed', label: 'Closed' };
+        var nd = new Date(next.start), td = new Date(now);
+        var dayDiff = Math.round((new Date(nd.getFullYear(), nd.getMonth(), nd.getDate()) - new Date(td.getFullYear(), td.getMonth(), td.getDate())) / 86400000);
+        var when = dayDiff <= 0 ? '' : dayDiff === 1 ? 'tomorrow ' : TT_BIZ_DAYS[nd.getDay()] + ' ';
+        return { state: 'closed', label: 'Closed · Opens ' + when + ttBizClock(next.start) };
+      }
+      function ttBizDayText(ranges, dayStart) {
+        var dayEnd = new Date(dayStart); dayEnd.setDate(dayEnd.getDate() + 1);
+        var de = dayEnd.getTime(), parts = [];
+        ranges.forEach(function(r) {
+          if (r.start >= de || r.end <= dayStart) return;
+          if (r.end - r.start >= 23.5 * 3600000 && r.start <= dayStart + 60000 && r.end >= de - 60000) { parts.push('Open 24 hours'); return; }
+          var a = Math.max(r.start, dayStart), b = Math.min(r.end, de);
+          if (r.start < dayStart) parts.push('Until ' + ttBizClock(b === de ? r.end : b));
+          else if (r.end > de) parts.push(ttBizClock(a) + ' – ' + ttBizClock(r.end));
+          else parts.push(ttBizClock(a) + ' – ' + (b === de ? '12 AM' : ttBizClock(b)));
+        });
+        var uniq = parts.filter(function(x, i) { return parts.indexOf(x) === i; });
+        return uniq.length ? uniq.join(', ') : 'Closed';
+      }
+      function ttBizWeek(hours, nowMs) {
+        var ranges = ttBizRanges(hours);
+        if (!ranges.length) return [];
+        var now = new Date(typeof nowMs === 'number' ? nowMs : Date.now());
+        var out = [];
+        for (var i = 0; i < 7; i++) {
+          var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+          out.push({ label: i === 0 ? 'Today' : TT_BIZ_DAYS[d.getDay()], text: ttBizDayText(ranges, d.getTime()), today: i === 0, key: ttBizDateKey(d) });
+        }
+        return out;
+      }
+      function ttBizIsBusiness(place) {
+        return !!(place && !place._droppedPin && (place._ttPoi || place._ttHours || place._mapPoi));
+      }
+      function ttBizHtml(place) {
+        if (!ttBizIsBusiness(place)) return '';
+        var html = '';
+        var st = ttBizStatus(place._ttHours);
+        if (st) html += '<div class="mpc-biz-status ' + st.state + '" data-biz-state="' + st.state + '">' + msEsc(st.label) + '</div>';
+        var week = ttBizWeek(place._ttHours);
+        if (week.length) {
+          var open = !!place._bizWeekOpen;
+          html += '<div class="mpc-biz-hours"><button type="button" class="mpc-biz-today" data-biz-week="1" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+            '<span><span class="lbl">Today</span>' + msEsc(week[0].text) + '</span><span class="chev" aria-hidden="true">▾</span></button>' +
+            '<div class="mpc-biz-week' + (open ? ' open' : '') + '">' + week.slice(1).map(function(d) {
+              return '<div class="mpc-biz-day"><span>' + d.label + '</span><span>' + msEsc(d.text) + '</span></div>';
+            }).join('') + '</div></div>';
+        }
+        var links = [];
+        if (place.phone) {
+          links.push('<a class="mpc-btn" data-biz-call="1" href="tel:' + msEsc(String(place.phone).replace(/[^+\d]/g, '')) + '">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>Call</span></a>');
+        }
+        if (place.website && String(place.website).trim()) {
+          var href = /^https?:\/\//i.test(place.website) ? place.website : ('https://' + place.website);
+          links.push('<a class="mpc-btn" data-biz-web="1" href="' + msEsc(href) + '" target="_blank" rel="noopener">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>' + msEsc(msFormatHost(href)) + '</span></a>');
+        }
+        if (links.length) html += '<div class="mpc-biz-links">' + links.join('') + '</div>';
+        return html;
+      }
+      function ttBizQuotaOk() {
+        try {
+          var q = ttSearchQuotaRead();
+          return !!TOMTOM_KEY && Date.now() >= ttSearchBlockedUntil && q.n < TT_SEARCH_DAILY_LIMIT &&
+            q.monthly < TT_SEARCH_MONTHLY_LIMIT && navigator.onLine !== false;
+        } catch (e) { return false; }
+      }
+      // One TomTom lookup by name near a point, for places that didn't come from the fuzzy search.
+      async function ttBizLookup(place) {
+        if (!place || !place.name || !validDistanceCoords(place.lat, place.lon)) return null;
+        var key = normalizeSearchText(place.name) + '|' + Number(place.lat).toFixed(4) + '|' + Number(place.lon).toFixed(4);
+        if (ttBizCache.has(key)) return ttBizCache.get(key);
+        if (ttBizPending.has(key)) return ttBizPending.get(key);
+        if (!ttBizQuotaOk()) return null;
+        var job = (async function() {
+          var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null, timer;
+          try {
+            var url = 'https://api.tomtom.com/search/2/search/' + encodeURIComponent(place.name) + '.json?key=' + encodeURIComponent(TOMTOM_KEY) +
+              '&lat=' + Number(place.lat).toFixed(5) + '&lon=' + Number(place.lon).toFixed(5) + '&radius=400&limit=5&countrySet=US&language=en-US&openingHours=nextSevenDays';
+            ttSearchQuotaCount();
+            var timeout = new Promise(function(resolve, reject) { timer = setTimeout(function() { if (ctrl) ctrl.abort(); reject(new Error('timeout')); }, TT_SEARCH_TIMEOUT_MS); });
+            var req = (async function() {
+              var res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+              if (!res.ok) {
+                if (res.status === 401 || res.status === 403) ttSearchBlockedUntil = Date.now() + 15 * 60000;
+                else if (res.status === 429) ttSearchBlockedUntil = Date.now() + 60000;
+                throw new Error('TomTom lookup ' + res.status);
+              }
+              return res.json();
+            })();
+            var data = await Promise.race([req, timeout]);
+            var best = null, bestD = Infinity;
+            ((data && data.results) || []).forEach(function(r) {
+              if (!r || r.type !== 'POI' || !r.position) return;
+              var d = haversineMeters(Number(place.lon), Number(place.lat), Number(r.position.lon), Number(r.position.lat));
+              if (d < bestD && d <= 300) { bestD = d; best = r; }
+            });
+            var shaped = best ? ttSearchPlace(best) : null;
+            ttBizCache.set(key, shaped);
+            return shaped;
+          } catch (e) {
+            return null;
+          } finally {
+            clearTimeout(timer);
+            ttBizPending.delete(key);
+          }
+        })();
+        ttBizPending.set(key, job);
+        return job;
+      }
+      async function ttBizEnrich(place, idx) {
+        if (!place || place._ttPoi || place._bizLooked || place._droppedPin) return;
+        if (!(place._mapPoi || place._favId)) return;
+        place._bizLooked = true;
+        var found = await ttBizLookup(place);
+        if (!found || !msPlaceCardOpen || msResults[idx] !== place) return;
+        place._ttPoi = true;
+        place._ttId = found._ttId || '';
+        place._ttHours = found._ttHours || null;
+        if (!place.phone && found.phone) place.phone = found.phone;
+        if (!place.website && found.website) place.website = found.website;
+        if (!place.address && found.address) place.address = found.address;
+        if ((!place.kind || place._mapPoi) && found.kind) place.kind = found.kind;
+        msRenderPlaceCardContent(place, idx);
+      }
+
       function msRenderPlaceCardContent(place, idx) {
-        var openInfo = msEvaluateOpenNow(place.hours);
+        var bizHtml = ttBizHtml(place);
+        var openInfo = bizHtml && ttBizStatus(place._ttHours) ? null : msEvaluateOpenNow(place.hours);
         var catText = msCategoryLabel(place);
         var distText = gpsDistanceHtml(place, catText ? 'before' : '');
         var hasRoute = !!(activeRoute || filledStopInputs().length >= 2);
@@ -22686,7 +22883,7 @@ CastleSplash.play();
             '</div>'
           );
         }
-        if (place.hours) {
+        if (place.hours && !(bizHtml && place._ttHours)) {
           details.push(
             '<div class="mpc-row">' +
               '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>' +
@@ -22694,7 +22891,7 @@ CastleSplash.play();
             '</div>'
           );
         }
-        if (place.phone) {
+        if (place.phone && !bizHtml) {
           details.push(
             '<div class="mpc-row">' +
               '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg>' +
@@ -22702,7 +22899,7 @@ CastleSplash.play();
             '</div>'
           );
         }
-        if (place.website) {
+        if (place.website && !bizHtml) {
           var href = /^https?:\/\//i.test(place.website) ? place.website : ('https://' + place.website);
           details.push(
             '<div class="mpc-row">' +
@@ -22746,6 +22943,7 @@ CastleSplash.play();
           '</div>' +
           '<div class="mpc-meta">' + metaHtml + '</div>' +
           '<div class="mpc-details">' + details.join('') + '</div>' +
+          bizHtml +
           '<div class="mpc-actions">' +
             '<button type="button" class="mpc-btn primary" data-mpc-action="directions">' +
               '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg>' +
@@ -22813,6 +23011,7 @@ CastleSplash.play();
           map.once('moveend', function() { msProgrammaticMove = false; });
         }
         msEnrichOsmDetails(place, idx);
+        ttBizEnrich(place, idx);
       }
 
       function msHighlight(idx, scrollStrip) {
@@ -23367,6 +23566,17 @@ CastleSplash.play();
       });
 
       placeCardEl.addEventListener('click', function(e) {
+        var wk = e.target.closest('[data-biz-week]');
+        if (wk) {
+          var wp = msResults[msSelectedIdx];
+          if (wp) {
+            wp._bizWeekOpen = !wp._bizWeekOpen;
+            wk.setAttribute('aria-expanded', wp._bizWeekOpen ? 'true' : 'false');
+            var wl = wk.parentNode.querySelector('.mpc-biz-week');
+            if (wl) wl.classList.toggle('open', wp._bizWeekOpen);
+          }
+          return;
+        }
         if (e.target.closest('[data-mpc-close]')) {
           if (msResults.length > 1) {
             msHidePlaceCard(true);
@@ -23540,6 +23750,36 @@ CastleSplash.play();
           });
         }
       }
+
+      // v48: tapping a basemap POI icon/label (if the style has one) opens its place card.
+      function ttBizMapPoiLayers() {
+        try {
+          return (map.getStyle().layers || []).filter(function(l) {
+            return (l.type === 'symbol' || l.type === 'circle') && (l['source-layer'] === 'poi' || /(^|[-_])poi([-_]|$)/.test(l.id));
+          }).map(function(l) { return l.id; }).filter(function(id) { return map.getLayoutProperty(id, 'visibility') !== 'none'; });
+        } catch (e) { return []; }
+      }
+      map.on('click', function(e) {
+        try {
+          if (!e || !e.point || document.body.classList.contains('navigating') || document.body.classList.contains('draw-mode')) return;
+          if (typeof lastLongPressOpenTime !== 'undefined' && Date.now() - lastLongPressOpenTime < 500) return;
+          var ids = ttBizMapPoiLayers();
+          if (!ids.length) return;
+          var pad = 10, pt = e.point;
+          var feats = map.queryRenderedFeatures([[pt.x - pad, pt.y - pad], [pt.x + pad, pt.y + pad]], { layers: ids });
+          var f = (feats || []).find(function(x) { var p = x.properties || {}; return p.name || p.name_en || p['name:en']; });
+          if (!f) return;
+          var p = f.properties || {};
+          var ll = f.geometry && f.geometry.type === 'Point' ? f.geometry.coordinates : [e.lngLat.lng, e.lngLat.lat];
+          var place = {
+            name: String(p.name_en || p['name:en'] || p.name), lon: Number(ll[0]), lat: Number(ll[1]), address: '',
+            kind: String(p.subclass || p['class'] || '').replace(/_/g, ' '),
+            distance: userCoords ? haversineMeters(userCoords.lon, userCoords.lat, Number(ll[0]), Number(ll[1])) : 0,
+            _mapPoi: true
+          };
+          msShowResults([place], place.name, {});
+        } catch (err) {}
+      });
 
       window.CastleMapSearch = {
         search: msExecuteSearch,
