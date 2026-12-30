@@ -21385,7 +21385,7 @@ CastleSplash.play();
     var CX_AUTO_OFFLINE_KEY = 'castle_maps_auto_offline_v1';
     var CX_FUEL_KEY = 'castle_maps_route_fuel_v1';
     var CX_MAP_CACHE = 'castle-maps-offline-v1';
-    var CX_MAX_TILES = 800, CX_MAX_BYTES = 40 * 1024 * 1024;
+    var CX_MAX_TILES = 800, CX_MAX_BYTES = 20 * 1024 * 1024;
     var cxTrip = cxRead(CX_TRIP_KEY, null);
     var cxFuel = null, cxFuelToken = 0, cxFuelTimer = null;
     var cxOffline = cxRead(CX_OFFLINE_KEY, null), cxOfflineJob = null, cxOfflineTimer = null;
@@ -22291,7 +22291,7 @@ CastleSplash.play();
     }
 
     /* Offline route */
-    function cxAutoOffline() { return cxRead(CX_AUTO_OFFLINE_KEY, true) !== false; }
+    function cxAutoOffline() { return cxRead(CX_AUTO_OFFLINE_KEY, false) === true; } /* v51: off by default; an explicit saved choice is kept */
     function cxToggleAutoOffline() {
       var on = !cxAutoOffline();
       cxWrite(CX_AUTO_OFFLINE_KEY, on);
