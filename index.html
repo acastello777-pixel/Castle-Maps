@@ -3609,6 +3609,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     return result;
   }
 
+  let wideReady=false;
   function conditions(incoming){
     const realNow=new Date();
     const now=new Date(realNow);
@@ -3989,6 +3990,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     if(typeof puddleLayer!=='undefined')puddleLayer.style.display=(weather==='rain'||weather==='storm')?'':'none';
     clouds=Array.from(svg.querySelectorAll('.camp-cloud'));
     rainPath=$('camp-rain');
+    if(wideReady)spreadWide();
     snowEls=weather==='snow'?Array.from($('camp-weather-front').children):[];
     fogEls=Array.from(svg.querySelectorAll('.camp-fog'));
     lightning=$('camp-lightning');
@@ -4344,6 +4346,84 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
   const puddleLayer=$('camp-puddles'),ripplePath=$('camp-puddle-ripples'),splashPath=$('camp-rain-splashes');
   buildWeather(conditions());
 
+
+  // intro-57: on wide viewBoxes, repeat the side decorations (trees, grass ticks) and
+  // scatter extra stars outward so the frame is filled instead of empty side bands.
+  let wideTrees=null,wideGrass=null,wideStars=null;
+  function spreadWide(){
+    const hills=$('camp-hills'),trees=hills&&hills.querySelector('g[stroke-width=".9"]');
+    const grass=$('camp-grass');
+    if(!trees||!grass)return;
+    if(!wideTrees){
+      wideTrees=document.createElementNS(ns,'g');wideTrees.setAttribute('id','camp-wide-trees');trees.parentNode.appendChild(wideTrees);
+      wideGrass=document.createElementNS(ns,'g');wideGrass.setAttribute('id','camp-wide-grass');grass.parentNode.appendChild(wideGrass);
+    }
+    const left=bounds.x,right=bounds.x+bounds.w;
+    const key=Math.round(left)+':'+Math.round(right);
+    if(wideTrees.dataset.key!==key){
+      wideTrees.dataset.key=key;
+      let t='',g='';
+      const treeArt=trees.innerHTML;
+      for(let k=1;k<8;k++){
+        const dx=k*360;
+        for(const side of [-1,1]){
+          const off=side*dx;
+          if(off+400<left||off-40>right)continue;
+          const flip=k%2===1;
+          const tr=flip?'translate('+(off+360)+' 0) scale(-1 1)':'translate('+off+' 0)';
+          t+='<g transform="'+tr+'">'+treeArt+'</g>';
+          g+='<path transform="'+tr+'" d="'+grass.getAttribute('d')+'" style="stroke:var(--camp-fine)" stroke-width=".9"/>';
+        }
+      }
+      wideTrees.innerHTML=t;
+      wideGrass.innerHTML=g;
+    const oldBirds=$('camp-wide-birds');if(oldBirds)oldBirds.remove();
+    const birds=$('camp-birds');
+    if(birds&&(left<-20||right>380)){
+      const m=/translate\(([\d.-]+) ([\d.-]+)\)/.exec(birds.getAttribute('transform')||'');
+      if(m){
+        const bx=Number(m[1]),by=Number(m[2]);
+        const art=birds.innerHTML.replace(/id="[^"]*"/g,'');
+        const wrap=document.createElementNS(ns,'g');wrap.setAttribute('id','camp-wide-birds');
+        let bmk='';
+        const spots=[[left+(180-left)*.28,by+34,.8,1],[right-(right-180)*.26,by-22,.7,-1]];
+        for(const [sx,sy,ss,fl] of spots){
+          if(sx<left+10||sx>right-60)continue;
+          bmk+='<g transform="translate('+fmt(sx)+' '+fmt(sy)+') scale('+(fl*ss).toFixed(2)+' '+ss+')" opacity=".85">'+art+'</g>';
+        }
+        wrap.innerHTML=bmk;
+        birds.parentNode.appendChild(wrap);
+      }
+    }
+    }
+    spreadStars();
+  }
+  function spreadStars(){
+    const stars=$('camp-stars');
+    if(wideStars&&wideStars.parentNode)wideStars.parentNode.removeChild(wideStars);
+    wideStars=null;
+    if(!stars)return;
+    const left=bounds.x,right=bounds.x+bounds.w;
+    if(left>-20&&right<380)return;
+    wideStars=document.createElementNS(ns,'g');
+    wideStars.setAttribute('id','camp-wide-stars');
+    let s='',i=0;
+    for(let off=-360*6;off<=360*6;off+=360){
+      if(!off)continue;
+      if(off+360<left||off>right)continue;
+      particles.slice(0,34).forEach((p,j)=>{
+        const x=12+((p.x+(i%2?.37:.61))%1)*336+off,y=35+((p.y+(i%3)*.29)%1)*215;
+        if(x<left-10||x>right+10)return;
+        s+='<g class="camp-twinkle" style="animation-duration:'+(2.4+p.s*3.4).toFixed(2)+'s;animation-delay:'+(-p.v*6).toFixed(2)+'s">';
+        if(j%6===0)s+='<path d="M'+fmt(x-2.5)+' '+fmt(y)+' h5 M'+fmt(x)+' '+fmt(y-2.5)+' v5" stroke="#FFC24A" stroke-width=".8"/>';
+        else s+='<circle cx="'+fmt(x)+'" cy="'+fmt(y)+'" r="'+fmt(.6+p.s*.8)+'" fill="#F2DFB8" opacity="'+fmt(.45+p.s*.5)+'" stroke="none"/>';
+        s+='</g>';
+      });
+      i++;
+    }
+    wideStars.innerHTML=s;
+    stars.appendChild(wideStars);
+  }
   let bounds={x:0,y:0,w:360,h:761};
   function render(ms){
     lastMs=ms;
@@ -4543,7 +4623,9 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     const ar=W/H;
     const caption=screen.querySelector('.splash-caption');
     let w,h,x,y;
-    if(ar>1.15){
+    // intro-57: wide and landscape screens use the same centred composition as portrait
+    // (camp in the middle, title centred below) instead of camp-right / title-left.
+    if(false){
       h=500;w=h*ar;
       // Keep the whole camp on the right and the lettering on the left.
       h=Math.max(500,760/Math.max(ar,1)*1.0);
@@ -4577,8 +4659,9 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     }
     bounds={x,y,w,h};
     svg.setAttribute('viewBox',[x,y,w,h].map(fmt).join(' '));
+    spreadWide();
   }
-  layoutScene();
+  wideReady=true;layoutScene();
   window.addEventListener('resize',layoutScene);
   document.addEventListener('DOMContentLoaded',()=>{if(screen.isConnected)layoutScene();});
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(layoutScene);
