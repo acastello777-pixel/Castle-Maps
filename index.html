@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <!-- Castle Maps © 2026 Alex Castello Jr. All rights reserved. -->
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#F4F0E8" />
@@ -12,7 +13,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v43" />
+  <meta name="castle-maps-version" content="v44" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -605,6 +606,25 @@ body.night #splashScreen .splash-sub {color:inherit;}
     #tripSummary .sum-strong { font-weight: 500; }
     #tripSummary .sum-dot { opacity: 0.38; font-weight: 300; }
     #tripSummary .sum-eta { font-weight: 500; color: var(--sheet-accent); }
+
+    /* v44: traffic delay note and faster-route pill */
+    #tripSummary .sum-traffic {
+      font-size: 11px; font-weight: 300; letter-spacing: 0.01em; color: var(--sheet-muted);
+      white-space: nowrap; flex-shrink: 0; margin-left: 2px;
+    }
+    .faster-pill {
+      display: flex; align-items: center; gap: 2px; padding: 0 2px 0 0; border-radius: 999px;
+      background: rgba(251, 245, 232, 0.94); border: 1px solid rgba(122, 106, 88, 0.35);
+      box-shadow: 0 2px 8px rgba(40, 30, 20, 0.14); font-family: var(--font-ui);
+      white-space: nowrap; z-index: 3;
+    }
+    .faster-pill button { border: 0; background: transparent; font-family: inherit; cursor: pointer; padding: 0; }
+    .faster-pill .faster-pill-main { font-size: 12px; font-weight: 400; letter-spacing: 0.01em; color: #3A3128; padding: 6px 4px 6px 11px; font-variant-numeric: tabular-nums; }
+    .faster-pill .faster-pill-x { font-size: 14px; font-weight: 300; color: #7A6A58; width: 24px; height: 26px; line-height: 24px; opacity: 0.8; }
+    body.night .faster-pill { background: rgba(24, 20, 16, 0.92); border-color: rgba(255, 194, 74, 0.32); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45); }
+    body.night .faster-pill .faster-pill-main { color: #FFC24A; }
+    body.night .faster-pill .faster-pill-x { color: #C9B58C; }
+    body.driver-view .faster-pill { display: none; }
     #tripSummary .sum-fuel {
       font-size: 11px; font-weight: 400; padding: 2px 7px; border-radius: 999px;
       background: var(--sheet-accent-soft); color: var(--sheet-accent);
@@ -2450,6 +2470,11 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       padding: 14px 2px 2px; text-align: center;
       font-family: var(--font-ui); font-size: 11px; font-weight: 300;
       letter-spacing: 0.04em; color: var(--sheet-ink); opacity: 0.65;
+    }
+    #castleCopyright {
+      padding: 2px 2px 2px; text-align: center;
+      font-family: var(--font-ui); font-size: 10px; font-weight: 300;
+      letter-spacing: 0.04em; color: var(--sheet-ink); opacity: 0.5;
     }
     #castleUpdatePill {
       position: fixed; z-index: 18; left: 50%;
@@ -4865,6 +4890,14 @@ CastleSplash.play();
                 <button id="mapWeatherToggle" type="button" class="sheet-switch" role="switch" aria-checked="true" aria-label="Weather effects"></button>
               </div>
 
+              <div class="sheet-toggle-row">
+                <div class="sheet-toggle-copy">
+                  <span class="sheet-toggle-title">Traffic</span>
+                  <span class="sheet-toggle-sub">Color slower roads on the map</span>
+                </div>
+                <button id="trafficBtn" type="button" class="sheet-switch" role="switch" aria-checked="false" aria-label="Traffic" onclick="toggleTrafficLayer()"></button>
+              </div>
+
               <div class="cx-setting" id="cxOfflineSettings">
                 <div class="cx-setting-row">
                   <div class="sheet-toggle-copy">
@@ -4891,7 +4924,8 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v43</div>
+              <div id="castleAppVersion">Castle Maps · v44</div>
+              <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
   </div>
 
@@ -5845,6 +5879,7 @@ CastleSplash.play();
       applyRouteLayerTheme();
     }
     function applyRouteLayerTheme() {
+      if (typeof renderAltLines === 'function' && map.getLayer('castle-alt-line')) { try { var ac = altLineColors(); map.setPaintProperty('castle-alt-line', 'line-color', ac.color); map.setPaintProperty('castle-alt-line', 'line-opacity', ac.opacity); } catch (e) {} }
       var isNight = document.body.classList.contains('night');
       if (map.getLayer('route-line-glow')) {
         map.setPaintProperty('route-line-glow', 'line-color', isNight ? '#FFC24A' : '#A62B22');
@@ -9667,6 +9702,12 @@ CastleSplash.play();
           return data;
         } finally { clearTimeout(timer); if (reroute.ctrl === ctrl) reroute.ctrl = null; }
       }
+      if (tomtomAllowed() && coords.length >= 2) {
+        try {
+          var tt = await tomtomFetchRoute(coords, { alternatives: false, heading: course, planning: false });
+          if (tt && tt.routes && tt.routes.length && drivingRouteCoordinates(tt.routes[0]).length >= 2) return tt;
+        } catch (e) { /* fall back to OSRM below */ }
+      }
       if (course !== null) {
         try {
           return await ask(base + '&bearings=' + (Math.round(course) % 360) + ',60' + new Array(coords.length).join(';'));
@@ -11775,7 +11816,12 @@ CastleSplash.play();
       model.pacedVersion = etaPaceVersion;
       model.pacedSource = model.rawTimeline;
       model.timeline = model.pacedTimeline;
-      return model.pacedTimeline;
+      if (model.trafficFor !== model.pacedTimeline || model.trafficDelay !== (activeRoute.trafficDelaySec || 0)) {
+        model.trafficTimeline = trafficApplyDelay(model.pacedTimeline);
+        model.trafficFor = model.pacedTimeline;
+        model.trafficDelay = activeRoute.trafficDelaySec || 0;
+      }
+      return model.trafficTimeline;
     }
 
     function etaBaselineDuration() {
@@ -12421,6 +12467,7 @@ CastleSplash.play();
         if (tripSummary) tripSummary.innerHTML = '<span class="sum-title">Itinerary</span>';
         if (hintEl) hintEl.textContent = timingMode === 'now' ? '' : 'Start a route to estimate time';
         syncRouteActionButton();
+        altRoutesTick();
         return;
       }
       ensureEtaRouteData();
@@ -12506,6 +12553,7 @@ CastleSplash.play();
       etaBox.textContent = (typeof hudNavigating !== 'undefined' && hudNavigating) ? compactEtaText : fullEtaText;
       etaBox.style.display = 'block';
       if (typeof renderTripStrip === 'function') renderTripStrip(stripSec, stripMiles);
+      altRoutesTick();
     }
 
     // v33: the location arrow must appear whenever a GPS fix arrives, even if an
@@ -12610,6 +12658,7 @@ CastleSplash.play();
     }
     map.on('load', function() {
       mapReady = true; map.resize(); ensure3DBuildings(); checkAutoNight(); applyMapTheme(); updateScaleBar();
+      initTrafficLayer();
       if (mapOrientation.mode === 'north-up') map.jumpTo({ bearing: 0 });
       syncNorthButton();
       restoreCachedRoute(); renderStrokes();
@@ -13559,6 +13608,11 @@ CastleSplash.play();
       var stopLabels = labels || (activeRoute && activeRoute.stopLabels) || [];
       var previousRouteStops = pendingRouteStops || (activeRoute && activeRoute.routeStops) || null;
       activeRoute = { miles: miles, durationSec: route.duration, gallons: (miles / mpg).toFixed(1), fuelStops: Math.max(0, Math.ceil(miles / range) - 1), legs: route.legs || [], stopLabels: stopLabels };
+      if (route.source === 'tomtom') {
+        activeRoute.source = 'tomtom';
+        activeRoute.trafficDelaySec = Math.max(0, Number(route.trafficDelaySec) || 0);
+        activeRoute.trafficSpans = Array.isArray(route.trafficSpans) ? route.trafficSpans : [];
+      }
       if (previousRouteStops) {
         activeRoute.routeStops = previousRouteStops.map(function(stop) {
           return { label: stop.label, lon: stop.lon, lat: stop.lat, reached: !!stop.reached };
@@ -13575,9 +13629,291 @@ CastleSplash.play();
       if (shouldFit && isFollowing && userCoords && routeStartsNearUser && !validFollowHeading(followCourse)) followCamera(400);
       if (typeof cxRouteChanged === 'function') cxRouteChanged(false);
     }
+
+    // ---- v44: traffic delay note + alternative routes on the map + faster-route callout ----
+    function trafficDelayLabel() {
+      var d = activeRoute && activeRoute.source === 'tomtom' ? Number(activeRoute.trafficDelaySec) || 0 : 0;
+      if (d < 180) return '';
+      // While driving, only the delay still ahead counts.
+      try {
+        var live = typeof hudNavigating !== 'undefined' && hudNavigating ? getLiveTripEstimate(false) : null;
+        if (live && live.progress > 0 && live.progress < 1) {
+          var spans = Array.isArray(activeRoute.trafficSpans) ? activeRoute.trafficSpans : [];
+          var tot = spans.reduce(function(x, s) { return x + s.delay; }, 0);
+          if (spans.length && tot > 0) {
+            var ahead = 0;
+            spans.forEach(function(s) {
+              if (s.end <= live.progress) return;
+              ahead += s.delay * (s.start >= live.progress ? 1 : (s.end - live.progress) / (s.end - s.start));
+            });
+            d = d * ahead / tot;
+          } else d = d * (1 - live.progress);
+        }
+      } catch (e) {}
+      if (d < 180) return '';
+      return '+' + Math.round(d / 60) + ' min traffic';
+    }
+    function renderTrafficDelayNote() {
+      var text = '';
+      try { text = activeRoute ? trafficDelayLabel() : ''; } catch (e) { text = ''; }
+      var sum = document.getElementById('tripSummary');
+      if (sum) {
+        var el = sum.querySelector('.sum-traffic');
+        if (text && sum.querySelector('.sum-eta')) {
+          if (!el) { el = document.createElement('span'); el.className = 'sum-traffic'; sum.appendChild(el); }
+          if (el.textContent !== text) el.textContent = text;
+        } else if (el) el.remove();
+      }
+      if (typeof etaBox !== 'undefined' && etaBox) {
+        if (text) { if (etaBox.getAttribute('data-traffic') !== text) etaBox.setAttribute('data-traffic', text); }
+        else if (etaBox.hasAttribute('data-traffic')) etaBox.removeAttribute('data-traffic');
+      }
+    }
+
+    var altLinesKey = '', faster = { forRoute: null, route: null, saving: 0, dismissed: [], checkedAt: 0, busy: false, marker: null, shownRoute: null };
+    var FASTER_MIN_SAVING_SEC = 180, FASTER_CHECK_MS = 5 * 60000;
+    function altIsNavigating() {
+      return typeof hudNavigating !== 'undefined' && !!hudNavigating;
+    }
+    function altRouteFeature(route, idx) {
+      var line = drivingRouteCoordinates(route) || [];
+      return { type: 'Feature', properties: { idx: idx }, geometry: { type: 'LineString', coordinates: line } };
+    }
+    function removeAltLayers() {
+      try {
+        ['castle-alt-hit', 'castle-alt-line'].forEach(function(id) { if (map.getLayer(id)) map.removeLayer(id); });
+        if (map.getSource('castle-alt')) map.removeSource('castle-alt');
+      } catch (e) {}
+      altLinesKey = '';
+    }
+    function altLineColors() {
+      var night = document.body.classList.contains('night');
+      return night ? { color: '#C9B58C', opacity: 0.55 } : { color: '#7A6A58', opacity: 0.5 };
+    }
+    function ensureAltLayers(features) {
+      var data = { type: 'FeatureCollection', features: features };
+      if (!map.getSource('castle-alt')) {
+        map.addSource('castle-alt', { type: 'geojson', data: data });
+        var before = map.getLayer('route-line-glow') ? 'route-line-glow' : trafficFirstLabelLayer();
+        map.addLayer({ id: 'castle-alt-line', type: 'line', source: 'castle-alt', layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': '#7A6A58', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2.2, 14, 3.6], 'line-opacity': 0.5 } }, before);
+        map.addLayer({ id: 'castle-alt-hit', type: 'line', source: 'castle-alt', layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': '#000000', 'line-width': 22, 'line-opacity': 0 } }, before);
+        map.on('click', 'castle-alt-hit', onAltLineClick);
+        map.on('mouseenter', 'castle-alt-hit', function() { map.getCanvas().style.cursor = 'pointer'; });
+        map.on('mouseleave', 'castle-alt-hit', function() { map.getCanvas().style.cursor = ''; });
+      } else {
+        map.getSource('castle-alt').setData(data);
+        // Keep alternatives beneath the main route if the route layers were re-added later.
+        if (map.getLayer('route-line-glow')) {
+          try { map.moveLayer('castle-alt-line', 'route-line-glow'); map.moveLayer('castle-alt-hit', 'route-line-glow'); } catch (e) {}
+        }
+      }
+      var c = altLineColors();
+      map.setPaintProperty('castle-alt-line', 'line-color', c.color);
+      map.setPaintProperty('castle-alt-line', 'line-opacity', c.opacity);
+    }
+    function onAltLineClick(e) {
+      var f = e.features && e.features[0];
+      if (!f) return;
+      e.preventDefault && e.preventDefault();
+      altLineTapped = Date.now();
+      selectAltRoute(Number(f.properties.idx));
+    }
+    var altLineTapped = 0;
+    function selectAltRoute(idx) {
+      if (altIsNavigating()) {
+        if (faster.route && idx === -1) acceptFasterRoute();
+        return;
+      }
+      if (idx >= 0 && idx < routeAlternatives.length && idx !== activeAltIndex) applyRouteAlternative(idx, null, false);
+    }
+    function acceptFasterRoute() {
+      var r = faster.route;
+      if (!r) return;
+      var labels = (activeRoute && activeRoute.stopLabels) || [];
+      var stops = activeRoute && activeRoute.routeStops ? activeRoute.routeStops.map(function(s) { return { label: s.label, lon: s.lon, lat: s.lat, reached: !!s.reached }; }) : null;
+      routeAlternatives = [r]; activeAltIndex = 0;
+      if (stops) pendingRouteStops = stops;
+      try { applyRouteAlternative(0, labels, false); } finally { pendingRouteStops = null; }
+      clearFasterRoute();
+      faster.forRoute = activeRoute; faster.checkedAt = Date.now();
+    }
+    function clearFasterRoute() {
+      faster.route = null; faster.saving = 0; faster.shownRoute = null;
+      if (faster.marker) { try { faster.marker.remove(); } catch (e) {} faster.marker = null; }
+    }
+    function dismissFasterRoute() {
+      if (faster.route) faster.dismissed.push(altSignature(faster.route));
+      clearFasterRoute();
+      renderAltLines();
+    }
+    function altSignature(route) {
+      var l = drivingRouteCoordinates(route) || [];
+      var mid = l[Math.floor(l.length / 2)] || [0, 0];
+      return Math.round(route.distance / 100) + ':' + mid[0].toFixed(3) + ',' + mid[1].toFixed(3);
+    }
+    // Point on the alternative that is farthest from the current route: where the two differ most.
+    function altDivergentPoint(altLine, mainLine) {
+      if (!altLine || altLine.length < 2) return null;
+      var best = null, step = Math.max(1, Math.floor(altLine.length / 80));
+      var mstep = Math.max(1, Math.floor(mainLine.length / 400));
+      for (var i = step; i < altLine.length - step; i += step) {
+        var p = altLine[i], d = Infinity;
+        for (var j = 0; j < mainLine.length; j += mstep) {
+          var q = mainLine[j];
+          var dd = (q[0] - p[0]) * (q[0] - p[0]) * 0.7 + (q[1] - p[1]) * (q[1] - p[1]);
+          if (dd < d) d = dd;
+        }
+        if (!best || d > best.d) best = { d: d, p: p };
+      }
+      return best ? best.p : altLine[Math.floor(altLine.length / 2)];
+    }
+    function renderFasterPill() {
+      if (!faster.route || !altIsNavigating()) {
+        if (faster.marker) { try { faster.marker.remove(); } catch (e) {} faster.marker = null; }
+        return;
+      }
+      var mins = Math.max(1, Math.round(faster.saving / 60));
+      var text = mins + ' min faster';
+      if (!faster.marker || faster.shownRoute !== faster.route) {
+        if (faster.marker) { try { faster.marker.remove(); } catch (e) {} }
+        var el = document.createElement('div');
+        el.className = 'faster-pill';
+        el.innerHTML = '<button type="button" class="faster-pill-main"></button><button type="button" class="faster-pill-x" aria-label="Dismiss faster route">×</button>';
+        el.querySelector('.faster-pill-main').addEventListener('click', function(ev) { ev.stopPropagation(); acceptFasterRoute(); });
+        el.querySelector('.faster-pill-x').addEventListener('click', function(ev) { ev.stopPropagation(); dismissFasterRoute(); });
+        var pt = altDivergentPoint(drivingRouteCoordinates(faster.route) || [], routeCoordsLine || []);
+        faster.marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(pt).addTo(map);
+        faster.shownRoute = faster.route;
+      }
+      var btn = faster.marker.getElement().querySelector('.faster-pill-main');
+      if (btn.textContent !== text) btn.textContent = text;
+      faster.marker.getElement().setAttribute('aria-label', text + '. Tap to switch');
+    }
+    function renderAltLines() {
+      if (typeof map === 'undefined' || !map || !mapReady) return;
+      try {
+        var feats = [];
+        if (activeRoute && routeCoordsLine && routeCoordsLine.length > 1) {
+          if (altIsNavigating()) {
+            if (faster.route) feats.push(altRouteFeature(faster.route, -1));
+          } else if (routeAlternatives.length > 1) {
+            routeAlternatives.forEach(function(r, i) { if (i !== activeAltIndex) feats.push(altRouteFeature(r, i)); });
+          }
+        }
+        if (!feats.length) { removeAltLayers(); renderFasterPill(); return; }
+        ensureAltLayers(feats);
+        renderFasterPill();
+      } catch (e) { console.warn('Alt routes', e); }
+    }
+    function fasterCurrentRemaining() {
+      try {
+        var live = getLiveTripEstimate(false);
+        if (live && etaValidNumber(live.seconds)) return live.seconds;
+        // Not moving yet: use the planned remaining time from the ETA timeline.
+        var pr = getEtaProgress(), tl = getEtaTimeline();
+        if (tl && etaValidNumber(tl.total)) {
+          var frac = pr && pr.progress > 0 ? Math.min(1, pr.progress) : 0;
+          return Math.max(0, tl.total - etaTimeAtProgress(tl, frac));
+        }
+      } catch (e) {}
+      return null;
+    }
+    // Remaining seconds on the current route according to its routing provider (same yardstick as alternatives).
+    function fasterProviderRemaining() {
+      if (!activeRoute || !(activeRoute.durationSec > 0)) return null;
+      var frac = 0;
+      try { var pr = getEtaProgress(); if (pr && pr.progress > 0) frac = Math.min(1, pr.progress); } catch (e) {}
+      return activeRoute.durationSec * (1 - frac);
+    }
+    function fasterAltSeconds(alt) {
+      var prov = fasterProviderRemaining(), live = fasterCurrentRemaining();
+      var ratio = prov > 0 && live !== null ? live / prov : 1;
+      ratio = Math.max(0.6, Math.min(1.6, ratio));
+      return alt.duration * ratio;
+    }
+    function fasterRemainingStops() {
+      var coords = [{ lon: userCoords.lon, lat: userCoords.lat }], stops = ensureRouteStops();
+      for (var s = 1; s < stops.length; s++) {
+        var st = stops[s];
+        if (s < stops.length - 1 && st.reached) continue;
+        if (st.lon === null || st.lat === null || !isFinite(st.lon) || !isFinite(st.lat)) {
+          if (s < stops.length - 1) continue;
+          var end = routeCoordsLine[routeCoordsLine.length - 1];
+          coords.push({ lon: end[0], lat: end[1] });
+        } else coords.push({ lon: st.lon, lat: st.lat });
+      }
+      return coords;
+    }
+    async function fasterFetchAlternatives(coords) {
+      if (tomtomAllowed()) {
+        try { return await tomtomFetchRoute(coords, { alternatives: true, planning: false }); } catch (e) {}
+      }
+      return fetchJson('https://router.project-osrm.org/route/v1/driving/' + coords.map(function(c) { return c.lon + ',' + c.lat; }).join(';') +
+        '?overview=full&steps=true&alternatives=true&geometries=geojson&annotations=duration,distance,speed');
+    }
+    function fasterEvaluate(data) {
+      var live = fasterCurrentRemaining();
+      if (live === null || !data || !Array.isArray(data.routes)) { return; }
+      var best = null, bestSave = 0;
+      data.routes.forEach(function(r) {
+        var line = drivingRouteCoordinates(r);
+        if (!line || line.length < 2 || !(r.duration > 0)) return;
+        if (faster.dismissed.indexOf(altSignature(r)) !== -1) return;
+        var save = live - fasterAltSeconds(r);
+        if (save > bestSave) { bestSave = save; best = r; }
+      });
+      if (best && bestSave >= FASTER_MIN_SAVING_SEC) {
+        if (faster.route !== best) { faster.shownRoute = null; }
+        faster.route = best; faster.saving = bestSave;
+      } else clearFasterRoute();
+      renderAltLines();
+    }
+    async function fasterCheck(force) {
+      if (faster.busy || !altIsNavigating() || !activeRoute || !routeStartsNearUser || !userCoords || !routeCoordsLine) return;
+      if (typeof isRerouting !== 'undefined' && isRerouting) return;
+      if (reroute && reroute.state) return;
+      if (!force && Date.now() - faster.checkedAt < FASTER_CHECK_MS) return;
+      var coords;
+      try { coords = fasterRemainingStops(); } catch (e) { return; }
+      if (coords.length < 2) return;
+      faster.busy = true; faster.checkedAt = Date.now();
+      var routeAtStart = activeRoute;
+      try {
+        var data = await fasterFetchAlternatives(coords);
+        if (activeRoute === routeAtStart && altIsNavigating()) fasterEvaluate(data);
+      } catch (e) {
+      } finally { faster.busy = false; }
+    }
+    // Called from the trip summary refresh: keeps lines, chips and the delay note in sync, and rechecks every ~5 min.
+    function altRoutesTick() {
+      try {
+        renderTrafficDelayNote();
+        if (altIsNavigating()) {
+          // New route while driving: compare against the alternatives already fetched (no extra request),
+          // then recheck over the network only every ~5 min.
+          if (activeRoute && faster.forRoute !== activeRoute) {
+            faster.forRoute = activeRoute; faster.checkedAt = Date.now(); clearFasterRoute();
+            if (routeAlternatives.length > 1) fasterEvaluate({ routes: routeAlternatives.filter(function(r, i) { return i !== activeAltIndex; }) });
+          }
+          if (faster.route) {
+            var live = fasterCurrentRemaining();
+            if (live !== null && live - fasterAltSeconds(faster.route) < FASTER_MIN_SAVING_SEC * 0.66) clearFasterRoute();
+            else faster.saving = live !== null ? live - fasterAltSeconds(faster.route) : faster.saving;
+          }
+          if (!activeRoute) { clearFasterRoute(); faster.dismissed = []; }
+          fasterCheck(false);
+        } else if (faster.route) clearFasterRoute();
+        renderAltLines();
+      } catch (e) { console.warn('Alt tick', e); }
+    }
+
     function renderAltRoutePills() {
       var bar = document.getElementById('altRoutesBar');
       if (!bar) return;
+      // v44: while navigating the chips are stale trip-start totals; the map callout offers a faster route instead.
+      if (altIsNavigating()) { bar.classList.remove('show'); bar.innerHTML = ''; return; }
       if (routeAlternatives.length < 2) { bar.classList.remove('show'); bar.innerHTML = ''; return; }
       bar.classList.add('show');
       bar.innerHTML = routeAlternatives.map(function(r, i) {
@@ -13586,7 +13922,357 @@ CastleSplash.play();
         return '<button type="button" role="tab" aria-selected="' + (i === activeAltIndex ? 'true' : 'false') + '" class="alt-pill' + (i === activeAltIndex ? ' active' : '') + '" onclick="applyRouteAlternative(' + i + ', null, true)">Route ' + (i + 1) + ' · ' + dur + ' · ' + mi + '</button>';
       }).join('');
     }
-    function fetchDrivingRoutes(coords, options) {
+
+    // ===== v44: TomTom live traffic (routing + traffic layer) =====
+    var TOMTOM_KEY = 'PJ3aBvMX2A6pKay8kEWGXNm6Nh4yc3xj';
+    var TOMTOM_TIMEOUT_MS = 6000, TOMTOM_DAILY_LIMIT = 2300, TOMTOM_QUOTA_KEY = 'castle_maps_tomtom_quota_v1';
+    var TRAFFIC_PREF_KEY = 'castle_maps_traffic_layer_v1';
+    var tomtomBlockedUntil = 0;
+
+    function tomtomDayKey() {
+      var d = new Date();
+      return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+    }
+    function tomtomQuotaUsed() {
+      try {
+        var q = JSON.parse(localStorage.getItem(TOMTOM_QUOTA_KEY) || 'null');
+        return q && q.day === tomtomDayKey() ? (q.n || 0) : 0;
+      } catch (e) { return 0; }
+    }
+    function tomtomQuotaCount() {
+      try { localStorage.setItem(TOMTOM_QUOTA_KEY, JSON.stringify({ day: tomtomDayKey(), n: tomtomQuotaUsed() + 1 })); } catch (e) {}
+    }
+    function tomtomAllowed() {
+      return !!TOMTOM_KEY && Date.now() >= tomtomBlockedUntil && tomtomQuotaUsed() < TOMTOM_DAILY_LIMIT &&
+        !(typeof navigator !== 'undefined' && navigator.onLine === false);
+    }
+    function tomtomLocalIso(ms) {
+      var d = new Date(ms), off = -d.getTimezoneOffset(), a = Math.abs(off);
+      var p = function(n) { return (n < 10 ? '0' : '') + n; };
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) +
+        (off >= 0 ? '+' : '-') + p(Math.floor(a / 60)) + ':' + p(a % 60);
+    }
+    // Leave by / Arrive by use TomTom's predicted traffic for that time (only while planning, never while driving).
+    function tomtomTimeParam(planning) {
+      if (!planning || typeof timingMode === 'undefined' || (timingMode !== 'leave' && timingMode !== 'arrive')) return '';
+      var inp = document.getElementById('timingDatetimeInput');
+      var ms = inp && inp.value ? new Date(inp.value).getTime() : NaN;
+      if (!isFinite(ms) || ms < Date.now() - 60000) return '';
+      return '&' + (timingMode === 'leave' ? 'departAt=' : 'arriveAt=') + encodeURIComponent(tomtomLocalIso(ms));
+    }
+    async function tomtomFetchRoute(coords, opts) {
+      opts = opts || {};
+      var path = coords.map(function(c) { return Number(c.lat).toFixed(6) + ',' + Number(c.lon).toFixed(6); }).join(':');
+      var url = 'https://api.tomtom.com/routing/1/calculateRoute/' + path + '/json?key=' + encodeURIComponent(TOMTOM_KEY) +
+        '&traffic=true&travelMode=car&routeType=fastest&instructionsType=coded&language=en-US' +
+        '&sectionType=traffic&sectionType=motorway&sectionType=lanes' +
+        (opts.alternatives ? '&maxAlternatives=2' : '') +
+        (typeof opts.heading === 'number' && isFinite(opts.heading) ? '&vehicleHeading=' + (Math.round(opts.heading) % 360) : '') +
+        tomtomTimeParam(opts.planning);
+      var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var timer = setTimeout(function() { if (ctrl) ctrl.abort(); }, TOMTOM_TIMEOUT_MS);
+      try {
+        var res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+        // Refused keys (401/403, e.g. a domain not on the key's whitelist) don't use up the daily allowance.
+        if (res.status !== 401 && res.status !== 403) tomtomQuotaCount();
+        if (!res.ok) {
+          // Quota, auth or rate problems: pause TomTom for a while instead of retrying on every route.
+          if (res.status === 403 || res.status === 429 || res.status === 401) tomtomBlockedUntil = Date.now() + 15 * 60000;
+          throw new Error('TomTom ' + res.status);
+        }
+        var data = await res.json();
+        var out = tomtomToOsrm(data, coords);
+        if (!out || !out.routes.length) throw new Error('TomTom: no route');
+        return out;
+      } finally { clearTimeout(timer); }
+    }
+
+    function ttMeters(a, b) { return haversineMeters(a[0], a[1], b[0], b[1]); }
+    function ttRoad(ins) {
+      var nums = ins && Array.isArray(ins.roadNumbers) ? ins.roadNumbers.filter(Boolean) : [];
+      var ref = nums.length ? String(nums[0]).replace(/\s+(N|S|E|W|North|South|East|West)$/i, '') : '';
+      var name = ins && ins.street ? String(ins.street) : '';
+      return { ref: ref, name: name };
+    }
+    function ttManeuver(ins) {
+      var m = String(ins.maneuver || '').toUpperCase();
+      var type = 'turn', mod = '';
+      if (m === 'DEPART') return { type: 'depart', modifier: '' };
+      if (m.indexOf('ARRIVE') === 0 || m.indexOf('WAYPOINT') === 0) {
+        return { type: 'arrive', modifier: m.indexOf('LEFT') !== -1 ? 'left' : (m.indexOf('RIGHT') !== -1 ? 'right' : '') };
+      }
+      if (/UTURN/.test(m)) return { type: 'turn', modifier: 'uturn' };
+      if (m.indexOf('ROUNDABOUT') === 0 || m.indexOf('EXIT_ROUNDABOUT') === 0) type = m.indexOf('EXIT') === 0 ? 'exit roundabout' : 'roundabout';
+      else if (m.indexOf('MOTORWAY_EXIT') === 0 || m === 'TAKE_EXIT') type = 'off ramp';
+      else if (m === 'MERGE' || m === 'ENTRANCE_RAMP') type = 'merge';
+      else if (m.indexOf('KEEP_') === 0 || m.indexOf('SWITCH_') === 0) type = 'fork';
+      else if (m === 'FOLLOW' || m === 'STRAIGHT' || m.indexOf('ENTER_') === 0) type = 'continue';
+      if (m.indexOf('SHARP_LEFT') !== -1) mod = 'sharp left';
+      else if (m.indexOf('SHARP_RIGHT') !== -1) mod = 'sharp right';
+      else if (m.indexOf('SLIGHT_LEFT') !== -1 || m.indexOf('BEAR_LEFT') !== -1 || m.indexOf('KEEP_LEFT') !== -1) mod = 'slight left';
+      else if (m.indexOf('SLIGHT_RIGHT') !== -1 || m.indexOf('BEAR_RIGHT') !== -1 || m.indexOf('KEEP_RIGHT') !== -1) mod = 'slight right';
+      else if (m.indexOf('LEFT') !== -1) mod = 'left';
+      else if (m.indexOf('RIGHT') !== -1) mod = 'right';
+      else mod = 'straight';
+      if (type === 'off ramp' && m === 'TAKE_EXIT') mod = 'slight right';
+      return { type: type, modifier: mod };
+    }
+    function ttLaneIndication(d) {
+      return String(d || '').toLowerCase().replace(/_/g, ' ').replace('slight ', 'slight ').trim() || 'none';
+    }
+    // Converts a TomTom calculateRoute response into the OSRM route shape the app already uses.
+    function tomtomToOsrm(data, coords) {
+      if (!data || !Array.isArray(data.routes) || !data.routes.length) return null;
+      var routes = [];
+      data.routes.forEach(function(r) {
+        try {
+          var conv = ttConvertRoute(r);
+          if (conv) routes.push(conv);
+        } catch (e) { console.warn('TomTom route conversion failed', e); }
+      });
+      return { code: 'Ok', routes: routes, waypoints: (coords || []).map(function(c) { return { location: [c.lon, c.lat] }; }), source: 'tomtom' };
+    }
+    function ttConvertRoute(r) {
+      if (!r || !Array.isArray(r.legs) || !r.legs.length || !r.summary) return null;
+      var pts = [], legStart = [], legEnd = [];
+      r.legs.forEach(function(leg) {
+        legStart.push(pts.length);
+        (leg.points || []).forEach(function(p) { pts.push([p.longitude, p.latitude]); });
+        legEnd.push(pts.length - 1);
+      });
+      if (pts.length < 2) return null;
+      var cum = [0];
+      for (var i = 1; i < pts.length; i++) cum.push(cum[i - 1] + ttMeters(pts[i - 1], pts[i]));
+      var geoLen = cum[cum.length - 1];
+      if (!(geoLen > 0)) return null;
+      var lastIdx = pts.length - 1;
+      var ins = (r.guidance && Array.isArray(r.guidance.instructions)) ? r.guidance.instructions : [];
+      var sections = Array.isArray(r.sections) ? r.sections : [];
+      var motorways = sections.filter(function(s) { return s.sectionType === 'MOTORWAY'; });
+      var laneSecs = sections.filter(function(s) { return s.sectionType === 'LANES' && Array.isArray(s.lanes); });
+      var idxOf = function(x) {
+        var k = typeof x.pointIndex === 'number' ? x.pointIndex : 0;
+        return Math.max(0, Math.min(lastIdx, k));
+      };
+      // Distance along the route for an instruction: TomTom's own offset, scaled to the drawn line.
+      var offScale = r.summary.lengthInMeters > 0 ? geoLen / r.summary.lengthInMeters : 1;
+      var legs = [];
+      for (var li = 0; li < r.legs.length; li++) {
+        var s0 = legStart[li], s1 = legEnd[li];
+        var legIns = ins.filter(function(x) {
+          var k = idxOf(x);
+          if (li > 0 && k < s0) return false;
+          if (li < r.legs.length - 1 && k > s1) return false;
+          return true;
+        });
+        // Maneuver list: depart at the leg start, real maneuvers, arrive at the leg end.
+        var mans = [];
+        var dep = legIns.filter(function(x) { return x.maneuver === 'DEPART'; })[0];
+        mans.push({ idx: s0, ins: dep || null, type: 'depart', modifier: '', road: ttRoad(dep || legIns[0]) });
+        legIns.forEach(function(x) {
+          var m = String(x.maneuver || '');
+          if (m === 'DEPART' || x.instructionType === 'LOCATION_DEPARTURE') return;
+          if (x.instructionType === 'LOCATION_ARRIVAL' || x.instructionType === 'LOCATION_WAYPOINT' || m.indexOf('ARRIVE') === 0 || m.indexOf('WAYPOINT') === 0) return;
+          if (m === 'FOLLOW' || m === 'ENTER_FREEWAY' || x.instructionType === 'DIRECTION_INFO') return;
+          var mm = ttManeuver(x), k = idxOf(x);
+          if (k <= s0 || k >= s1) return;
+          mans.push({ idx: k, ins: x, type: mm.type, modifier: mm.modifier, road: ttRoad(x) });
+        });
+        var arr = legIns.filter(function(x) { return x.instructionType === 'LOCATION_ARRIVAL' || x.instructionType === 'LOCATION_WAYPOINT'; })[0];
+        var am = arr ? ttManeuver(arr) : { modifier: '' };
+        mans.push({ idx: s1, ins: arr || null, type: 'arrive', modifier: am.modifier || '', road: { ref: '', name: '' } });
+        mans.sort(function(a, b) { return a.idx - b.idx; });
+
+        var steps = [], legDist = 0, legDur = 0;
+        var annD = [], annT = [], annS = [];
+        var ls = r.legs[li].summary || {};
+        var legLen = ls.lengthInMeters > 0 ? ls.lengthInMeters : (cum[s1] - cum[s0]) / offScale;
+        var legTime = ls.travelTimeInSeconds > 0 ? ls.travelTimeInSeconds : 0;
+        for (var j = 0; j < mans.length; j++) {
+          var a = mans[j], b = mans[j + 1];
+          var from = a.idx, to = b ? b.idx : a.idx;
+          var geom = pts.slice(from, to + 1);
+          if (geom.length === 1) geom = [geom[0], geom[0]];
+          var dist = b ? Math.max(0, cum[to] - cum[from]) : 0;
+          var dur = 0;
+          if (b) {
+            var ta = a.ins && typeof a.ins.travelTimeInSeconds === 'number' ? a.ins.travelTimeInSeconds : null;
+            var tb = b.ins && typeof b.ins.travelTimeInSeconds === 'number' ? b.ins.travelTimeInSeconds : null;
+            if (ta !== null && tb !== null && tb >= ta) dur = tb - ta;
+            else dur = legLen > 0 ? legTime * (dist / offScale) / legLen : 0;
+          }
+          // Road name: the road driven after this maneuver. TomTom names the road after the maneuver,
+          // except where a "follow" note right after it renames the road.
+          var road = a.road;
+          if (a.ins && b) {
+            var after = ins.filter(function(x) { return idxOf(x) > from && idxOf(x) <= to && (x.maneuver === 'FOLLOW' || x.instructionType === 'DIRECTION_INFO'); })[0];
+            if (after && idxOf(after) - from < 40 && (after.street || (after.roadNumbers && after.roadNumbers.length))) road = ttRoad(after);
+          }
+          var mid = (from + to) / 2;
+          var onMotorway = motorways.some(function(s) { return mid >= s.startPointIndex && mid < s.endPointIndex; });
+          var lanes = [];
+          if (b) {
+            var lsec = laneSecs.filter(function(s) { return s.endPointIndex === to || s.endPointIndex === to - 1 || s.endPointIndex === to + 1; })[0];
+            if (lsec) lanes = lsec.lanes.map(function(l) {
+              return { valid: !!l.follow, indications: (l.directions || []).map(ttLaneIndication) };
+            });
+          }
+          var loc = a.ins && a.ins.point ? [a.ins.point.longitude, a.ins.point.latitude] : pts[from];
+          if (a.type === 'arrive') loc = pts[from];
+          var step = {
+            distance: dist, duration: dur, name: road.name || '', ref: road.ref || '', mode: 'driving',
+            geometry: { type: 'LineString', coordinates: geom },
+            maneuver: { type: a.type, modifier: a.modifier, location: loc },
+            intersections: [{ location: loc, lanes: lanes, classes: onMotorway ? ['motorway'] : [] }],
+            driving_side: 'right'
+          };
+          if (a.ins && a.ins.exitNumber) step.exits = String(a.ins.exitNumber);
+          if (a.ins && a.ins.signpostText) step.destinations = String(a.ins.signpostText);
+          steps.push(step);
+          legDist += dist; legDur += dur;
+          if (b) {
+            var segD = [], segT = [];
+            for (var k = from; k < to; k++) segD.push(cum[k + 1] - cum[k]);
+            var sd = segD.reduce(function(x, y) { return x + y; }, 0);
+            segD.forEach(function(x) { annD.push(x); var t = sd > 0 ? dur * x / sd : 0; annT.push(t); annS.push(t > 0 ? x / t : 0); });
+          }
+        }
+        if (!(legDur > 0)) legDur = legTime;
+        legs.push({ distance: legDist, duration: legDur, summary: '', steps: steps,
+          annotation: { distance: annD, duration: annT, speed: annS } });
+      }
+      var totalDist = legs.reduce(function(x, l) { return x + l.distance; }, 0);
+      var totalDur = r.summary.travelTimeInSeconds > 0 ? r.summary.travelTimeInSeconds : legs.reduce(function(x, l) { return x + l.duration; }, 0);
+      // Traffic sections, as fractions of the route, for placing the delay along the ETA timeline.
+      var spans = [];
+      sections.forEach(function(s) {
+        if (s.sectionType !== 'TRAFFIC' || !(s.delayInSeconds > 0)) return;
+        var a = Math.max(0, Math.min(lastIdx, s.startPointIndex || 0)), b = Math.max(0, Math.min(lastIdx, s.endPointIndex || 0));
+        if (b > a) spans.push({ start: cum[a] / geoLen, end: cum[b] / geoLen, delay: s.delayInSeconds });
+      });
+      return {
+        distance: totalDist, duration: totalDur,
+        geometry: { type: 'LineString', coordinates: pts },
+        legs: legs,
+        source: 'tomtom',
+        trafficDelaySec: Math.max(0, r.summary.trafficDelayInSeconds || 0),
+        trafficSpans: spans,
+        noTrafficSec: r.summary.noTrafficTravelTimeInSeconds || null
+      };
+    }
+
+    // Adds TomTom's traffic delay on top of the app's own ETA timeline.
+    function trafficApplyDelay(tl) {
+      var delay = activeRoute && activeRoute.source === 'tomtom' ? Number(activeRoute.trafficDelaySec) || 0 : 0;
+      if (!tl || !tl.pieces || !tl.pieces.length || !(delay > 0)) return tl;
+      var spans = Array.isArray(activeRoute.trafficSpans) ? activeRoute.trafficSpans : [];
+      var spanTotal = spans.reduce(function(x, s) { return x + s.delay; }, 0);
+      var pieces = [], pending = [];
+      tl.pieces.forEach(function(p) { pieces.push(Object.assign({}, p)); });
+      // Split pieces at traffic-section boundaries so delay lands where the traffic is.
+      if (spans.length && spanTotal > 0) {
+        spans.forEach(function(s) {
+          [s.start, s.end].forEach(function(b) {
+            for (var i = 0; i < pieces.length; i++) {
+              var p = pieces[i];
+              if (b > p.start + 1e-9 && b < p.end - 1e-9) {
+                var f = (b - p.start) / (p.end - p.start), sec = etaValidNumber(p.sec) ? p.sec : 0;
+                var left = Object.assign({}, p, { end: b, sec: sec * f });
+                var right = Object.assign({}, p, { start: b, sec: sec * (1 - f) });
+                pieces.splice(i, 1, left, right);
+                break;
+              }
+            }
+          });
+        });
+        pieces.forEach(function(p) {
+          var mid = (p.start + p.end) / 2, add = 0;
+          spans.forEach(function(s) {
+            if (mid >= s.start && mid < s.end && s.end > s.start) add += delay * (s.delay / spanTotal) * ((p.end - p.start) / (s.end - s.start));
+          });
+          p.sec = (etaValidNumber(p.sec) ? p.sec : 0) + add;
+        });
+      } else {
+        pieces.forEach(function(p) {
+          var sec = etaValidNumber(p.sec) ? p.sec : 0;
+          p.sec = sec + delay * (p.end - p.start);
+        });
+      }
+      var out = etaMakeTimeline(pieces, (tl.legEnds || []).map(function(e) { return e.progress; }), tl.source);
+      out.coverage = tl.coverage || 0;
+      if (tl.paced) out.paced = true;
+      out.trafficDelay = delay;
+      return out;
+    }
+
+    // ---- Traffic color layer (TomTom flow, relative-delay: colors only slower roads) ----
+    var trafficLayerOn = (function() { try { return localStorage.getItem(TRAFFIC_PREF_KEY) === '1'; } catch (e) { return false; } })();
+    function trafficFirstLabelLayer() {
+      try {
+        var layers = map.getStyle().layers || [];
+        for (var i = 0; i < layers.length; i++) if (layers[i].type === 'symbol') return layers[i].id;
+      } catch (e) {}
+      return undefined;
+    }
+    function syncTrafficLayer() {
+      if (typeof map === 'undefined' || !map || !mapReady) return;
+      try {
+        if (!trafficLayerOn) {
+          if (map.getLayer('castle-traffic')) map.removeLayer('castle-traffic');
+          if (map.getSource('castle-traffic')) map.removeSource('castle-traffic');
+          return;
+        }
+        if (!map.getSource('castle-traffic')) {
+          map.addSource('castle-traffic', {
+            type: 'raster',
+            tiles: ['https://api.tomtom.com/traffic/map/4/tile/flow/relative-delay/{z}/{x}/{y}.png?thickness=3&key=' + encodeURIComponent(TOMTOM_KEY)],
+            tileSize: 256, minzoom: 0, maxzoom: 11, attribution: '&copy; TomTom'
+          });
+        }
+        var before = map.getLayer('route-line-glow') ? 'route-line-glow' : trafficFirstLabelLayer();
+        if (!map.getLayer('castle-traffic')) {
+          map.addLayer({ id: 'castle-traffic', type: 'raster', source: 'castle-traffic', minzoom: 8, paint: { 'raster-opacity': 0.7, 'raster-fade-duration': 200 } }, before);
+        } else if (before) {
+          try { map.moveLayer('castle-traffic', before); } catch (e) {}
+        }
+        applyTrafficLayerTheme();
+      } catch (e) { console.warn('Traffic layer', e); }
+    }
+    function applyTrafficLayerTheme() {
+      try {
+        if (!map.getLayer('castle-traffic')) return;
+        var night = document.body.classList.contains('night');
+        var cockpit = document.body.classList.contains('driver-view');
+        if (map.getLayer('castle-alt-line')) map.setLayoutProperty('castle-alt-line', 'visibility', cockpit ? 'none' : 'visible');
+        map.setPaintProperty('castle-traffic', 'raster-opacity', night ? 0.5 : 0.55);
+        map.setPaintProperty('castle-traffic', 'raster-saturation', night ? -0.1 : -0.2);
+        map.setLayoutProperty('castle-traffic', 'visibility', cockpit ? 'none' : 'visible');
+      } catch (e) {}
+    }
+    function syncTrafficSwitch() {
+      var btn = document.getElementById('trafficBtn');
+      if (btn) btn.setAttribute('aria-checked', trafficLayerOn ? 'true' : 'false');
+    }
+    function toggleTrafficLayer() {
+      trafficLayerOn = !trafficLayerOn;
+      try { localStorage.setItem(TRAFFIC_PREF_KEY, trafficLayerOn ? '1' : '0'); } catch (e) {}
+      syncTrafficSwitch();
+      syncTrafficLayer();
+    }
+    function initTrafficLayer() {
+      syncTrafficSwitch();
+      syncTrafficLayer();
+      try {
+        new MutationObserver(function() { applyTrafficLayerTheme(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      } catch (e) {}
+    }
+
+    async function fetchDrivingRoutes(coords, options) {
+      if (tomtomAllowed() && coords.length >= 2) {
+        try {
+          return await tomtomFetchRoute(coords, { alternatives: /alternatives=true/.test(options || ''), planning: true });
+        } catch (e) { /* fall back to the free routing service */ }
+      }
       return fetchJson('https://router.project-osrm.org/route/v1/driving/' + coords.map(function(c) { return c.lon + ',' + c.lat; }).join(';') + '?overview=full' + options);
     }
     function drivingRouteCoordinates(route) {
@@ -17922,6 +18608,7 @@ CastleSplash.play();
       syncInkGeoJSON();
       applyMapTheme();
       ensureStateMapLayers();
+      if (typeof syncTrafficLayer === 'function') { syncTrafficLayer(); renderAltLines(); }
     }
     map.on('style.load', handleStyleLoad);
     map.on('styledata', keepMapLabelsReadable);
@@ -22794,7 +23481,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v43';
+      var VERSION = 'castle-maps-v44';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
