@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v50" />
+  <meta name="castle-maps-version" content="v51" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -5491,7 +5491,7 @@ CastleSplash.play();
       </section>
               <!-- Castle Maps tour replay -->
               <button type="button" id="castleTourReplay"><span>Take the tour</span><span aria-hidden="true">›</span></button>
-              <div id="castleAppVersion">Castle Maps · v50</div>
+              <div id="castleAppVersion">Castle Maps · v51</div>
               <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
   </div>
@@ -6213,6 +6213,81 @@ CastleSplash.play();
       var transform = 'rotate(' + deg.toFixed(2) + 'deg)';
       if (freeDotSvg.style.transform !== transform) freeDotSvg.style.transform = transform;
     }
+
+
+    // ===== v51: device compass for the location arrow when stopped or slow =====
+    // GPS course is only known while moving; when stopped the arrow used to fall back to north.
+    var compass51 = { heading: null, time: 0, lastEvent: 0, listening: false, asked: false, raw: null };
+    function compass51ScreenAngle() {
+      try { if (screen.orientation && typeof screen.orientation.angle === 'number') return screen.orientation.angle; } catch (e) {}
+      return typeof window.orientation === 'number' ? window.orientation : 0;
+    }
+    function compass51Read(e) {
+      if (typeof e.webkitCompassHeading === 'number' && isFinite(e.webkitCompassHeading) && e.webkitCompassHeading >= 0) {
+        // iOS: clockwise from north, relative to the top of the device.
+        return orientNorm(e.webkitCompassHeading + compass51ScreenAngle());
+      }
+      if (typeof e.alpha !== 'number' || !isFinite(e.alpha)) return null;
+      if (e.type !== 'deviceorientationabsolute' && e.absolute !== true) return null;
+      return orientNorm(360 - e.alpha + compass51ScreenAngle());
+    }
+    function compass51OnEvent(e) {
+      var now = performance.now();
+      if (now - compass51.lastEvent < 95) return; // ~10 Hz
+      var h = compass51Read(e);
+      if (h === null) return;
+      compass51.lastEvent = now;
+      compass51.raw = h;
+      if (compass51.heading === null || now - compass51.time > 3000) compass51.heading = h;
+      else compass51.heading = orientNorm(compass51.heading + shortestAngleDelta(compass51.heading, h) * 0.3);
+      compass51.time = now;
+      try { compass51Apply(); } catch (err) {}
+    }
+    function compass51Start() {
+      if (compass51.listening) return;
+      compass51.listening = true;
+      window.addEventListener('deviceorientationabsolute', compass51OnEvent, true);
+      window.addEventListener('deviceorientation', compass51OnEvent, true);
+    }
+    function compass51RequestPermission() {
+      // iOS needs a user gesture; Android starts listening right away.
+      try {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          if (compass51.asked) return;
+          compass51.asked = true;
+          DeviceOrientationEvent.requestPermission().then(function(state) { if (state === 'granted') compass51Start(); }).catch(function() {});
+          return;
+        }
+      } catch (e) {}
+      compass51Start();
+    }
+    function compass51Fresh() { return compass51.heading !== null && performance.now() - compass51.time < 5000; }
+    function compass51Use() {
+      if (!compass51Fresh()) return false;
+      var gpsOk = typeof currentHeading === 'number' && isFinite(currentHeading);
+      return (currentMph || 0) < 3 || !gpsOk;
+    }
+    function compass51Apply() {
+      if (!compass51Use()) return;
+      arrowCourse.heading = compass51.heading;
+      try { updateChevronRotation(); } catch (e) {}
+      try {
+        var o = mapOrientation;
+        if (o.mode === 'heading-up' && isFollowing && mapReady && !routeFitting && !o.manualAlign &&
+            typeof orientationCameraActive === 'function' && orientationCameraActive() &&
+            Math.abs(shortestAngleDelta(map.getBearing(), compass51.heading)) > 1.5) {
+          map.easeTo({ bearing: compass51.heading, duration: 250 });
+        }
+      } catch (e) {}
+    }
+    try {
+      compass51Start();
+      document.addEventListener('click', function(ev) {
+        var t = ev.target && ev.target.closest ? ev.target.closest('#followBtn, #recenterBtn, #gpsBtn') : null;
+        if (t || !compass51.asked) compass51RequestPermission();
+      }, true);
+      window.CastleCompass = { state: compass51, use: compass51Use, read: compass51Read };
+    } catch (e) {}
 
     function projectedHeadingAngle(heading) {
       var bearing = mapReady ? map.getBearing() : 0;
@@ -11940,6 +12015,8 @@ CastleSplash.play();
             orientFinite(navMotion.targetBearing)) return navMotion.targetBearing;
         return orientFinite(o.gpsHeading) ? o.gpsHeading : null;
       }
+      // v51: stopped in heading-up, face where the phone points.
+      if (!o.manualAlign && typeof compass51Use === 'function' && compass51Use()) return compass51.heading;
       // An explicit tap on the N button may align the map with the last course.
       if (o.manualAlign) return orientationLastCourse();
       return null;
@@ -14014,6 +14091,7 @@ CastleSplash.play();
       }
       onGpsFixForMotion(lon, lat, pos.coords.speed, pos.coords.heading);
       updateArrowCourse(pos);
+      try { compass51Apply(); } catch (e) {} // v51: compass when stopped
       updateChevronRotation();
       if (wasFirstFix) {
         hasInitialFix = true;
@@ -25900,7 +25978,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v50';
+      var VERSION = 'castle-maps-v51';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
@@ -27888,10 +27966,93 @@ var driverView = (function() {
     }
   }
 
+
+  // ===== v51: 88 mph fire trails laid on the road itself (MapLibre line layers) =====
+  var fire51 = { last: 0, shown: false };
+  var FIRE51_IDS = ['fire51-glow-l', 'fire51-glow-r', 'fire51-core-l', 'fire51-core-r'];
+  function fire51Ensure() {
+    if (typeof map === 'undefined' || !mapReady) return false;
+    if (!map.getSource('fire51')) {
+      map.addSource('fire51', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    }
+    if (map.getLayer('fire51-core-r')) return true;
+    var night = document.body.classList.contains('night');
+    var glow = night ? '#FF7A24' : '#D2501E', core = night ? '#FFE08A' : '#FFB347';
+    var before = map.getLayer('route-line-glow') ? 'route-line-glow' : undefined;
+    [-1, 1].forEach(function(s) {
+      var side = s < 0 ? 'l' : 'r';
+      var off = ['*', s, ['interpolate', ['exponential', 2], ['zoom'], 12, 1.2, 15, 3.2, 17, 7, 19, 22, 21, 70]];
+      if (!map.getLayer('fire51-glow-' + side)) map.addLayer({ id: 'fire51-glow-' + side, type: 'line', source: 'fire51',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': glow, 'line-offset': off, 'line-blur': ['interpolate', ['linear'], ['zoom'], 14, 4, 18, 10],
+          'line-width': ['interpolate', ['exponential', 2], ['zoom'], 12, 3, 16, 9, 19, 30], 'line-opacity': 0, 'line-opacity-transition': { duration: 300 } } }, before);
+      if (!map.getLayer('fire51-core-' + side)) map.addLayer({ id: 'fire51-core-' + side, type: 'line', source: 'fire51',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': core, 'line-offset': off,
+          'line-width': ['interpolate', ['exponential', 2], ['zoom'], 12, 1, 16, 2.6, 19, 7], 'line-opacity': 0, 'line-opacity-transition': { duration: 300 } } }, before);
+    });
+    return true;
+  }
+  function fire51Center() {
+    // Route geometry ahead while navigating.
+    try {
+      var g = getNavGeometry();
+      if (g && !navMotion.rawOffRoute && navMotion.routeLine === routeCoordsLine && typeof navMotion.dispAlong === 'number' &&
+          motionTrack.cum && motionTrack.cum.length) {
+        var mt = motionTrack.cum[motionTrack.cum.length - 1], a0 = navMotion.dispAlong * g.total / mt, pts = [];
+        for (var m = -6; m <= 480; m += 8) {
+          if (a0 + m > g.total) break;
+          if (a0 + m < 0) continue;
+          pts.push(cxPoint(g, a0 + m));
+        }
+        if (pts.length >= 2) return pts;
+      }
+    } catch (e) {}
+    // Otherwise a straight line ahead from the arrow along the current heading.
+    try {
+      if (!userCoords) return null;
+      var h = null;
+      if (typeof arrowCourse !== 'undefined' && typeof arrowCourse.heading === 'number' && isFinite(arrowCourse.heading)) h = arrowCourse.heading;
+      else if (typeof currentHeading === 'number' && isFinite(currentHeading)) h = currentHeading;
+      else if (mapReady) h = map.getBearing();
+      if (h === null) return null;
+      var lon = userCoords.lon, lat = userCoords.lat;
+      try { if (freeDotMarker) { var ll = freeDotMarker.getLngLat(); lon = ll.lng; lat = ll.lat; } } catch (e2) {}
+      var out = [];
+      for (var d = -6; d <= 450; d += 15) out.push(projectPointByMeters(lon, lat, d, h));
+      return out;
+    } catch (e3) { return null; }
+  }
+  function fire51Hide() {
+    if (!fire51.shown) return;
+    fire51.shown = false;
+    try { FIRE51_IDS.forEach(function(id) { if (map.getLayer(id)) map.setPaintProperty(id, 'line-opacity', 0); }); } catch (e) {}
+  }
+  function fire51Update() {
+    try {
+      var lv = S.jLevel || 0;
+      var cockpit = document.body.classList.contains('driver-view');
+      if (lv <= 0.01 || !fxEnabled() || !cockpit) { fire51Hide(); return; }
+      var now = performance.now();
+      if (now - fire51.last < 120 && fire51.shown) return;
+      fire51.last = now;
+      if (!fire51Ensure()) return;
+      var pts = fire51Center();
+      if (!pts) { fire51Hide(); return; }
+      var night = document.body.classList.contains('night');
+      map.getSource('fire51').setData({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: pts } }] });
+      FIRE51_IDS.forEach(function(id) {
+        var isGlow = id.indexOf('glow') > 0;
+        map.setPaintProperty(id, 'line-color', isGlow ? (night ? '#FF7A24' : '#D2501E') : (night ? '#FFE08A' : '#FFB347'));
+        map.setPaintProperty(id, 'line-opacity', (isGlow ? 0.55 : 0.95) * lv);
+      });
+      fire51.shown = true;
+    } catch (e) {}
+  }
   // ---- 88 mph effect ----
   function stepJump(dt) {
     var mph = Number(currentMph) || 0;
-    if (!fxEnabled()) { S.jOn = false; S.jHold = 0; S.jLevel = 0; S.jFlash = 0; return; }
+    if (!fxEnabled()) { S.jOn = false; S.jHold = 0; S.jLevel = 0; S.jFlash = 0; fire51Hide(); return; }
     if (S.jForce !== null) S.jOn = S.jForce;
     else if (!S.jOn) {
       S.jHold = mph >= JUMP_ON ? S.jHold + dt : 0;
@@ -28090,31 +28251,7 @@ var driverView = (function() {
       ctx.globalAlpha = 1;
     }
     if (after > 0) {
-      var grow = clamp(after / 0.5, 0, 1);
-      var pts = S.trail || (S.trail = sampleTrail());
-      var depth = G.dash - G.hz;
-      var n = Math.max(2, Math.ceil(pts.length * grow));
-      [-1, 1].forEach(function(s) {
-        function ribbon(width, wob) {
-          var L1 = [], R1 = [];
-          for (var i = 0; i < n; i++) {
-            var P = pts[i], k = clamp((P[1] - G.hz) / depth, 0, 1.3);
-            var x = P[0] + s * (2 + k * 58 * G.u), tip = Math.min(1, (n - 1 - i) / 4);
-            var fl = 1 + wob * Math.sin(S.t * 19 + i * 2.3 + s * 2);
-            var w = (0.5 + k * 3.4) * G.u * width * tip * fl;
-            L1.push(x - w, P[1]); R1.push(x + w, P[1]);
-          }
-          ctx.beginPath(); ctx.moveTo(L1[0], L1[1]);
-          for (i = 2; i < L1.length; i += 2) ctx.lineTo(L1[i], L1[i + 1]);
-          for (i = R1.length - 2; i >= 0; i -= 2) ctx.lineTo(R1[i], R1[i + 1]);
-          ctx.closePath(); ctx.fill();
-        }
-        ctx.globalAlpha = lv * (0.9 + 0.1 * Math.sin(S.t * 17 + s));
-        ctx.fillStyle = S.night ? 'rgba(255,110,30,.25)' : 'rgba(214,84,30,.2)'; ribbon(2.6, 0.25);
-        ctx.fillStyle = S.night ? '#FF7A24' : '#D2501E'; ribbon(1.15, 0.3);
-        ctx.fillStyle = S.night ? '#FFE08A' : '#FFB347'; ribbon(0.45, 0.2);
-      });
-      ctx.globalAlpha = 1;
+      // v51: the fire trails are drawn on the road by the fire51 map layers.
       var ra = after < RUSH ? 1 : Math.max(0, 1 - (after - RUSH) / 1.5);
       if (ra > 0) {
         var far = Math.max(G.gw, G.gh) * 0.85;
@@ -28178,6 +28315,7 @@ var driverView = (function() {
     if (veil && S.mode !== 'clear') { ctx.save(); if (S.mode === 'fog') ctx.globalAlpha = 1 - 0.3 * speedK(); ctx.drawImage(veil, 0, G.y0, G.W, G.h); ctx.restore(); }
     if (S.flash > 0) { ctx.fillStyle = 'rgba(255,250,235,' + S.flash * (S.night ? 0.16 : 0.4) + ')'; ctx.fillRect(0, G.y0, G.W, G.h); }
     drawJump();
+    fire51Update();
     if (wet()) {
       if (!reduced()) drawFalling();
       drawDrops();
@@ -28228,6 +28366,7 @@ var driverView = (function() {
       else {
         clearInterval(S.poll); S.poll = 0;
         S.jOn = false; S.jHold = 0; S.jLevel = 0; S.jFlash = 0; S.jT = 0; S.drops = [];
+        fire51Hide(); // v51
         unmount(); return;
       }
     }
@@ -28680,7 +28819,7 @@ var CastleOdometer = (function() {
     },
     {
       name: 'routes', title: 'Routes',
-      text: 'Pick a destination for routes. Tap a faster route pill to switch.',
+      text: 'Pick a destination to see your routes and arrival time.',
       target: function () {
         var faster = first(selected('.faster-pill'));
         var route = $('routePanel'), place = $('mapPlaceCard'), trip = $('tripStrip');
@@ -28699,8 +28838,13 @@ var CastleOdometer = (function() {
       target: function () { return first([$('driverViewBtn')]); }
     },
     {
+      name: 'draw', title: 'Draw on the map',
+      text: 'Tap the pencil to sketch on a clean canvas, then save or share it.',
+      target: function () { return first([$('drawBtn')]); }
+    },
+    {
       name: 'menu', title: 'Make it yours',
-      text: 'Find traffic, weather effects and more in this menu.',
+      text: 'Route options, like Avoid traffic, live here. Found a bug or have an idea? Tap Send feedback.',
       target: function () { return first([$('routeToggleBtn')]); }
     }
   ];
@@ -29143,5 +29287,225 @@ var CastleOdometer = (function() {
 })();
 </script>
 <!-- ===== Castle Maps first-launch tour: end ===== -->
+
+<!-- ===== Castle Maps v51: send feedback ===== -->
+<style id="castleFeedbackStyle">
+  #castleFeedbackOpen {
+    display: flex; align-items: center; justify-content: space-between; flex: none;
+    width: 100%; min-height: 48px; padding: 2px 0; margin: 0;
+    border: 0; border-top: 1px solid var(--sheet-hairline, rgba(74,56,40,.13));
+    background: transparent; color: var(--sheet-ink, #2B2118); text-align: left;
+    font-family: var(--font-ui, "Inter", sans-serif); font-size: 13px; font-weight: 300;
+    letter-spacing: .005em; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  #castleFeedbackOpen span[aria-hidden] { font-size: 18px; line-height: 1; color: var(--sheet-muted, #8A7B6A); }
+  body.night #castleFeedbackOpen { color: #EDE4D3; }
+  #castleFeedback { position: fixed; inset: 0; z-index: 10050; display: none; align-items: flex-end; justify-content: center; background: rgba(30,22,14,.28); }
+  #castleFeedback.open { display: flex; }
+  #castleFeedback .fb-card {
+    width: 100%; max-width: 460px; box-sizing: border-box; padding: 10px 20px calc(18px + env(safe-area-inset-bottom, 0px));
+    background: #FBF5E8; color: #2B2118; border-radius: 18px 18px 0 0;
+    font-family: var(--font-ui, "Inter", sans-serif); font-weight: 300;
+    box-shadow: 0 -8px 30px rgba(0,0,0,.14);
+  }
+  @media (orientation: landscape) { #castleFeedback { align-items: center; } #castleFeedback .fb-card { border-radius: 18px; max-height: 96vh; overflow: auto; } }
+  body.night #castleFeedback .fb-card { background: #141210; color: #EDE4D3; }
+  #castleFeedback .fb-grip { width: 34px; height: 3px; border-radius: 2px; background: rgba(74,56,40,.2); margin: 0 auto 12px; }
+  body.night #castleFeedback .fb-grip { background: rgba(237,228,211,.22); }
+  #castleFeedback .fb-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  #castleFeedback .fb-title { font-size: 16px; font-weight: 300; letter-spacing: .01em; }
+  #castleFeedback .fb-x { border: 0; background: transparent; color: inherit; opacity: .55; font-size: 22px; line-height: 1; padding: 4px 2px; cursor: pointer; font-weight: 200; }
+  #castleFeedback .fb-chips { display: flex; gap: 8px; margin-bottom: 12px; }
+  #castleFeedback .fb-chip {
+    flex: 1; min-height: 36px; border-radius: 18px; border: 1px solid rgba(74,56,40,.2); background: transparent; color: inherit;
+    font: inherit; font-size: 13px; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  body.night #castleFeedback .fb-chip { border-color: rgba(237,228,211,.22); }
+  #castleFeedback .fb-chip[aria-pressed="true"] { border-color: #A62B22; color: #A62B22; }
+  body.night #castleFeedback .fb-chip[aria-pressed="true"] { border-color: #FFC24A; color: #FFC24A; }
+  #castleFeedback textarea, #castleFeedback input[type="email"] {
+    width: 100%; box-sizing: border-box; border: 1px solid rgba(74,56,40,.18); border-radius: 10px; background: transparent; color: inherit;
+    font: inherit; font-size: 14px; font-weight: 300; padding: 10px 12px; outline: none; resize: none;
+  }
+  body.night #castleFeedback textarea, body.night #castleFeedback input[type="email"] { border-color: rgba(237,228,211,.2); }
+  #castleFeedback textarea { min-height: 104px; }
+  #castleFeedback textarea:focus, #castleFeedback input[type="email"]:focus { border-color: #A62B22; }
+  body.night #castleFeedback textarea:focus, body.night #castleFeedback input[type="email"]:focus { border-color: #FFC24A; }
+  #castleFeedback input[type="email"] { margin-top: 8px; }
+  #castleFeedback .fb-note { font-size: 11px; opacity: .55; margin: 8px 0 12px; }
+  #castleFeedback .fb-send {
+    width: 100%; min-height: 44px; border-radius: 22px; border: 0; background: #A62B22; color: #FBF5E8;
+    font: inherit; font-size: 14px; font-weight: 400; letter-spacing: .02em; cursor: pointer;
+  }
+  body.night #castleFeedback .fb-send { background: #FFC24A; color: #141210; }
+  #castleFeedback .fb-send[disabled] { opacity: .4; }
+  #castleFeedback .fb-thanks { display: none; text-align: center; padding: 26px 0 22px; }
+  #castleFeedback.sent .fb-form { display: none; }
+  #castleFeedback.sent .fb-thanks { display: block; }
+  #castleFeedback .fb-thanks b { display: block; font-size: 17px; font-weight: 300; margin-bottom: 6px; }
+  #castleFeedback .fb-thanks span { font-size: 12px; opacity: .6; }
+</style>
+<div id="castleFeedback" role="dialog" aria-modal="true" aria-labelledby="castleFeedbackTitle" aria-hidden="true">
+  <div class="fb-card">
+    <div class="fb-grip" aria-hidden="true"></div>
+    <div class="fb-form">
+      <div class="fb-head"><div class="fb-title" id="castleFeedbackTitle">Send feedback</div><button type="button" class="fb-x" id="castleFeedbackClose" aria-label="Close feedback">&times;</button></div>
+      <div class="fb-chips" role="group" aria-label="Feedback type">
+        <button type="button" class="fb-chip" data-fb-type="Bug" aria-pressed="true">Bug</button>
+        <button type="button" class="fb-chip" data-fb-type="Idea" aria-pressed="false">Idea</button>
+        <button type="button" class="fb-chip" data-fb-type="Something else" aria-pressed="false">Something else</button>
+      </div>
+      <textarea id="castleFeedbackMsg" maxlength="2000" placeholder="What happened, or what would you like?" aria-label="Your message"></textarea>
+      <input type="email" id="castleFeedbackEmail" placeholder="Email (optional, if you want a reply)" aria-label="Email, optional" autocomplete="email" />
+      <div class="fb-note">Includes app version and phone type to help track down bugs.</div>
+      <button type="button" class="fb-send" id="castleFeedbackSend" disabled>Send</button>
+    </div>
+    <div class="fb-thanks" role="status"><b>Thanks, got it</b><span id="castleFeedbackThanksSub">Your note helps make Castle Maps better.</span></div>
+  </div>
+</div>
+<script id="castleFeedbackScript">
+(function () {
+  var ENDPOINT = 'https://docs.google.com/forms/d/e/1FAIpQLSfELON2OLOJ5IpxcHHlE2uIutORd6mFjMeG_iu1uB5m9cCTkA/formResponse';
+  var QUEUE_KEY = 'castle_maps_feedback_queue_v1';
+  var type = 'Bug', sending = false;
+  function $(id) { return document.getElementById(id); }
+  function appVersion() {
+    var m = document.querySelector('meta[name="castle-maps-version"]');
+    return m ? m.getAttribute('content') : '';
+  }
+  function deviceInfo() {
+    var ua = navigator.userAgent || '';
+    var os = /Android/i.test(ua) ? 'Android' + ((ua.match(/Android ([\d.]+)/) || [])[1] ? ' ' + ua.match(/Android ([\d.]+)/)[1] : '') :
+      /iPhone|iPad|iPod/i.test(ua) ? 'iOS' + ((ua.match(/OS (\d+[_.]\d+)/) || [])[1] ? ' ' + ua.match(/OS (\d+[_.]\d+)/)[1].replace('_', '.') : '') :
+      /Windows/i.test(ua) ? 'Windows' : /Mac OS X/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : 'Unknown OS';
+    var br = /SamsungBrowser\/([\d.]+)/.test(ua) ? 'Samsung Internet ' + ua.match(/SamsungBrowser\/([\d.]+)/)[1] :
+      /EdgA?\/([\d.]+)/.test(ua) ? 'Edge ' + ua.match(/EdgA?\/([\d.]+)/)[1] :
+      /CriOS\/([\d.]+)/.test(ua) ? 'Chrome ' + ua.match(/CriOS\/([\d.]+)/)[1] :
+      /Chrome\/([\d.]+)/.test(ua) ? 'Chrome ' + ua.match(/Chrome\/([\d.]+)/)[1] :
+      /FxiOS|Firefox/.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+    var model = (ua.match(/Android [^;]+; ([^;)]+?)(?: Build\/|\))/) || [])[1] || (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : '');
+    return os + ' · ' + br + (model ? ' · ' + model.trim() : '');
+  }
+  function routeOptionsInfo() {
+    try {
+      if (typeof routeOpts !== 'undefined' && routeOpts) {
+        var on = [];
+        if (routeOpts.avoidTraffic) on.push('avoid traffic');
+        if (routeOpts.avoidTolls) on.push('avoid tolls');
+        if (routeOpts.avoidHighways) on.push('avoid highways');
+        return on.length ? on.join(', ') : 'none';
+      }
+    } catch (e) {}
+    return 'unknown';
+  }
+  function appInfo() {
+    var standalone = false;
+    try { standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; } catch (e) {}
+    return [
+      'version: ' + appVersion(),
+      'device: ' + deviceInfo(),
+      'screen: ' + window.innerWidth + 'x' + window.innerHeight + ' @' + (window.devicePixelRatio || 1) + 'x',
+      'theme: ' + (document.body.classList.contains('night') ? 'night' : 'day'),
+      'route options: ' + routeOptionsInfo(),
+      'installed: ' + (standalone ? 'yes' : 'no')
+    ].join(' | ');
+  }
+  function encode(item) {
+    var p = new URLSearchParams();
+    p.set('entry.1202126095', item.type);
+    p.set('entry.1982126598', item.message);
+    p.set('entry.857411881', item.email || '');
+    p.set('entry.2034658200', item.info || '');
+    return p.toString();
+  }
+  function post(item) {
+    return fetch(ENDPOINT, {
+      method: 'POST', mode: 'no-cors',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: encode(item)
+    });
+  }
+  function readQueue() { try { var q = JSON.parse(localStorage.getItem(QUEUE_KEY)); return Array.isArray(q) ? q : []; } catch (e) { return []; } }
+  function writeQueue(q) { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q.slice(-20))); } catch (e) {} }
+  var flushing = false;
+  function flush() {
+    if (flushing || navigator.onLine === false) return Promise.resolve();
+    var q = readQueue();
+    if (!q.length) return Promise.resolve();
+    flushing = true;
+    var item = q[0];
+    return post(item).then(function () {
+      var rest = readQueue(); rest.shift(); writeQueue(rest);
+      flushing = false;
+      return rest.length ? flush() : undefined;
+    }).catch(function () { flushing = false; });
+  }
+  function setType(t) {
+    type = t;
+    Array.prototype.forEach.call(document.querySelectorAll('#castleFeedback .fb-chip'), function (c) {
+      c.setAttribute('aria-pressed', c.getAttribute('data-fb-type') === t ? 'true' : 'false');
+    });
+  }
+  function syncSend() { $('castleFeedbackSend').disabled = !$('castleFeedbackMsg').value.trim() || sending; }
+  function open() {
+    var box = $('castleFeedback');
+    box.classList.remove('sent');
+    box.classList.add('open');
+    box.setAttribute('aria-hidden', 'false');
+    syncSend();
+    setTimeout(function () { try { $('castleFeedbackMsg').focus({ preventScroll: true }); } catch (e) {} }, 250);
+  }
+  function close() {
+    var box = $('castleFeedback');
+    box.classList.remove('open');
+    box.setAttribute('aria-hidden', 'true');
+  }
+  function send() {
+    var msg = $('castleFeedbackMsg').value.trim();
+    if (!msg || sending) return;
+    sending = true; syncSend();
+    var item = { type: type, message: msg, email: $('castleFeedbackEmail').value.trim(), info: appInfo(), time: Date.now() };
+    var queued = false;
+    var done = function () {
+      sending = false;
+      $('castleFeedbackMsg').value = '';
+      $('castleFeedbackEmail').value = '';
+      $('castleFeedbackThanksSub').textContent = queued ? 'Saved. It will send when you are back online.' : 'Your note helps make Castle Maps better.';
+      $('castleFeedback').classList.add('sent');
+      syncSend();
+      setTimeout(function () { if ($('castleFeedback').classList.contains('sent')) close(); }, 2600);
+    };
+    if (navigator.onLine === false) {
+      var q = readQueue(); q.push(item); writeQueue(q); queued = true; done(); return;
+    }
+    post(item).then(done).catch(function () {
+      var q2 = readQueue(); q2.push(item); writeQueue(q2); queued = true; done();
+    });
+  }
+  function init() {
+    var tour = $('castleTourReplay');
+    if (tour && !$('castleFeedbackOpen')) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.id = 'castleFeedbackOpen';
+      b.innerHTML = '<span>Send feedback</span><span aria-hidden="true">›</span>';
+      tour.parentNode.insertBefore(b, tour);
+      b.addEventListener('click', open);
+    }
+    $('castleFeedbackClose').addEventListener('click', close);
+    $('castleFeedback').addEventListener('click', function (e) { if (e.target === $('castleFeedback')) close(); });
+    Array.prototype.forEach.call(document.querySelectorAll('#castleFeedback .fb-chip'), function (c) {
+      c.addEventListener('click', function () { setType(c.getAttribute('data-fb-type')); });
+    });
+    $('castleFeedbackMsg').addEventListener('input', syncSend);
+    $('castleFeedbackSend').addEventListener('click', send);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('castleFeedback').classList.contains('open')) close(); });
+    window.addEventListener('online', function () { flush(); });
+    setTimeout(flush, 4000);
+    window.CastleFeedback = { open: open, close: close, flush: flush, appInfo: appInfo, queue: readQueue };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
+<!-- ===== Castle Maps v51: send feedback end ===== -->
 </body>
 </html>
