@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v44" />
+  <meta name="castle-maps-version" content="v45" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -4924,7 +4924,7 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v44</div>
+              <div id="castleAppVersion">Castle Maps · v45</div>
               <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
   </div>
@@ -5699,6 +5699,36 @@ CastleSplash.play();
     }
 
     var sketchOrigWidths = Object.create(null);
+    var lineNameOriginals = Object.create(null);
+    // v45: fewer repeated names along roads, paths and waterways.
+    // MapLibre also suppresses identical labels across separate OSM segments
+    // using this spacing. Keep the original labels at normal zoom so short
+    // streets remain named.
+    function spaceLineNameLabel(m, layer) {
+      if (!layer || layer.type !== 'symbol' || isRoadShieldLayer(layer)) return;
+      var layout = layer.layout || {}, placement = layout['symbol-placement'];
+      if (!layout['text-field'] || (placement !== 'line' && placement !== 'line-center')) return;
+      var src = (layer['source-layer'] || '').toLowerCase();
+      if (['transportation_name', 'transportation', 'waterway', 'water_name', 'water'].indexOf(src) === -1) return;
+      var original = lineNameOriginals[layer.id];
+      if (!original) {
+        original = lineNameOriginals[layer.id] = { spacing: layout['symbol-spacing'], padding: layout['text-padding'] };
+      }
+      var zoom = m.getZoom();
+      var spacing = zoom >= 17.5 ? 800 : (zoom >= 16.5 ? 600 : original.spacing);
+      var padding = zoom >= 16.5 ? 10 : original.padding;
+      if (JSON.stringify(layout['symbol-spacing']) !== JSON.stringify(spacing)) m.setLayoutProperty(layer.id, 'symbol-spacing', spacing);
+      if (JSON.stringify(layout['text-padding']) !== JSON.stringify(padding)) m.setLayoutProperty(layer.id, 'text-padding', padding);
+    }
+    function applyLineNameSpacing(m) {
+      m = m || map;
+      try {
+        var style = m.getStyle();
+        if (!style || !style.layers) return;
+        style.layers.forEach(function(layer) { spaceLineNameLabel(m, layer); });
+      } catch (e) {}
+    }
+
     function applyMapTheme() {
       if (!mapReady) return;
       var isNight = document.body.classList.contains('night'), zoom = map.getZoom();
@@ -5807,6 +5837,7 @@ CastleSplash.play();
           }
         });
       } catch (e) {}
+      applyLineNameSpacing(map);
       applyRouteLayerTheme();
       if (!isSketch) apply3DBuildingTheme();
       applyBaseFeatureTheme();
@@ -13926,7 +13957,8 @@ CastleSplash.play();
 
     // ===== v44: TomTom live traffic (routing + traffic layer) =====
     var TOMTOM_KEY = 'PJ3aBvMX2A6pKay8kEWGXNm6Nh4yc3xj';
-    var TOMTOM_TIMEOUT_MS = 6000, TOMTOM_DAILY_LIMIT = 2300, TOMTOM_QUOTA_KEY = 'castle_maps_tomtom_quota_v1';
+    // v45: TomTom Freemium routing is 20,000 requests per month.
+    var TOMTOM_TIMEOUT_MS = 6000, TOMTOM_DAILY_LIMIT = 600, TOMTOM_MONTHLY_LIMIT = 18000, TOMTOM_QUOTA_KEY = 'castle_maps_tomtom_quota_v1';
     var TRAFFIC_PREF_KEY = 'castle_maps_traffic_layer_v1';
     var tomtomBlockedUntil = 0;
 
@@ -13934,17 +13966,35 @@ CastleSplash.play();
       var d = new Date();
       return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
     }
-    function tomtomQuotaUsed() {
+    function tomtomQuotaRead() {
+      var d = new Date(), day = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+      var month = d.getFullYear() + '-' + (d.getMonth() + 1);
+      var result = { day: day, n: 0, month: month, monthly: 0 };
       try {
         var q = JSON.parse(localStorage.getItem(TOMTOM_QUOTA_KEY) || 'null');
-        return q && q.day === tomtomDayKey() ? (q.n || 0) : 0;
-      } catch (e) { return 0; }
+        if (q && typeof q === 'object') {
+          var count = function(v) { return typeof v === 'number' && isFinite(v) && v > 0 ? v : 0; };
+          if (q.day === day) result.n = count(q.n);
+          if (q.month === month) result.monthly = count(q.monthly);
+          // Carry over the daily count saved by v44 when upgrading.
+          else if (!q.month && typeof q.day === 'string' && q.day.split('-').slice(0, 2).join('-') === month) result.monthly = count(q.n);
+        }
+      } catch (e) {}
+      return result;
     }
+    function tomtomQuotaUsed() { return tomtomQuotaRead().n; }
+    function tomtomMonthlyQuotaUsed() { return tomtomQuotaRead().monthly; }
     function tomtomQuotaCount() {
-      try { localStorage.setItem(TOMTOM_QUOTA_KEY, JSON.stringify({ day: tomtomDayKey(), n: tomtomQuotaUsed() + 1 })); } catch (e) {}
+      try {
+        var q = tomtomQuotaRead();
+        q.n++; q.monthly++;
+        localStorage.setItem(TOMTOM_QUOTA_KEY, JSON.stringify(q));
+      } catch (e) {}
     }
     function tomtomAllowed() {
-      return !!TOMTOM_KEY && Date.now() >= tomtomBlockedUntil && tomtomQuotaUsed() < TOMTOM_DAILY_LIMIT &&
+      var q = tomtomQuotaRead();
+      return !!TOMTOM_KEY && Date.now() >= tomtomBlockedUntil &&
+        q.n < TOMTOM_DAILY_LIMIT && q.monthly < TOMTOM_MONTHLY_LIMIT &&
         !(typeof navigator !== 'undefined' && navigator.onLine === false);
     }
     function tomtomLocalIso(ms) {
@@ -15334,6 +15384,7 @@ CastleSplash.play();
               var hasText = !!(layer.layout && layer.layout['text-field']);
               var hide = !hasText || srcLayer === 'poi' || id.indexOf('poi') !== -1 || id.indexOf('housenumber') !== -1 || id.indexOf('shield') !== -1;
               if (hide) { m.setLayoutProperty(layer.id, 'visibility', 'none'); return; }
+              spaceLineNameLabel(m, layer);
               m.setPaintProperty(layer.id, 'text-color', '#4A3822');
               m.setPaintProperty(layer.id, 'text-halo-color', '#EFE2C2');
               m.setPaintProperty(layer.id, 'text-halo-width', 1.2);
@@ -18362,6 +18413,7 @@ CastleSplash.play();
           if (layer.type !== 'symbol') return;
           var layout = layer.layout || {};
           if (!layout['text-field']) return;
+          spaceLineNameLabel(map, layer);
           var placement = layout['symbol-placement'] || 'point';
           if (placement === 'point') {
             if (layout['text-rotation-alignment'] && layout['text-rotation-alignment'] !== 'viewport') {
@@ -18615,6 +18667,7 @@ CastleSplash.play();
       if (typeof syncTrafficLayer === 'function') { syncTrafficLayer(); renderAltLines(); }
     }
     map.on('style.load', handleStyleLoad);
+    map.on('zoomend', function() { if (mapReady) applyLineNameSpacing(map); });
     map.on('styledata', keepMapLabelsReadable);
     map.on('styledata', function() {
       hideRoadShields();
@@ -23485,7 +23538,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v44';
+      var VERSION = 'castle-maps-v45';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
