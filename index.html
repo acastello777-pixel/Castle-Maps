@@ -5737,6 +5737,7 @@ CastleSplash.play();
       try {
         (map.getStyle().layers || []).forEach(function(layer) {
           var id = (layer.id || '').toLowerCase(), srcLayer = (layer['source-layer'] || '').toLowerCase();
+          if (id === 'castle-traffic' || id === 'castle-traffic-glow' || id === 'castle-traffic-inner') return;
           if (id === 'route-line' || id === 'route-line-casing' || id === 'route-line-glow' || id.indexOf('castle-ink-') === 0) return;
           if (id.indexOf('castle-state-') === 0 || id.indexOf('castle-province-') === 0) return;
 
@@ -5838,6 +5839,7 @@ CastleSplash.play();
         });
       } catch (e) {}
       applyLineNameSpacing(map);
+      if (typeof applyTrafficLayerTheme === 'function') applyTrafficLayerTheme();
       applyRouteLayerTheme();
       if (!isSketch) apply3DBuildingTheme();
       applyBaseFeatureTheme();
@@ -14256,8 +14258,42 @@ CastleSplash.play();
       return out;
     }
 
-    // ---- Traffic color layer (TomTom flow, relative-delay: colors only slower roads) ----
+    // ---- Traffic glow layer (v45: TomTom vector flow, congested roads only) ----
     var trafficLayerOn = (function() { try { return localStorage.getItem(TRAFFIC_PREF_KEY) === '1'; } catch (e) { return false; } })();
+    var TRAFFIC_TILE_LIMIT = 180000, TRAFFIC_TILE_QUOTA_KEY = 'castle_maps_traffic_tiles_v1';
+    var TRAFFIC_LAYER_IDS = ['castle-traffic-glow', 'castle-traffic-inner', 'castle-traffic'];
+    var trafficProtocolReady = false, trafficTileMemory = { month: '', n: 0 };
+    function trafficMonthKey() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1); }
+    function trafficTilesUsed() {
+      var month = trafficMonthKey();
+      try {
+        var q = JSON.parse(localStorage.getItem(TRAFFIC_TILE_QUOTA_KEY) || 'null');
+        var saved = q && q.month === month && typeof q.n === 'number' && isFinite(q.n) ? Math.max(0, q.n) : 0;
+        return Math.max(saved, trafficTileMemory.month === month ? trafficTileMemory.n : 0);
+      } catch (e) { return trafficTileMemory.month === month ? trafficTileMemory.n : 0; }
+    }
+    function registerTrafficProtocol() {
+      if (trafficProtocolReady) return;
+      maplibregl.addProtocol('castle-traffic', async function(params, abortController) {
+        var match = /^castle-traffic:\/\/(\d+)\/(\d+)\/(\d+)/.exec(params.url);
+        if (!match) throw new Error('Invalid traffic tile');
+        if (abortController && abortController.signal.aborted) return { data: new ArrayBuffer(0) };
+        var used = trafficTilesUsed();
+        if (used >= TRAFFIC_TILE_LIMIT) {
+          setTimeout(syncTrafficLayer, 0);
+          return { data: new ArrayBuffer(0) };
+        }
+        trafficTileMemory = { month: trafficMonthKey(), n: used + 1 };
+        try { localStorage.setItem(TRAFFIC_TILE_QUOTA_KEY, JSON.stringify(trafficTileMemory)); } catch (e) {}
+        var url = 'https://api.tomtom.com/traffic/map/4/tile/flow/relative/' + match[1] + '/' + match[2] + '/' + match[3] +
+          '.pbf?key=' + encodeURIComponent(TOMTOM_KEY);
+        var res = await fetch(url, { signal: abortController ? abortController.signal : undefined });
+        if (res.status === 204 || res.status === 404) return { data: new ArrayBuffer(0) };
+        if (!res.ok) throw new Error('Traffic tile ' + res.status);
+        return { data: await res.arrayBuffer() };
+      });
+      trafficProtocolReady = true;
+    }
     function trafficFirstLabelLayer() {
       try {
         var layers = map.getStyle().layers || [];
@@ -14265,42 +14301,100 @@ CastleSplash.play();
       } catch (e) {}
       return undefined;
     }
+    function trafficZoom(stops) {
+      var out = ['interpolate', ['linear'], ['zoom']];
+      for (var i = 0; i < stops.length; i += 2) out.push(stops[i], stops[i + 1]);
+      return out;
+    }
+    function trafficColors() {
+      var night = document.body.classList.contains('night');
+      return night
+        ? { slow: '#E8AA55', queue: '#E58B49', jam: '#E04A70', closed: '#D33B60',
+            coreSlow: '#F4CF91', coreQueue: '#F2AD70', coreJam: '#F2829C', coreClosed: '#E86A87' }
+        : { slow: '#D58A12', queue: '#CC681C', jam: '#BE294F', closed: '#A92246',
+            coreSlow: '#BA7205', coreQueue: '#BE5A13', coreJam: '#AF1E45', coreClosed: '#98203F' };
+    }
+    function trafficColor(core) {
+      var c = trafficColors();
+      return ['case',
+        ['==', ['get', 'road_closure'], true], core ? c.coreClosed : c.closed,
+        ['<=', ['coalesce', ['get', 'traffic_level'], 1], 0.25], core ? c.coreJam : c.jam,
+        ['<=', ['coalesce', ['get', 'traffic_level'], 1], 0.5], core ? c.coreQueue : c.queue,
+        core ? c.coreSlow : c.slow];
+    }
+    function trafficPaint(id) {
+      var night = document.body.classList.contains('night');
+      if (id === 'castle-traffic-glow') return {
+        'line-color': trafficColor(false),
+        'line-width': trafficZoom([8, 3, 10, 4.5, 12, 7, 14, 10, 16, 14, 18, 20, 22, 26]),
+        'line-blur': trafficZoom([8, 2, 12, 4, 14, 5.5, 16, 7, 18, 9, 22, 11]),
+        'line-opacity': night ? 0.46 : 0.20
+      };
+      if (id === 'castle-traffic-inner') return {
+        'line-color': trafficColor(false),
+        'line-width': trafficZoom([8, 1.5, 10, 2.2, 12, 3.3, 14, 4.8, 16, 6.5, 18, 9, 22, 11]),
+        'line-blur': trafficZoom([8, 0.7, 12, 1.5, 16, 2.5, 22, 3.5]),
+        'line-opacity': night ? 0.76 : 0.36
+      };
+      return {
+        'line-color': trafficColor(true),
+        'line-width': trafficZoom([8, 0.65, 10, 0.9, 12, 1.3, 14, 1.7, 16, 2.2, 18, 2.7, 22, 3]),
+        'line-blur': 0.25,
+        'line-opacity': night ? 0.96 : 0.88
+      };
+    }
+    function removeTrafficLayer() {
+      TRAFFIC_LAYER_IDS.slice().reverse().forEach(function(id) { if (map.getLayer(id)) map.removeLayer(id); });
+      if (map.getSource('castle-traffic')) map.removeSource('castle-traffic');
+    }
     function syncTrafficLayer() {
       if (typeof map === 'undefined' || !map || !mapReady) return;
       try {
-        if (!trafficLayerOn) {
-          if (map.getLayer('castle-traffic')) map.removeLayer('castle-traffic');
-          if (map.getSource('castle-traffic')) map.removeSource('castle-traffic');
+        if (!trafficLayerOn || trafficTilesUsed() >= TRAFFIC_TILE_LIMIT) {
+          removeTrafficLayer();
           return;
         }
+        registerTrafficProtocol();
+        if (map.getSource('castle-traffic') && map.getSource('castle-traffic').type !== 'vector') removeTrafficLayer();
         if (!map.getSource('castle-traffic')) {
           map.addSource('castle-traffic', {
-            type: 'raster',
-            tiles: ['https://api.tomtom.com/traffic/map/4/tile/flow/relative-delay/{z}/{x}/{y}.png?thickness=3&key=' + encodeURIComponent(TOMTOM_KEY)],
-            tileSize: 256, minzoom: 0, maxzoom: 11, attribution: '&copy; TomTom'
+            type: 'vector',
+            tiles: ['castle-traffic://{z}/{x}/{y}'],
+            minzoom: 8, maxzoom: 22, attribution: '&copy; TomTom'
           });
         }
-        var before = map.getLayer('route-line-glow') ? 'route-line-glow' : trafficFirstLabelLayer();
-        if (!map.getLayer('castle-traffic')) {
-          map.addLayer({ id: 'castle-traffic', type: 'raster', source: 'castle-traffic', minzoom: 8, paint: { 'raster-opacity': 0.7, 'raster-fade-duration': 200 } }, before);
-        } else if (before) {
-          try { map.moveLayer('castle-traffic', before); } catch (e) {}
-        }
+        var before = ['route-line-glow', 'castle-alt-line', trafficFirstLabelLayer()].find(function(id) { return id && map.getLayer(id); });
+        TRAFFIC_LAYER_IDS.forEach(function(id) {
+          if (!map.getLayer(id)) {
+            map.addLayer({
+              id: id, type: 'line', source: 'castle-traffic', 'source-layer': 'Traffic flow', minzoom: 8,
+              filter: ['all', ['==', ['geometry-type'], 'LineString'],
+                ['any', ['==', ['get', 'road_closure'], true],
+                  ['all', ['==', ['typeof', ['get', 'traffic_level']], 'number'], ['<', ['get', 'traffic_level'], 0.7]]]],
+              layout: { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['-', 1, ['coalesce', ['get', 'traffic_level'], 1]] },
+              paint: trafficPaint(id)
+            }, before);
+          } else if (before) {
+            try { map.moveLayer(id, before); } catch (e) {}
+          }
+        });
         applyTrafficLayerTheme();
       } catch (e) { console.warn('Traffic layer', e); }
     }
     function applyTrafficLayerTheme() {
       try {
         if (!map.getLayer('castle-traffic')) return;
-        var night = document.body.classList.contains('night');
         var cockpit = document.body.classList.contains('driver-view');
         if (map.getLayer('castle-alt-line')) map.setLayoutProperty('castle-alt-line', 'visibility', cockpit ? 'none' : 'visible');
-        // Muted warm tints that fit the theme: cream/red by day, dark/gold at night (TomTom's palette is fixed).
-        map.setPaintProperty('castle-traffic', 'raster-opacity', night ? 0.7 : 0.8);
-        map.setPaintProperty('castle-traffic', 'raster-saturation', night ? -0.3 : -0.35);
-        map.setPaintProperty('castle-traffic', 'raster-hue-rotate', night ? -32 : -34);
-        map.setPaintProperty('castle-traffic', 'raster-contrast', night ? 0.05 : 0);
-        map.setLayoutProperty('castle-traffic', 'visibility', cockpit ? 'none' : 'visible');
+        TRAFFIC_LAYER_IDS.forEach(function(id) {
+          if (!map.getLayer(id)) return;
+          var paint = trafficPaint(id);
+          Object.keys(paint).forEach(function(k) {
+            if (JSON.stringify(map.getPaintProperty(id, k)) !== JSON.stringify(paint[k])) map.setPaintProperty(id, k, paint[k]);
+          });
+          var visibility = cockpit ? 'none' : 'visible';
+          if ((map.getLayoutProperty(id, 'visibility') || 'visible') !== visibility) map.setLayoutProperty(id, 'visibility', visibility);
+        });
       } catch (e) {}
     }
     function syncTrafficSwitch() {
@@ -14319,6 +14413,13 @@ CastleSplash.play();
       try {
         new MutationObserver(function() { applyTrafficLayerTheme(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
       } catch (e) {}
+      var trafficMonth = trafficMonthKey();
+      function checkTrafficMonth() {
+        var month = trafficMonthKey();
+        if (month !== trafficMonth) { trafficMonth = month; syncTrafficLayer(); }
+      }
+      setInterval(checkTrafficMonth, 60000);
+      document.addEventListener('visibilitychange', function() { if (!document.hidden) checkTrafficMonth(); });
     }
 
     async function fetchDrivingRoutes(coords, options) {
