@@ -4900,11 +4900,11 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
         const period=.82+(i%4)*.13;
         const cycle=time/period+i*.618;
         const q=cycle-Math.floor(cycle);
-        if(q>.48)continue;
-        const u=q/.48;
+        if(q>.68)continue;
+        const u=q/.68;
         const x=sites[i][0]+Math.sin(Math.floor(cycle)*2.4+i)*4;
         const y=tentRoof(x)-1;
-        const spread=1.5+4*u,up=1+4.5*Math.sin(Math.PI*u);
+        const spread=2+4.5*u,up=1.5+5*Math.sin(Math.PI*u);
         splash+='M'+fmt(x-spread*.45)+' '+fmt(y-.5)+' q'+fmt(-spread*.4)+' '+fmt(-up)+' '+fmt(-spread)+' '+fmt(-up*.65)+
           ' M'+fmt(x+spread*.45)+' '+fmt(y-.5)+' q'+fmt(spread*.4)+' '+fmt(-up)+' '+fmt(spread)+' '+fmt(-up*.65)+
           ' M'+fmt(x+.4)+' '+fmt(y-up-2)+' l.2 -.8 ';
@@ -4932,7 +4932,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       $('camp-tent-splash').setAttribute('d',splash);
       $('camp-tent-runoff').setAttribute('d',runoff);
       $('camp-tent-drips').setAttribute('d',drips);
-      $('camp-tent-rain').setAttribute('opacity',state.day?'.64':'.72');
+      $('camp-tent-rain').setAttribute('opacity','.85');
     }else{
       const build=reduced?1:smooth(seg(t,.6,3.8));
       const thickness=.5+3.2*build;
@@ -5002,26 +5002,20 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       fade(e,smooth(seg(t,s0,s0+.3)));
     });
     if(celestialRise){
-      // Rise along a circular arc from low on the left, like a real sunrise.
+      // v55: enter from the left (east) and travel along an arc to the current position.
       const cx=Number(celestial.dataset.x),cy=Number(celestial.dataset.y),rad=Number(celestial.dataset.r);
-      const q=seg(t,.25,3.0);
+      const q=reduced?1:seg(t,.15,1.75);
       if(q>=1)tf(celestialRise,'translate(0 0)');
       else{
-        const e=mix(1-Math.pow(1-q,2),smooth(q),.35);
-        // Keep the whole disc inside the 360-wide scene in every layout.
-        let sx=Math.max(rad+4,cx-170);
-        if(cx-sx<70)sx=Math.min(356-rad,cx+120); // early-morning bodies sweep in from the right
-        const sy=Math.min(340,Math.max(cy+60,mountainY(sx)+rad+6));
-        // Circle through start and end, bulging upward: steep at first, flattening out.
-        const dx=cx-sx,dy=cy-sy,chord=Math.hypot(dx,dy);
-        const R=Math.max(chord*.85,150);
-        const hgt=Math.sqrt(R*R-chord*chord/4);
-        let nx=-dy/chord,ny=dx/chord;if(ny<0){nx=-nx;ny=-ny;}
-        const px=(sx+cx)/2+nx*hgt,py=(sy+cy)/2+ny*hgt;
-        const a0=Math.atan2(sy-py,sx-px);let da=Math.atan2(cy-py,cx-px)-a0;
-        if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;
-        const ang=a0+da*e;
-        tf(celestialRise,'translate('+fmt(px+R*Math.cos(ang)-cx)+' '+fmt(py+R*Math.sin(ang)-cy)+')');
+        const e=mix(1-Math.pow(1-q,2),1-Math.pow(1-q,3),.3);
+        const sx=bounds.x-rad-10;
+        const sy=Math.max(cy+30,Math.min(cy+90,260));
+        const controlX=mix(sx,cx,.55);
+        const controlY=Math.max(bounds.y+rad,Math.min(cy-35,cy-(cx-sx)*.12));
+        const u=1-e;
+        const x=u*u*sx+2*u*e*controlX+e*e*cx;
+        const y=u*u*sy+2*u*e*controlY+e*e*cy;
+        tf(celestialRise,'translate('+fmt(x-cx)+' '+fmt(y-cy)+')');
       }
     }
     $('camp-weather-front').style.opacity=$('camp-fog-back').style.opacity=String(smooth(seg(t,.3,1.0)));
