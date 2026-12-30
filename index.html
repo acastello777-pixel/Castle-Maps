@@ -7275,12 +7275,18 @@ CastleSplash.play();
             layout(layer,'text-padding',minor || path ? 10 : 8);
             layout(layer,'text-size',path
               ? ['interpolate',['linear'],['zoom'],16,10,19,11]
-              : minor ? ['interpolate',['linear'],['zoom'],15,10.5,18,11.5]
+              : minor ? ['interpolate',['linear'],['zoom'],15,11,18,12]
               : ['interpolate',['linear'],['zoom'],11,11,14,12.5,17,14,19,14.5]);
+          }
+          if (!cockpit) {
+            // Upright names remain readable when the navigation camera is tilted.
+            var tiltedNav=document.body.classList.contains('navigating') && !sketch;
+            layout(layer,'text-pitch-alignment',tiltedNav ? 'viewport':'map');
+            layout(layer,'text-rotation-alignment',tiltedNav ? 'viewport':'map');
           }
           layout(layer,'text-font',['Noto Sans Regular']);
           layout(layer,'text-letter-spacing',minor || path ? 0.035 : 0.05);
-          layout(layer,'text-max-angle',28);
+          layout(layer,'text-max-angle',30);
           layout(layer,'text-keep-upright',true);
           layout(layer,'text-allow-overlap',false);
           layout(layer,'text-ignore-placement',false);
@@ -7290,13 +7296,14 @@ CastleSplash.play();
           if (!sketch) {
             var majorColor = cmMix(palette.label,palette.accent,night ? 0.32 : 0.42);
             var minorColor = palette.label;
+            var tertiaryColor = cmMix(palette.label,palette.accent,night ? 0.18 : 0.22);
             paint(layer,'text-color',['match',['to-string',['coalesce',['get','class'],'']],
-              ['motorway','trunk','primary','secondary'],majorColor,minorColor]);
+              ['motorway','trunk','primary','secondary'],majorColor,'tertiary',tertiaryColor,minorColor]);
             paint(layer,'text-halo-color',palette.halo);
             paint(layer,'text-halo-width',night ? 1.6 : 1.5);
             paint(layer,'text-halo-blur',0.3);
             paint(layer,'text-opacity',['match',['to-string',['coalesce',['get','class'],'']],
-              ['motorway','trunk','primary','secondary'],1,'tertiary',0.92,'path',0.62,0.76]);
+              ['motorway','trunk','primary','secondary'],1,'tertiary',0.96,'path',0.70,0.86]);
           } else {
             paint(layer,'text-opacity',['match',['to-string',['coalesce',['get','class'],'']],
               ['motorway','trunk','primary','secondary'],0.9,0.7]);
@@ -7326,7 +7333,7 @@ CastleSplash.play();
       return r.width > 0 && r.height > 0;
     }
 
-    function streetPlacementExclusions(tr) {
+    function streetPlacementExclusions(tr,skipRoute) {
       var canvas = map.getCanvas().getBoundingClientRect();
       var rects = [], pucks = [];
       function addRect(el) {
@@ -7351,7 +7358,7 @@ CastleSplash.play();
         pucks.push({x:fr.left+fr.width/2-canvas.left,y:fr.top+fr.height/2-canvas.top});
       }
       var route = [];
-      if (typeof activeRoute !== 'undefined' && activeRoute && typeof routeCoordsLine !== 'undefined' && routeCoordsLine && routeCoordsLine.length) {
+      if (!skipRoute && typeof activeRoute !== 'undefined' && activeRoute && typeof routeCoordsLine !== 'undefined' && routeCoordsLine && routeCoordsLine.length) {
         var prev = null;
         for (var i=0;i<routeCoordsLine.length;i++) {
           var c = routeCoordsLine[i];
@@ -7364,7 +7371,16 @@ CastleSplash.play();
           prev=q;
         }
       }
-      return {rects:rects,pucks:pucks,route:route};
+      var glass=null;
+      if(document.body.classList.contains('driver-view')) {
+        var gp=document.querySelector('#dvGlassClip path');
+        var gs=gp && gp.ownerSVGElement;
+        if(gp && gs && gs.getScreenCTM && gp.isPointInFill) {
+          var gm=gs.getScreenCTM();
+          if(gm)glass={path:gp,inverse:gm.inverse(),left:canvas.left,top:canvas.top};
+        }
+      }
+      return {rects:rects,pucks:pucks,route:route,glass:glass};
     }
 
     function streetSegmentDistance(x,y,seg) {
@@ -7457,6 +7473,14 @@ CastleSplash.play();
               if(x+hx>r[0] && x-hx<r[2] && y+hy>r[1] && y-hy<r[3]) return false;
             }
           }
+          if(ex.glass) {
+            var g=ex.glass,m=g.inverse;
+            var corners=[[minX,minY],[maxX,minY],[minX,maxY],[maxX,maxY]];
+            for(var gi=0;gi<corners.length;gi++) {
+              var gx=corners[gi][0]+g.left,gy=corners[gi][1]+g.top;
+              if(!g.path.isPointInFill(new DOMPoint(m.a*gx+m.c*gy+m.e,m.b*gx+m.d*gy+m.f)))return false;
+            }
+          }
           var cx=(minX+maxX)/2,cy=(minY+maxY)/2;
           var name=featureName(ctx,info);
           if(name) {
@@ -7466,19 +7490,25 @@ CastleSplash.play();
               if(Math.hypot(seen[n][0]-cx,seen[n][1]-cy)<distance) return false;
             }
           }
-          // Keep the active route itself readable. Crossing streets still keep
-          // their names because only labels lying along the route are removed.
-          if(ex.route.length && points.length>1) {
-            var along=points.every(function(pt) {
-              for(var j=0;j<ex.route.length;j++) {
-                var seg=ex.route[j];
-                if(pt[0]<Math.min(seg[0],seg[2])-12 || pt[0]>Math.max(seg[0],seg[2])+12 ||
-                   pt[1]<Math.min(seg[1],seg[3])-12 || pt[1]>Math.max(seg[1],seg[3])+12) continue;
-                if(streetSegmentDistance(pt[0],pt[1],seg)<12) return true;
+          // Keep street names off the highlighted route where possible.
+          if(ex.route.length) {
+            var samples=points;
+            if(points.length===1) {
+              samples=[];
+              var bp=points[0],bw=bp[2],bh=bp[3];
+              for(var si=0;si<5;si++)samples.push([bp[0]-bw+2*bw*si/4,bp[1],0]);
+            }
+            var overlap=0;
+            for(var ri=0;ri<samples.length;ri++) {
+              var rp=samples[ri];
+              for(var rj=0;rj<ex.route.length;rj++) {
+                var seg=ex.route[rj];
+                if(rp[0]<Math.min(seg[0],seg[2])-12 || rp[0]>Math.max(seg[0],seg[2])+12 ||
+                   rp[1]<Math.min(seg[1],seg[3])-12 || rp[1]>Math.max(seg[1],seg[3])+12)continue;
+                if(streetSegmentDistance(rp[0],rp[1],seg)<12){overlap++;break;}
               }
-              return false;
-            });
-            if(along) return false;
+            }
+            if(overlap>0)return false;
           }
           ctx.pending={name:name,x:cx,y:cy,id:ctx.layer.id,box:[minX,minY,maxX,maxY]};
           return true;
@@ -7531,8 +7561,12 @@ CastleSplash.play();
             }
             if(isText) {
               ctx.pending=null;
+              var halfW=(b[2]-b[0])/2,halfH=(b[3]-b[1])/2;
+              // Collision padding scales with perspective; retain the full bounds
+              // for edge checks rather than underestimating tilted labels.
+              if(document.body.classList.contains('driver-view') || document.body.classList.contains('navigating')) pad=0;
               var points=[[(b[0]+b[2])/2-100,(b[1]+b[3])/2-100,
-                Math.max(2,(b[2]-b[0])/2-pad),Math.max(2,(b[3]-b[1])/2-pad)]];
+                Math.max(2,halfW-pad),Math.max(2,halfH-pad)]];
               if(!check(ctx,info,points))return {box:b,placeable:false,offscreen:false};
             }
           } catch(e) {}
@@ -7693,6 +7727,9 @@ CastleSplash.play();
               if (!layer.layout || layer.layout.visibility !== 'none') map.setLayoutProperty(layer.id, 'visibility', 'none');
             } else if (isPoiOrMinor) {
               map.setLayoutProperty(layer.id, 'visibility', (isNav || isSketch) ? 'none' : 'visible');
+            } else if (isStreetNameLayer(layer) && (id.indexOf('minor') !== -1 || id.indexOf('path') !== -1)) {
+              // Restore residential and path names after leaving navigation or drawing.
+              if (map.getLayoutProperty(layer.id, 'visibility') === 'none') map.setLayoutProperty(layer.id, 'visibility', 'visible');
             } else if (isShield) {
               map.setLayoutProperty(layer.id, 'visibility', (isNav || isSketch || zoom > 13.2) ? 'none' : 'visible');
             }
@@ -21680,7 +21717,7 @@ CastleSplash.play();
         try {
           installStreetLabelPlacement();
           if (!map.style || !map.style.placement) return;
-          var ex = streetPlacementExclusions(map.transform);
+          var ex = streetPlacementExclusions(map.transform,true);
           var sig = JSON.stringify([ex.pucks.map(function(p){return [Math.round(p.x/4),Math.round(p.y/4)];}),
             ex.rects.map(function(r){return r.map(function(v){return Math.round(v/4);});})]);
           if (sig !== last) {
