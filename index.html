@@ -7303,7 +7303,7 @@ CastleSplash.play();
             paint(layer,'text-halo-width',night ? 1.6 : 1.5);
             paint(layer,'text-halo-blur',0.3);
             paint(layer,'text-opacity',['match',['to-string',['coalesce',['get','class'],'']],
-              ['motorway','trunk','primary','secondary'],1,'tertiary',0.96,'path',0.70,0.86]);
+              ['motorway','trunk','primary','secondary'],1,'tertiary',0.96,'path',0.70,0.92]);
           } else {
             paint(layer,'text-opacity',['match',['to-string',['coalesce',['get','class'],'']],
               ['motorway','trunk','primary','secondary'],0.9,0.7]);
@@ -7508,7 +7508,9 @@ CastleSplash.play();
                 if(streetSegmentDistance(rp[0],rp[1],seg)<12){overlap++;break;}
               }
             }
-            if(overlap>0)return false;
+            // Allow a crossing street's name to touch the route, but hide names
+            // that mostly lie on top of it.
+            if(samples.length && overlap/samples.length>=0.6)return false;
           }
           ctx.pending={name:name,x:cx,y:cy,id:ctx.layer.id,box:[minX,minY,maxX,maxY]};
           return true;
@@ -7562,11 +7564,15 @@ CastleSplash.play();
             if(isText) {
               ctx.pending=null;
               var halfW=(b[2]-b[0])/2,halfH=(b[3]-b[1])/2;
-              // Collision padding scales with perspective; retain the full bounds
-              // for edge checks rather than underestimating tilted labels.
-              if(document.body.classList.contains('driver-view') || document.body.classList.contains('navigating')) pad=0;
+              var upright=ctx.layer.layout.get('text-pitch-alignment')==='viewport';
+              // Use a conservative estimate for viewport-aligned text: the stored
+              // collision box includes padding, which also changes with perspective.
+              var inset=pad;
+              if(upright) {
+                inset=Math.min(pad,Math.max(0,halfH-7));
+              }
               var points=[[(b[0]+b[2])/2-100,(b[1]+b[3])/2-100,
-                Math.max(2,halfW-pad),Math.max(2,halfH-pad)]];
+                Math.max(2,halfW-inset),Math.max(2,halfH-inset)]];
               if(!check(ctx,info,points))return {box:b,placeable:false,offscreen:false};
             }
           } catch(e) {}
