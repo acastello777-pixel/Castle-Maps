@@ -3632,6 +3632,23 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     @media (prefers-reduced-motion: reduce) {
       html body #mainMenuPanel.open.theme-preview { animation: none; }
     }
+      /* Stop options float above the itinerary so its scroll area cannot clip them */
+    .stop-row-menu.cm-stop-popover {
+      position: fixed !important;
+      top: auto; right: auto; bottom: auto; left: auto;
+      margin: 0;
+      width: max-content;
+      max-width: calc(100vw - 16px);
+      height: auto;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      z-index: 1000;
+      box-sizing: border-box;
+      font-family: var(--font-ui);
+    }
+    .stop-row-menu.cm-stop-popover .stop-menu-item { flex-shrink: 0; font-weight: 300; }
   </style>
 </head>
 <body>
@@ -15118,7 +15135,150 @@ CastleSplash.play();
     });
 
     var routeMarkers = [], stopsContainer = document.getElementById('stopsContainer'), tripSummary = document.getElementById('tripSummary'), gmapsLink = document.getElementById('gmapsLink');
+    var cmStopPopover = (function () {
+      var current = null, frame = 0;
+      var probe = null;
+      function set(el, k, v) { el.style.setProperty(k, v, 'important'); }
+      function safe() {
+        if (!probe) {
+          probe = document.createElement('div');
+          probe.setAttribute('aria-hidden', 'true');
+          probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;left:0;top:0;width:0;height:0;padding:var(--safe-top,0px) var(--safe-right,0px) var(--safe-bottom,0px) var(--safe-left,0px);';
+          document.body.appendChild(probe);
+        }
+        var c = getComputedStyle(probe);
+        return { top: parseFloat(c.paddingTop) || 0, right: parseFloat(c.paddingRight) || 0,
+                 bottom: parseFloat(c.paddingBottom) || 0, left: parseFloat(c.paddingLeft) || 0 };
+      }
+      function restore(c) {
+        if (c.fallback && c.menu.parentNode !== c.wrap) {
+          var next = c.wrap.querySelector(':scope > .suggestions');
+          if (c.wrap.isConnected) c.wrap.insertBefore(c.menu, next);
+          else c.menu.remove();
+        }
+      }
+      function close() {
+        if (!current) return;
+        var c = current; current = null;
+        if (frame) { cancelAnimationFrame(frame); frame = 0; }
+        var m = c.menu;
+        m.classList.remove('open');
+        if (!c.fallback && typeof m.hidePopover === 'function') {
+          try { if (m.matches(':popover-open')) m.hidePopover(); } catch (e) {}
+          m.removeAttribute('popover');
+        }
+        restore(c);
+        m.classList.remove('cm-stop-popover', 'fallback');
+        m.removeAttribute('data-placement');
+        m.removeAttribute('style');
+      }
+      function clamp(v, lo, hi) { return Math.max(lo, Math.min(v, Math.max(lo, hi))); }
+      function place() {
+        if (!current) return;
+        var c = current, m = c.menu, wrap = c.wrap;
+        var panel = document.getElementById('routePanel');
+        if (!wrap.isConnected || !m.classList.contains('open') || (panel && !panel.classList.contains('open'))) { close(); return; }
+        var row = wrap.querySelector('.stop-row') || wrap;
+        var a = row.getBoundingClientRect(), w = wrap.getBoundingClientRect();
+        var body = document.getElementById('sheetBody');
+        if (body) {
+          var br = body.getBoundingClientRect();
+          if (a.bottom <= br.top || a.top >= br.bottom) { close(); return; }
+        }
+        var vv = window.visualViewport, ins = safe(), gap = 8;
+        var vx = vv ? vv.offsetLeft : 0, vy = vv ? vv.offsetTop : 0;
+        var vw = vv ? vv.width : window.innerWidth, vh = vv ? vv.height : window.innerHeight;
+        var left = vx + ins.left + gap, top = vy + ins.top + gap;
+        var right = vx + vw - ins.right - gap;
+        var bottom = vy + vh - ins.bottom - gap;
+        if (!vv) { right = window.innerWidth - ins.right - gap; bottom = window.innerHeight - ins.bottom - gap; }
+        right = Math.max(left + 1, right); bottom = Math.max(top + 1, bottom);
+
+        var previousScroll = m.scrollTop;
+        set(m, 'max-height', 'none');
+        set(m, 'max-width', (right - left) + 'px');
+        var rect = m.getBoundingClientRect();
+        var height = Math.max(rect.height, m.scrollHeight + m.offsetHeight - m.clientHeight);
+        var width = rect.width;
+        var belowSpace = bottom - Math.max(top, a.bottom + 4);
+        var aboveSpace = Math.min(bottom, a.top - 4) - top;
+        var y, placement;
+        if (height <= belowSpace) {
+          y = a.bottom + 4; placement = 'below';
+        } else if (height <= aboveSpace) {
+          y = a.top - 4 - height; placement = 'above';
+        } else if (height <= bottom - top) {
+          // Keep every option visible, even if the menu must partly overlap its row.
+          if (aboveSpace > belowSpace) { y = top; placement = 'above'; }
+          else { y = bottom - height; placement = 'below'; }
+        } else {
+          height = bottom - top;
+          set(m, 'max-height', height + 'px');
+          y = top; placement = 'scroll';
+        }
+        y = clamp(y, top, bottom - height);
+        var x = clamp(w.right - 8 - width, left, right - width);
+        set(m, 'left', Math.round(x) + 'px');
+        // Round inward so fractional edges never extend past the viewport.
+        set(m, 'top', (y > (top + bottom) / 2 ? Math.floor(y) : Math.ceil(y)) + 'px');
+        m.setAttribute('data-placement', placement);
+        if (placement === 'scroll' && m.scrollTop !== previousScroll) m.scrollTop = previousScroll;
+      }
+      function schedule() {
+        if (!current || frame) return;
+        frame = requestAnimationFrame(function () { frame = 0; place(); });
+      }
+      function open(m, wrap) {
+        close();
+        var c = { menu: m, wrap: wrap, fallback: false };
+        current = c;
+        m.classList.add('open', 'cm-stop-popover');
+        if (typeof m.showPopover === 'function') {
+          m.setAttribute('popover', 'manual');
+          try { m.showPopover(); }
+          catch (e) { m.removeAttribute('popover'); c.fallback = true; }
+        } else c.fallback = true;
+        if (c.fallback) { m.classList.add('fallback'); document.body.appendChild(m); }
+        m.scrollTop = 0;
+        place();
+        var until = performance.now() + 400;
+        (function follow() {
+          if (current !== c) return;
+          place();
+          if (current === c && performance.now() < until) requestAnimationFrame(follow);
+        })();
+      }
+      document.addEventListener('scroll', function (e) {
+        if (current && e.target !== current.menu && !(e.target.nodeType === 1 && current.menu.contains(e.target))) schedule();
+      }, true);
+      window.addEventListener('resize', schedule);
+      window.addEventListener('orientationchange', schedule);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', schedule);
+        window.visualViewport.addEventListener('scroll', schedule);
+      }
+      var panel = document.getElementById('routePanel');
+      if (panel) {
+        new MutationObserver(function () {
+          if (!current) return;
+          if (!panel.classList.contains('open')) close(); else schedule();
+        }).observe(panel, { attributes: true, attributeFilter: ['class', 'style'] });
+        panel.addEventListener('transitionend', schedule);
+      }
+      // Fallback portals return to their stop before the option's handler runs.
+      window.addEventListener('click', function (e) {
+        if (current && current.fallback && current.menu.contains(e.target) &&
+            e.target.closest && e.target.closest('.stop-menu-item')) restore(current);
+      }, true);
+      function get(wrap) {
+        if (current && current.wrap === wrap) return current.menu;
+        return wrap.querySelector('.stop-row-menu');
+      }
+      return { open: open, close: close, get: get };
+    })();
+
     function closeAllStopMenus() {
+      if (typeof cmStopPopover !== 'undefined') cmStopPopover.close();
       document.querySelectorAll('.stop-row-menu.open').forEach(function(m) { m.classList.remove('open'); });
     }
     document.addEventListener('pointerdown', function(e) {
@@ -15257,14 +15417,14 @@ CastleSplash.play();
 
     function toggleStopRowMenu(btn) {
       var wrap = btn.closest('.stop-wrapper');
-      var menu = wrap.querySelector('.stop-row-menu');
+      var menu = cmStopPopover.get(wrap);
       var wasOpen = menu.classList.contains('open');
       closeAllStopMenus();
       if (!wasOpen) {
         var isDone = wrap.querySelector('.stop-input').classList.contains('done');
         var doneLabel = menu.querySelector('.menu-done-label');
         if (doneLabel) doneLabel.textContent = isDone ? 'Mark not done' : 'Mark done';
-        menu.classList.add('open');
+        cmStopPopover.open(menu, wrap);
       }
     }
 
