@@ -1837,6 +1837,8 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
 /* v41: staged intro. A probe lets the layout keep the title clear of safe areas. */
 #splashScreen[data-sleep-tent="true"] :is(#cm-cowboy,#cm-wife,#cm-dog-left,#cm-dog-right,#camp-backstage,#camp-cuddle,#camp-night-log,#camp-tug,#camp-intro-chase,#camp-umb-alex,#camp-umb-wife,#camp-umb-alex-arm,#camp-umb-wife-arm,#camp-intro-drops,#camp-intro-steam,#camp-blaze,#camp-sparks,#camp-flaps-open,#camp-flaps-closed,#camp-lantern){display:none!important}
 #splashScreen[data-sleep-tent="true"] #camp-sleep-tent{--camp-outline:#3D3027;--camp-ink:#2E2924;--camp-dog-a-line:#211D19;--camp-dog-b-line:#3D3027}
+#splashScreen[data-camp]{--camp-tent-water:#8E4D3C}
+#splashScreen[data-camp][data-period="night"]{--camp-tent-water:#E0C99F}
 #camp-safe-probe {position:absolute;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:var(--safe-top,0px) 0 var(--safe-bottom,0px) 0;}
 
     /* Nearby search and selected place */
@@ -4882,7 +4884,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     if(kind!==tentFxKind){
       tentFxKind=kind;
       tentFx.innerHTML=kind==='rain'?
-        '<g id="camp-tent-rain" fill="none" style="stroke:var(--camp-rain)" stroke-width="1" stroke-linecap="round">'+
+        '<g id="camp-tent-rain" fill="none" style="stroke:var(--camp-tent-water)" stroke-width="1.45" stroke-linecap="round">'+
         '<path id="camp-tent-splash"/><path id="camp-tent-runoff" stroke-width=".9"/><path id="camp-tent-drips" stroke-width="1.2"/></g>':
         kind==='snow'?
         '<g id="camp-tent-snowfall" stroke="none"><path id="camp-tent-dusting" fill="var(--camp-snow)" style="fill:'+'var(--camp-tent-snow, #FFFCF3)'+'"/>'+
@@ -5009,7 +5011,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       const q=reduced?1:seg(t,.15,1.75);
       if(q>=1)tf(celestialRise,'translate(0 0)');
       else{
-        const e=mix(1-Math.pow(1-q,2),1-Math.pow(1-q,3),.3);
+        const e=1.25*q+.5*q*q-.75*q*q*q;
         const sx=bounds.x-rad-10;
         const sy=Math.max(cy+30,Math.min(cy+90,260));
         const controlX=mix(sx,cx,.55);
