@@ -3562,6 +3562,10 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
  <clipPath id="camp-dog-a-clip"><path d="M-30 -5 C-34 -15 -29 -25 -18 -26 C-6 -28 5 -25 13 -23 L21 -17 C23 -9 20 -3 12 -2 L-23 -1 Q-29 -1 -30 -5 Z"/></clipPath>
  <clipPath id="camp-dog-b-clip"><path d="M-17 -2 C-25 -5 -24 -20 -16 -26 C-10 -31 -7 -37 -5 -43 L10 -43 C13 -31 16 -21 15 -10 L15 -1 Z"/></clipPath>
  <linearGradient id="camp-shooting-tail" gradientUnits="userSpaceOnUse" x1="-78" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#FFC24A" stop-opacity="0"/><stop offset=".65" stop-color="#FFE3A3" stop-opacity=".5"/><stop offset="1" stop-color="#FFF8E8" stop-opacity=".95"/></linearGradient>
+<mask id="camp-tent-occlusion" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="-3000" y="-3000" width="7000" height="7000" style="mask-type:luminance"><rect x="-3000" y="-3000" width="7000" height="7000" fill="white"/><g id="camp-tent-cutout" transform="translate(0 8)" fill="black" stroke="black" stroke-width="1"><path d="M151 245 Q187 235 224 230 L300 321 L300 421 Q264 430 228 443 L228 337 Z"/><path d="M151 245 L77 337 L76 440 Q151 450 228 443 L228 337 Z"/></g></mask>
+<mask id="camp-tent-occlusion-ridge" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="-3000" y="-3000" width="7000" height="7000" style="mask-type:luminance"><rect x="-3000" y="-3000" width="7000" height="7000" fill="white"/><g id="camp-tent-cutout-ridge" transform="translate(0 8)" fill="black" stroke="black" stroke-width="1"><path d="M151 245 Q187 235 224 230 L300 321 L300 421 Q264 430 228 443 L228 337 Z"/><path d="M151 245 L77 337 L76 440 Q151 450 228 443 L228 337 Z"/></g></mask>
+<radialGradient id="camp-cloud-soft-gradient"><stop offset="0" stop-color="#383838"/><stop offset=".45" stop-color="#383838"/><stop offset=".72" stop-color="#b0b0b0"/><stop offset="1" stop-color="white"/></radialGradient>
+<mask id="camp-cloud-soft-mask" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="-3000" y="-3000" width="7000" height="7000" style="mask-type:luminance"><rect x="-3000" y="-3000" width="7000" height="7000" fill="white"/><ellipse id="camp-cloud-soft-center" rx="38" ry="38" fill="url(#camp-cloud-soft-gradient)"/></mask>
 <clipPath id="camp-wipe-clip" clipPathUnits="userSpaceOnUse"><rect id="camp-wipe" x="-1500" y="-1500" width="4000" height="4000"/></clipPath>
 </defs>
 <g fill="none" stroke="var(--camp-line)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">
@@ -3571,13 +3575,13 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
 <g id="camp-landscape">
 <g id="camp-ridge">
  <path id="camp-mountains" d="M-1200 287 L-500 270 L-180 282 L-60 265 L-10 277 L35 248 L58 260 L91 231 L117 250 L139 244 L177 272 L211 253 L247 265 L283 229 L309 247 L329 241 L369 270 L420 252 L650 270 L1500 250 L1500 400 L-1200 400 Z" style="fill:var(--camp-mountain)" stroke="none"/>
- <path clip-path="url(#camp-wipe-clip)" d="M-1200 287 L-500 270 L-180 282 L-60 265 L-10 277 L35 248 L58 260 L91 231 L117 250 L139 244 L177 272 L211 253 L247 265 L283 229 L309 247 L329 241 L369 270 L420 252 L650 270 L1500 250" style="stroke:var(--camp-fine)" opacity=".65"/>
- <path class="camp-draw" d="M91 231 L84 246 L93 242 L89 253 M283 229 L276 244 L285 240 L281 251 M35 248 L31 259" style="stroke:var(--camp-fine)" stroke-width=".8"/>
+ <path mask="url(#camp-tent-occlusion-ridge)" clip-path="url(#camp-wipe-clip)" d="M-1200 287 L-500 270 L-180 282 L-60 265 L-10 277 L35 248 L58 260 L91 231 L117 250 L139 244 L177 272 L211 253 L247 265 L283 229 L309 247 L329 241 L369 270 L420 252 L650 270 L1500 250" style="stroke:var(--camp-fine)" opacity=".65"/>
+ <path mask="url(#camp-tent-occlusion-ridge)" class="camp-draw" d="M91 231 L84 246 L93 242 L89 253 M283 229 L276 244 L285 240 L281 251 M35 248 L31 259" style="stroke:var(--camp-fine)" stroke-width=".8"/>
 </g>
 <g id="camp-hills">
  <path d="M-1200 309 C-600 296 -200 310 -40 300 C10 296 30 283 65 289 C105 296 130 303 174 294 C219 284 253 291 290 286 C330 280 360 294 410 291 C700 280 1000 300 1500 290 L1500 1500 L-1200 1500 Z" stroke="none" style="fill:var(--camp-hill)"/>
- <path d="M-1200 309 C-600 296 -200 310 -40 300 C10 296 30 283 65 289 C105 296 130 303 174 294 C219 284 253 291 290 286 C330 280 360 294 410 291 C700 280 1000 300 1500 290 L1500 1500 L-1200 1500 Z" clip-path="url(#camp-wipe-clip)" style="stroke:var(--camp-fine)"/>
- <g style="stroke:var(--camp-fine);fill:var(--camp-hill)" stroke-width=".9">
+ <path mask="url(#camp-tent-occlusion)" d="M-1200 309 C-600 296 -200 310 -40 300 C10 296 30 283 65 289 C105 296 130 303 174 294 C219 284 253 291 290 286 C330 280 360 294 410 291 C700 280 1000 300 1500 290 L1500 1500 L-1200 1500 Z" clip-path="url(#camp-wipe-clip)" style="stroke:var(--camp-fine)"/>
+ <g mask="url(#camp-tent-occlusion)" style="stroke:var(--camp-fine);fill:var(--camp-hill)" stroke-width=".9">
   <path class="camp-draw" d="M20 354 L12 354 L20 340 L15 340 L23 326 L19 326 L27 309 L35 326 L31 326 L39 341 L34 341 L43 354 L30 354 M27 354 L27 364"/>
   <path class="camp-draw" d="M43 348 L38 348 L44 338 L41 338 L48 326 L55 338 L52 338 L58 348 L49 348 M48 348 L48 355"/>
   <path class="camp-draw" d="M326 340 L319 340 L326 328 L322 328 L329 316 L326 316 L333 301 L340 316 L337 316 L344 328 L340 328 L347 340 L336 340 M333 340 L333 351"/>
@@ -3587,14 +3591,14 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
 <g id="camp-meadow">
  <path d="M-1200 365 C-500 350 -100 367 0 358 C75 346 130 358 190 352 C260 344 310 354 370 350 C700 340 1000 360 1500 348 L1500 1500 L-1200 1500 Z" stroke="none" style="fill:var(--camp-ground)" stroke-width="1"/>
  <path d="M-1200 365 C-500 350 -100 367 0 358 C75 346 130 358 190 352 C260 344 310 354 370 350 C700 340 1000 360 1500 348 L1500 1500 L-1200 1500 Z" clip-path="url(#camp-wipe-clip)" style="stroke:var(--camp-line)" stroke-width="1"/>
- <path clip-path="url(#camp-wipe-clip)" d="M-1200 612 C-500 600 -100 615 0 607 C80 598 130 610 190 604 C260 597 310 608 370 602 C700 594 1000 610 1500 600 M-1200 724 C-500 714 -100 728 0 720 C90 711 160 724 230 717 C300 710 340 720 400 715 L1500 718" style="stroke:var(--camp-fine)" stroke-width=".8" opacity=".65"/>
- <path id="camp-grass" d="M12 390 l-3 -8 m3 8 l4 -10 M337 382 l-3 -8 m3 8 l4 -9 M18 584 l-4 -9 m4 9 l3 -11 m0 11 l6 -7 M337 570 l-4 -8 m4 8 l4 -10 M20 690 l-3 -7 m3 7 l4 -8 M326 687 l-3 -7 m3 7 l4 -8 M145 365 l5 -1 M210 370 l7 0 M45 535 l8 -1 M310 520 l7 1" style="stroke:var(--camp-fine)" stroke-width=".9"/>
+ <path mask="url(#camp-tent-occlusion)" clip-path="url(#camp-wipe-clip)" d="M-1200 612 C-500 600 -100 615 0 607 C80 598 130 610 190 604 C260 597 310 608 370 602 C700 594 1000 610 1500 600 M-1200 724 C-500 714 -100 728 0 720 C90 711 160 724 230 717 C300 710 340 720 400 715 L1500 718" style="stroke:var(--camp-fine)" stroke-width=".8" opacity=".65"/>
+ <path mask="url(#camp-tent-occlusion)" id="camp-grass" d="M12 390 l-3 -8 m3 8 l4 -10 M337 382 l-3 -8 m3 8 l4 -9 M18 584 l-4 -9 m4 9 l3 -11 m0 11 l6 -7 M337 570 l-4 -8 m4 8 l4 -10 M20 690 l-3 -7 m3 7 l4 -8 M326 687 l-3 -7 m3 7 l4 -8 M145 365 l5 -1 M210 370 l7 0 M45 535 l8 -1 M310 520 l7 1" style="stroke:var(--camp-fine)" stroke-width=".9"/>
 </g>
 </g>
 
-<g id="camp-puddles" pointer-events="none" style="display:none"></g>
-<g id="camp-fog-back" pointer-events="none"></g>
-<ellipse id="camp-fire-glow" cx="180" cy="510" rx="145" ry="120" fill="url(#camp-glow)" stroke="none"/>
+<g mask="url(#camp-tent-occlusion)" id="camp-puddles" pointer-events="none" style="display:none"></g>
+<g mask="url(#camp-tent-occlusion)" id="camp-fog-back" pointer-events="none"></g>
+<ellipse mask="url(#camp-tent-occlusion)" id="camp-fire-glow" cx="180" cy="510" rx="145" ry="120" fill="url(#camp-glow)" stroke="none"/>
 
 </g>
 <g id="camp-tent" class="camp-reveal" data-delay=".12">
@@ -4064,7 +4068,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     const flip=s.lat!==null&&s.lat<0?-1:1;
     return '<g id="camp-moon" data-phase="'+phase.toFixed(4)+'" transform="scale('+flip+' 1)">'+
       '<circle r="34" fill="url(#camp-moon-glow)" stroke="none"/>'+
-      '<circle r="22" fill="#302A23" stroke="#D9BC8A" stroke-width=".9"/>'+
+      '<circle r="22" fill="none" stroke="#D9BC8A" stroke-opacity=".35" stroke-width=".75"/>'+
       '<path d="M'+outer.concat(inner).join(' L')+' Z" fill="#FFD980" stroke="none"/>'+
       '</g>';
   }
@@ -4113,6 +4117,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
   $('camp-sparks').innerHTML=sparks.map((p,i)=>'<ellipse rx="'+(i%3===0?1.65:1.15)+'" ry="'+(i%3===0?2.3:1.5)+'" fill="'+(i%2?'#E8772E':'#F2B544')+'"/>').join('');
   const sparkEls=Array.from($('camp-sparks').children);
   const draws=Array.from(svg.querySelectorAll('.camp-draw'));
+  const landscapeLines=Array.from(svg.querySelectorAll('#camp-landscape [clip-path="url(#camp-wipe-clip)"]'));
   draws.forEach(e=>e.setAttribute('pathLength','1'));
 
   function cloud(x,y,s,cls){
@@ -4412,11 +4417,12 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       const q=seg(t,w.t0,w.t1),r=w.rig,done=q>=1;
       show(w.fin,done);show(r.el,!done&&q>0);
       if(done||q<=0)return;
-      fade(r.el,smooth(seg(q,0,.14)));
+      const enter=smooth(seg(t,w.t0,w.t0+.45));
+      fade(r.el,enter);
       const idle=Math.sin(a*(1.8-w.phase*.2)+w.phase)*.45;
       const fwd=easeOut(seg(q,0,.7)),across=glide(seg(q,.05,1));
       const x=mix(DOOR.x+w.dir*8,w.x,across),y=mix(DOOR.y,w.y,mix(fwd,glide(q),.4));
-      place(r.el,x,y,w,mix(.6,1,mix(seg(q,0,.8),easeOut(seg(q,0,.8)),.5)),1);
+      place(r.el,x,y+(reduced?0:(1-enter)*4),w,mix(.6,1,mix(seg(q,0,.8),easeOut(seg(q,0,.8)),.5)),1);
       const amp=Math.sin(Math.PI*q);
       const cyc=Math.sin(q*Math.PI*7);
       tf(r.body,'translate(0 '+fmt(-Math.abs(cyc)*3*amp)+') rotate('+fmt(idle+cyc*2*amp+w.dir*2*amp)+')');
@@ -4448,7 +4454,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       show(d.back.el,!done&&q>0&&!front);show(d.front.el,!done&&front);
       if(done||q<=0)return;
       const r=front?d.front:d.back;
-      fade(r.el,smooth(seg(q,0,.12)));
+      fade(r.el,smooth(seg(t,d.t0,d.t0+.45)));
       const p=spline(d.pts,u);
       const turn=seg(u,.56,.7);
       const squeeze=1-.45*Math.sin(Math.PI*turn);
@@ -4717,8 +4723,8 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     const grass=$('camp-grass');
     if(!trees||!grass)return;
     if(!wideTrees){
-      wideTrees=document.createElementNS(ns,'g');wideTrees.setAttribute('id','camp-wide-trees');trees.parentNode.appendChild(wideTrees);
-      wideGrass=document.createElementNS(ns,'g');wideGrass.setAttribute('id','camp-wide-grass');grass.parentNode.appendChild(wideGrass);
+      wideTrees=document.createElementNS(ns,'g');wideTrees.setAttribute('id','camp-wide-trees');wideTrees.setAttribute('mask','url(#camp-tent-occlusion)');trees.parentNode.appendChild(wideTrees);
+      wideGrass=document.createElementNS(ns,'g');wideGrass.setAttribute('id','camp-wide-grass');wideGrass.setAttribute('mask','url(#camp-tent-occlusion)');grass.parentNode.appendChild(wideGrass);
     }
     const left=bounds.x,right=bounds.x+bounds.w;
     const key=Math.round(left)+':'+Math.round(right);
@@ -4806,7 +4812,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     if(x<=228)return mix(447,444,(x-151)/77);
     return mix(444,423,clamp((x-228)/72));
   }
-  function tentOffset(){return (1-easeOut(seg(media.matches?DURATION/1000:Math.max(0,Math.min(DURATION,lastMs))/1000,.35,.85)))*8;}
+  function tentOffset(){return (1-smooth(seg(media.matches?DURATION/1000:Math.max(0,Math.min(DURATION,lastMs))/1000,.35,.85)))*8;}
   function onTent(x,y,pad=1.8){
     const yy=y-tentOffset();
     return x>=74&&x<=302&&yy>=tentRoof(x)-pad&&yy<=tentBottom(x)+pad;
@@ -5069,11 +5075,12 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       let wire='M78 336 ';
       m+='<g id="camp-string-lights">';
       const pts=[];
-      line(78,336,150,246,14,7); // placeholder replaced below
-      m+='<path d="M78 336 Q112 300 150 246 Q188 246 224 231 Q262 282 299 320" fill="none" style="stroke:var(--camp-detail)" stroke-width=".7" opacity=".7"/>';
+      m+='<path d="M78 336 Q112 300 150 246 Q188 246 224 231 Q262 282 299 320" fill="none" style="stroke:var(--camp-detail)" stroke-width="'+(day?'.9':'.7')+'" opacity="'+(day?'.85':'.7')+'"/>';
       bulbs.forEach(([x,y],i)=>{
-        const col=i%3===0?'#F2B544':i%3===1?'#E8772E':'#F6D27A';
-        m+='<g class="camp-bulb" data-i="'+i+'"><circle cy="'+fmt(y+2.2)+'" cx="'+fmt(x)+'" r="3.6" fill="'+col+'" opacity="'+(day?'.12':'.28')+'" stroke="none"/><circle cy="'+fmt(y+2.2)+'" cx="'+fmt(x)+'" r="1.45" fill="'+col+'" stroke="none" opacity="'+(day?'.75':'.95')+'"/></g>';
+        const col=day?(i%3===0?'#C98C24':i%3===1?'#B95132':'#8D7540'):(i%3===0?'#F2B544':i%3===1?'#E8772E':'#F6D27A');
+        m+='<g class="camp-bulb" data-i="'+i+'"><circle cy="'+fmt(y+2.2)+'" cx="'+fmt(x)+'" r="3.6" fill="'+col+'" opacity="'+(day?'.12':'.28')+'" stroke="none"/>'+
+          (day?'<ellipse cy="'+fmt(y+2.4)+'" cx="'+fmt(x)+'" rx="1.9" ry="2.5" fill="'+col+'" stroke="#65432D" stroke-width=".55"/>':
+          '<circle cy="'+fmt(y+2.2)+'" cx="'+fmt(x)+'" r="1.45" fill="'+col+'" stroke="none" opacity=".95"/>')+'</g>';
       });
       m+='</g>';
     }
@@ -5124,10 +5131,17 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     });
 
     // String lights twinkle.
+    const stringLights=$('camp-string-lights');
+    if(stringLights){
+      fade(stringLights,smooth(seg(t,.75,1.2)));
+      tf(stringLights,$('camp-tent').getAttribute('transform')||'');
+    }
+    const lanternGlow=$('camp-lantern-glow');
+    if(lanternGlow)tf(lanternGlow,$('camp-tent').getAttribute('transform')||'');
     detailLayer.querySelectorAll('.camp-bulb').forEach(e=>{
       const i=Number(e.dataset.i);
-      const tw=reduced?1:.78+.22*Math.sin(a*(1.3+(i%4)*.35)+i*1.9);
-      e.style.opacity=fmt(fadeIn*tw);
+      const tw=reduced?1:state.day?.9+.1*Math.sin(a*(1.3+(i%4)*.35)+i*1.9):.78+.22*Math.sin(a*(1.3+(i%4)*.35)+i*1.9);
+      e.style.opacity=fmt(tw);
     });
 
     // Autumn leaves drift down.
@@ -5248,8 +5262,101 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
         });
       });
     }
-    fade(groundLayer,smooth(seg(t,.35,.9)));
+    fade(groundLayer,smooth(seg(t,.35,.85)));
     groundLayer.setAttribute('transform',$('camp-tent').getAttribute('transform')||'');
+  }
+
+  function driftAllClouds(t,a,reduced){
+    // v55: steady left-to-right drift; smaller clouds move more slowly.
+    const skyLayer=$('camp-sky-effects');
+    if(celestial&&skyLayer.lastElementChild!==celestial&&!skyLayer.dataset.cloudOrder){
+      const moved=new Set();
+      clouds.forEach(e=>{
+        let top=e;
+        while(top.parentNode&&top.parentNode!==skyLayer)top=top.parentNode;
+        if(top.parentNode===skyLayer&&!moved.has(top)){
+          moved.add(top);skyLayer.insertBefore(top,celestial);
+        }
+      });
+      skyLayer.dataset.cloudOrder='behind';
+    }
+    const driftCloud=(e,i,outer)=>{
+      let info=cloudMotion.get(e);
+      if(!info){
+        const tr=(e.parentNode.getAttribute('transform')||'').match(/translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)/);
+        if(!tr)return;
+        info={x:Number(tr[1]),scale:Number(tr[3])};
+        cloudMotion.set(e,info);
+      }
+      const sc=info.scale;
+      const speed=12+8*sc+(i%3)*1.1;
+      const min=bounds.x-60*sc-10,max=bounds.x+bounds.w+49*sc+10;
+      const range=max-min;
+      let x=info.x;
+      if(!reduced){
+        x=info.x+speed*a;
+        x=min+(((x-min)%range)+range)%range;
+      }
+      const value='translate('+fmt((x-info.x)/sc)+' 0)';
+      if(e.getAttribute('transform')!==value)e.setAttribute('transform',value);
+    };
+    clouds.forEach((e,i)=>{
+      const enter=reduced?1:easeOut(seg(t,.35+i*.12,1.2+i*.12));
+      fade(e,enter);
+      driftCloud(e,i,false);
+    });
+    const rainClouds=$('camp-intro-clouds');
+    if(rainClouds)fade(rainClouds,smooth(seg(t,.05,.5)));
+    if(rainClouds&&rainClouds.style.display!=='none'){
+      // Rain clouds also pass behind the sun or moon, preserving its visibility.
+      const background=$('camp-background');
+      if(rainClouds.parentNode!==background)background.insertBefore(rainClouds,skyLayer);
+      Array.from(rainClouds.children).forEach((g,i)=>{
+        const inner=g.firstElementChild;
+        let info=cloudMotion.get(g);
+        if(!info){
+          const tr=(inner.getAttribute('transform')||'').match(/translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)/);
+          if(!tr)return;
+          info={x:Number(tr[1]),scale:Number(tr[3])};cloudMotion.set(g,info);
+        }
+        const sc=info.scale,speed=12+8*sc+(i%3)*1.1;
+        const min=bounds.x-60*sc-10,max=bounds.x+bounds.w+49*sc+10,range=max-min;
+        let x=info.x;
+        if(!reduced)x=min+(((info.x+speed*a-min)%range)+range)%range;
+        const value='translate('+fmt(x-info.x)+' 0)';
+        if(g.getAttribute('transform')!==value)g.setAttribute('transform',value);
+      });
+    }
+  }
+
+  function updateCloudFade(){
+    if(!celestial||!celestialRise)return;
+    const sky=$('camp-sky-effects'),rain=$('camp-intro-clouds');
+    let group=$('camp-cloud-group');
+    if(!group){
+      group=document.createElementNS(ns,'g');
+      group.setAttribute('id','camp-cloud-group');
+      group.setAttribute('mask','url(#camp-cloud-soft-mask)');
+      sky.insertBefore(group,celestial);
+    }
+    const tops=new Set();
+    clouds.forEach(e=>{
+      let top=e;
+      while(top.parentNode&&top.parentNode!==sky&&top.parentNode!==group)top=top.parentNode;
+      if(top.parentNode===sky)tops.add(top);
+    });
+    tops.forEach(top=>group.appendChild(top));
+    if(rain){
+      if(rain.getAttribute('mask')!=='url(#camp-cloud-soft-mask)')rain.setAttribute('mask','url(#camp-cloud-soft-mask)');
+    }
+    const m=(celestialRise.getAttribute('transform')||'').match(/translate\(([-\d.]+) ([-\d.]+)\)/);
+    const x=Number(celestial.dataset.x)+(m?Number(m[1]):0);
+    const y=Number(celestial.dataset.y)+(m?Number(m[2]):0);
+    const moon=celestial.dataset.body==='moon';
+    const r=moon?38:Number(celestial.dataset.r)*.95;
+    const c=$('camp-cloud-soft-center');
+    tf(c,'translate('+fmt(x)+' '+fmt(y)+')');
+    c.setAttribute('rx',fmt(r));c.setAttribute('ry',fmt(r));
   }
 
   function render(ms){
@@ -5273,12 +5380,17 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       e.setAttribute('transform','translate(0 '+fmt((1-v)*lift)+')');
     });
     fade($('camp-grass'),smooth(seg(t,.3,.9)));
+    fade($('camp-hills'),smooth(seg(t,0,.45)));
+    fade($('camp-meadow'),smooth(seg(t,.08,.53)));
+    if(wideTrees)fade(wideTrees,smooth(seg(t,.3,.8)));
+    if(wideGrass)fade(wideGrass,smooth(seg(t,.35,.85)));
+    landscapeLines.forEach(e=>{e.style.opacity=fmt(Number(e.getAttribute('opacity')??1)*smooth(seg(t,.35,.8)));});
     draws.forEach((e,i)=>{
       const s0=.25+i*.07,v=smooth(seg(t,s0,s0+.5));
       e.style.strokeDasharray='1 2';
       e.style.strokeDashoffset=String(1-v);
       e.style.fillOpacity=String(v);
-      e.style.opacity=String(v<=0?0:1);
+      e.style.opacity=String(v);
     });
 
     // 2. Stars come out one by one; the sun or moon rises from behind the ridge.
@@ -5307,18 +5419,29 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     $('camp-weather-front').style.opacity=$('camp-fog-back').style.opacity=String(smooth(seg(t,.3,1.0)));
 
     // 3. The tent goes up.
-    const tent=$('camp-tent'),tv=easeOut(seg(t,.35,.85));
+    const tent=$('camp-tent'),tv=smooth(seg(t,.35,.85));
     fade(tent,tv);
     tent.setAttribute('transform','translate(0 '+fmt((1-tv)*8)+')');
+    // Keep background detail behind the tent even while its canvas fades in.
+    landscapeLines.forEach(e=>{
+      e.setAttribute('mask',e.parentNode.id==='camp-ridge'?'url(#camp-tent-occlusion-ridge)':'url(#camp-tent-occlusion)');
+    });
+    for(const suffix of ['', '-ridge']){
+      const cut=$('camp-tent-cutout'+suffix);
+      const ridgeY=suffix?-(1-easeOut(seg(t,0,.35)))*10:0;
+      tf(cut,'translate(0 '+fmt((1-tv)*8+ridgeY)+')');
+    }
 
     // 4. The fire catches and grows.
     const fire=$('camp-fire');
-    fade(fire,smooth(seg(t,.55,.8)));
-    fire.setAttribute('transform','translate(0 0)');
+    const fv=smooth(seg(t,.55,1.0));
+    fade(fire,fv);
+    fire.setAttribute('transform','translate(0 '+fmt((1-fv)*5)+')');
     const g=seg(t,.7,1.4);
     const grow=g>=1?1:easeOut(g)+.12*Math.sin(Math.PI*g)*g;
     const flames=$('camp-blaze');
     show(flames,g>0);
+    fade(flames,smooth(seg(t,.7,1.15)));
     flames.setAttribute('transform','scale('+Math.max(.01,mix(.35,1,grow)).toFixed(3)+' '+Math.max(.01,grow).toFixed(3)+')');
     const lit=smooth(seg(t,.7,1.5));
 
@@ -5381,65 +5504,6 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       ripplePath.setAttribute('d',ripples);
       splashPath.setAttribute('d',splashes);
     }
-    // v55: steady left-to-right drift; smaller clouds move more slowly.
-    const skyLayer=$('camp-sky-effects');
-    if(celestial&&skyLayer.lastElementChild!==celestial&&!skyLayer.dataset.cloudOrder){
-      const moved=new Set();
-      clouds.forEach(e=>{
-        let top=e;
-        while(top.parentNode&&top.parentNode!==skyLayer)top=top.parentNode;
-        if(top.parentNode===skyLayer&&!moved.has(top)){
-          moved.add(top);skyLayer.insertBefore(top,celestial);
-        }
-      });
-      skyLayer.dataset.cloudOrder='behind';
-    }
-    const driftCloud=(e,i,outer)=>{
-      let info=cloudMotion.get(e);
-      if(!info){
-        const tr=(e.parentNode.getAttribute('transform')||'').match(/translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)/);
-        if(!tr)return;
-        info={x:Number(tr[1]),scale:Number(tr[3])};
-        cloudMotion.set(e,info);
-      }
-      const sc=info.scale;
-      const speed=4.5+6.5*sc+(i%3)*.65;
-      const min=bounds.x-60*sc-10,max=bounds.x+bounds.w+49*sc+10;
-      const range=max-min;
-      let x=info.x;
-      if(!reduced){
-        x=info.x+speed*a;
-        x=min+(((x-min)%range)+range)%range;
-      }
-      const value='translate('+fmt((x-info.x)/sc)+' 0)';
-      if(e.getAttribute('transform')!==value)e.setAttribute('transform',value);
-    };
-    clouds.forEach((e,i)=>{
-      const enter=reduced?1:easeOut(seg(t,.35+i*.12,1.2+i*.12));
-      fade(e,enter);
-      driftCloud(e,i,false);
-    });
-    const rainClouds=$('camp-intro-clouds');
-    if(rainClouds&&rainClouds.style.display!=='none'){
-      // Rain clouds also pass behind the sun or moon, preserving its visibility.
-      const background=$('camp-background');
-      if(rainClouds.parentNode!==background)background.insertBefore(rainClouds,skyLayer);
-      Array.from(rainClouds.children).forEach((g,i)=>{
-        const inner=g.firstElementChild;
-        let info=cloudMotion.get(g);
-        if(!info){
-          const tr=(inner.getAttribute('transform')||'').match(/translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)/);
-          if(!tr)return;
-          info={x:Number(tr[1]),scale:Number(tr[3])};cloudMotion.set(g,info);
-        }
-        const sc=info.scale,speed=4.5+6.5*sc+(i%3)*.65;
-        const min=bounds.x-60*sc-10,max=bounds.x+bounds.w+49*sc+10,range=max-min;
-        let x=info.x;
-        if(!reduced)x=min+(((info.x+speed*a-min)%range)+range)%range;
-        const value='translate('+fmt(x-info.x)+' 0)';
-        if(g.getAttribute('transform')!==value)g.setAttribute('transform',value);
-      });
-    }
     const birds=$('camp-birds-drift');
     if(birds){
       const enter=easeOut(seg(t,.55,1.7));
@@ -5469,9 +5533,11 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       lightning.setAttribute('opacity',fmt(flash));
     }
     renderIntroWx(t,a,reduced);
+    driftAllClouds(t,a,reduced);
     renderSleepTent(t,a,reduced);
     renderTentWeather(t,a,reduced);
     renderDetails(t,a,reduced);
+    updateCloudFade();
     syncOcclusionMask();
     // The lettering arrives with the fire and finishes as the family gathers.
     screen.querySelector('.splash-caption').style.opacity=String(smooth(seg(t,.7,1.1)));
@@ -6099,13 +6165,21 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     show(g,on);show(embers,on);
     if(!on)return;
     tf(g,'translate(0 0)');
-    fade($('camp-sleep-family'),smooth(seg(t,.65,1.45)));
-    fade($('camp-sleep-z'),smooth(seg(t,1.5,2.4))*(reduced?.85:.78+.18*Math.sin(a*1.5)));
+    const family=smooth(seg(t,.65,1.15));
+    fade($('camp-sleep-family'),family);
+    tf($('camp-sleep-family'),'translate(0 '+fmt((1-family)*4)+')');
+    for(const [id,start] of [['camp-sleep-wife',.75],['camp-sleep-dog-a',.85],['camp-sleep-dog-b',.95]]){
+      const el=$(id);
+      fade(el,smooth(seg(t,start,start+.45)));
+    }
+    fade($('camp-sleep-z'),smooth(seg(t,1.5,2.0))*(reduced?.85:.78+.18*Math.sin(a*1.5)));
     g.querySelectorAll('.camp-sleep-breath').forEach((e,i)=>{
       const breath=reduced?0:Math.sin(a*1.8+i*1.4);
       tf(e,'scale(1 '+fmt(1+.025*breath)+')');
     });
-    fade(embers,smooth(seg(t,.55,.8)));
+    const ev=smooth(seg(t,.55,1.0));
+    fade(embers,ev);
+    tf(embers,'translate(180 '+fmt(552+(1-ev)*5)+')');
     animateSmoke($('camp-sleep-smoke'),a,reduced,0,-10,.72);
     $('camp-fire-glow').style.opacity=fmt(.06*smooth(seg(t,.55,.8)));
     $('camp-reflected').setAttribute('opacity','0');
