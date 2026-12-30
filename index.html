@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v45" />
+  <meta name="castle-maps-version" content="v46" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -4937,7 +4937,7 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v45</div>
+              <div id="castleAppVersion">Castle Maps · v46</div>
               <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
   </div>
@@ -8251,6 +8251,313 @@ CastleSplash.play();
     function isGlobalAddressQuery(q) {
       return !!(geoZipCode(q) || parseGeoAddress(q));
     }
+    // ---- v46: TomTom fuzzy search for typed places and addresses ----
+    var TT_SEARCH_QUOTA_KEY = 'castle_maps_tomtom_search_quota_v1';
+    var TT_SEARCH_DAILY_LIMIT = 500, TT_SEARCH_MONTHLY_LIMIT = 18000, TT_SEARCH_TIMEOUT_MS = 4000;
+    var ttSearchCache = new Map(), ttSearchPending = new Map(), ttSearchBlockedUntil = 0, ttSearchMemoryQuota = null;
+
+    function ttSearchQuotaRead() {
+      var d = new Date(), day = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+      var month = d.getFullYear() + '-' + (d.getMonth() + 1);
+      var result = { day: day, n: 0, month: month, monthly: 0 };
+      var q = ttSearchMemoryQuota;
+      if (!q) {
+        try { q = JSON.parse(localStorage.getItem(TT_SEARCH_QUOTA_KEY) || 'null'); } catch (e) {}
+      }
+      if (q && typeof q === 'object') {
+        var count = function(v) { return typeof v === 'number' && isFinite(v) && v > 0 ? v : 0; };
+        if (q.day === day) result.n = count(q.n);
+        if (q.month === month) result.monthly = count(q.monthly);
+      }
+      return result;
+    }
+    function ttSearchQuotaCount() {
+      var q = ttSearchQuotaRead();
+      q.n++; q.monthly++;
+      try {
+        localStorage.setItem(TT_SEARCH_QUOTA_KEY, JSON.stringify(q));
+        ttSearchMemoryQuota = null;
+      } catch (e) { ttSearchMemoryQuota = q; }
+    }
+    function ttSearchCountry(query) {
+      var embedded = geoExtractAddress(query), q = embedded ? embedded.address : query;
+      var a = parseGeoAddress(q);
+      if (a && a.cc) return a.cc.toUpperCase();
+      if (a && a.foreign) return '';
+      if (q.indexOf(',') !== -1) {
+        var c = geoCountryOf(q);
+        if (c && c.rest && c.key.length > 2) return c.cc.toUpperCase();
+      }
+      return 'US';
+    }
+    function ttSearchKind(poi) {
+      var cats = (poi && Array.isArray(poi.categories) ? poi.categories : []).filter(Boolean).map(String);
+      if (!cats.length && poi && Array.isArray(poi.classifications)) {
+        cats = poi.classifications.map(function(c) { return c && c.code ? String(c.code).replace(/_/g, ' ') : ''; }).filter(Boolean);
+      }
+      var all = cats.join(' ').toLowerCase(), name = String(poi && poi.name || '').toLowerCase();
+      if (/place of worship|church/.test(all)) {
+        if (/church/.test(all + ' ' + name) || /iglesia|chapel/.test(name)) return 'church';
+        return 'place of worship';
+      }
+      if (!cats.length) return '';
+      var k = cats[0].toLowerCase();
+      if (/petrol station|gas station/.test(k)) return 'fuel';
+      if (/^caf[eé]$|coffee shop/.test(k)) return 'cafe';
+      if (/hotel|motel/.test(k)) return 'hotel';
+      return k;
+    }
+    function ttSearchAddressInfo(query) {
+      var embedded = geoExtractAddress(query), q = embedded ? embedded.address : query;
+      return { embedded: embedded, query: q, parsed: parseGeoAddress(q) };
+    }
+    function ttSearchPlace(r) {
+      if (!r || !r.position || !validDistanceCoords(r.position.lat, r.position.lon)) return null;
+      var ad = r.address || {}, poi = r.poi || null;
+      var foreign = !!(ad.countryCode && ad.countryCode !== 'US');
+      var house = String(ad.streetNumber || ''), streetName = String(ad.streetName || '');
+      var street = foreign && ad.streetName && ad.streetNumber && r.type === 'Street' ? ad.streetName :
+        (ad.streetName ? (house + ' ' + streetName).trim() : '');
+      var city = ad.municipality || ad.localName || ad.municipalitySubdivision || '';
+      var state = ad.countrySubdivision || ad.countrySubdivisionName || '';
+      var country = foreign ? (ad.country || '') : '';
+      var locality = geoUnique([city, state, country]).join(', ');
+      var fullAddress = ad.freeformAddress || geoUnique([street, city, [state, ad.postalCode].filter(Boolean).join(' ')]).join(', ');
+      if (country && fullAddress.toLowerCase().indexOf(country.toLowerCase()) === -1) fullAddress = geoUnique([fullAddress, country]).join(', ');
+      var name = '', address = '';
+      if (poi && poi.name) {
+        name = String(poi.name);
+        address = geoUnique([street, locality]).join(', ') || fullAddress;
+      } else if (r.type === 'Point Address' || r.type === 'Address Range') {
+        name = street || String(fullAddress).split(',')[0];
+        address = geoUnique([street, locality]).join(', ') || fullAddress;
+      } else if (r.type === 'Street') {
+        name = streetName || String(fullAddress).split(',')[0];
+        address = locality || fullAddress;
+      } else if (r.type === 'Cross Street') {
+        name = [streetName, ad.crossStreet].filter(Boolean).join(' & ') || String(fullAddress).split(',')[0];
+        address = locality || fullAddress;
+      } else {
+        name = String(fullAddress).split(',')[0].trim() || city;
+        if (r.entityType === 'Municipality' && city) name = city;
+        if (r.entityType === 'CountrySubdivision' && state) name = ad.countrySubdivisionName || state;
+        if (r.entityType === 'PostalCodeArea' && ad.postalCode) name = String(ad.postalCode);
+        var parts = String(fullAddress).split(',').map(function(x) { return x.trim(); }).filter(Boolean);
+        address = r.entityType === 'Municipality' ? geoUnique([state, country || ad.country]).join(', ') :
+          parts.filter(function(x, i) { return i !== 0 || normalizeSearchText(x) !== normalizeSearchText(name); }).join(', ');
+      }
+      if (!name) return null;
+      if (normalizeSearchText(address) === normalizeSearchText(name)) address = '';
+      return {
+        name: name, address: address,
+        full: poi && poi.name ? geoUnique([name, fullAddress || address]).join(', ') : (fullAddress || geoUnique([name, address]).join(', ')),
+        lat: Number(r.position.lat), lon: Number(r.position.lon),
+        kind: poi ? ttSearchKind(poi) : ((r.type === 'Point Address' || r.type === 'Address Range') ? '' : r.type === 'Street' ? 'street' : ''),
+        phone: poi && poi.phone || '', website: poi && poi.url || '',
+        distance: 0, source: 'tomtom', _tomtom: true,
+        _rawName: poi && poi.name || '', _house: house, _street: streetName,
+        _city: city, _county: ad.countrySecondarySubdivision || '', _state: state,
+        _postcode: String(ad.postalCode || ''), _country: ad.country || '',
+        _cc: String(ad.countryCode || '').toLowerCase(),
+        _locals: [ad.municipalitySubdivision, ad.localName, ad.countrySecondarySubdivision].filter(Boolean),
+        _type: r.type === 'Point Address' ? 'house' : r.type === 'Address Range' ? 'house' : r.type === 'Street' ? 'street' :
+          r.type === 'Geography' ? (r.entityType === 'PostalCodeArea' ? 'postcode' : 'city') : '',
+        _key: r.type === 'Street' ? 'highway' : '',
+        _interpolated: r.type === 'Address Range'
+      };
+    }
+    function ttSearchShape(results, query) {
+      var info = ttSearchAddressInfo(query), a = info.parsed;
+      var list = results.map(ttSearchPlace).filter(Boolean);
+      if (a && list.length) {
+        try {
+          var ranked = geoRankAddress(a, info.query, list, [], ttSearchRef(), false);
+          var exact = ranked.filter(function(p) { return p._geoAddress && p._rank <= 10 && p._tier <= 1; });
+          if (exact.length) {
+            var firstRest = list.filter(function(p) {
+              return !exact.some(function(e) {
+                return e.lat === p.lat && e.lon === p.lon;
+              });
+            }).map(function(p) {
+              var c = Object.assign({}, p);
+              // Keep other fuzzy matches from being treated as the requested address.
+              c._rank = 40;
+              return c;
+            });
+            exact = exact.map(function(p) {
+              var c = Object.assign({}, p);
+              if (!c._rawName) c.kind = '';
+              return c;
+            });
+            list = exact.concat(firstRest);
+          } else {
+            var located = !!(a.city || a.zip || a.state || a.cc || a.foreign);
+            list = list.map(function(p) {
+              var c = Object.assign({}, p);
+              var match = ranked.find(function(r) { return r.lat === p.lat && r.lon === p.lon; });
+              if (located && match && match._geoAddress) {
+                c = Object.assign({}, match);
+              } else if (located) {
+                c._rank = 40;
+                // Never present a mismatched fuzzy result as the requested street address.
+                if (!c._rawName || !geoHouseExact(a, c)) {
+                  c.approximate = true;
+                  c.address = 'Approximate location · ' + geoUnique([c.name, c.address]).join(', ');
+                }
+              }
+              return c;
+            });
+          }
+        } catch (e) {}
+      }
+      if (info.embedded && info.embedded.label) {
+        list = list.map(function(p) {
+          if (p._rawName || !p._geoAddress) return p;
+          var c = Object.assign({}, p), label = info.embedded.label;
+          c.address = geoUnique([label, c.address]).join(' · ');
+          c.full = geoUnique([label, c.full]).join(', ');
+          return c;
+        });
+      }
+      return list;
+    }
+    function ttSearchRef() {
+      if (userCoords && validDistanceCoords(userCoords.lat, userCoords.lon)) return { lat: Number(userCoords.lat), lon: Number(userCoords.lon) };
+      var c = map.getCenter();
+      return { lat: Number(c.lat), lon: Number(c.lng) };
+    }
+    function ttSearchKey(query) {
+      return String(query || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    }
+    function ttSearchCopy(list) {
+      var ref = ttSearchRef();
+      return list.map(function(p) {
+        return Object.assign({}, p, { distance: haversineMeters(ref.lon, ref.lat, p.lon, p.lat) });
+      });
+    }
+    async function ttSearch(query, submitted) {
+      query = String(query || '').trim();
+      if (query.length < 3) return [];
+      var key = ttSearchKey(query);
+      if (ttSearchCache.has(key)) return ttSearchCopy(ttSearchCache.get(key));
+      if (ttSearchPending.has(key)) {
+        var pending = await ttSearchPending.get(key);
+        return ttSearchCopy(pending);
+      }
+      try {
+        var quota = ttSearchQuotaRead();
+        if (!TOMTOM_KEY || Date.now() < ttSearchBlockedUntil || quota.n >= TT_SEARCH_DAILY_LIMIT ||
+            quota.monthly >= TT_SEARCH_MONTHLY_LIMIT || (typeof navigator !== 'undefined' && navigator.onLine === false)) return [];
+      } catch (e) { return []; }
+      var promise = (async function() {
+        var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        var timer;
+        try {
+          var ref = ttSearchRef(), country = ttSearchCountry(query);
+          // Location only biases results. No radius or bounding box: distant addresses remain searchable.
+          var url = 'https://api.tomtom.com/search/2/search/' + encodeURIComponent(query) + '.json?key=' + encodeURIComponent(TOMTOM_KEY) +
+            '&lat=' + ref.lat.toFixed(5) + '&lon=' + ref.lon.toFixed(5) + '&limit=8' +
+            (country ? '&countrySet=' + encodeURIComponent(country) : '') +
+            '&typeahead=' + (submitted ? 'false' : 'true') + '&language=en-US';
+          ttSearchQuotaCount();
+          var timeout = new Promise(function(resolve, reject) {
+            timer = setTimeout(function() {
+              if (ctrl) ctrl.abort();
+              reject(new Error('TomTom search timed out'));
+            }, TT_SEARCH_TIMEOUT_MS);
+          });
+          var request = (async function() {
+            var res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+            if (!res.ok) {
+              if (res.status === 401 || res.status === 403) ttSearchBlockedUntil = Date.now() + 15 * 60000;
+              else if (res.status === 429) ttSearchBlockedUntil = Date.now() + 60000;
+              throw new Error('TomTom search ' + res.status);
+            }
+            return res.json();
+          })();
+          var data = await Promise.race([request, timeout]);
+          if (!data || !Array.isArray(data.results)) throw new Error('TomTom search returned invalid data');
+          var list = ttSearchShape(data.results, query);
+          list = ttMerge([], list);
+          ttSearchCache.set(key, list);
+          if (ttSearchCache.size > 150) ttSearchCache.delete(ttSearchCache.keys().next().value);
+          return list;
+        } catch (e) {
+          return [];
+        } finally {
+          clearTimeout(timer);
+          ttSearchPending.delete(key);
+        }
+      })();
+      ttSearchPending.set(key, promise);
+      return ttSearchCopy(await promise);
+    }
+    function ttName(p) {
+      var n = String(p && p.name || '').replace(/&/g, ' and ');
+      if (/^\d/.test(n) || (p && (p._type === 'street' || p._type === 'house'))) return geoStreetNorm(n);
+      return normalizeSearchText(n).replace(/^the\s+/, '');
+    }
+    function ttSame(a, b) {
+      if (!a || !b) return false;
+      var d = haversineMeters(Number(a.lon), Number(a.lat), Number(b.lon), Number(b.lat));
+      return d <= 150 && !!ttName(a) && ttName(a) === ttName(b);
+    }
+    function ttMerge(first, second) {
+      var out = [];
+      (first || []).concat(second || []).forEach(function(p) {
+        if (p && !out.some(function(x) { return x === p || ttSame(x, p); })) out.push(p);
+      });
+      return out;
+    }
+    function ttExactAddress(p) {
+      return !!(p && p._geoAddress && p._rank <= 10 && !p.approximate);
+    }
+    function ttCombine(query, primary, legacy) {
+      var p = primary || [], l = legacy || [];
+      // If TomTom lacks the exact address, keep an exact address found by the other providers first.
+      if (p.length && ttSearchAddressInfo(query).parsed && !ttExactAddress(p[0])) {
+        var exact = l.filter(function(x) { return ttExactAddress(x) && (x._tier === undefined || x._tier === 0); });
+        if (exact.length) return ttMerge(exact, ttMerge(p, l));
+      }
+      return ttMerge(p, l);
+    }
+    // Runs both providers together. With no TomTom results, returns exactly what the existing search returns.
+    async function ttCombinedSearch(query, legacy, options) {
+      options = options || {};
+      query = String(query || '').trim();
+      if (query.length < 3) return legacy();
+      var primary = [], legacyItems = [], partial = [], legacyDone = false, legacyError = null, primaryDone = false;
+      var legacyResult;
+      function publish() {
+        if (!options.update || (options.cancelled && options.cancelled())) return;
+        if (primary.length) options.update(ttCombine(query, primary, legacyDone ? legacyItems : partial));
+        else if (primaryDone && (legacyDone ? legacyItems.length : partial.length)) options.update(legacyDone ? legacyItems : partial);
+      }
+      var old = Promise.resolve().then(function() {
+        return legacy(function(items) { partial = items || []; publish(); });
+      }).then(function(items) {
+        legacyDone = true; legacyResult = items; legacyItems = items || [];
+        return items;
+      }, function(err) {
+        legacyDone = true; legacyError = err || new Error('Search unavailable');
+        throw legacyError;
+      });
+      old.catch(function() {});
+      primary = await ttSearch(query, !!options.submitted);
+      primaryDone = true;
+      if (!primary.length) return old;
+      publish();
+      if (!legacyDone) {
+        var timer;
+        await Promise.race([old.catch(function() {}), new Promise(function(resolve) { timer = setTimeout(resolve, options.grace || (options.submitted ? 2500 : 1800)); })]);
+        clearTimeout(timer);
+      }
+      var merged = ttCombine(query, primary, legacyDone ? legacyItems : partial);
+      merged = merged.slice(0, options.limit || 20);
+      if (options.result) options.result(merged);
+      return merged;
+    }
+
     async function globalGeocode(query, ref, submitted) {
       query = String(query || '').trim();
       var embedded = geoExtractAddress(query);
@@ -13262,7 +13569,7 @@ CastleSplash.play();
         var first = stopLocationMatches(q) ? sugBox.querySelector('.suggestion-item') : sugBox.querySelector('.suggestion-item:not(.suggestion-current)');
         if (first && first.hasAttribute('data-search-result') && /Approximate location/.test(first.textContent) && (parseGeoAddress(q) || geoExtractAddress(q))) {
           try {
-            var better = await globalGeocode(q, searchReference(), true);
+            var better = await ttCombinedSearch(q, function() { return globalGeocode(q, searchReference(), true); }, { submitted: true });
             if (!input.isConnected || input.value.trim() !== q || input._searchSeq !== seq) return;
             if (better.length && better[0]._geoAddress && better[0]._rank <= 10) {
               selectPoiOption(Object.assign({}, better[0], { name: better[0].full || better[0].name }), input);
@@ -13272,7 +13579,7 @@ CastleSplash.play();
         }
         if (!first) {
           try {
-            var found = await globalGeocode(q, searchReference(), true);
+            var found = await ttCombinedSearch(q, function() { return globalGeocode(q, searchReference(), true); }, { submitted: true });
             if (!input.isConnected || input.value.trim() !== q || input._searchSeq !== seq) return;
             if (found.length) {
               selectPoiOption(Object.assign({}, found[0], { name: found[0].full || found[0].name }), input);
@@ -13307,7 +13614,7 @@ CastleSplash.play();
           if (!stopLocationMatches(q)) sugBox.classList.remove('show');
           return;
         }
-        timer = setTimeout(function() { fetchSuggestions(q, input, sugBox); }, detectCategoryQuery(q) ? 300 : 400);
+        timer = setTimeout(function() { fetchSuggestions(q, input, sugBox); }, detectCategoryQuery(q) ? 300 : 350);
       });
       handle.addEventListener('touchstart', function(e) { e.preventDefault(); }, { passive: false });
       handle.addEventListener('pointerdown', function(e) {
@@ -13487,15 +13794,24 @@ CastleSplash.play();
       sugBox.classList.add('show');
       if (stopLocationMatches(query)) addCurrentLocationSuggestion(input);
       var jobs = [];
+      function ttUpdate(items) {
+        if (!current()) return;
+        normal = items;
+        render();
+      }
       if (!address && !cat && normalizeSearchText(query).length >= 3) {
-        jobs.push(track(geoDeadline(searchNamedPlaces(query, ref, {
-          submitted: false, cancelled: function() { return !current(); }
-        }), 22000), function(data) { normal = data; }));
+        jobs.push(track(ttCombinedSearch(query, function() {
+          return geoDeadline(searchNamedPlaces(query, ref, {
+            submitted: false, cancelled: function() { return !current(); }
+          }), 22000);
+        }, { cancelled: function() { return !current(); }, update: ttUpdate }), function(data) { normal = data; }));
         await Promise.all(jobs);
         return;
       }
       if (address && !cat) {
-        jobs.push(track(geoDeadline(globalGeocode(query, ref, false), 22000), function(data) {
+        jobs.push(track(ttCombinedSearch(query, function() {
+          return geoDeadline(globalGeocode(query, ref, false), 22000);
+        }, { cancelled: function() { return !current(); }, update: ttUpdate }), function(data) {
           normal = data;
         }));
       } else {
@@ -13776,6 +14092,25 @@ CastleSplash.play();
             return { lon: nearest.lon, lat: nearest.lat };
           }
         } catch (e) {}
+      }
+      if (q.length >= 3 && !category) {
+        var ttStop = await ttSearch(q, true);
+        if (ttStop.length) {
+          var ttInfo = ttSearchAddressInfo(q);
+          if (ttInfo.parsed && !ttExactAddress(ttStop[0])) {
+            try {
+              var ttOther = await geoDeadline(globalGeocode(q, searchReference(), true), 8000);
+              ttStop = ttCombine(q, ttStop, ttOther);
+            } catch (e) {}
+          }
+          var ttChosen = ttStop[0];
+          if (input.value.trim() === q) {
+            input.dataset.lon = ttChosen.lon; input.dataset.lat = ttChosen.lat;
+            if (ttChosen.approximate) input.value = ttChosen.full || ttChosen.name;
+            saveTripState();
+          }
+          return { lon: ttChosen.lon, lat: ttChosen.lat };
+        }
       }
       if (isAddressSearch(q)) {
         var globalFound = [];
@@ -21770,13 +22105,21 @@ CastleSplash.play();
           var ref = automaticSearchReference();
           try {
             var places;
+            var ttOptions = {
+              cancelled: function() { return token !== msSuggestToken; },
+              update: function(items) { if (token === msSuggestToken) msRenderDropdown(q, catMatches, items, false); }
+            };
             if (isAddressSearch(q)) {
-              places = (await geoDeadline(globalGeocode(q, ref, false), 22000)).slice(0, 6);
+              places = await ttCombinedSearch(q, async function() {
+                return (await geoDeadline(globalGeocode(q, ref, false), 22000)).slice(0, 6);
+              }, ttOptions);
             } else if (!catMatches.length && q.length >= 3) {
-              places = (await geoDeadline(searchNamedPlaces(q, ref, {
-                submitted: false,
-                cancelled: function() { return token !== msSuggestToken; }
-              }), 22000)).slice(0, 12);
+              places = await ttCombinedSearch(q, async function() {
+                return (await geoDeadline(searchNamedPlaces(q, ref, {
+                  submitted: false,
+                  cancelled: function() { return token !== msSuggestToken; }
+                }), 22000)).slice(0, 12);
+              }, ttOptions);
             } else {
               var url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=6&lat=' + ref.lat + '&lon=' + ref.lon;
               var pair = await Promise.all([
@@ -21798,7 +22141,7 @@ CastleSplash.play();
               msShowSearchMessage('No matches nearby. Try fewer words');
             }
           }
-        }, isAddressSearch(q) ? 350 : (q.length >= 3 ? 280 : 180));
+        }, isAddressSearch(q) ? 350 : (q.length >= 3 ? 350 : 180));
       }
 
       function msPauseFollowForSearch() {
@@ -22325,7 +22668,7 @@ CastleSplash.play();
         }
         var cat = opts.category || detectCategoryQuery(q);
         msCategory = cat;
-        var msPartial = [];
+        var msPartial = [], ttPartial = [], ttSubmitted = null;
         function msShowFallbackRecent() {
           var fr = opts.fallbackRecent;
           if (!fr) return false;
@@ -22363,23 +22706,42 @@ CastleSplash.play();
             batches.forEach(function(b) { places = mergeSearchPlaces(places, b); });
             places = sortSearchPlaces(places, ref);
           } else if (isAddressSearch(q)) {
-            places = await globalGeocode(q, ref, !!(parseGeoAddress(q) || geoExtractAddress(q)));
-            if (!places.length || (parseGeoAddress(q) && places[0]._rank >= 20)) {
-              try {
-                var submittedAddress = await globalGeocode(q, ref, true);
-                if (submittedAddress.length) places = submittedAddress;
-              } catch (e) {
-                if (!places.length) throw e;
+            var legacyAddress = async function() {
+              var found = await globalGeocode(q, ref, !!(parseGeoAddress(q) || geoExtractAddress(q)));
+              if (!found.length || (parseGeoAddress(q) && found[0]._rank >= 20)) {
+                try {
+                  var submittedAddress = await globalGeocode(q, ref, true);
+                  if (submittedAddress.length) found = submittedAddress;
+                } catch (e) {
+                  if (!found.length) throw e;
+                }
               }
-            }
+              return found;
+            };
+            if (opts.forceArea) places = await legacyAddress();
+            else places = await ttCombinedSearch(q, legacyAddress, {
+              submitted: true,
+              cancelled: function() { return token !== msSearchToken; },
+              update: function(items) { msPartial = items; },
+              result: function(items) { ttSubmitted = items; }
+            });
           } else {
             if (!opts.fallbackRecent) msSaveRecent({ type: 'query', label: q, query: q });
-            places = await searchNamedPlaces(q, ref, {
+            var legacyNamed = function() {
+              return searchNamedPlaces(q, ref, {
+                submitted: true,
+                forceArea: !!opts.forceArea,
+                ahead: useCorridor ? msSampleRouteAhead(2) : [],
+                cancelled: function() { return token !== msSearchToken; },
+                onPartial: function(partial) { msPartial = ttPartial.length ? ttCombine(q, ttPartial, partial) : partial; }
+              });
+            };
+            if (opts.forceArea) places = await legacyNamed();
+            else places = await ttCombinedSearch(q, legacyNamed, {
               submitted: true,
-              forceArea: !!opts.forceArea,
-              ahead: useCorridor ? msSampleRouteAhead(2) : [],
               cancelled: function() { return token !== msSearchToken; },
-              onPartial: function(partial) { msPartial = partial; }
+              update: function(items) { ttPartial = items.filter(function(p) { return p._tomtom; }); msPartial = items; },
+              result: function(items) { ttSubmitted = items; }
             });
             globalMapPlaces = places.slice();
           }
@@ -22484,6 +22846,17 @@ CastleSplash.play();
                 return (av - bv) || (a.distance - b.distance);
               });
             }
+          }
+
+          if (ttSubmitted && ttSubmitted.length && !cat && !opts.forceArea) {
+            // Keep TomTom first, including distant places, even when a route is active.
+            var ttFirst = ttSubmitted.map(function(t) {
+              var existing = places.find(function(p) { return p === t || ttSame(p, t); });
+              if (existing) return existing;
+              var c = Object.assign({}, t, { onRoute: false, nearbyFallback: false, areaResult: false });
+              return c;
+            });
+            places = ttMerge(ttFirst, places);
           }
 
           if (!places.length && msShowFallbackRecent()) return;
@@ -23864,7 +24237,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v45';
+      var VERSION = 'castle-maps-v46';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
