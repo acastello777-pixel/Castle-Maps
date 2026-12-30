@@ -11279,7 +11279,7 @@ CastleSplash.play();
     var map = new maplibregl.Map({
       container: 'map', style: 'https://tiles.openfreemap.org/styles/positron',
       center: [initialCenter.lon, initialCenter.lat], zoom: 14, pitch: 60, bearing: -15,
-      attributionControl: { compact: true }, preserveDrawingBuffer: true
+      attributionControl: { compact: true, customAttribution: '<a href="https://www.rainviewer.com/" target="_blank" rel="noopener">Weather data by RainViewer</a>' }, preserveDrawingBuffer: true
     });
     var internalCameraMove = false, isFollowAnimating = false;
     var isUserZooming = false, isUserGestureActive = false, hadMultiTouchInGesture = false;
