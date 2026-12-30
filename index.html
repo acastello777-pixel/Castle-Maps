@@ -26620,7 +26620,7 @@ var CastleOdometer = (function() {
     --tour-bg: #1B1712; --tour-ink: #F3E8D0; --tour-muted: #B5A893;
     --tour-accent: #FFC24A; --tour-on-accent: #21190E;
     --tour-ring: rgba(255,194,74,.16); --tour-glow: rgba(255,194,74,.25);
-    --tour-dim: rgba(7,5,3,.65); --tour-line: rgba(255,194,74,.23);
+    --tour-dim: rgba(7,5,3,.52); --tour-line: rgba(255,194,74,.23);
     --tour-shadow: rgba(0,0,0,.48);
   }
   [data-castle-tour].is-open { opacity: 1; }
@@ -26662,7 +26662,7 @@ var CastleOdometer = (function() {
   [data-castle-tour] .ct-text {
     margin: 0; font-family: var(--font-ui, "Inter", sans-serif);
     font-size: 18px; font-weight: 300; line-height: 1.42; letter-spacing: -.018em;
-    color: var(--tour-ink); text-wrap: pretty;
+    color: var(--tour-ink); text-wrap: balance;
   }
   [data-castle-tour] .ct-content.is-changing { animation: ctEnter .3s ease backwards; }
   [data-castle-tour] .ct-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; min-height: 44px; }
@@ -26788,7 +26788,7 @@ var CastleOdometer = (function() {
     },
     {
       name: 'routes', title: 'Routes',
-      text: 'Choose a destination to see routes. Tap a faster route pill to switch.',
+      text: 'Pick a destination for routes. Tap a faster route pill to switch.',
       target: function () {
         var faster = first(selected('.faster-pill'));
         var route = $('routePanel'), place = $('mapPlaceCard'), trip = $('tripStrip');
@@ -26808,7 +26808,7 @@ var CastleOdometer = (function() {
     },
     {
       name: 'menu', title: 'Make it yours',
-      text: 'Tap here and choose Menu for traffic, weather and more.',
+      text: 'Find traffic, weather effects and more in this menu.',
       target: function () { return first([$('routeToggleBtn')]); }
     }
   ];
@@ -26914,8 +26914,9 @@ var CastleOdometer = (function() {
     };
     var r = targetRect(el, step);
     var pad = step.name === 'saved' ? 2 : (step.name === 'menu' ? 2 : 4);
-    var l = Math.max(6, r.left - pad), t = Math.max(5, r.top - pad);
-    var rr = Math.min(vw - 4, r.right + pad), b = Math.min(vh - 4, r.bottom + pad);
+    var vpad = r.top < 16 ? Math.min(pad, 3) : pad;
+    var l = Math.max(6, r.left - pad), t = Math.max(5, r.top - vpad);
+    var rr = Math.min(vw - 6, r.right + pad), b = Math.min(vh - 5, r.bottom + vpad);
     var w = Math.max(2, rr - l), h = Math.max(2, b - t);
     var targetStyle = getComputedStyle(el);
     var baseRadius = parseFloat(targetStyle.borderTopLeftRadius) || 12;
@@ -26930,6 +26931,7 @@ var CastleOdometer = (function() {
     card.style.maxHeight = Math.max(80, maxY - minY) + 'px';
     var ch = card.getBoundingClientRect().height;
     var gap = 20, y, anchor;
+    var aboveAnchor = t;
     var belowAnchor = b;
     // Keep the card below the compass and weather row for top targets.
     var hud = $('topHud');
@@ -26937,8 +26939,26 @@ var CastleOdometer = (function() {
       var hr = hud.getBoundingClientRect();
       if (hr.bottom > b && hr.bottom < vh * .35) belowAnchor = hr.bottom;
     }
+    // Avoid leaving a neighboring map control half-covered by the card.
+    if (t >= vh / 2 && vh >= 500 && t - gap - ch >= minY) {
+      var nearby = selected('#drawBtn, #inkQuickVisBtn, #followBtn, #driverViewBtn, #navSearchBtn, #speedBox, #scaleBox');
+      for (var pass = 0; pass < 4; pass++) {
+        var changed = false;
+        nearby.forEach(function (n) {
+          if (n === el || !visible(n)) return;
+          var nr = n.getBoundingClientRect();
+          var bottom = aboveAnchor - gap, top = bottom - ch;
+          if (nr.top < bottom + 6 && nr.bottom > top - 6 && nr.top < t) {
+            aboveAnchor = nr.top - 6 + 0;
+            changed = true;
+          }
+        });
+        if (!changed) break;
+      }
+      if (aboveAnchor - gap - ch < minY) aboveAnchor = t;
+    }
     var below = belowAnchor + gap;
-    var above = t - gap - ch;
+    var above = aboveAnchor - gap - ch;
     if (below + ch <= maxY && (t < vh / 2 || above < minY)) {
       y = below;
     } else if (above >= minY) {
