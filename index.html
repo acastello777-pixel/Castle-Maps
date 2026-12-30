@@ -4937,6 +4937,8 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
+              <!-- Castle Maps tour replay -->
+              <button type="button" id="castleTourReplay"><span>Take the tour</span><span aria-hidden="true">›</span></button>
               <div id="castleAppVersion">Castle Maps · v47</div>
               <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
@@ -26599,5 +26601,551 @@ var CastleOdometer = (function() {
   return api;
 })();
   </script>
+<!-- ===== Castle Maps first-launch tour: start ===== -->
+<style id="castleTourStyle">
+  [data-castle-tour] {
+    --tour-bg: #FBF5E8; --tour-ink: #2E2924; --tour-muted: #756B60;
+    --tour-accent: #A62B22; --tour-on-accent: #FBF5E8;
+    --tour-ring: rgba(166,43,34,.17); --tour-glow: rgba(166,43,34,.24);
+    --tour-dim: rgba(54,43,32,.40); --tour-line: rgba(74,56,40,.13);
+    --tour-shadow: rgba(43,30,18,.22);
+    position: fixed; inset: 0; z-index: 190; overflow: hidden;
+    isolation: isolate; opacity: 0; transition: opacity .38s ease;
+    font-family: var(--font-ui, "Inter", sans-serif); font-weight: 300;
+    color: var(--tour-ink); touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+    outline: none;
+  }
+  body.night [data-castle-tour] {
+    --tour-bg: #1B1712; --tour-ink: #F3E8D0; --tour-muted: #B5A893;
+    --tour-accent: #FFC24A; --tour-on-accent: #21190E;
+    --tour-ring: rgba(255,194,74,.16); --tour-glow: rgba(255,194,74,.25);
+    --tour-dim: rgba(7,5,3,.65); --tour-line: rgba(255,194,74,.23);
+    --tour-shadow: rgba(0,0,0,.48);
+  }
+  [data-castle-tour].is-open { opacity: 1; }
+  [data-castle-tour].is-closing { opacity: 0; pointer-events: none; }
+  [data-castle-tour] * { box-sizing: border-box; }
+  [data-castle-tour] .ct-spot {
+    position: absolute; left: 0; top: 0; pointer-events: none;
+    box-shadow: 0 0 0 1.5px var(--tour-accent), 0 0 0 5px var(--tour-ring),
+                0 0 28px 6px var(--tour-glow), 0 0 0 200vmax var(--tour-dim);
+    transition: left .56s cubic-bezier(.22,.8,.24,1), top .56s cubic-bezier(.22,.8,.24,1),
+                width .56s cubic-bezier(.22,.8,.24,1), height .56s cubic-bezier(.22,.8,.24,1),
+                border-radius .56s cubic-bezier(.22,.8,.24,1);
+  }
+  [data-castle-tour] .ct-card {
+    position: absolute; left: 0; top: 0; width: 360px;
+    padding: 20px 22px 14px; border-radius: 20px;
+    background: var(--tour-bg); border: 1px solid var(--tour-line);
+    box-shadow: 0 18px 48px -12px var(--tour-shadow), 0 2px 8px rgba(30,22,14,.06);
+    transition: left .56s cubic-bezier(.22,.8,.24,1), top .56s cubic-bezier(.22,.8,.24,1);
+    overflow: auto; overscroll-behavior: contain;
+  }
+  [data-castle-tour].no-motion .ct-spot, [data-castle-tour].no-motion .ct-card { transition: none; }
+  [data-castle-tour] .ct-probe {
+    position: absolute; visibility: hidden; pointer-events: none; width: 0; height: 0;
+    padding: var(--safe-top, env(safe-area-inset-top,0px)) var(--safe-right, env(safe-area-inset-right,0px))
+             var(--safe-bottom, env(safe-area-inset-bottom,0px)) var(--safe-left, env(safe-area-inset-left,0px));
+  }
+  [data-castle-tour] .ct-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  [data-castle-tour] .ct-title {
+    margin: 0; font-family: "Cinzel", "EB Garamond", Georgia, serif;
+    font-size: 11px; font-weight: 500; line-height: 1.4; letter-spacing: .13em;
+    text-transform: uppercase; color: var(--tour-accent);
+  }
+  [data-castle-tour] .ct-count { flex: none; font-size: 12px; font-weight: 300; color: var(--tour-muted); font-variant-numeric: tabular-nums; }
+  [data-castle-tour] .ct-text {
+    margin: 0; font-family: var(--font-ui, "Inter", sans-serif);
+    font-size: 19px; font-weight: 300; line-height: 1.42; letter-spacing: -.018em;
+    color: var(--tour-ink); text-wrap: pretty;
+  }
+  [data-castle-tour] .ct-content.is-changing { animation: ctEnter .38s ease both; }
+  [data-castle-tour] .ct-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; min-height: 44px; }
+  [data-castle-tour] .ct-dots { display: flex; align-items: center; gap: 5px; margin-right: auto; }
+  [data-castle-tour] .ct-dots i { display: block; width: 4px; height: 4px; border-radius: 4px; background: var(--tour-muted); opacity: .3; transition: width .3s ease, opacity .3s ease; }
+  [data-castle-tour] .ct-dots i.active { width: 16px; background: var(--tour-accent); opacity: 1; }
+  [data-castle-tour] button {
+    appearance: none; -webkit-appearance: none; margin: 0; min-height: 44px;
+    font-family: var(--font-ui, "Inter", sans-serif); font-size: 14px; font-weight: 400;
+    letter-spacing: .005em; cursor: pointer; border: 0; border-radius: 999px;
+  }
+  [data-castle-tour] .ct-skip { padding: 0 12px; background: transparent; color: var(--tour-muted); font-weight: 300; }
+  [data-castle-tour] .ct-next { min-width: 84px; padding: 0 22px; background: var(--tour-accent); color: var(--tour-on-accent); }
+  [data-castle-tour] .ct-skip[hidden] { display: none; }
+  [data-castle-tour] button:focus { outline: none; }
+  [data-castle-tour] button:focus-visible { outline: 2px solid var(--tour-accent); outline-offset: 3px; }
+  [data-castle-tour] button:active { opacity: .78; }
+  #castleTourReplay {
+    display: flex; align-items: center; justify-content: space-between; flex: none;
+    width: 100%; min-height: 48px; padding: 2px 0; margin: 0;
+    border: 0; border-top: 1px solid var(--sheet-hairline, rgba(74,56,40,.13));
+    background: transparent; color: var(--sheet-ink); text-align: left;
+    font-family: var(--font-ui, "Inter", sans-serif); font-size: 13px; font-weight: 300;
+    letter-spacing: .005em; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  #castleTourReplay span[aria-hidden] { font-size: 18px; line-height: 1; color: var(--sheet-muted); }
+  body.night #castleTourReplay { color: #EDE4D3; }
+  #castleTourReplay:focus-visible { outline: 1px solid #A62B22; outline-offset: 2px; }
+  body.night #castleTourReplay:focus-visible { outline-color: #FFC24A; }
+  @keyframes ctEnter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @media (max-width: 380px) {
+    [data-castle-tour] .ct-card { padding: 18px 18px 12px; border-radius: 18px; }
+    [data-castle-tour] .ct-text { font-size: 17.5px; }
+  }
+  @media (max-height: 500px) {
+    [data-castle-tour] .ct-card { padding: 14px 18px 10px; }
+    [data-castle-tour] .ct-head { margin-bottom: 6px; }
+    [data-castle-tour] .ct-text { font-size: 16px; line-height: 1.35; }
+    [data-castle-tour] .ct-foot { margin-top: 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-castle-tour], [data-castle-tour] *, [data-castle-tour] *::before, [data-castle-tour] *::after {
+      animation: none !important; transition: none !important;
+    }
+  }
+</style>
+<script id="castleTourScript">
+(function () {
+  var KEY = 'castle_maps_tour_v1';
+  var root = null, spot = null, card = null, probe = null;
+  var steps = [], index = 0, current = null;
+  var waitTimer = 0, trackTimer = 0, idleTimer = 0, replayTimer = 0, frame = 0;
+  var seenMemory = false, lastAction = 0, previousFocus = null, lastGeometry = '';
+  var startedAt = Date.now();
+
+  function $(id) { return document.getElementById(id); }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function reduced() {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    catch (e) { return false; }
+  }
+  function remember() {
+    seenMemory = true;
+    try { localStorage.setItem(KEY, '1'); } catch (e) {}
+  }
+  function seen() {
+    if (seenMemory) return true;
+    try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; }
+  }
+  function mapIsReady() {
+    try { return typeof mapReady !== 'undefined' && !!mapReady; } catch (e) { return false; }
+  }
+  function visible(el) {
+    if (!el || !el.isConnected) return false;
+    var r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || r.bottom <= 0 || r.right <= 0 ||
+        r.top >= window.innerHeight || r.left >= window.innerWidth) return false;
+    for (var n = el; n && n.nodeType === 1; n = n.parentElement) {
+      if (n.hidden || n.getAttribute('aria-hidden') === 'true') return false;
+      var cs = getComputedStyle(n);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || parseFloat(cs.opacity) < .05) return false;
+    }
+    return true;
+  }
+  function first(list) {
+    for (var i = 0; i < list.length; i++) if (visible(list[i])) return list[i];
+    return null;
+  }
+  function selected(selector) {
+    return Array.prototype.slice.call(document.querySelectorAll(selector));
+  }
+  function homeWork() {
+    var box = $('homeWorkChips');
+    return visible(box) ? box : null;
+  }
+  var definitions = [
+    {
+      name: 'search', title: 'Find your way',
+      text: 'Search any address or place, near or far.',
+      target: function () { return first([$('mapSearchBar')]); }
+    },
+    {
+      name: 'saved', title: 'Home & Work',
+      text: 'Save Home and Work here, then get there with a single tap.',
+      target: homeWork
+    },
+    {
+      name: 'routes', title: 'Routes',
+      text: 'Pick a destination to see routes. Tap a faster route pill to switch.',
+      target: function () {
+        var faster = first(selected('.faster-pill'));
+        var route = $('routePanel'), place = $('mapPlaceCard'), trip = $('tripStrip');
+        return first([
+          faster,
+          route && route.classList.contains('open') ? route : null,
+          place && place.classList.contains('show') ? place : null,
+          $('mapSearchBar'),
+          trip
+        ]);
+      }
+    },
+    {
+      name: 'cockpit', title: 'Cockpit view',
+      text: 'Cockpit view turns your drive into the dashboard of your car.',
+      target: function () { return first([$('driverViewBtn')]); }
+    },
+    {
+      name: 'menu', title: 'Make it yours',
+      text: 'Traffic, weather effects and more live in the menu.',
+      target: function () { return first([$('routeToggleBtn')]); }
+    }
+  ];
+
+  function busy() {
+    return !!document.querySelector('#routePanel.open, #mainMenuPanel.open, #mapPlaceCard.show, #pinSheet.open, #favModalBackdrop[aria-hidden="false"]') ||
+      document.activeElement === $('mapSearchInput');
+  }
+  function guard(fn) {
+    return function () {
+      try { return fn.apply(this, arguments); }
+      catch (e) { fail(e); }
+    };
+  }
+  function fail(e) {
+    try { console.warn('Castle Maps tour closed:', e && e.message ? e.message : e); } catch (_) {}
+    remember();
+    close(true);
+    try {
+      document.querySelectorAll('#castleTour, [data-castle-tour]').forEach(function (n) { n.remove(); });
+    } catch (_) {}
+  }
+  function clearWaiting() {
+    clearTimeout(waitTimer); waitTimer = 0;
+  }
+
+  function close(immediate) {
+    var old = root;
+    clearTimeout(idleTimer); clearInterval(trackTimer); clearTimeout(replayTimer);
+    if (frame) { try { cancelAnimationFrame(frame); } catch (e) {} }
+    idleTimer = trackTimer = replayTimer = frame = 0;
+    window.removeEventListener('resize', onResize);
+    window.removeEventListener('orientationchange', onResize);
+    if (window.visualViewport) {
+      window.visualViewport.removeEventListener('resize', onResize);
+      window.visualViewport.removeEventListener('scroll', onResize);
+    }
+    window.removeEventListener('keydown', onKey, true);
+    root = spot = card = probe = current = null;
+    lastGeometry = '';
+    if (!old) return;
+    remember();
+    try {
+      old.classList.remove('is-open');
+      old.classList.add('is-closing');
+      old.removeAttribute('id');
+      old.setAttribute('aria-hidden', 'true');
+      if (immediate || reduced()) old.remove();
+      else setTimeout(function () { try { old.remove(); } catch (e) {} }, 400);
+      var f = previousFocus;
+      previousFocus = null;
+      if (f && f.isConnected && visible(f) && f !== $('mapSearchInput') && !old.contains(f) && f.focus) {
+        try { f.focus({ preventScroll: true }); } catch (e) {}
+      }
+      // If the focused replay button is gone with the closed menu, return focus to the menu button.
+      if (!f || !f.isConnected || !visible(f)) {
+        var m = $('routeToggleBtn');
+        if (m && visible(m)) { try { m.focus({ preventScroll: true }); } catch (e) {} }
+      }
+    } catch (e) {
+      try { old.remove(); } catch (_) {}
+    }
+  }
+
+  function resetIdle() {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(function () { close(true); }, 90000);
+  }
+
+  function targetRect(el, step) {
+    var r = el.getBoundingClientRect();
+    if (step && step.name === 'saved') {
+      var chips = Array.prototype.filter.call(el.querySelectorAll('button'), visible);
+      if (chips.length) {
+        var rs = chips.map(function (c) { return c.getBoundingClientRect(); });
+        var l = Math.min.apply(null, rs.map(function (x) { return x.left; }));
+        var t = Math.min.apply(null, rs.map(function (x) { return x.top; }));
+        var rr = Math.max.apply(null, rs.map(function (x) { return x.right; }));
+        var b = Math.max.apply(null, rs.map(function (x) { return x.bottom; }));
+        return { left: l, top: t, right: rr, bottom: b, width: rr - l, height: b - t };
+      }
+    }
+    return r;
+  }
+
+  function renderPosition(force, noMotion) {
+    if (!root || !current) return;
+    var step = steps[index];
+    var el = current;
+    if (!visible(el)) {
+      el = step.target();
+      if (!el) { show(index + 1); return; }
+      current = el;
+    }
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var cs = getComputedStyle(probe);
+    var safe = {
+      top: parseFloat(cs.paddingTop) || 0, right: parseFloat(cs.paddingRight) || 0,
+      bottom: parseFloat(cs.paddingBottom) || 0, left: parseFloat(cs.paddingLeft) || 0
+    };
+    var r = targetRect(el, step);
+    var pad = (step.name === 'saved' || step.name === 'menu') ? 1 : 5;
+    var l = Math.max(4, r.left - pad), t = Math.max(4, r.top - pad);
+    var rr = Math.min(vw - 4, r.right + pad), b = Math.min(vh - 4, r.bottom + pad);
+    var w = Math.max(2, rr - l), h = Math.max(2, b - t);
+    var targetStyle = getComputedStyle(el);
+    var baseRadius = parseFloat(targetStyle.borderTopLeftRadius) || 12;
+    var radius = Math.min(h / 2, w / 2, baseRadius + pad);
+    if (step.name === 'menu' || step.name === 'cockpit' || step.name === 'saved') radius = Math.min(h, w) / 2;
+
+    var minX = Math.max(14, safe.left + 10), maxX = vw - Math.max(14, safe.right + 10);
+    var minY = Math.max(14, safe.top + 10), maxY = vh - Math.max(16, safe.bottom + 12);
+    var cw = Math.min(vh < 500 ? 380 : 400, maxX - minX);
+    if (cw < 1) throw new Error('No room for tour card');
+    card.style.width = cw + 'px';
+    card.style.maxHeight = Math.max(80, maxY - minY) + 'px';
+    var ch = card.getBoundingClientRect().height;
+    var gap = 20, y, anchor;
+    var belowAnchor = b;
+    // Keep the card below the compass and weather row for top targets.
+    var hud = $('topHud');
+    if (hud && hud.contains(el)) {
+      var hr = hud.getBoundingClientRect();
+      if (hr.bottom > b && hr.bottom < vh * .35) belowAnchor = hr.bottom;
+    }
+    var below = belowAnchor + gap;
+    var above = t - gap - ch;
+    if (below + ch <= maxY && (t < vh / 2 || above < minY)) {
+      y = below;
+    } else if (above >= minY) {
+      y = above;
+    } else if (b + gap + ch <= maxY) {
+      y = b + gap;
+    } else {
+      y = (t + b) / 2 < vh / 2 ? maxY - ch : minY;
+    }
+    anchor = (l + rr) / 2;
+    var x = anchor - cw / 2;
+    if (r.width > vw * .65) x = (minX + maxX - cw) / 2;
+    x = clamp(x, minX, Math.max(minX, maxX - cw));
+    y = clamp(y, minY, Math.max(minY, maxY - ch));
+
+    var geometry = [l,t,w,h,radius,x,y,cw].map(function (v) { return Math.round(v * 10) / 10; }).join(',');
+    if (!force && geometry === lastGeometry) return;
+    lastGeometry = geometry;
+    if (noMotion) root.classList.add('no-motion');
+    spot.style.left = l + 'px'; spot.style.top = t + 'px';
+    spot.style.width = w + 'px'; spot.style.height = h + 'px';
+    spot.style.borderRadius = radius + 'px';
+    card.style.left = x + 'px'; card.style.top = y + 'px';
+    if (noMotion) {
+      void root.offsetWidth;
+      root.classList.remove('no-motion');
+    }
+  }
+
+  function show(from) {
+    if (!root) return;
+    var i = from;
+    for (; i < steps.length; i++) {
+      var target = steps[i].target();
+      if (target) { index = i; current = target; break; }
+    }
+    if (i >= steps.length) { close(false); return; }
+    var step = steps[index];
+    root.dataset.step = step.name;
+    root.querySelector('.ct-title').textContent = step.title;
+    root.querySelector('.ct-count').textContent = (index + 1) + ' of ' + steps.length;
+    root.querySelector('.ct-text').textContent = step.text;
+    root.querySelector('.ct-next').textContent = index === steps.length - 1 ? 'Done' : 'Next';
+    var skip = root.querySelector('.ct-skip');
+    skip.hidden = index === steps.length - 1;
+    Array.prototype.forEach.call(root.querySelectorAll('.ct-dots i'), function (dot, n) {
+      dot.classList.toggle('active', n === index);
+    });
+    var content = root.querySelector('.ct-content');
+    content.classList.remove('is-changing');
+    if (current && lastGeometry && !reduced()) {
+      void content.offsetWidth;
+      content.classList.add('is-changing');
+    }
+    renderPosition(true, false);
+    resetIdle();
+    try { card.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  function next() {
+    if (!root) return;
+    var now = Date.now();
+    if (now - lastAction < 280) return;
+    lastAction = now;
+    show(index + 1);
+  }
+
+  var onResize = guard(function () {
+    if (!root) return;
+    if (frame) cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(guard(function () {
+      frame = 0;
+      renderPosition(true, true);
+    }));
+  });
+
+  var onKey = guard(function (e) {
+    if (!root) return;
+    resetIdle();
+    if (e.key === 'Escape') {
+      e.preventDefault(); close(false);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault(); next();
+    } else if (e.key === 'Tab') {
+      var buttons = Array.prototype.filter.call(root.querySelectorAll('button'), function (b) { return !b.hidden && visible(b); });
+      if (buttons.length) {
+        e.preventDefault();
+        var at = buttons.indexOf(document.activeElement);
+        var to = e.shiftKey ? (at <= 0 ? buttons.length - 1 : at - 1) : (at + 1) % buttons.length;
+        buttons[to].focus({ preventScroll: true });
+      }
+    }
+    if (e.key !== 'Enter' && e.key !== ' ' && root) e.stopImmediatePropagation();
+    else if (e.key === 'Escape') e.stopImmediatePropagation();
+  });
+
+  function start() {
+    clearWaiting();
+    if (root) return true;
+    document.querySelectorAll('[data-castle-tour]').forEach(function (n) { n.remove(); });
+    if (!mapIsReady() || $('splashScreen')) return false;
+    steps = definitions.filter(function (s) { return !!s.target(); });
+    if (!steps.length) return false;
+    previousFocus = document.activeElement;
+    if (previousFocus && previousFocus !== document.body && previousFocus.blur) previousFocus.blur();
+
+    root = document.createElement('div');
+    root.id = 'castleTour';
+    root.setAttribute('data-castle-tour', '');
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-modal', 'true');
+    root.setAttribute('aria-labelledby', 'castleTourTitle');
+    root.setAttribute('aria-describedby', 'castleTourText');
+    root.innerHTML =
+      '<div class="ct-probe" aria-hidden="true"></div>' +
+      '<div class="ct-spot" aria-hidden="true"></div>' +
+      '<div class="ct-card" tabindex="-1">' +
+        '<div class="ct-content" aria-live="polite" aria-atomic="true">' +
+          '<div class="ct-head"><h2 class="ct-title" id="castleTourTitle"></h2><span class="ct-count"></span></div>' +
+          '<p class="ct-text" id="castleTourText"></p>' +
+        '</div>' +
+        '<div class="ct-foot"><div class="ct-dots" aria-hidden="true">' +
+          steps.map(function () { return '<i></i>'; }).join('') +
+        '</div><button type="button" class="ct-skip">Skip</button>' +
+        '<button type="button" class="ct-next">Next</button></div>' +
+      '</div>';
+    spot = root.querySelector('.ct-spot');
+    card = root.querySelector('.ct-card');
+    card.style.outline = 'none';
+    probe = root.querySelector('.ct-probe');
+    document.body.appendChild(root);
+
+    root.addEventListener('click', guard(function (e) {
+      e.stopPropagation();
+      if (!root) return;
+      var target = e.target;
+      if (target.closest('.ct-skip')) close(false);
+      else if (target.closest('.ct-next')) next();
+      else if (!target.closest('.ct-card')) next();
+    }));
+    var activeRoot = root;
+    ['pointerdown','pointerup','touchstart','touchend','touchmove','mousedown','mouseup','dblclick','wheel','contextmenu'].forEach(function (type) {
+      activeRoot.addEventListener(type, function (e) {
+        try {
+          if (root && type === 'pointerdown') resetIdle();
+          // Keep the app's first-gesture fullscreen behavior, but don't pass gestures to controls.
+          if (type !== 'pointerdown') e.stopPropagation();
+        } catch (err) { fail(err); }
+      }, { passive: true });
+    });
+
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', onResize);
+      window.visualViewport.addEventListener('scroll', onResize);
+    }
+    window.addEventListener('keydown', onKey, true);
+    lastAction = Date.now();
+    lastGeometry = '';
+    show(0);
+    if (!root) return false;
+    remember();
+    var opening = root;
+    renderPosition(true, true);
+    void opening.offsetWidth;
+    opening.classList.add('is-open');
+    var hardTimer = setTimeout(function () {
+      if (root === opening) close(true);
+    }, 300000);
+    trackTimer = setInterval(guard(function () {
+      if (!root) return;
+      if ($('splashScreen')) { close(true); return; }
+      renderPosition(false, false);
+    }), 350);
+    return true;
+  }
+
+  function replay() {
+    clearWaiting();
+    clearTimeout(replayTimer);
+    if (root) close(true);
+    if (typeof closeRoutePanel === 'function') closeRoutePanel();
+    else if (typeof closeMainMenu === 'function') closeMainMenu();
+    replayTimer = setTimeout(guard(function () {
+      replayTimer = 0;
+      if (!start()) {
+        // The map may still be loading. Wait without blocking the interface.
+        queue(true);
+      }
+    }), reduced() ? 0 : 320);
+  }
+
+  function queue(manual) {
+    clearWaiting();
+    var queuedAt = manual ? Date.now() : startedAt;
+    var readySince = 0;
+    function poll() {
+      try {
+        waitTimer = 0;
+        if (!manual && seen()) return;
+        if (manual && root) return;
+        var now = Date.now();
+        if (now - queuedAt > 60000) return;
+        if ($('splashScreen') || !mapIsReady() || document.hidden || (!manual && busy())) {
+          readySince = 0;
+        } else {
+          if (!readySince) readySince = now;
+          if (now - readySince >= 450) {
+            if (!manual && seen()) return;
+            if (start()) return;
+          }
+        }
+        waitTimer = setTimeout(poll, 150);
+      } catch (e) { fail(e); }
+    }
+    waitTimer = setTimeout(poll, 150);
+  }
+
+  try {
+    var replayButton = $('castleTourReplay');
+    if (replayButton) replayButton.addEventListener('click', guard(function (e) { e.stopPropagation(); replay(); }));
+    window.CastleTour = {
+      start: guard(start),
+      replay: guard(replay),
+      close: guard(function () { close(false); })
+    };
+    if (!seen()) queue(false);
+  } catch (e) { fail(e); }
+})();
+</script>
+<!-- ===== Castle Maps first-launch tour: end ===== -->
 </body>
 </html>
