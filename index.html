@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v52" />
+  <meta name="castle-maps-version" content="v53" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -5776,7 +5776,7 @@ CastleSplash.play();
       </section>
               <!-- Castle Maps tour replay -->
               <button type="button" id="castleTourReplay"><span>Take the tour</span><span aria-hidden="true">›</span></button>
-              <div id="castleAppVersion">Castle Maps · v52</div>
+              <div id="castleAppVersion">Castle Maps · v53</div>
               <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
   </div>
@@ -26606,7 +26606,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v52';
+      var VERSION = 'castle-maps-v53';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
@@ -29976,6 +29976,25 @@ var CastleOdometer = (function() {
   #castleFeedback.sent .fb-thanks { display: block; }
   #castleFeedback .fb-thanks b { display: block; font-size: 17px; font-weight: 300; margin-bottom: 6px; }
   #castleFeedback .fb-thanks span { font-size: 12px; opacity: .6; }
+  /* v53: keep only the feedback sheet above the on-screen keyboard. */
+  #castleFeedback.kb-open { align-items: flex-end; }
+  #castleFeedback.kb-open .fb-card {
+    flex: none; margin-bottom: var(--fb-kb-bottom, 0px);
+    max-height: var(--fb-kb-height, 100%); overflow-x: hidden; overflow-y: auto;
+    overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    padding: 6px 20px 10px; border-radius: 18px 18px 0 0;
+  }
+  #castleFeedback.kb-open .fb-grip { margin-bottom: 4px; }
+  #castleFeedback.kb-open .fb-head, #castleFeedback.kb-open .fb-chips { margin-bottom: 6px; }
+  #castleFeedback.kb-open .fb-x { padding-top: 0; padding-bottom: 0; }
+  #castleFeedback.kb-open .fb-chip { min-height: 32px; padding-top: 2px; padding-bottom: 2px; }
+  #castleFeedback.kb-open textarea { height: 64px; min-height: 64px; padding: 8px 12px; }
+  #castleFeedback.kb-open input[type="email"] { padding: 8px 12px; margin-top: 6px; }
+  #castleFeedback.kb-open .fb-note { margin: 6px 0 8px; }
+  #castleFeedback.kb-open .fb-send { min-height: 40px; }
+  #castleFeedback.kb-open.kb-tiny .fb-grip { display: none; }
+  #castleFeedback.kb-open.kb-tiny textarea { height: 52px; min-height: 52px; }
+  #castleFeedback.kb-open.kb-tiny .fb-send { position: sticky; bottom: 0; z-index: 1; }
 </style>
 <div id="castleFeedback" role="dialog" aria-modal="true" aria-labelledby="castleFeedbackTitle" aria-hidden="true">
   <div class="fb-card">
@@ -30079,18 +30098,139 @@ var CastleOdometer = (function() {
     });
   }
   function syncSend() { $('castleFeedbackSend').disabled = !$('castleFeedbackMsg').value.trim() || sending; }
+  var watching = false, watchedViewport = null, focusTimer = 0, settleTimers = [];
+  var baseHeight = 0, baseWidth = 0;
+  function isField(el) { return !!el && (el.id === 'castleFeedbackMsg' || el.id === 'castleFeedbackEmail'); }
+  function revealFocused() {
+    var box = $('castleFeedback');
+    if (!box.classList.contains('open') || !box.classList.contains('kb-open')) return;
+    var el = document.activeElement;
+    if (!isField(el)) return;
+    var card = box.querySelector('.fb-card');
+    var c = card.getBoundingClientRect();
+    var cs = getComputedStyle(card);
+    var top = c.top + (parseFloat(cs.paddingTop) || 0);
+    var bottom = c.bottom - (parseFloat(cs.paddingBottom) || 0);
+    var f = el.getBoundingClientRect();
+    if (box.classList.contains('kb-tiny')) {
+      bottom -= $('castleFeedbackSend').getBoundingClientRect().height + 6;
+    } else {
+      var sb = $('castleFeedbackSend').getBoundingClientRect();
+      if (f.top >= top && sb.bottom > bottom && sb.bottom - f.top <= bottom - top) {
+        card.scrollTop += sb.bottom - bottom;
+        f = el.getBoundingClientRect();
+      }
+    }
+    if (f.top < top) card.scrollTop -= top - f.top;
+    else if (f.bottom > bottom) card.scrollTop += Math.min(f.bottom - bottom, f.top - top);
+  }
+  function resetKeyboardLayout() {
+    var box = $('castleFeedback');
+    box.classList.remove('kb-open', 'kb-tiny');
+    box.style.removeProperty('--fb-kb-bottom');
+    box.style.removeProperty('--fb-kb-height');
+  }
+  function updateKeyboard() {
+    var box = $('castleFeedback');
+    if (!watching || !box.classList.contains('open')) return;
+    var vv = window.visualViewport;
+    var ih = window.innerHeight;
+    var width = window.innerWidth;
+    var height = vv && vv.height ? vv.height : ih;
+    var offset = vv ? (vv.offsetTop || 0) : 0;
+    var card = box.querySelector('.fb-card');
+
+    // Rotation changes width; a keyboard normally changes only the height.
+    if (Math.abs(width - baseWidth) > 80) {
+      baseWidth = width;
+      baseHeight = ih;
+    } else if (ih > baseHeight) {
+      baseHeight = ih;
+    }
+
+    // Ignore pinch-zooming.
+    var zoomed = !!vv && vv.scale > 1.05;
+    var layoutShrunk = baseHeight - ih > 120;
+    var keyboard = !zoomed && (ih - height > 120 || layoutShrunk);
+    if (keyboard) {
+      // The fixed overlay's bottom is the bottom of the layout viewport.
+      var overlay = box.getBoundingClientRect();
+      var layoutBottom = overlay.height ? overlay.bottom : ih;
+      var bottom = vv ? Math.max(0, layoutBottom - height - offset) : 0;
+      box.style.setProperty('--fb-kb-bottom', bottom + 'px');
+      box.style.setProperty('--fb-kb-height', Math.max(0, height - 8) + 'px');
+      box.classList.add('kb-open');
+      box.classList.toggle('kb-tiny', height < 280);
+      revealFocused();
+    } else {
+      if (box.classList.contains('kb-open')) card.scrollTop = 0;
+      resetKeyboardLayout();
+      if (!zoomed && !layoutShrunk) baseHeight = Math.max(ih, height);
+    }
+  }
+  function clearSettleTimers() {
+    settleTimers.forEach(clearTimeout);
+    settleTimers = [];
+  }
+  function onFieldFocus(e) {
+    if (!isField(e.target)) return;
+    updateKeyboard();
+    clearSettleTimers();
+    // Some Android keyboards report their final size a little after focus.
+    [120, 350, 700].forEach(function (ms) {
+      settleTimers.push(setTimeout(updateKeyboard, ms));
+    });
+  }
   function open() {
     var box = $('castleFeedback');
     box.classList.remove('sent');
     box.classList.add('open');
     box.setAttribute('aria-hidden', 'false');
     syncSend();
-    setTimeout(function () { try { $('castleFeedbackMsg').focus({ preventScroll: true }); } catch (e) {} }, 250);
+    if (!watching) {
+      watching = true;
+      baseHeight = window.innerHeight;
+      baseWidth = window.innerWidth;
+      watchedViewport = window.visualViewport || null;
+      if (watchedViewport) {
+        watchedViewport.addEventListener('resize', updateKeyboard);
+        watchedViewport.addEventListener('scroll', updateKeyboard);
+      }
+      window.addEventListener('resize', updateKeyboard);
+      window.addEventListener('orientationchange', updateKeyboard);
+      box.addEventListener('focusin', onFieldFocus);
+    }
+    updateKeyboard();
+    clearTimeout(focusTimer);
+    focusTimer = setTimeout(function () {
+      focusTimer = 0;
+      if (!box.classList.contains('open') || box.classList.contains('sent')) return;
+      try {
+        if (!isField(document.activeElement)) $('castleFeedbackMsg').focus({ preventScroll: true });
+        updateKeyboard();
+      } catch (e) {}
+    }, 250);
   }
   function close() {
     var box = $('castleFeedback');
     box.classList.remove('open');
     box.setAttribute('aria-hidden', 'true');
+    if (box.contains(document.activeElement)) {
+      try { document.activeElement.blur(); } catch (e) {}
+    }
+    if (watchedViewport) {
+      watchedViewport.removeEventListener('resize', updateKeyboard);
+      watchedViewport.removeEventListener('scroll', updateKeyboard);
+    }
+    window.removeEventListener('resize', updateKeyboard);
+    window.removeEventListener('orientationchange', updateKeyboard);
+    box.removeEventListener('focusin', onFieldFocus);
+    watching = false;
+    watchedViewport = null;
+    clearTimeout(focusTimer); focusTimer = 0;
+    clearSettleTimers();
+    resetKeyboardLayout();
+    box.querySelector('.fb-card').scrollTop = 0;
   }
   function send() {
     var msg = $('castleFeedbackMsg').value.trim();
