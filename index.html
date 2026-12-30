@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v54" />
+  <meta name="castle-maps-version" content="v55" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -4782,6 +4782,190 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     stars.appendChild(wideStars);
   }
   let bounds={x:0,y:0,w:360,h:761};
+  // v55: subtle precipitation on the tent and continuously rising smoke.
+  let tentFx=null,tentFxKind='';
+  function tentRoof(x){
+    if(x<74||x>302)return Infinity;
+    if(x<=77)return 336;
+    if(x<=151)return mix(337,245,(x-77)/74);
+    if(x<=224){
+      const u=(x-151)/73;
+      return (1-u)*(1-u)*245+2*(1-u)*u*235+u*u*230;
+    }
+    if(x<=300)return mix(230,321,(x-224)/76);
+    return 321;
+  }
+  function tentBottom(x){
+    if(x<74||x>302)return -Infinity;
+    if(x<=151)return 441+6*clamp((x-76)/75);
+    if(x<=228)return mix(447,444,(x-151)/77);
+    return mix(444,423,clamp((x-228)/72));
+  }
+  function tentOffset(){return (1-easeOut(seg(media.matches?DURATION/1000:Math.max(0,Math.min(DURATION,lastMs))/1000,.35,.85)))*8;}
+  function onTent(x,y,pad=1.8){
+    const yy=y-tentOffset();
+    return x>=74&&x<=302&&yy>=tentRoof(x)-pad&&yy<=tentBottom(x)+pad;
+  }
+  function rainStreak(x,y){
+    // Quick rejection for streaks far from the tent.
+    if(x<72||x-2.5>304)return 'M'+fmt(x)+' '+fmt(y)+' l-2.5 10 ';
+    const off=tentOffset();
+    if(y>452+off||y+10<220+off)return 'M'+fmt(x)+' '+fmt(y)+' l-2.5 10 ';
+    let d='',start=-1,last=-1;
+    const inside=f=>onTent(x-2.5*f,y+10*f);
+    const steps=10;
+    for(let i=0;i<=steps;i++){
+      const f=i/steps,blocked=inside(f);
+      if(!blocked&&start<0){
+        start=f;
+        if(i>0){
+          let lo=(i-1)/steps,hi=f;
+          for(let k=0;k<5;k++){const m=(lo+hi)/2;if(inside(m))lo=m;else hi=m;}
+          start=hi;
+        }
+      }
+      if(start>=0&&(blocked||i===steps)){
+        let end=blocked?(i-1)/steps:1;
+        if(blocked){
+          let lo=(i-1)/steps,hi=f;
+          for(let k=0;k<5;k++){const m=(lo+hi)/2;if(inside(m))hi=m;else lo=m;}
+          end=lo;
+        }
+        if(end-start>.035)d+='M'+fmt(x-2.5*start)+' '+fmt(y+10*start)+' L'+fmt(x-2.5*end)+' '+fmt(y+10*end)+' ';
+        start=-1;
+      }
+    }
+    return d;
+  }
+  function settleFlake(e,x,y){
+    e.setAttribute('cx',fmt(x));e.setAttribute('cy',fmt(y));
+    const hidden=onTent(x,y,4);
+    const v=hidden?'hidden':'';
+    if(e.style.visibility!==v)e.style.visibility=v;
+  }
+
+  function smokePath(q,i,x,y){
+    const len=17+7*Math.sin(Math.PI*q);
+    const yy=y-q*58;
+    const xx=x+(i%3-1)*4+Math.sin(q*5+i*1.9)*(2+5*q)+q*5;
+    const bend=Math.sin(q*6.2+i*2.1)*4;
+    return 'M'+fmt(xx)+' '+fmt(yy)+
+      ' C'+fmt(xx-5+bend*.4)+' '+fmt(yy-len*.32)+' '+fmt(xx+5+bend)+' '+fmt(yy-len*.65)+' '+fmt(xx+1+bend)+' '+fmt(yy-len);
+  }
+  function animateSmoke(g,a,reduced,x,y,strength){
+    if(!g.querySelector('.camp-smoke-wisp')){
+      g.innerHTML=[0,1,2,3].map(()=>'<path class="camp-smoke-wisp" fill="none" stroke-linecap="round"/>').join('');
+    }
+    const groupStroke=g.getAttribute('stroke');
+    Array.from(g.children).forEach((e,i)=>{
+      const q=reduced?(.18+i*.2):((a/(g.id==='camp-sleep-smoke'?3.2:2.7)+i/4)%1);
+      e.setAttribute('d',smokePath(q,i,x,y));
+      if(groupStroke)e.setAttribute('stroke',groupStroke);
+      e.setAttribute('opacity',fmt(strength*Math.pow(Math.sin(Math.PI*q),1.15)));
+    });
+  }
+
+  function renderTentWeather(t,a,reduced){
+    const w=state.weather;
+    const rain=w==='rain'||w==='storm'||introWx.kind==='rain';
+    const snow=!rain&&(w==='snow'||introWx.snow);
+    const kind=rain?'rain':snow?'snow':'';
+    if(!tentFx){
+      if(!kind)return;
+      tentFx=document.createElementNS(ns,'g');
+      tentFx.setAttribute('id','camp-tent-weather');
+      tentFx.setAttribute('pointer-events','none');
+      $('camp-tent').parentNode.insertBefore(tentFx,$('camp-tent').nextSibling);
+    }
+    if(kind!==tentFxKind){
+      tentFxKind=kind;
+      tentFx.innerHTML=kind==='rain'?
+        '<g id="camp-tent-rain" fill="none" style="stroke:var(--camp-rain)" stroke-width="1" stroke-linecap="round">'+
+        '<path id="camp-tent-splash"/><path id="camp-tent-runoff" stroke-width=".9"/><path id="camp-tent-drips" stroke-width="1.2"/></g>':
+        kind==='snow'?
+        '<g id="camp-tent-snowfall" stroke="none"><path id="camp-tent-dusting" fill="var(--camp-snow)" style="fill:'+'var(--camp-tent-snow, #FFFCF3)'+'"/>'+
+        Array.from({length:14},()=>'<circle />').join('')+'</g>':'';
+    }
+    show(tentFx,!!kind);
+    const cap=$('camp-tent-snow');
+    if(!kind)return;
+    tf(tentFx,'translate(0 '+fmt(tentOffset())+')');
+    fade(tentFx,smooth(seg(t,.55,1.05)));
+    const time=reduced?1.65:a;
+    if(rain){
+      let splash='',runoff='',drips='';
+      const count=w==='storm'?10:7;
+      const sites=[[108,337],[132,337],[166,337],[190,337],[216,337],[240,337],[263,337],[284,337],[119,337],[251,337]];
+      for(let i=0;i<count;i++){
+        const period=.82+(i%4)*.13;
+        const cycle=time/period+i*.618;
+        const q=cycle-Math.floor(cycle);
+        if(q>.48)continue;
+        const u=q/.48;
+        const x=sites[i][0]+Math.sin(Math.floor(cycle)*2.4+i)*4;
+        const y=tentRoof(x)-1;
+        const spread=1.5+4*u,up=1+4.5*Math.sin(Math.PI*u);
+        splash+='M'+fmt(x-spread*.45)+' '+fmt(y-.5)+' q'+fmt(-spread*.4)+' '+fmt(-up)+' '+fmt(-spread)+' '+fmt(-up*.65)+
+          ' M'+fmt(x+spread*.45)+' '+fmt(y-.5)+' q'+fmt(spread*.4)+' '+fmt(-up)+' '+fmt(spread)+' '+fmt(-up*.65)+
+          ' M'+fmt(x+.4)+' '+fmt(y-up-2)+' l.2 -.8 ';
+      }
+      // Follow the left front edge and two seams down the side canvas.
+      const track=[
+        u=>[mix(153,80,u),mix(249,336,u)+2],
+        u=>[mix(201,276,u),mix(236,327,u)],
+        u=>[mix(226,299,u),mix(233,321,u)]
+      ];
+      track.forEach((f,i)=>{
+        const q=reduced?.35+i*.2:((time/(1.8+i*.35)+i*.37)%1);
+        const p0=f(Math.max(0,q-.07)),p1=f(q);
+        runoff+='M'+fmt(p0[0])+' '+fmt(p0[1])+' L'+fmt(p1[0])+' '+fmt(p1[1])+' ';
+      });
+      [[74,340,-1],[303,323,1],[231,339,0]].forEach(([x,y,side],i)=>{
+        const q=reduced?.35+i*.2:((time/(1.45+i*.28)+i*.31+.2)%1);
+        if(q<.3){
+          drips+='M'+fmt(x)+' '+fmt(y)+' l0 '+fmt(.5+q*4)+' ';
+        }else if(q<.85){
+          const u=(q-.3)/.55,drop=3+u*u*30;
+          drips+='M'+fmt(x+side*u)+' '+fmt(y+drop)+' l0 '+fmt(1.5+u*1.5)+' ';
+        }
+      });
+      $('camp-tent-splash').setAttribute('d',splash);
+      $('camp-tent-runoff').setAttribute('d',runoff);
+      $('camp-tent-drips').setAttribute('d',drips);
+      $('camp-tent-rain').setAttribute('opacity',state.day?'.64':'.72');
+    }else{
+      const build=reduced?1:smooth(seg(t,.6,3.8));
+      const thickness=.5+3.2*build;
+      let top='',bottom=[];
+      for(let i=0;i<=57;i++){
+        const x=77+223*i/57;
+        const y=tentRoof(x);
+        const wave=.78+.16*Math.sin(i*1.7)+.1*Math.cos(i*.63);
+        top+=(i?' L':'M')+fmt(x)+' '+fmt(y-.5);
+        bottom.unshift('L'+fmt(x)+' '+fmt(y+thickness*wave));
+      }
+      $('camp-tent-dusting').setAttribute('d',top+' '+bottom.join(' ')+' Z');
+      $('camp-tent-dusting').setAttribute('opacity',fmt(.35+.6*build));
+      if(w==='snow')cap.style.opacity=fmt(.18+.62*build);
+      const flakes=Array.from($('camp-tent-snowfall').querySelectorAll('circle'));
+      flakes.forEach((e,i)=>{
+        const x=88+(i*37%204);
+        const y=tentRoof(x)-.7+(i%3)*.9;
+        const q=reduced?.72:((time/(2.1+(i%4)*.23)+i*.414)%1);
+        let yy=y,xx=x,op=1;
+        if(q<.55){
+          const u=q/.55;
+          yy=y-(1-u)*34;
+          xx=x+Math.sin(u*5+i)*3*(1-u);
+          op=smooth(seg(u,0,.2));
+        }else if(q>.85)op=1-smooth(seg(q,.85,1));
+        e.setAttribute('cx',fmt(xx));e.setAttribute('cy',fmt(yy));
+        e.setAttribute('r',fmt(1+(i%3)*.28));
+        e.setAttribute('opacity',fmt(op*.9));
+      });
+    }
+  }
+
   function render(ms){
     lastMs=ms;
     const reduced=media.matches;
@@ -4942,14 +5126,13 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
         const p=particles[i];
         const y=bounds.y+((p.y+a*.85*p.v)%1)*bounds.h;
         const x=bounds.x+p.x*(bounds.w+60)-30-(y-bounds.y)*.12;
-        d+='M'+fmt(x)+' '+fmt(y)+' l-2.5 10 ';
+        d+=rainStreak(x,y);
       }
       rainPath.setAttribute('d',d);
     }
     snowEls.forEach((e,i)=>{
       const p=particles[i];
-      e.setAttribute('cx',fmt(bounds.x+p.x*bounds.w+Math.sin(a*1.2+i)*6));
-      e.setAttribute('cy',fmt(bounds.y+((p.y+a*.075*p.v)%1)*bounds.h));
+      settleFlake(e,bounds.x+p.x*bounds.w+Math.sin(a*1.2+i)*6,bounds.y+((p.y+a*.075*p.v)%1)*bounds.h);
     });
     if(lightning){
       // A single soft flash, repeated infrequently; never flashes with reduced motion.
@@ -4959,6 +5142,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     }
     renderIntroWx(t,a,reduced);
     renderSleepTent(t,a,reduced);
+    renderTentWeather(t,a,reduced);
     syncOcclusionMask();
     // The lettering arrives with the fire and finishes as the family gathers.
     screen.querySelector('.splash-caption').style.opacity=String(smooth(seg(t,.7,1.1)));
@@ -5446,7 +5630,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
         const p=particles[i];
         const y=bounds.y+((p.y+(reduced?.3:a*.85)*p.v)%1)*bounds.h;
         const x=bounds.x+p.x*(bounds.w+60)-30-(y-bounds.y)*.12;
-        d+='M'+fmt(x)+' '+fmt(y)+' l-2.5 10 ';
+        d+=rainStreak(x,y);
       }
       $('camp-intro-rain-path').setAttribute('d',d);
       extraRain.style.opacity=fmt(smooth(seg(t,.3,1.0)));
@@ -5459,8 +5643,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       if(!snowG.childNodes.length)snowG.innerHTML=particles.slice(0,40).map(p=>'<circle r="'+fmt(1+p.s*1.2)+'"/>').join('');
       Array.from(snowG.children).forEach((e,i)=>{
         const p=particles[i];
-        e.setAttribute('cx',fmt(bounds.x+p.x*bounds.w+(reduced?0:Math.sin(a*1.2+i)*6)));
-        e.setAttribute('cy',fmt(bounds.y+((p.y+(reduced?.3:a*.075)*p.v)%1)*bounds.h));
+        settleFlake(e,bounds.x+p.x*bounds.w+(reduced?0:Math.sin(a*1.2+i)*6),bounds.y+((p.y+(reduced?.3:a*.075)*p.v)%1)*bounds.h);
       });
       snowG.style.opacity=fmt(smooth(seg(t,.3,1.0)));
     }
@@ -5470,14 +5653,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     if(rain){
       const dim=smooth(seg(t,1.2,2.2));
       $('camp-blaze').style.opacity=fmt(1-.22*dim);
-      let d='';
-      for(let i=0;i<3;i++){
-        const q=reduced?.5:((a*.45)+i/3)%1;
-        const x=180+(i-1)*9+Math.sin(q*5+i)*4,y=522-q*46;
-        d+='M'+fmt(x)+' '+fmt(y)+' q3 -5 0 -10 q-3 -5 0 -9 ';
-        steam.children.length;
-      }
-      steam.innerHTML='<path d="'+d+'" opacity="'+fmt(.8*dim)+'"/>';
+      animateSmoke(steam,a,reduced,180,522,.8*dim);
     }else if($('camp-blaze').style.opacity){$('camp-blaze').style.opacity='';}
   }
   // v54: on rainy or stormy nights the whole family sleeps inside the open tent.
@@ -5573,7 +5749,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     embers.innerHTML=
       '<ellipse cx="0" cy="-3" rx="13" ry="4" fill="#B9572D" opacity=".38" stroke="none"/>'+
       '<path d="M-10 -3 l5 -2 M0 -1 l4 -2 M7 -4 l4 -1 M-3 -5 l3 0" stroke="#D7793B" stroke-width="1.8" opacity=".8"/>'+
-      '<path id="camp-sleep-smoke" d="M0 -10 C-7 -18 6 -23 0 -31 C-5 -38 3 -42 1 -49 M7 -9 C11 -15 5 -19 9 -24" fill="none" stroke="#B9AA91" stroke-width="1.1" opacity=".48"/>';
+      '<g id="camp-sleep-smoke" fill="none" stroke="#CDBDA3" stroke-width="1.15"></g>';
     $('camp-fire').parentNode.parentNode.insertBefore(embers,$('camp-fire').parentNode.nextSibling);
   }
 
@@ -5601,6 +5777,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       tf(e,'scale(1 '+fmt(1+.025*breath)+')');
     });
     fade(embers,smooth(seg(t,.55,.8)));
+    animateSmoke($('camp-sleep-smoke'),a,reduced,0,-10,.72);
     $('camp-fire-glow').style.opacity=fmt(.06*smooth(seg(t,.55,.8)));
     $('camp-reflected').setAttribute('opacity','0');
   }
@@ -5964,7 +6141,7 @@ CastleSplash.play();
       </section>
               <!-- Castle Maps tour replay -->
               <button type="button" id="castleTourReplay"><span>Take the tour</span><span aria-hidden="true">›</span></button>
-              <div id="castleAppVersion">Castle Maps · v54</div>
+              <div id="castleAppVersion">Castle Maps · v55</div>
               <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
   </div>
@@ -26794,7 +26971,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v54';
+      var VERSION = 'castle-maps-v55';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
