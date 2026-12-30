@@ -11165,6 +11165,27 @@ CastleSplash.play();
       return road.trim().replace(/\s+/g, ' ').toLowerCase();
     }
 
+    // v50: has the driver completed the maneuver at routeSteps[idx]?
+    function maneuverTurnDone(g, idx, at, alongNow) {
+      var past = alongNow - at;
+      if (past < 0) return false;
+      var hold = 35;
+      var nextAt = g.positions[idx + 1];
+      if (typeof nextAt === 'number' && isFinite(nextAt) && nextAt > at) hold = Math.min(hold, Math.max(10, (nextAt - at) * 0.5));
+      if (past >= hold) return true;
+      var st = routeSteps[idx];
+      if (st && (st.type === 'arrive' || st.type === 'depart')) return true;
+      // GPS course settled onto the new road (only meaningful once moving and the road actually turns).
+      if (past >= 8 && typeof currentHeading === 'number' && isFinite(currentHeading) && (currentMph || 0) >= 3) {
+        try {
+          var bear = function(d0, d1) { var p = cxPoint(g, d0), q = cxPoint(g, d1); return (p[0] === q[0] && p[1] === q[1]) ? null : speedBearing(p, q); };
+          var before = bear(at - 40, at - 8), after = bear(at + 8, at + Math.min(35, Math.max(15, hold)));
+          if (before !== null && after !== null && Math.abs(shortestAngleDelta(before, after)) > 35 &&
+              Math.abs(shortestAngleDelta(after, currentHeading)) <= 30) return true;
+        } catch (e) {}
+      }
+      return false;
+    }
     function updateTurnBanner() {
       var banner = document.getElementById('turnBanner');
       if (reroute.state && activeRoute && reroute.route === activeRoute && showRerouteBanner()) return;
@@ -11194,13 +11215,21 @@ CastleSplash.play();
         console.error(e);
         navProgress = null; navG = null;
       }
+      // v50: keep showing the current maneuver until the turn is completed: >= 35 m past it along the
+      // new leg (never past the next maneuver), or the GPS course has settled onto the new road.
       while (stepIndex < routeSteps.length - 1) {
         var cur = routeSteps[stepIndex];
         var maneuverAt = navG ? navG.positions[stepIndex] : null;
-        var passed = !!(navProgress && maneuverAt !== null && maneuverAt !== undefined && navProgress.along >= maneuverAt);
-        var nearby = haversineMeters(userCoords.lon, userCoords.lat, cur.lon, cur.lat) < 35;
-        if (nearby && navProgress && maneuverAt !== null && maneuverAt !== undefined && maneuverAt - navProgress.along > 100) nearby = false;
-        if (passed || nearby) stepIndex++; else break;
+        var done;
+        if (navProgress && navG && typeof maneuverAt === 'number' && isFinite(maneuverAt)) {
+          done = maneuverTurnDone(navG, stepIndex, maneuverAt, navProgress.along);
+        } else {
+          var passed = !!(navProgress && maneuverAt !== null && maneuverAt !== undefined && navProgress.along >= maneuverAt);
+          var nearby = haversineMeters(userCoords.lon, userCoords.lat, cur.lon, cur.lat) < 35;
+          if (nearby && navProgress && maneuverAt !== null && maneuverAt !== undefined && maneuverAt - navProgress.along > 100) nearby = false;
+          done = passed || nearby;
+        }
+        if (done) stepIndex++; else break;
       }
       var step = routeSteps[stepIndex], distMeters = haversineMeters(userCoords.lon, userCoords.lat, step.lon, step.lat);
       document.getElementById('turnArrow').textContent = step.arrow;
