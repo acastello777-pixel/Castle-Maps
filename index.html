@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v48" />
+  <meta name="castle-maps-version" content="v49" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -4766,7 +4766,8 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
   function updateWeather(w){
     if(!screen.isConnected||screen.classList.contains('hide')||!validWeather(w))return;
     // Only fill in a missing first-launch cache; keep an existing scene stable.
-    const introEarly=!introLocked&&!introOverride&&!introFreshSeen&&lastMs<1200;
+    // v49: a cached "no rain" can be stale; let fresh weather (radar) update the scene until 2.6 s.
+    const introEarly=!introOverride&&!introFreshSeen&&((!introLocked&&lastMs<1200)||(introWx.kind!=='rain'&&lastMs<2600));
     if(introEarly){introWx=pickIntroWx(w);introFreshSeen=true;}
     if(state.source!=='fallback'){if(introEarly)render(lastMs);return;}
     const next=conditions(w);
@@ -5459,7 +5460,7 @@ CastleSplash.play();
       </section>
               <!-- Castle Maps tour replay -->
               <button type="button" id="castleTourReplay"><span>Take the tour</span><span aria-hidden="true">›</span></button>
-              <div id="castleAppVersion">Castle Maps · v48</div>
+              <div id="castleAppVersion">Castle Maps · v49</div>
               <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
   </div>
@@ -24875,7 +24876,7 @@ CastleSplash.play();
       if (!pill) return;
       var KEY = 'castle_maps_weather_v1';
       var INTERVAL = 10 * 60 * 1000;
-      var MOVE_METERS = 5 * 1609.344;
+      var MOVE_METERS = 10000; // v49: refetch weather after moving ~10 km
       var cloud = '<path d="M7 18h10.5a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.4 8.7 4.7 4.7 0 0 0 7 18z"/>';
       var smallCloud = '<path d="M6.5 15h11a3.5 3.5 0 0 0 .5-6.96A5 5 0 0 0 8.2 6.6 4.2 4.2 0 0 0 6.5 15z"/>';
       var icons = {
@@ -24926,6 +24927,11 @@ CastleSplash.play();
         try {
           var c = map.getCenter();
           if (c && isFinite(c.lat) && isFinite(c.lng)) return { lat: c.lat, lon: c.lng, source: 'map' };
+        } catch (e) {}
+        // v49: before the first GPS fix, use the last known position so the intro gets fresh weather.
+        try {
+          var last = JSON.parse(localStorage.getItem('eink_last_coords_v1') || 'null');
+          if (valid(last)) return { lat: Number(last.lat), lon: Number(last.lon), source: 'last' };
         } catch (e) {}
         return null;
       }
@@ -25002,15 +25008,21 @@ CastleSplash.play();
         }
       }
 
-      // v47: combine Open-Meteo with the nearest NWS station observation (US only)
+      // v47: combine Open-Meteo with NWS station observations (US only)
+      // v49: live radar (RainViewer) is the primary rain signal; stations are the nearest few, found from the location.
       function isWetCode(code) {
         code = Number(code);
         return code === 95 || code === 96 || code === 99 || (code >= 51 && code <= 67) || (code >= 71 && code <= 77) || code === 85 || code === 86 || (code >= 80 && code <= 82);
       }
-      var NWS_ST_KEY = 'castle_maps_nws_station_v1';
-      function nwsStation(p, signal) {
+      function isSnowCode(code) { code = Number(code); return (code >= 71 && code <= 77) || code === 85 || code === 86; }
+      function isThunderCode(code) { code = Number(code); return code === 95 || code === 96 || code === 99; }
+      var NWS_ST_KEY = 'castle_maps_nws_stations_v2';
+      var NWS_RADIUS_M = 40000, NWS_MAX_STATIONS = 4, STATION_RAIN_MAX_AGE = 60 * 60 * 1000;
+      function inUS(p) { return p.lat > 17 && p.lat < 72 && p.lon > -180 && p.lon < -64; }
+      function nwsStations(p, signal) {
+        // Keyed by ~5 km cell so the list follows the user as they travel.
         var key = p.lat.toFixed(1) + ',' + p.lon.toFixed(1);
-        try { var c = JSON.parse(localStorage.getItem(NWS_ST_KEY) || 'null'); if (c && c.key === key && c.url) return Promise.resolve(c.url); } catch (e) {}
+        try { var c = JSON.parse(localStorage.getItem(NWS_ST_KEY) || 'null'); if (c && c.key === key && Array.isArray(c.list) && c.list.length) return Promise.resolve(c.list); } catch (e) {}
         return fetch('https://api.weather.gov/points/' + p.lat.toFixed(4) + ',' + p.lon.toFixed(4), { signal: signal }).then(function (r) {
           if (!r.ok) throw new Error('nws points');
           return r.json();
@@ -25018,11 +25030,25 @@ CastleSplash.play();
           var url = d && d.properties && d.properties.observationStations;
           if (!url) throw new Error('no stations');
           return fetch(url, { signal: signal }).then(function (r) { if (!r.ok) throw new Error('nws stations'); return r.json(); }).then(function (st) {
-            var f = st && ((st.features && st.features[0] && (st.features[0].id || (st.features[0].properties && st.features[0].properties.stationIdentifier))) || (st.observationStations && st.observationStations[0]));
-            if (!f) throw new Error('no station');
-            var su = /^https?:/.test(f) ? f : 'https://api.weather.gov/stations/' + f;
-            try { localStorage.setItem(NWS_ST_KEY, JSON.stringify({ key: key, url: su })); } catch (e) {}
-            return su;
+            var feats = st && Array.isArray(st.features) ? st.features : [];
+            var list = [];
+            feats.forEach(function (f) {
+              var id = f && (f.id || (f.properties && f.properties.stationIdentifier));
+              if (!id) return;
+              var su = /^https?:/.test(id) ? id : 'https://api.weather.gov/stations/' + id;
+              var g = f.geometry && f.geometry.coordinates;
+              var dist = g ? haversineMeters(Number(g[0]), Number(g[1]), p.lon, p.lat) : null;
+              list.push({ url: su, dist: dist });
+            });
+            if (!list.length && st && Array.isArray(st.observationStations)) {
+              st.observationStations.forEach(function (f) { if (f) list.push({ url: /^https?:/.test(f) ? f : 'https://api.weather.gov/stations/' + f, dist: null }); });
+            }
+            var near = list.filter(function (x) { return x.dist === null || x.dist <= NWS_RADIUS_M; });
+            if (!near.length) near = list.slice(0, 1);
+            near = near.slice(0, NWS_MAX_STATIONS).map(function (x) { return x.url; });
+            if (!near.length) throw new Error('no station');
+            try { localStorage.setItem(NWS_ST_KEY, JSON.stringify({ key: key, list: near })); } catch (e) {}
+            return near;
           });
         });
       }
@@ -25041,20 +25067,121 @@ CastleSplash.play();
         if (/rain|shower|precip/i.test(txt)) return 63;
         return 0;
       }
+      // Resolves { code, temp } - code is a wet WMO code if any nearby station reported rain/snow in the last 60 min.
       function nwsObservedWet(p, signal) {
-        if (!(p.lat > 17 && p.lat < 72 && p.lon > -180 && p.lon < -64)) return Promise.resolve(0);
-        return nwsStation(p, signal).then(function (su) {
-          return fetch(su.replace(/\/$/, '') + '/observations/latest', { signal: signal });
-        }).then(function (r) {
-          if (!r.ok) throw new Error('nws obs');
-          return r.json();
-        }).then(function (o) {
-          var props = o && o.properties;
-          if (!props) return 0;
-          var ts = Date.parse(props.timestamp);
-          if (!isFinite(ts) || Date.now() - ts > 90 * 60 * 1000) return 0;
-          return nwsTextCode(props);
+        if (!inUS(p)) return Promise.resolve({ code: 0, temp: null });
+        return nwsStations(p, signal).then(function (list) {
+          return Promise.all(list.map(function (su) {
+            return fetch(su.replace(/\/$/, '') + '/observations/latest', { signal: signal }).then(function (r) {
+              if (!r.ok) throw new Error('nws obs');
+              return r.json();
+            }).then(function (o) { return o && o.properties; }, function () { return null; });
+          }));
+        }).then(function (all) {
+          var code = 0, temp = null, got = 0;
+          all.forEach(function (props) {
+            if (!props) return;
+            got++;
+            var ts = Date.parse(props.timestamp);
+            if (!isFinite(ts) || Date.now() - ts > STATION_RAIN_MAX_AGE) return;
+            if (temp === null && props.temperature && typeof props.temperature.value === 'number') temp = props.temperature.value * 9 / 5 + 32;
+            var c = nwsTextCode(props);
+            if (!c) return;
+            if (!code || isThunderCode(c) || (isSnowCode(c) && !isThunderCode(code))) code = c;
+          });
+          if (!got && all.length) throw new Error('nws obs');
+          return { code: code, temp: temp };
         });
+      }
+
+      // ---- v49: RainViewer live radar sampled at the user's position ----
+      var RADAR_INDEX = 'https://api.rainviewer.com/public/weather-maps.json';
+      var RADAR_Z = 7, RADAR_SIZE = 512, RADAR_RADIUS_KM = 3;
+      var radarIndex = null, lastRadar = null;
+      function radarLatest(signal) {
+        if (radarIndex && Date.now() - radarIndex.time < 4 * 60 * 1000) return Promise.resolve(radarIndex);
+        return fetch(RADAR_INDEX, { signal: signal, cache: 'no-store' }).then(function (r) {
+          if (!r.ok) throw new Error('radar index');
+          return r.json();
+        }).then(function (d) {
+          var past = d && d.radar && Array.isArray(d.radar.past) ? d.radar.past : [];
+          if (!past.length || !d.host) throw new Error('radar index empty');
+          var last = past[past.length - 1];
+          radarIndex = { host: d.host, path: last.path, frame: last.time, time: Date.now() };
+          return radarIndex;
+        });
+      }
+      function loadTile(url) {
+        return new Promise(function (resolve, reject) {
+          var img = new Image();
+          var timer = setTimeout(function () { img.onload = img.onerror = null; reject(new Error('radar tile timeout')); }, 9000);
+          img.crossOrigin = 'anonymous';
+          img.onload = function () { clearTimeout(timer); resolve(img); };
+          img.onerror = function () { clearTimeout(timer); reject(new Error('radar tile')); };
+          img.src = url;
+        });
+      }
+      // Classify a radar pixel: null = no echo, otherwise 'light' | 'moderate' | 'heavy' (or 'placeholder').
+      function radarLevel(r, g, b, a) {
+        if (a < 16) return null;
+        // Unsupported-zoom placeholder is a flat green; never treat it as rain.
+        if (g > r + 25 && g > b + 25) return 'placeholder';
+        if (r > 200 && g > 140 && b < 120) return 'heavy';      // yellow / orange cores
+        if (r > 170 && g < 140) return 'heavy';                  // red cores
+        if (b > r + 30) return (b < 200 && g < 150) ? 'heavy' : 'moderate'; // blue shades
+        return 'light';                                          // grey / tan fringe = light rain
+      }
+      // Resolves { ok, wet, level, frame, url } for the radar around p.
+      function radarAt(p, signal) {
+        return radarLatest(signal).then(function (idx) {
+          // Coordinate tiles are centred on the requested lat/lon, so the 3 km circle never crosses a tile edge.
+          var url = idx.host.replace(/\/$/, '') + idx.path + '/' + RADAR_SIZE + '/' + RADAR_Z + '/' + p.lat.toFixed(4) + '/' + p.lon.toFixed(4) + '/2/0_0.png';
+          return loadTile(url).then(function (img) {
+            var cv = document.createElement('canvas');
+            cv.width = RADAR_SIZE; cv.height = RADAR_SIZE;
+            var cx = cv.getContext('2d', { willReadFrequently: true });
+            cx.drawImage(img, 0, 0, RADAR_SIZE, RADAR_SIZE);
+            var data;
+            try { data = cx.getImageData(0, 0, RADAR_SIZE, RADAR_SIZE).data; }
+            catch (e) { return { ok: false, error: 'cors', url: url }; }
+            var kpp = 40075 * Math.cos(p.lat * Math.PI / 180) / Math.pow(2, RADAR_Z) / RADAR_SIZE;
+            var rad = RADAR_RADIUS_KM / kpp, c = RADAR_SIZE / 2;
+            var counts = { light: 0, moderate: 0, heavy: 0 }, total = 0, placeholder = 0, near = 0, nearest = Infinity;
+            for (var y = Math.max(0, Math.floor(c - rad)); y <= Math.min(RADAR_SIZE - 1, Math.ceil(c + rad)); y++) {
+              for (var x = Math.max(0, Math.floor(c - rad)); x <= Math.min(RADAR_SIZE - 1, Math.ceil(c + rad)); x++) {
+                var dd = Math.sqrt((x + 0.5 - c) * (x + 0.5 - c) + (y + 0.5 - c) * (y + 0.5 - c));
+                if (dd > rad) continue;
+                total++;
+                var i = (y * RADAR_SIZE + x) * 4;
+                var lv = radarLevel(data[i], data[i + 1], data[i + 2], data[i + 3]);
+                if (!lv) continue;
+                if (lv === 'placeholder') { placeholder++; continue; }
+                counts[lv]++; near++;
+                if (dd * kpp < nearest) nearest = dd * kpp;
+              }
+            }
+            if (placeholder > total * 0.5) return { ok: false, error: 'placeholder', url: url };
+            // Meaningful echo: something within ~1.5 km, or a noticeable patch inside 3 km.
+            var wet = (nearest <= 1.5) || near >= Math.max(4, total * 0.06);
+            var strong = counts.moderate + counts.heavy;
+            var level = !wet ? 'none' : counts.heavy >= Math.max(3, near * 0.2) ? 'heavy' : strong >= Math.max(2, near * 0.25) ? 'moderate' : 'light';
+            return { ok: true, wet: wet, level: level, frame: idx.frame, url: url, near: near, nearestKm: isFinite(nearest) ? Math.round(nearest * 10) / 10 : null };
+          });
+        }).catch(function (e) { return { ok: false, error: String(e && e.message || e) }; });
+      }
+      function radarCode(level, temp) {
+        var snow = typeof temp === 'number' && temp <= 32;
+        if (snow) return level === 'light' ? 71 : 73;
+        return level === 'heavy' ? 65 : level === 'moderate' ? 63 : 61;
+      }
+
+      function settle(pr) { return pr.then(function (v) { return { ok: true, v: v }; }, function (e) { return { ok: false, e: e }; }); }
+      function cachedNearby(p) {
+        try {
+          var w = JSON.parse(localStorage.getItem(KEY) || 'null');
+          if (validWeather(w) && typeof w.lat === 'number' && distance(w, p) < 30000 && Date.now() - w.time < 6 * 3600 * 1000) return w;
+        } catch (e) {}
+        return null;
       }
 
       function fetchWeather(p, controller) {
@@ -25063,9 +25190,12 @@ CastleSplash.play();
           '&longitude=' + encodeURIComponent(p.lon.toFixed(4)) +
           '&current=temperature_2m,weather_code,is_day,precipitation,rain,showers&minutely_15=precipitation&forecast_minutely_15=2&temperature_unit=fahrenheit';
         var timer = setTimeout(function () { controller.abort(); }, 10000);
-        return fetch(url, { signal: controller.signal, cache: 'no-store' }).then(function (r) {
-          if (!r.ok) throw new Error('weather unavailable');
-          return r.json();
+        var omP = fetch(url, { signal: controller.signal, cache: 'no-store' }).then(function (r) {
+          return r.json().catch(function () { return null; }).then(function (data) {
+            // v49: Open-Meteo reports quota errors as JSON {error:true}; never treat that as weather.
+            if (!r.ok || !data || data.error) throw new Error('weather unavailable');
+            return data;
+          });
         }).then(function (data) {
           var c = data && data.current;
           var w = c && { temperature: c.temperature_2m, code: c.weather_code, isDay: c.is_day, lat: p.lat, lon: p.lon, time: Date.now() };
@@ -25076,11 +25206,43 @@ CastleSplash.play();
             var wetNow = [c.precipitation, c.rain, c.showers].concat(m15.slice(0, 2)).some(function (v) { return typeof v === 'number' && v > 0; });
             if (wetNow && !isWetCode(w.code)) w.code = (typeof c.temperature_2m === 'number' && c.temperature_2m <= 32) ? 71 : 63;
           } catch (e) {}
-          return nwsObservedWet(p, controller.signal).then(function (code) {
-            if (code && !isWetCode(w.code)) w.code = code;
-            else if (code === 95 && w.code !== 95) w.code = 95;
-            return w;
-          }, function () { return w; });
+          return w;
+        });
+        var nwsP = settle(nwsObservedWet(p, controller.signal));
+        var radarP = radarAt(p, controller.signal);
+        return Promise.all([settle(omP), nwsP, radarP]).then(function (res) {
+          var om = res[0], nws = res[1].ok ? res[1].v : { code: 0, temp: null }, radar = res[2] || { ok: false };
+          var w;
+          if (om.ok) w = om.v;
+          else {
+            // Open-Meteo failed (e.g. daily limit): keep going with radar + stations.
+            var prev = cachedNearby(p);
+            var temp = (nws.temp !== null && nws.temp !== undefined) ? nws.temp : prev ? prev.temperature : null;
+            // Nothing live answered: fail instead of rewriting the cache as dry.
+            if (!radar.ok && !res[1].ok) throw new Error('weather unavailable');
+            if (temp === null && !(radar.ok || nws.code)) throw new Error('weather unavailable');
+            if (temp === null) temp = 70;
+            var hr = new Date().getHours();
+            w = { temperature: Math.round(temp * 10) / 10, code: prev && !isWetCode(prev.code) ? prev.code : 3, isDay: prev && typeof prev.isDay === 'number' ? prev.isDay : (hr >= 7 && hr < 19 ? 1 : 0), lat: p.lat, lon: p.lon, time: Date.now() };
+          }
+          var src = [];
+          if (om.ok && isWetCode(w.code)) src.push('open-meteo');
+          if (nws.code) {
+            src.push('station');
+            if (!isWetCode(w.code)) w.code = nws.code;
+            else if (isThunderCode(nws.code) && !isThunderCode(w.code)) w.code = 95;
+          }
+          if (radar.ok && radar.wet) {
+            src.push('radar');
+            var rc = radarCode(radar.level, w.temperature);
+            if (!isWetCode(w.code)) w.code = rc;
+            else if (!isSnowCode(w.code) && !isThunderCode(w.code) && rc === 65 && w.code !== 65) w.code = 65;
+          }
+          w.rainSource = src.join('+') || 'none';
+          w.radar = radar.ok ? { wet: radar.wet, level: radar.level, frame: radar.frame } : { ok: false };
+          w.omOk = om.ok;
+          lastRadar = radar;
+          return w;
         }).finally(function () { clearTimeout(timer); });
       }
 
@@ -25214,6 +25376,7 @@ CastleSplash.play();
           else check(false);
         },
         kind: kind,
+        radar: function () { return lastRadar; },
         syncRoute: function () {
           if (typeof activeRoute === 'undefined' || !activeRoute) resetDestination();
           else if (destination || destRequest) {
@@ -25247,7 +25410,9 @@ CastleSplash.play();
       });
       window.addEventListener('online', function () { refresh(); });
       document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'visible') check(false);
+        if (document.visibilityState !== 'visible') return;
+        var stale = !current || typeof current.time !== 'number' || Date.now() - current.time >= INTERVAL;
+        if (stale && started) refresh(); else check(false);
       });
       window.addEventListener('pageshow', function (e) {
         if (e.persisted) refresh();
@@ -25263,7 +25428,7 @@ CastleSplash.play();
 
       render();
       if (typeof userCoords !== 'undefined' && valid(userCoords)) refresh();
-      else initialTimer = setTimeout(refresh, 3500);
+      else initialTimer = setTimeout(refresh, 600); // v49: fetch early so the intro can use fresh rain status
     })();
   </script>
   <script>
@@ -25482,7 +25647,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v48';
+      var VERSION = 'castle-maps-v49';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
