@@ -13688,7 +13688,7 @@ CastleSplash.play();
     }
     function altLineColors() {
       var night = document.body.classList.contains('night');
-      return night ? { color: '#C9B58C', opacity: 0.55 } : { color: '#7A6A58', opacity: 0.5 };
+      return night ? { color: '#D8C49A', opacity: 0.8 } : { color: '#6B5A48', opacity: 0.78 };
     }
     function ensureAltLayers(features) {
       var data = { type: 'FeatureCollection', features: features };
@@ -13903,6 +13903,7 @@ CastleSplash.play();
             else faster.saving = live !== null ? live - fasterAltSeconds(faster.route) : faster.saving;
           }
           if (!activeRoute) { clearFasterRoute(); faster.dismissed = []; }
+          renderAltRoutePills();
           fasterCheck(false);
         } else if (faster.route) clearFasterRoute();
         renderAltLines();
@@ -14244,8 +14245,11 @@ CastleSplash.play();
         var night = document.body.classList.contains('night');
         var cockpit = document.body.classList.contains('driver-view');
         if (map.getLayer('castle-alt-line')) map.setLayoutProperty('castle-alt-line', 'visibility', cockpit ? 'none' : 'visible');
-        map.setPaintProperty('castle-traffic', 'raster-opacity', night ? 0.5 : 0.55);
-        map.setPaintProperty('castle-traffic', 'raster-saturation', night ? -0.1 : -0.2);
+        // Muted warm tints that fit the theme: cream/red by day, dark/gold at night (TomTom's palette is fixed).
+        map.setPaintProperty('castle-traffic', 'raster-opacity', night ? 0.7 : 0.8);
+        map.setPaintProperty('castle-traffic', 'raster-saturation', night ? -0.3 : -0.35);
+        map.setPaintProperty('castle-traffic', 'raster-hue-rotate', night ? -32 : -34);
+        map.setPaintProperty('castle-traffic', 'raster-contrast', night ? 0.05 : 0);
         map.setLayoutProperty('castle-traffic', 'visibility', cockpit ? 'none' : 'visible');
       } catch (e) {}
     }
