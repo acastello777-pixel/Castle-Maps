@@ -3438,7 +3438,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     html[data-color-theme]:not([data-color-theme="castle"]) .sheet-switch[aria-checked="true"]::after {
       background: var(--cm-on-accent);
     }
-    html[data-color-theme]:not([data-color-theme="castle"]) #mapSearchWrap,
+    html[data-color-theme]:not([data-color-theme="castle"]) #mapSearchBar,
     html[data-color-theme]:not([data-color-theme="castle"]) #sunBox,
     html[data-color-theme]:not([data-color-theme="castle"]) #etaBox,
     html[data-color-theme]:not([data-color-theme="castle"]) #tripStrip,
@@ -3451,7 +3451,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       color: var(--cm-ink);
       border-color: rgba(var(--cm-ink-rgb), 0.14);
     }
-    html[data-color-theme]:not([data-color-theme="castle"]) body.night #mapSearchWrap,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #mapSearchBar,
     html[data-color-theme]:not([data-color-theme="castle"]) body.night #sunBox,
     html[data-color-theme]:not([data-color-theme="castle"]) body.night #tripStrip,
     html[data-color-theme]:not([data-color-theme="castle"]) body.night #speedBox,
@@ -3504,8 +3504,8 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     }
     html[data-color-theme]:not([data-color-theme="castle"]) #topHud #sunBox,
     html[data-color-theme]:not([data-color-theme="castle"]) body.night #topHud #sunBox,
-    html[data-color-theme]:not([data-color-theme="castle"]) #topHud #mapSearchWrap,
-    html[data-color-theme]:not([data-color-theme="castle"]) body.night #topHud #mapSearchWrap,
+    html[data-color-theme]:not([data-color-theme="castle"]) #topHud #mapSearchBar,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #topHud #mapSearchBar,
     html[data-color-theme]:not([data-color-theme="castle"]) #northBtn,
     html[data-color-theme]:not([data-color-theme="castle"]) body.night #northBtn,
     html[data-color-theme]:not([data-color-theme="castle"]) #bottomHud #scaleBox,
@@ -3515,7 +3515,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       border-color: rgba(var(--cm-ink-rgb), 0.16);
     }
     html[data-color-theme]:not([data-color-theme="castle"]) body.night #topHud #sunBox,
-    html[data-color-theme]:not([data-color-theme="castle"]) body.night #topHud #mapSearchWrap,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #topHud #mapSearchBar,
     html[data-color-theme]:not([data-color-theme="castle"]) body.night #northBtn,
     html[data-color-theme]:not([data-color-theme="castle"]) body.night #bottomHud #scaleBox {
       border-color: rgba(var(--cm-accent-rgb), 0.24);
@@ -3542,6 +3542,95 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       color: var(--cm-ink);
       background: rgba(var(--cm-ink-rgb), 0.06);
       border-color: rgba(var(--cm-ink-rgb), 0.12);
+    }
+      html[data-color-theme]:not([data-color-theme="castle"]) body #topHud #mapSearchWrap #hudToolbar #sunBox,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #topHud #mapSearchWrap #hudToolbar #sunBox {
+      background: rgba(var(--cm-surface-rgb), 0.94);
+      color: var(--cm-ink);
+      border-color: rgba(var(--cm-ink-rgb), 0.16);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #topHud #mapSearchWrap #hudToolbar #sunBox { border-color: rgba(var(--cm-accent-rgb), 0.24); }
+
+    /* Themed search suggestions (Castle keeps its original dropdown) */
+    html[data-color-theme]:not([data-color-theme="castle"]) body #mapSearchDropdown {
+      --sheet-muted: rgba(var(--cm-ink-rgb), 0.62);
+      --sheet-hairline: rgba(var(--cm-ink-rgb), 0.12);
+      --sheet-surface: rgba(var(--cm-ink-rgb), 0.06);
+      --sheet-accent: var(--cm-accent);
+      --sheet-accent-soft: rgba(var(--cm-accent-rgb), 0.12);
+      background: var(--cm-surface);
+      color: var(--cm-ink);
+      border-color: rgba(var(--cm-ink-rgb), 0.14);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) body #mapSearchInput::placeholder { color: rgba(var(--cm-ink-rgb), 0.62); }
+
+    /* Compact live preview while choosing a color theme or map details */
+    .theme-preview-head { display: none; }
+    html body #mainMenuPanel.open.theme-preview {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      gap: 8px;
+      left: 8px; right: 8px;
+      bottom: max(8px, var(--safe-bottom, 0px));
+      width: auto;
+      max-height: calc(100dvh - max(16px, var(--safe-top, 0px)) - max(8px, var(--safe-bottom, 0px)));
+      padding: 2px 12px 12px;
+      border: 1px solid var(--sheet-hairline);
+      border-radius: 20px;
+      overflow-y: auto;
+      animation: cmThemePreviewIn 180ms ease-out;
+    }
+    html body.navigating #mainMenuPanel.open.theme-preview { bottom: var(--trip-height, 64px); }
+    html body #mainMenuPanel.open.theme-preview > .main-menu-head { display: none; }
+    html body #mainMenuPanel.open.theme-preview > .theme-preview-head {
+      grid-column: 1 / -1; grid-row: 1;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    html body #mainMenuPanel.open.theme-preview .theme-preview-head button {
+      border: 0; background: transparent; color: inherit;
+      font-family: var(--font-ui); font-size: 13px; font-weight: 300;
+      min-height: 40px; min-width: 44px; padding: 0 4px; cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) body #mainMenuPanel.open.theme-preview #themePreviewDone { color: var(--cm-accent); }
+    html body #mainMenuPanel.open.theme-preview > .main-menu-body,
+    html body #mainMenuPanel.open.theme-preview #displaySection,
+    html body #mainMenuPanel.open.theme-preview #displaySection > .theme-preview-row { display: contents; }
+    html body #mainMenuPanel.open.theme-preview .main-menu-body > :not(#displaySection),
+    html body #mainMenuPanel.open.theme-preview #displaySection > :not(.theme-preview-row),
+    html body #mainMenuPanel.open.theme-preview .theme-preview-row > .sheet-toggle-copy { display: none !important; }
+    html body #mainMenuPanel.open.theme-preview #colorThemePicker { grid-column: 1 / -1; grid-row: 2; padding: 2px; }
+    html body #mainMenuPanel.open.theme-preview #nightBtn { grid-column: 1; grid-row: 3; width: 100%; max-width: none; }
+    html body #mainMenuPanel.open.theme-preview #mapDetailsSeg { grid-column: 2; grid-row: 3; }
+    html body #mainMenuPanel.open.theme-preview #nightBtn .seg-btn,
+    html body #mainMenuPanel.open.theme-preview #mapDetailsSeg .seg-btn { min-height: 38px; padding: 0 2px; font-weight: 300; }
+    html body.cm-theme-preview #routePanel { visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; transition: none !important; }
+    body.cm-theme-preview #routeBackdrop { background: transparent; }
+    @keyframes cmThemePreviewIn { from { opacity: .55; } to { opacity: 1; } }
+    @media (orientation: landscape) and (max-height: 540px) {
+      html body #mainMenuPanel.open.theme-preview {
+        max-width: 780px;
+        left: max(8px, var(--safe-left, 0px));
+        right: max(8px, var(--safe-right, 0px));
+        bottom: max(6px, var(--safe-bottom, 0px));
+        grid-template-columns: 76px minmax(0, 1fr) minmax(0, 1.15fr) 60px;
+        gap: 2px 8px;
+        align-items: center;
+        padding: 6px 10px;
+      }
+      html body #mainMenuPanel.open.theme-preview > .theme-preview-head { display: contents; }
+      html body #mainMenuPanel.open.theme-preview #themePreviewBack { grid-column: 1; grid-row: 1 / 3; }
+      html body #mainMenuPanel.open.theme-preview #themePreviewDone { grid-column: 4; grid-row: 1 / 3; }
+      html body #mainMenuPanel.open.theme-preview #colorThemePicker { grid-column: 2 / 4; grid-row: 1; padding: 0; }
+      html body #mainMenuPanel.open.theme-preview .cm-theme-opt { flex-direction: row; justify-content: center; gap: 6px; min-height: 40px; }
+      html body #mainMenuPanel.open.theme-preview .cm-theme-dot { width: 24px; height: 24px; flex: 0 0 24px; }
+      html body #mainMenuPanel.open.theme-preview #nightBtn { grid-column: 2; grid-row: 2; }
+      html body #mainMenuPanel.open.theme-preview #mapDetailsSeg { grid-column: 3; grid-row: 2; }
+      html body #mainMenuPanel.open.theme-preview #nightBtn .seg-btn,
+      html body #mainMenuPanel.open.theme-preview #mapDetailsSeg .seg-btn { min-height: 30px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html body #mainMenuPanel.open.theme-preview { animation: none; }
     }
   </style>
 </head>
@@ -5818,6 +5907,10 @@ CastleSplash.play();
     <div class="main-menu-head">
       <button type="button" id="mainMenuBack" onclick="closeMainMenu()">‹ Itinerary</button>
       <span>Menu</span>
+    </div>
+    <div class="theme-preview-head">
+      <button type="button" id="themePreviewBack" aria-label="Back to menu">‹ Menu</button>
+      <button type="button" id="themePreviewDone" aria-label="Done, return to map">Done</button>
     </div>
     <div class="main-menu-body">
       <section id="displaySection" aria-labelledby="displayHeading">
@@ -25852,17 +25945,81 @@ CastleSplash.play();
       if (summary.textContent !== text) summary.textContent = text;
     }
 
+
+    // Compact theme preview: keep the same controls, hide the rest of the sheets.
+    (function () {
+      var menu = document.getElementById('mainMenuPanel');
+      if (!menu) return;
+      var body = menu.querySelector('.main-menu-body');
+      var day = document.getElementById('nightBtn').closest('.sheet-toggle-row');
+      [day, document.getElementById('colorThemeRow'), document.getElementById('mapDetailsRow')].forEach(function (r) {
+        if (r) r.classList.add('theme-preview-row');
+      });
+      var savedScroll = 0, lastControl = null;
+      function active() { return menu.classList.contains('theme-preview'); }
+      function reset() {
+        if (!active()) return;
+        menu.classList.remove('theme-preview');
+        document.body.classList.remove('cm-theme-preview');
+        menu.setAttribute('aria-label', 'Menu');
+        body.scrollTop = savedScroll;
+      }
+      function enter(control) {
+        if (active() || !menu.classList.contains('open')) { lastControl = control; return; }
+        savedScroll = body.scrollTop;
+        lastControl = control;
+        menu.classList.add('theme-preview');
+        document.body.classList.add('cm-theme-preview');
+        menu.setAttribute('aria-label', 'Theme preview');
+        menu.scrollTop = 0;
+        try { control.focus({ preventScroll: true }); } catch (e) {}
+      }
+      function finish() { closeRoutePanel(); }
+      window.cmResetThemePreview = reset;
+      menu.addEventListener('click', function (e) {
+        var control = e.target.closest && e.target.closest('#colorThemePicker [data-color-theme], #mapDetailsSeg [data-map-details]');
+        if (control) enter(control);
+      });
+      document.getElementById('themePreviewBack').addEventListener('click', function () {
+        reset();
+        if (lastControl) { try { lastControl.focus({ preventScroll: true }); } catch (e) {} }
+      });
+      document.getElementById('themePreviewDone').addEventListener('click', finish);
+      window.addEventListener('click', function (e) {
+        if (!active() || !menu.classList.contains('open')) return;
+        if (menu.contains(e.target)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        finish();
+      }, true);
+      // Also cover the case where the menu was opened without the itinerary backdrop.
+      var shield = document.createElement('div');
+      shield.id = 'themePreviewShield';
+      shield.setAttribute('aria-hidden', 'true');
+      shield.style.cssText = 'position:fixed;inset:0;z-index:16;display:none;background:transparent;touch-action:none;';
+      document.body.appendChild(shield);
+      menu.addEventListener('click', function () {
+        shield.style.display = active() ? 'block' : 'none';
+      });
+      new MutationObserver(function () {
+        if (!menu.classList.contains('open')) reset();
+        shield.style.display = active() && menu.classList.contains('open') ? 'block' : 'none';
+      }).observe(menu, { attributes: true, attributeFilter: ['class'] });
+    })();
+
     function openMainMenu() {
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       closeAllStopMenus();
       var menu = document.getElementById('mainMenuPanel');
       syncFsUi(); syncThemeControl();
+      if (!menu.classList.contains('open') && typeof window.cmResetThemePreview === 'function') window.cmResetThemePreview();
       menu.classList.add('open');
       menu.setAttribute('aria-hidden', 'false');
     }
     function closeMainMenu() {
       var menu = document.getElementById('mainMenuPanel');
       if (!menu) return;
+      if (typeof window.cmResetThemePreview === 'function') window.cmResetThemePreview();
       menu.classList.remove('open');
       menu.setAttribute('aria-hidden', 'true');
       syncTripSettingsSummary();
