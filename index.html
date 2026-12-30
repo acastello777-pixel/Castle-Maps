@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v51" />
+  <meta name="castle-maps-version" content="v52" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -3282,6 +3282,266 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     }
     #mapSearchInput::placeholder { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 </style>
+  <style id="castleThemeStyle">
+    /* v52: Color theme & Map details menu controls */
+    .sheet-toggle-row.sheet-toggle-stack {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .cm-theme-dots {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+      padding: 2px 0 0;
+    }
+    .cm-theme-opt {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      background: none;
+      border: none;
+      padding: 2px 0;
+      margin: 0;
+      cursor: pointer;
+      color: inherit;
+      font-family: "Inter", -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .cm-theme-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #FFFFFF;
+      border: 1.5px solid rgba(46, 41, 36, 0.10);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+      transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+    }
+    body.night .cm-theme-dot {
+      background: rgba(0, 0, 0, 0.42);
+      border-color: rgba(255, 255, 255, 0.10);
+      box-shadow: none;
+    }
+    .cm-theme-dot::after {
+      content: "";
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--dot-color, #A62B22);
+      display: block;
+    }
+    .cm-theme-opt.active .cm-theme-dot {
+      border-color: var(--dot-color, #A62B22);
+      box-shadow: 0 0 0 1px var(--dot-color, #A62B22);
+      transform: scale(1.04);
+    }
+    .cm-theme-name {
+      font-size: 10.5px;
+      line-height: 1.1;
+      opacity: 0.68;
+      letter-spacing: 0.01em;
+    }
+    .cm-theme-opt.active .cm-theme-name {
+      opacity: 1;
+      font-weight: 600;
+      color: var(--dot-color, #A62B22);
+    }
+    .cm-theme-opt[data-color-theme="castle"]  { --dot-color: #A62B22; }
+    .cm-theme-opt[data-color-theme="slate"]   { --dot-color: #3F5F86; }
+    .cm-theme-opt[data-color-theme="sage"]    { --dot-color: #2F5D45; }
+    .cm-theme-opt[data-color-theme="dusk"]    { --dot-color: #8C5A6E; }
+    .cm-theme-opt[data-color-theme="ink"]     { --dot-color: #111111; }
+    .cm-theme-opt[data-color-theme="classic"] { --dot-color: #2F6FD6; }
+    body.night .cm-theme-opt[data-color-theme="castle"]  { --dot-color: #FFC24A; }
+    body.night .cm-theme-opt[data-color-theme="slate"]   { --dot-color: #A9D4F5; }
+    body.night .cm-theme-opt[data-color-theme="sage"]    { --dot-color: #9BD8BC; }
+    body.night .cm-theme-opt[data-color-theme="dusk"]    { --dot-color: #E6B3A3; }
+    body.night .cm-theme-opt[data-color-theme="ink"]     { --dot-color: #FFFFFF; }
+    body.night .cm-theme-opt[data-color-theme="classic"] { --dot-color: #6FA8F5; }
+
+    .cm-details-seg {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .cm-details-seg .seg-btn {
+      width: 100%;
+      justify-content: center;
+      padding: 8px 6px;
+    }
+
+    /* v52: Non-Castle color theme UI overrides via CSS custom properties */
+    html[data-color-theme]:not([data-color-theme="castle"]),
+    html[data-color-theme]:not([data-color-theme="castle"]) body {
+      background: var(--cm-land);
+      color: var(--cm-ink);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) #map {
+      filter: none;
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) #parchmentOverlay {
+      background: radial-gradient(circle at center, rgba(var(--cm-land-rgb), 0) 75%, rgba(var(--cm-ink-rgb), 0.05) 100%);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #parchmentOverlay {
+      background: radial-gradient(circle at center, rgba(var(--cm-accent-rgb), 0.015) 52%, rgba(0, 0, 0, 0.30) 100%);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) #mainMenuPanel {
+      background: var(--cm-surface);
+      color: var(--cm-ink);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) .main-menu-head {
+      background: var(--cm-surface);
+      border-bottom-color: rgba(var(--cm-ink-rgb), 0.10);
+      color: var(--cm-ink);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) #mainMenuBack {
+      color: var(--cm-accent);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) .sheet-toggle-row,
+    html[data-color-theme]:not([data-color-theme="castle"]) .sheet-field {
+      background: rgba(var(--cm-ink-rgb), 0.035);
+      border-color: rgba(var(--cm-ink-rgb), 0.11);
+      color: var(--cm-ink);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night .sheet-toggle-row,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night .sheet-field {
+      background: rgba(var(--cm-ink-rgb), 0.05);
+      border-color: rgba(var(--cm-ink-rgb), 0.13);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) .segmented-control {
+      background: rgba(var(--cm-ink-rgb), 0.06);
+      border-color: rgba(var(--cm-ink-rgb), 0.12);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) .seg-btn {
+      color: rgba(var(--cm-ink-rgb), 0.72);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) .seg-btn.active {
+      background: var(--cm-surface);
+      color: var(--cm-ink);
+      border-color: rgba(var(--cm-ink-rgb), 0.14);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night .seg-btn.active {
+      background: rgba(var(--cm-accent-rgb), 0.22);
+      color: var(--cm-ink);
+      border-color: rgba(var(--cm-accent-rgb), 0.36);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) .sheet-switch[aria-checked="true"] {
+      background: var(--cm-accent);
+      border-color: var(--cm-accent);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) .sheet-switch[aria-checked="true"]::after {
+      background: var(--cm-on-accent);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) #mapSearchWrap,
+    html[data-color-theme]:not([data-color-theme="castle"]) #sunBox,
+    html[data-color-theme]:not([data-color-theme="castle"]) #etaBox,
+    html[data-color-theme]:not([data-color-theme="castle"]) #tripStrip,
+    html[data-color-theme]:not([data-color-theme="castle"]) #speedBox,
+    html[data-color-theme]:not([data-color-theme="castle"]) #scaleBox,
+    html[data-color-theme]:not([data-color-theme="castle"]) button.icon-btn,
+    html[data-color-theme]:not([data-color-theme="castle"]) #routeSheet,
+    html[data-color-theme]:not([data-color-theme="castle"]) #castleFeedback .fb-sheet {
+      background: rgba(var(--cm-surface-rgb), 0.94);
+      color: var(--cm-ink);
+      border-color: rgba(var(--cm-ink-rgb), 0.14);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #mapSearchWrap,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #sunBox,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #tripStrip,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #speedBox,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #scaleBox,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night button.icon-btn,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #routeSheet,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #castleFeedback .fb-sheet {
+      background: rgba(var(--cm-surface-rgb), 0.94);
+      color: var(--cm-ink);
+      border-color: rgba(var(--cm-accent-rgb), 0.24);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) #turnBanner {
+      background: var(--cm-surface);
+      color: var(--cm-ink);
+      border-color: var(--cm-accent);
+      outline-color: rgba(var(--cm-accent-rgb), 0.45);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) button.icon-btn.active-tool,
+    html[data-color-theme]:not([data-color-theme="castle"]) #tripMenuSlot button.icon-btn.active-tool {
+      background: rgba(var(--cm-accent-rgb), 0.16);
+      color: var(--cm-accent);
+      border-color: var(--cm-accent);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) #tripStrip #etaBox,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #tripStrip #etaBox {
+      background: transparent;
+      color: var(--cm-accent);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) .nav-chevron-path {
+      fill: var(--cm-accent);
+      stroke: var(--cm-land);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night .nav-chevron-svg {
+      filter: drop-shadow(0 0 5px rgba(var(--cm-accent-rgb), 0.60)) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.85));
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) body.driver-view #tripStrip {
+      background: var(--dv-body, var(--cm-surface));
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) .fb-chip.active,
+    html[data-color-theme]:not([data-color-theme="castle"]) #castleFeedbackSend:not(:disabled) {
+      background: var(--cm-accent);
+      border-color: var(--cm-accent);
+      color: var(--cm-on-accent);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) #goBtn,
+    html[data-color-theme]:not([data-color-theme="castle"]) .btn-primary {
+      background: var(--cm-accent);
+      border-color: var(--cm-accent);
+      color: var(--cm-on-accent);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) #topHud #sunBox,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #topHud #sunBox,
+    html[data-color-theme]:not([data-color-theme="castle"]) #topHud #mapSearchWrap,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #topHud #mapSearchWrap,
+    html[data-color-theme]:not([data-color-theme="castle"]) #northBtn,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #northBtn,
+    html[data-color-theme]:not([data-color-theme="castle"]) #bottomHud #scaleBox,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #bottomHud #scaleBox {
+      background: rgba(var(--cm-surface-rgb), 0.94);
+      color: var(--cm-ink);
+      border-color: rgba(var(--cm-ink-rgb), 0.16);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #topHud #sunBox,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #topHud #mapSearchWrap,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #northBtn,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #bottomHud #scaleBox {
+      border-color: rgba(var(--cm-accent-rgb), 0.24);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) #sunBox .weather-current,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #sunBox .weather-current,
+    html[data-color-theme]:not([data-color-theme="castle"]) #northBtn,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #northBtn {
+      color: var(--cm-accent);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) #followBtn[data-loc-state="following"],
+    html[data-color-theme]:not([data-color-theme="castle"]) #followBtn[data-loc-state="centered"],
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #followBtn[data-loc-state="following"],
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #followBtn[data-loc-state="centered"] {
+      color: var(--cm-accent);
+      border-color: var(--cm-accent);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) #followBtn svg path {
+      fill: var(--cm-accent);
+      stroke: var(--cm-accent);
+    }
+    html[data-color-theme]:not([data-color-theme="castle"]) #mapSearchWrap .quick-pin-btn,
+    html[data-color-theme]:not([data-color-theme="castle"]) body.night #mapSearchWrap .quick-pin-btn {
+      color: var(--cm-ink);
+      background: rgba(var(--cm-ink-rgb), 0.06);
+      border-color: rgba(var(--cm-ink-rgb), 0.12);
+    }
+  </style>
 </head>
 <body>
   <div id="splashScreen" onclick="dismissSplash(true)">
@@ -5381,6 +5641,31 @@ CastleSplash.play();
           </div>
           <div id="nightBtn" class="segmented-control" role="radiogroup" aria-labelledby="themeTitle"><button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme-mode="day" onclick="chooseThemeMode('day')">Day</button><button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme-mode="night" onclick="chooseThemeMode('night')">Night</button><button type="button" class="seg-btn" role="radio" aria-checked="false" data-theme-mode="auto" onclick="chooseThemeMode('auto')">Auto</button><span id="nightTag" class="btn-tag"></span></div>
         </div>
+        <div class="sheet-toggle-row sheet-toggle-stack" id="colorThemeRow">
+          <div class="sheet-toggle-copy">
+            <span class="sheet-toggle-title" id="colorThemeTitle">Color theme</span>
+            <span class="sheet-toggle-sub">Each theme has its own day and night look</span>
+          </div>
+          <div id="colorThemePicker" class="cm-theme-dots" role="radiogroup" aria-labelledby="colorThemeTitle">
+            <button type="button" class="cm-theme-opt active" role="radio" aria-checked="true" data-color-theme="castle" onclick="chooseColorTheme('castle')"><span class="cm-theme-dot"></span><span class="cm-theme-name">Castle</span></button>
+            <button type="button" class="cm-theme-opt" role="radio" aria-checked="false" data-color-theme="slate" onclick="chooseColorTheme('slate')"><span class="cm-theme-dot"></span><span class="cm-theme-name">Slate</span></button>
+            <button type="button" class="cm-theme-opt" role="radio" aria-checked="false" data-color-theme="sage" onclick="chooseColorTheme('sage')"><span class="cm-theme-dot"></span><span class="cm-theme-name">Sage</span></button>
+            <button type="button" class="cm-theme-opt" role="radio" aria-checked="false" data-color-theme="dusk" onclick="chooseColorTheme('dusk')"><span class="cm-theme-dot"></span><span class="cm-theme-name">Dusk</span></button>
+            <button type="button" class="cm-theme-opt" role="radio" aria-checked="false" data-color-theme="ink" onclick="chooseColorTheme('ink')"><span class="cm-theme-dot"></span><span class="cm-theme-name">Ink</span></button>
+            <button type="button" class="cm-theme-opt" role="radio" aria-checked="false" data-color-theme="classic" onclick="chooseColorTheme('classic')"><span class="cm-theme-dot"></span><span class="cm-theme-name">Classic</span></button>
+          </div>
+        </div>
+        <div class="sheet-toggle-row sheet-toggle-stack" id="mapDetailsRow">
+          <div class="sheet-toggle-copy">
+            <span class="sheet-toggle-title" id="mapDetailsTitle">Map details</span>
+            <span class="sheet-toggle-sub">Works with any color theme</span>
+          </div>
+          <div id="mapDetailsSeg" class="segmented-control cm-details-seg" role="radiogroup" aria-labelledby="mapDetailsTitle">
+            <button type="button" class="seg-btn" role="radio" aria-checked="false" data-map-details="nature" onclick="chooseMapDetails('nature')">Nature</button>
+            <button type="button" class="seg-btn" role="radio" aria-checked="false" data-map-details="city" onclick="chooseMapDetails('city')">City</button>
+            <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-map-details="both" onclick="chooseMapDetails('both')">Both</button>
+          </div>
+        </div>
         <div class="sheet-toggle-row">
           <div class="sheet-toggle-copy">
             <span class="sheet-toggle-title">Keep screen awake</span>
@@ -5491,7 +5776,7 @@ CastleSplash.play();
       </section>
               <!-- Castle Maps tour replay -->
               <button type="button" id="castleTourReplay"><span>Take the tour</span><span aria-hidden="true">›</span></button>
-              <div id="castleAppVersion">Castle Maps · v51</div>
+              <div id="castleAppVersion">Castle Maps · v52</div>
               <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
   </div>
@@ -6021,15 +6306,349 @@ CastleSplash.play();
     }
     function getThemeMode() { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) { return 'auto'; } }
     function setThemeMode(m) { try { localStorage.setItem(THEME_KEY, m); } catch (e) {} }
+    // ===== v52: Color themes & Map details =====
+    var COLOR_THEME_KEY = 'castle_maps_theme_v1';
+    var MAP_DETAILS_KEY = 'castle_maps_details_v1';
+    var CASTLE_THEMES = {
+      castle: {
+        day:   { land:'#F4F0E8', water:'#CDD1C6', park:'#E5E3D8', bldg:'#E6E0D5', bldgLine:'#DDD6C9', bldg3d:'#DFD8CC',
+                 mot:'#A69E92', motCase:'#D9D3C7', major:'#B8B1A5', minor:'#CCC6BA', roadCase:'#E2DDD3', label:'#4A433B', halo:'#F4F0E8', waterLabel:'#5B7890',
+                 accent:'#A62B22', accent2:'#8E352D', surface:'#FBF5E8', ink:'#2E2924', onAccent:'#FBF5E8', routeCase:'#FAF7F0' },
+        night: { land:'#14110E', water:'#0F1418', park:'#171914', bldg:'#1D1814', bldgLine:'#241E18', bldg3d:'#211C18',
+                 mot:'#5C4A38', motCase:'#0D0A08', major:'#3E3328', minor:'#261F19', roadCase:'#120E0B', label:'#F3E8D0', halo:'#0E0C09', waterLabel:'#C8E1EC',
+                 accent:'#FFC24A', accent2:'#E9A63B', surface:'#16110D', ink:'#EDE4D3', onAccent:'#16110D', routeCase:'#0A0806' }
+      },
+      slate: {
+        day:   { land:'#F2F4F7', water:'#CFDAE5', park:'#E4E9EC', bldg:'#E3E7EC', bldgLine:'#D8DDE3', bldg3d:'#DCE1E7',
+                 mot:'#A3ADB9', motCase:'#D6DCE3', major:'#B3BCC7', minor:'#C9D0D8', roadCase:'#DEE3E9', label:'#3E4854', halo:'#F2F4F7', waterLabel:'#5C7A96',
+                 accent:'#3F5F86', accent2:'#3F5F86', surface:'#F8F9FB', ink:'#232A33', onAccent:'#F8F9FB', routeCase:'#F8F9FB' },
+        night: { land:'#0E1522', water:'#0A1019', park:'#121A28', bldg:'#161F2E', bldgLine:'#1C2636', bldg3d:'#1A2333',
+                 mot:'#3C4E68', motCase:'#080C14', major:'#2C3A50', minor:'#1E2939', roadCase:'#0A0F18', label:'#DCE5F0', halo:'#080C14', waterLabel:'#8FB4D6',
+                 accent:'#A9D4F5', accent2:'#9CC8EC', surface:'#111A28', ink:'#E3EAF3', onAccent:'#0B1220', routeCase:'#070B12' }
+      },
+      sage: {
+        day:   { land:'#F1F3EC', water:'#CDD9D3', park:'#E1E8DA', bldg:'#E3E6DC', bldgLine:'#D8DCD0', bldg3d:'#DCE0D4',
+                 mot:'#A3AA9C', motCase:'#D6DBCF', major:'#B4BAAA', minor:'#C9CEC1', roadCase:'#DEE2D7', label:'#3D463B', halo:'#F1F3EC', waterLabel:'#5A7C78',
+                 accent:'#2F5D45', accent2:'#2F5D45', surface:'#F7F8F3', ink:'#26302A', onAccent:'#F7F8F3', routeCase:'#F7F8F3' },
+        night: { land:'#0E1511', water:'#0A1210', park:'#121B15', bldg:'#161E18', bldgLine:'#1C261F', bldg3d:'#1A231C',
+                 mot:'#3E5345', motCase:'#080C09', major:'#2C3B31', minor:'#1E2922', roadCase:'#0A0F0B', label:'#DDE8DF', halo:'#080C09', waterLabel:'#8FC2B8',
+                 accent:'#9BD8BC', accent2:'#8FCBB0', surface:'#111A14', ink:'#E4EEE7', onAccent:'#0B130E', routeCase:'#070B08' }
+      },
+      dusk: {
+        day:   { land:'#F7F1EE', water:'#DDD6DA', park:'#EDE5E1', bldg:'#EBE2DE', bldgLine:'#E1D6D2', bldg3d:'#E5DAD6',
+                 mot:'#B3A3A4', motCase:'#E2D7D5', major:'#C2B3B3', minor:'#D4C8C7', roadCase:'#E8DEDC', label:'#4C3F43', halo:'#F7F1EE', waterLabel:'#7A6A80',
+                 accent:'#8C5A6E', accent2:'#8C5A6E', surface:'#FBF6F4', ink:'#332A2D', onAccent:'#FBF6F4', routeCase:'#FBF6F4' },
+        night: { land:'#18111A', water:'#120D16', park:'#1C141E', bldg:'#211823', bldgLine:'#281D2A', bldg3d:'#251B27',
+                 mot:'#5A4354', motCase:'#0E0A10', major:'#3F2F3C', minor:'#2B202A', roadCase:'#110C13', label:'#F0E1E3', halo:'#0E0A10', waterLabel:'#C9AFC6',
+                 accent:'#E6B3A3', accent2:'#DDA898', surface:'#1D1520', ink:'#F1E4E4', onAccent:'#1A1118', routeCase:'#0C080E' }
+      },
+      ink: {
+        day:   { land:'#FAFAFA', water:'#E3E3E3', park:'#F0F0F0', bldg:'#EBEBEB', bldgLine:'#E0E0E0', bldg3d:'#E4E4E4',
+                 mot:'#9C9C9C', motCase:'#DADADA', major:'#B4B4B4', minor:'#D0D0D0', roadCase:'#E4E4E4', label:'#1C1C1C', halo:'#FAFAFA', waterLabel:'#5A5A5A',
+                 accent:'#111111', accent2:'#111111', surface:'#FFFFFF', ink:'#111111', onAccent:'#FFFFFF', routeCase:'#FFFFFF' },
+        night: { land:'#000000', water:'#070707', park:'#060606', bldg:'#0E0E0E', bldgLine:'#161616', bldg3d:'#121212',
+                 mot:'#5A5A5A', motCase:'#000000', major:'#3A3A3A', minor:'#222222', roadCase:'#000000', label:'#F2F2F2', halo:'#000000', waterLabel:'#BDBDBD',
+                 accent:'#FFFFFF', accent2:'#FFFFFF', surface:'#0A0A0A', ink:'#F5F5F5', onAccent:'#000000', routeCase:'#000000' }
+      },
+      classic: {
+        day:   { land:'#EDEFF1', water:'#A9D3EA', park:'#C6E3B4', bldg:'#E1E3E6', bldgLine:'#D5D8DC', bldg3d:'#D9DCDF',
+                 mot:'#F4C95D', motCase:'#DDAE45', major:'#FFFFFF', minor:'#FFFFFF', roadCase:'#D3D7DC', label:'#3C434A', halo:'#F4F5F6', waterLabel:'#3F7196',
+                 accent:'#2F6FD6', accent2:'#2F6FD6', surface:'#FFFFFF', ink:'#2B3137', onAccent:'#FFFFFF', routeCase:'#FFFFFF', classic:true },
+        night: { land:'#1C2433', water:'#16293F', park:'#22332B', bldg:'#232C3C', bldgLine:'#2A3446', bldg3d:'#26303F',
+                 mot:'#6E6244', motCase:'#3A3426', major:'#46536A', minor:'#343F52', roadCase:'#161C28', label:'#D6DCE6', halo:'#141A26', waterLabel:'#8FB2D6',
+                 accent:'#6FA8F5', accent2:'#6FA8F5', surface:'#1A2230', ink:'#E2E7EF', onAccent:'#101722', routeCase:'#121824', classic:true }
+      }
+    };
+    function cmHex2Rgb(h) {
+      h = (h || '#000000').replace('#', '');
+      return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+    }
+    function cmRgbStr(h) { return cmHex2Rgb(h).join(', '); }
+    function cmMix(a, b, t) {
+      var x = cmHex2Rgb(a), y = cmHex2Rgb(b);
+      return '#' + x.map(function(v, i) {
+        var n = Math.round(v + (y[i] - v) * t);
+        return (n < 16 ? '0' : '') + Math.max(0, Math.min(255, n)).toString(16);
+      }).join('').toUpperCase();
+    }
+    function getColorTheme() {
+      try {
+        var v = (localStorage.getItem(COLOR_THEME_KEY) || 'castle').toLowerCase();
+        return CASTLE_THEMES[v] ? v : 'castle';
+      } catch (e) { return 'castle'; }
+    }
+    function setColorTheme(t) {
+      t = CASTLE_THEMES[t] ? t : 'castle';
+      try { localStorage.setItem(COLOR_THEME_KEY, t); } catch (e) {}
+    }
+    function getMapDetails() {
+      try {
+        var v = (localStorage.getItem(MAP_DETAILS_KEY) || 'both').toLowerCase();
+        return (v === 'nature' || v === 'city' || v === 'both') ? v : 'both';
+      } catch (e) { return 'both'; }
+    }
+    function setMapDetails(d) {
+      d = (d === 'nature' || d === 'city' || d === 'both') ? d : 'both';
+      try { localStorage.setItem(MAP_DETAILS_KEY, d); } catch (e) {}
+    }
+    function getActivePalette() {
+      var t = getColorTheme(), night = document.body.classList.contains('night');
+      return CASTLE_THEMES[t][night ? 'night' : 'day'];
+    }
+    function syncColorThemeControls() {
+      var t = getColorTheme(), d = getMapDetails();
+      var picker = document.getElementById('colorThemePicker');
+      if (picker) {
+        picker.querySelectorAll('[data-color-theme]').forEach(function(b) {
+          var on = b.getAttribute('data-color-theme') === t;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-checked', on ? 'true' : 'false');
+        });
+      }
+      var seg = document.getElementById('mapDetailsSeg');
+      if (seg) {
+        seg.querySelectorAll('[data-map-details]').forEach(function(b) {
+          var on = b.getAttribute('data-map-details') === d;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-checked', on ? 'true' : 'false');
+        });
+      }
+    }
+    function applyColorThemeUI() {
+      var t = getColorTheme(), night = document.body.classList.contains('night');
+      var p = CASTLE_THEMES[t][night ? 'night' : 'day'];
+      var root = document.documentElement;
+      root.setAttribute('data-color-theme', t);
+      root.setAttribute('data-map-details', getMapDetails());
+      var rs = root.style;
+      var dvEl = document.getElementById('driverView');
+      if (t === 'castle') {
+        ['--cm-accent','--cm-accent2','--cm-accent-rgb','--cm-surface','--cm-surface-rgb','--cm-land','--cm-land-rgb','--cm-ink','--cm-ink-rgb','--cm-on-accent','--cm-route-case',
+         '--cx-accent','--cx-bg','--cx-ink','--cx-muted','--cx-line','--cx-soft'].forEach(function(k) { rs.removeProperty(k); });
+        if (dvEl) {
+          ['--dv-body','--dv-body2','--dv-face','--dv-rim','--dv-line','--dv-faint','--dv-ink','--dv-muted','--dv-accent','--dv-off','--dv-hi','--dv-hood','--dv-well','--dv-pil'].forEach(function(k) { dvEl.style.removeProperty(k); });
+        }
+      } else {
+        var accRgb = cmRgbStr(p.accent), surfRgb = cmRgbStr(p.surface), inkRgb = cmRgbStr(p.ink), landRgb = cmRgbStr(p.land);
+        rs.setProperty('--cm-accent', p.accent);
+        rs.setProperty('--cm-accent2', p.accent2);
+        rs.setProperty('--cm-accent-rgb', accRgb);
+        rs.setProperty('--cm-surface', p.surface);
+        rs.setProperty('--cm-surface-rgb', surfRgb);
+        rs.setProperty('--cm-land', p.land);
+        rs.setProperty('--cm-land-rgb', landRgb);
+        rs.setProperty('--cm-ink', p.ink);
+        rs.setProperty('--cm-ink-rgb', inkRgb);
+        rs.setProperty('--cm-on-accent', p.onAccent);
+        rs.setProperty('--cm-route-case', p.routeCase);
+        rs.setProperty('--cx-accent', p.accent);
+        rs.setProperty('--cx-bg', 'rgba(' + surfRgb + ', 0.94)');
+        rs.setProperty('--cx-ink', p.ink);
+        rs.setProperty('--cx-muted', 'rgba(' + inkRgb + ', 0.60)');
+        rs.setProperty('--cx-line', night ? 'rgba(' + accRgb + ', 0.22)' : 'rgba(' + inkRgb + ', 0.12)');
+        rs.setProperty('--cx-soft', 'rgba(' + accRgb + ', 0.10)');
+        if (dvEl) {
+          var ds = dvEl.style;
+          ds.setProperty('--dv-accent', p.accent);
+          ds.setProperty('--dv-ink', p.ink);
+          ds.setProperty('--dv-muted', 'rgba(' + inkRgb + ', 0.58)');
+          if (night) {
+            ds.setProperty('--dv-body', cmMix(p.surface, '#000000', 0.12));
+            ds.setProperty('--dv-body2', cmMix(p.land, '#000000', 0.28));
+            ds.setProperty('--dv-face', cmMix(p.land, '#000000', 0.22));
+            ds.setProperty('--dv-rim', cmMix(p.surface, p.ink, 0.06));
+            ds.setProperty('--dv-line', 'rgba(' + accRgb + ', 0.62)');
+            ds.setProperty('--dv-faint', 'rgba(' + accRgb + ', 0.20)');
+            ds.setProperty('--dv-off', 'rgba(' + accRgb + ', 0.16)');
+            ds.setProperty('--dv-hi', cmMix(p.surface, p.ink, 0.10));
+            ds.setProperty('--dv-hood', cmMix(p.surface, p.ink, 0.06));
+            ds.setProperty('--dv-well', cmMix(p.land, '#000000', 0.45));
+            ds.setProperty('--dv-pil', cmMix(p.surface, p.ink, 0.05));
+          } else {
+            ds.setProperty('--dv-body', cmMix(p.surface, p.land, 0.55));
+            ds.setProperty('--dv-body2', cmMix(p.land, p.ink, 0.06));
+            ds.setProperty('--dv-face', p.surface);
+            ds.setProperty('--dv-rim', p.surface);
+            ds.setProperty('--dv-line', 'rgba(' + inkRgb + ', 0.58)');
+            ds.setProperty('--dv-faint', 'rgba(' + inkRgb + ', 0.20)');
+            ds.setProperty('--dv-off', 'rgba(' + inkRgb + ', 0.14)');
+            ds.setProperty('--dv-hi', cmMix(p.surface, '#FFFFFF', 0.4));
+            ds.setProperty('--dv-hood', cmMix(p.land, p.ink, 0.08));
+            ds.setProperty('--dv-well', cmMix(p.land, p.ink, 0.07));
+            ds.setProperty('--dv-pil', cmMix(p.land, p.ink, 0.09));
+          }
+        }
+      }
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', p.land);
+      syncColorThemeControls();
+    }
+    function chooseColorTheme(t) {
+      setColorTheme(t);
+      applyColorThemeUI();
+      if (mapReady) { applyMapTheme(); applyRouteLayerTheme(); applyBaseFeatureTheme(); }
+    }
+    function chooseMapDetails(d) {
+      setMapDetails(d);
+      applyColorThemeUI();
+      if (mapReady) { applyMapTheme(); applyBaseFeatureTheme(); }
+    }
+    function ensureThemeDetailLayers() {
+      if (!mapReady || typeof map === 'undefined' || !map || !map.getStyle()) return;
+      var style = map.getStyle();
+      if (!style.sources || !style.sources.openmaptiles) return;
+      var before = map.getLayer('water') ? 'water' : undefined;
+      if (!map.getLayer('cm-green')) {
+        map.addLayer({ id: 'cm-green', type: 'fill', source: 'openmaptiles', 'source-layer': 'landcover',
+          filter: ['match', ['get', 'class'], ['grass', 'wood'], true, false],
+          paint: { 'fill-color': '#D9E4CF', 'fill-opacity': 0 } }, before);
+      }
+      if (!map.getLayer('cm-pitch')) {
+        map.addLayer({ id: 'cm-pitch', type: 'fill', source: 'openmaptiles', 'source-layer': 'landuse',
+          filter: ['match', ['get', 'class'], ['pitch', 'playground', 'track'], true, false],
+          paint: { 'fill-color': '#D9E4CF', 'fill-opacity': 0 } }, before);
+      }
+      if (!map.getLayer('cm-classic-arterial')) {
+        var lbl = ((style.layers || []).find(function(l) { return l.type === 'symbol'; }) || {}).id;
+        map.addLayer({ id: 'cm-classic-arterial', type: 'line', source: 'openmaptiles', 'source-layer': 'transportation', minzoom: 11,
+          filter: ['all', ['match', ['geometry-type'], ['LineString', 'MultiLineString'], true, false], ['match', ['get', 'class'], ['primary', 'secondary'], true, false], ['!=', ['get', 'brunnel'], 'tunnel']],
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#F6D58A', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 1.6, 14, 4.2, 17, 9], 'line-opacity': 0 } }, lbl);
+      }
+    }
+    var _cmStyling = false;
+    function applyColorThemeMap() {
+      if (_cmStyling || !mapReady || typeof map === 'undefined' || !map || !map.getStyle()) return;
+      _cmStyling = true;
+      try { _applyColorThemeMapInner(); } finally { _cmStyling = false; }
+    }
+    function _applyColorThemeMapInner() {
+      var isSketch = (typeof isDrawMode !== 'undefined' && isDrawMode);
+      var t = getColorTheme(), d = getMapDetails(), night = document.body.classList.contains('night');
+      var isNav = document.body.classList.contains('navigating');
+      var p = CASTLE_THEMES[t][night ? 'night' : 'day'];
+      try { ensureThemeDetailLayers(); } catch (e) {}
+      var green = night ? (p.classic ? '#22382B' : cmMix(p.land, p.accent, 0.16)) : (p.classic ? '#C6E3B4' : '#D9E4CF');
+      if (map.getLayer('cm-classic-arterial')) {
+        try {
+          map.setPaintProperty('cm-classic-arterial', 'line-color', night ? '#6B6042' : '#F6D58A');
+          map.setPaintProperty('cm-classic-arterial', 'line-opacity', (!isSketch && p.classic) ? (night ? 0.85 : 1) : 0);
+        } catch (e) {}
+      }
+      ['cm-green', 'cm-pitch'].forEach(function(lid) {
+        if (!map.getLayer(lid)) return;
+        try {
+          var show = !isSketch && (d === 'nature' || (p.classic && d !== 'city'));
+          var col = d === 'nature' ? (night ? cmMix(green, '#FFFFFF', 0.04) : (p.classic ? '#B9DDA4' : green)) : green;
+          map.setPaintProperty(lid, 'fill-color', col);
+          map.setPaintProperty(lid, 'fill-opacity', show ? (d === 'nature' ? 0.95 : 0.85) : 0);
+        } catch (e) {}
+      });
+      if (isSketch || (t === 'castle' && d === 'both')) return;
+      (map.getStyle().layers || []).forEach(function(layer) {
+        var id = (layer.id || '').toLowerCase(), src = (layer['source-layer'] || '').toLowerCase();
+        if (id === 'cm-green' || id === 'cm-pitch' || id === 'cm-classic-arterial') return;
+        if (id === 'castle-traffic' || id === 'castle-traffic-glow' || id === 'castle-traffic-inner') return;
+        if (id === 'route-line' || id === 'route-line-casing' || id === 'route-line-glow' || id.indexOf('castle-ink-') === 0) return;
+        if (id.indexOf('castle-state-') === 0 || id.indexOf('castle-province-') === 0) return;
+        try {
+          if (layer.type === 'background') {
+            if (t !== 'castle') map.setPaintProperty(layer.id, 'background-color', p.land);
+            return;
+          }
+          if (layer.type === 'fill' && (src === 'water' || id.indexOf('water') !== -1)) {
+            var wc = d === 'nature' ? (night ? cmMix(p.water, '#6FA8D6', 0.25) : cmMix(p.water, '#7FB6DC', 0.45)) : p.water;
+            map.setPaintProperty(layer.id, 'fill-color', wc);
+            try { map.setPaintProperty(layer.id, 'fill-outline-color', wc); } catch (ew) {}
+            return;
+          }
+          if (layer.type === 'line' && (src === 'waterway' || id.indexOf('waterway') !== -1)) {
+            if (t !== 'castle' || d === 'nature') map.setPaintProperty(layer.id, 'line-color', p.water);
+            return;
+          }
+          if (layer.type === 'fill' && (src === 'park' || src === 'landcover' || src === 'landuse')) {
+            var pc = p.park;
+            if (d === 'nature') pc = cmMix(p.park, green, 0.8);
+            else if (d === 'city') pc = cmMix(p.land, p.park, 0.35);
+            map.setPaintProperty(layer.id, 'fill-color', pc);
+            if (d === 'nature') map.setPaintProperty(layer.id, 'fill-opacity', 0.95);
+            else if (d === 'city') map.setPaintProperty(layer.id, 'fill-opacity', night ? 0.35 : 0.45);
+            else map.setPaintProperty(layer.id, 'fill-opacity', night ? 0.55 : 0.80);
+            return;
+          }
+          if (layer.type === 'fill' && (src === 'building' || id.indexOf('building') !== -1)) {
+            if (d === 'nature') {
+              map.setPaintProperty(layer.id, 'fill-color', p.bldg);
+              map.setPaintProperty(layer.id, 'fill-opacity', 0.06);
+              try { map.setPaintProperty(layer.id, 'fill-outline-color', 'rgba(0,0,0,0)'); } catch (eb0) {}
+            } else if (d === 'city') {
+              map.setPaintProperty(layer.id, 'fill-color', cmMix(p.bldg, p.ink, night ? 0.16 : 0.14));
+              map.setPaintProperty(layer.id, 'fill-opacity', isNav ? (night ? 0.30 : 0.38) : 1);
+              try { map.setPaintProperty(layer.id, 'fill-outline-color', isNav ? 'rgba(0,0,0,0)' : cmMix(p.bldgLine, p.ink, night ? 0.25 : 0.22)); } catch (eb1) {}
+            } else {
+              map.setPaintProperty(layer.id, 'fill-color', p.bldg);
+              map.setPaintProperty(layer.id, 'fill-opacity', isNav ? (night ? 0.14 : 0.20) : (night ? 0.42 : 0.72));
+              try { map.setPaintProperty(layer.id, 'fill-outline-color', isNav ? 'rgba(0,0,0,0)' : p.bldgLine); } catch (eb2) {}
+            }
+            return;
+          }
+          if (layer.type === 'fill-extrusion') {
+            if (layer.id === '3d-buildings' && document.body.classList.contains('driver-view')) return;
+            var bc = d === 'city' ? cmMix(p.bldg3d, p.ink, night ? 0.16 : 0.14) : p.bldg3d;
+            map.setPaintProperty(layer.id, 'fill-extrusion-color', bc);
+            if (d === 'nature') {
+              map.setPaintProperty(layer.id, 'fill-extrusion-opacity', 0.06);
+            } else if (d === 'city') {
+              map.setPaintProperty(layer.id, 'fill-extrusion-opacity', ['interpolate', ['linear'], ['zoom'], 14, 0, 15.2, isNav ? (night ? 0.32 : 0.40) : (night ? 0.55 : 0.92)]);
+            } else {
+              map.setPaintProperty(layer.id, 'fill-extrusion-opacity', ['interpolate', ['linear'], ['zoom'], 14, 0, 15.2, isNav ? (night ? 0.22 : 0.26) : (night ? 0.30 : 0.85)]);
+            }
+            return;
+          }
+          if (t === 'castle') return;
+          if (layer.type === 'line' && (id.indexOf('motorway') !== -1 || id.indexOf('trunk') !== -1)) {
+            if (id.indexOf('casing') !== -1) map.setPaintProperty(layer.id, 'line-color', p.motCase);
+            else map.setPaintProperty(layer.id, 'line-color', p.mot);
+            return;
+          }
+          if (layer.type === 'line' && (src === 'transportation' || id.indexOf('road') !== -1 || id.indexOf('highway') !== -1 || id.indexOf('street') !== -1)) {
+            var minor = id.indexOf('minor') !== -1 || id.indexOf('service') !== -1 || id.indexOf('path') !== -1;
+            if (id.indexOf('casing') !== -1) {
+              map.setPaintProperty(layer.id, 'line-color', p.roadCase);
+              if (p.classic && !night) map.setPaintProperty(layer.id, 'line-opacity', minor ? 0.6 : 0.9);
+            } else {
+              map.setPaintProperty(layer.id, 'line-color', minor ? p.minor : p.major);
+            }
+            return;
+          }
+          if (layer.type === 'symbol' && layer.layout && layer.layout['text-field']) {
+            var isWaterLbl = src === 'water_name' || src === 'water' || src === 'waterway' || id.indexOf('water') !== -1;
+            map.setPaintProperty(layer.id, 'text-color', isWaterLbl ? p.waterLabel : p.label);
+            map.setPaintProperty(layer.id, 'text-halo-color', p.halo);
+            return;
+          }
+        } catch (e) {}
+      });
+    }
+    window.CastleTheme = {
+      getTheme: getColorTheme,
+      setTheme: chooseColorTheme,
+      getDetails: getMapDetails,
+      setDetails: chooseMapDetails,
+      getPalette: getActivePalette,
+      palettes: CASTLE_THEMES,
+      apply: function() { applyColorThemeUI(); if (mapReady) { applyMapTheme(); applyRouteLayerTheme(); applyBaseFeatureTheme(); } }
+    };
+
     function applyThemeState(shouldBeNight) {
       var mode = getThemeMode(), tag = document.getElementById('nightTag');
       if (tag) tag.textContent = mode === 'auto' ? 'A' : (mode === 'night' ? 'N' : 'D');
       document.getElementById('nightBtn').classList.toggle('active-tool', shouldBeNight);
       syncThemeControl();
-      if (document.body.classList.contains('night') === shouldBeNight) return;
-      document.body.classList.toggle('night', shouldBeNight);
-      var meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', shouldBeNight ? '#14110E' : '#F4F0E8');
+      var changed = document.body.classList.contains('night') !== shouldBeNight;
+      if (changed) document.body.classList.toggle('night', shouldBeNight);
+      applyColorThemeUI();
+      if (!changed) return;
       if (mapReady) { applyMapTheme(); renderStrokes(); }
     }
     function syncThemeControl() {
@@ -6484,6 +7103,7 @@ CastleSplash.play();
           }
         });
       } catch (e) {}
+      applyColorThemeMap();
       applyLineNameSpacing(map);
       if (typeof applyTrafficLayerTheme === 'function') applyTrafficLayerTheme();
       applyRouteLayerTheme();
@@ -6561,19 +7181,22 @@ CastleSplash.play();
     function applyRouteLayerTheme() {
       if (typeof renderAltLines === 'function' && map.getLayer('castle-alt-line')) { try { var ac = altLineColors(); map.setPaintProperty('castle-alt-line', 'line-color', ac.color); map.setPaintProperty('castle-alt-line', 'line-opacity', ac.opacity); } catch (e) {} }
       var isNight = document.body.classList.contains('night');
+      var _tp = (typeof getActivePalette === 'function') ? getActivePalette() : null;
+      var _rAcc = _tp ? _tp.accent : (isNight ? '#FFC24A' : '#A62B22');
+      var _rCase = _tp ? _tp.routeCase : (isNight ? '#0A0806' : '#FAF7F0');
       if (map.getLayer('route-line-glow')) {
-        map.setPaintProperty('route-line-glow', 'line-color', isNight ? '#FFC24A' : '#A62B22');
+        map.setPaintProperty('route-line-glow', 'line-color', _rAcc);
         map.setPaintProperty('route-line-glow', 'line-width', ['interpolate', ['linear'], ['zoom'], 10, 12, 13, 16, 16, 20]);
         map.setPaintProperty('route-line-glow', 'line-blur', isNight ? 8 : 6);
         map.setPaintProperty('route-line-glow', 'line-opacity', isNight ? 0.30 : 0.18);
       }
       if (map.getLayer('route-line-casing')) {
-        map.setPaintProperty('route-line-casing', 'line-color', isNight ? '#0A0806' : '#FAF7F0');
+        map.setPaintProperty('route-line-casing', 'line-color', _rCase);
         map.setPaintProperty('route-line-casing', 'line-width', ['interpolate', ['linear'], ['zoom'], 10, 9.5, 13, 11.5, 16, 13]);
         map.setPaintProperty('route-line-casing', 'line-opacity', 0.96);
       }
       if (map.getLayer('route-line')) {
-        map.setPaintProperty('route-line', 'line-color', isNight ? '#FFC24A' : '#A62B22');
+        map.setPaintProperty('route-line', 'line-color', _rAcc);
         map.setPaintProperty('route-line', 'line-width', ['interpolate', ['linear'], ['zoom'], 10, 5.5, 13, 7.5, 16, 9]);
         map.setPaintProperty('route-line', 'line-opacity', 1);
       }
@@ -6598,8 +7221,13 @@ CastleSplash.play();
           if (layer.id === '3d-buildings') {
             // The cockpit paints its own building color; don't fight it (it caused a set every frame).
             if (document.body.classList.contains('driver-view')) return;
-            var buildingColor = isNight ? '#211C18' : '#DFD8CC';
-            var buildingOpacity = ['interpolate', ['linear'], ['zoom'], 14, 0, 15.2, isNav ? (isNight ? 0.22 : 0.26) : (isNight ? 0.30 : 0.85)];
+            var _bt = (typeof getColorTheme === 'function') ? getColorTheme() : 'castle';
+            var _bd = (typeof getMapDetails === 'function') ? getMapDetails() : 'both';
+            var _bp = (typeof getActivePalette === 'function') ? getActivePalette() : null;
+            var buildingColor = (_bt === 'castle' && _bd === 'both') ? (isNight ? '#211C18' : '#DFD8CC') : (_bd === 'city' ? cmMix(_bp.bldg3d, _bp.ink, isNight ? 0.16 : 0.14) : _bp.bldg3d);
+            var buildingOpacity = _bd === 'nature' ? 0.06 : (_bd === 'city'
+              ? ['interpolate', ['linear'], ['zoom'], 14, 0, 15.2, isNav ? (isNight ? 0.32 : 0.40) : (isNight ? 0.55 : 0.92)]
+              : ['interpolate', ['linear'], ['zoom'], 14, 0, 15.2, isNav ? (isNight ? 0.22 : 0.26) : (isNight ? 0.30 : 0.85)]);
             var bp = layer.paint || {};
             if (bp['fill-extrusion-color'] !== buildingColor) map.setPaintProperty(layer.id, 'fill-extrusion-color', buildingColor);
             if (JSON.stringify(bp['fill-extrusion-opacity']) !== JSON.stringify(buildingOpacity)) map.setPaintProperty(layer.id, 'fill-extrusion-opacity', buildingOpacity);
@@ -25978,7 +26606,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v51';
+      var VERSION = 'castle-maps-v52';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
@@ -26571,16 +27199,16 @@ CastleSplash.play();
   #bottomLeft .draw-controls > #driverViewBtn { flex: none; }
   body.driver-view:not(.navigating) #northBtn { display: none !important; }
   #driverView.dv-no-road #dvMirror { opacity: 0; }
-  body.driver-view #bottomLeft, body.driver-view #bottomRight { margin-bottom: var(--dv-lift, 0px); }
+  body.driver-view #bottomLeft, body.driver-view #bottomRight { margin-bottom: var(--dv-btn-lift, var(--dv-lift, 0px)); }
   body.driver-view #bottomLeft { margin-left: 18px; }
   body.driver-view #bottomRight { margin-right: 18px; }
   body.driver-view #bottomRight #northBtn.visible { display: none; }
   body.driver-view #tripStrip { background: #F3EBDA; box-shadow: none; }
   body.night.driver-view #tripStrip { background: #15110D; box-shadow: none; }
-  body.driver-view.navigating #bottomHud #hudAttribution { left: auto !important; right: calc(var(--hud-right) + 68px) !important; transform: none !important; bottom: calc(var(--trip-height, 64px) + var(--dv-lift, 0px) + 18px) !important; }
-  /* Match the navigation cockpit: raise cruise controls clear of the dash hood. */
-  body.driver-view:not(.navigating) #bottomLeft, body.driver-view:not(.navigating) #bottomRight { margin-bottom: calc(var(--dv-lift, 0px) + var(--safe-bottom) + 66px - var(--hud-bottom)); }
-  body.driver-view:not(.navigating) #bottomHud #hudAttribution { left: auto !important; right: calc(var(--hud-right) + 68px) !important; transform: none !important; bottom: calc(var(--safe-bottom) + 74px + var(--dv-lift, 0px)) !important; }
+  body.driver-view.navigating #bottomHud #hudAttribution { left: auto !important; right: calc(var(--hud-right) + 68px) !important; transform: none !important; bottom: calc(var(--trip-height, 64px) + var(--dv-btn-lift, 0px) + 10px) !important; }
+  /* v52: tuck cockpit toggle and attribution low beside the dash instead of mid-windshield. */
+  body.driver-view:not(.navigating) #bottomLeft, body.driver-view:not(.navigating) #bottomRight { margin-bottom: calc(var(--dv-btn-lift, 0px) + var(--safe-bottom) - var(--hud-bottom)); }
+  body.driver-view:not(.navigating) #bottomHud #hudAttribution { left: auto !important; right: calc(var(--hud-right) + 68px) !important; transform: none !important; bottom: calc(var(--safe-bottom) + var(--dv-btn-lift, 0px) + 8px) !important; }
 
   @media (prefers-reduced-motion: reduce) {
     #driverViewBtn { transition: none; }
@@ -26621,6 +27249,7 @@ var driverView = (function() {
     '<div id="dvMirror"><div class="dv-mirror-glass"><span id="dvMirrorIcon"></span><span id="dvMirrorText"></span></div></div></div>';
   var anchor = document.getElementById('topHud');
   anchor.parentNode.insertBefore(root, anchor);
+  if (typeof applyColorThemeUI === 'function') applyColorThemeUI();
   var $ = function(id) { return document.getElementById(id); };
   var svg = $('dvFrame'), cabin = $('dvCabin'), mirror = $('dvMirror');
 
@@ -26698,8 +27327,8 @@ var driverView = (function() {
       grad('dvTopG', 'var(--dv-hi)', 'var(--dv-body)') + grad('dvHoodG', 'var(--dv-hood)', 'var(--dv-body2)') +
       grad('dvPilG', 'var(--dv-body2)', 'var(--dv-hi)', 1) + grad('dvGlassG', 'var(--dv-face)', 'var(--dv-body2)') +
       '<linearGradient id="dvReflG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--dv-refl)"/><stop offset="1" style="stop-color:var(--dv-refl);stop-opacity:0"/></linearGradient>' +
-      '<radialGradient id="dvGlowG"><stop offset="0" stop-color="#FFC24A" stop-opacity=".20"/><stop offset="1" stop-color="#FFC24A" stop-opacity="0"/></radialGradient>' +
-      '<linearGradient id="dvStripG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFC24A" stop-opacity="0"/><stop offset=".5" stop-color="#FFC24A" stop-opacity=".85"/><stop offset="1" stop-color="#FFC24A" stop-opacity="0"/></linearGradient>' +
+      '<radialGradient id="dvGlowG"><stop offset="0" style="stop-color:var(--dv-accent)" stop-opacity=".20"/><stop offset="1" style="stop-color:var(--dv-accent)" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="dvStripG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--dv-accent)" stop-opacity="0"/><stop offset=".5" style="stop-color:var(--dv-accent)" stop-opacity=".85"/><stop offset="1" style="stop-color:var(--dv-accent)" stop-opacity="0"/></linearGradient>' +
       '<clipPath id="dvClip"><rect x="0" y="0" width="' + W + '" height="' + (fl + 1) + '"/></clipPath>');
 
     // Windshield opening between the A-pillars
@@ -26891,6 +27520,8 @@ var driverView = (function() {
     root.style.setProperty('--dv-dash', L.dash + 'px');
     root.style.setProperty('--dv-beam', Math.round((L.dash - L.horizon) * 0.7) + 'px');
     document.documentElement.style.setProperty('--dv-lift', Math.round(L.dashH + (L.short ? 8 : 40)) + 'px');
+    var dvBtnDrop = L.short ? 18 : (L.wide ? 32 : Math.min(64, Math.round(L.dashH * 0.28)));
+    document.documentElement.style.setProperty('--dv-btn-lift', Math.max(8, Math.round(L.dashH - dvBtnDrop)) + 'px');
     draw(L);
     readNav(); paint();
     if (isFollowing && !navMotion.flyBack) startMotionLoop();
@@ -27527,6 +28158,7 @@ var driverView = (function() {
     body.classList.remove('driver-view');
     body.classList.remove('dv-wide');
     document.documentElement.style.removeProperty('--dv-lift');
+    document.documentElement.style.removeProperty('--dv-btn-lift');
     lens(false); unstyleMap(); layoutHud();
     // Label spacing depends on zoom. Aim it at the zoom the camera is easing to, and hold it
     // there until the ease is over, so the tiles are re-parsed at most once.
