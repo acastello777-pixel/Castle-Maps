@@ -5868,6 +5868,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       '</g>';
   }
   function setShown(e,on){if(!e)return;const d=on?'':'none';if(e.style.display!==d)e.style.display=d;}
+  const shakeTransforms=new WeakMap();
   function renderIntroWx(t,a,reduced){
     const kind=introWx.kind,rain=kind==='rain',cold=kind==='cold';
     const chase=introWx.chase||cold;
@@ -5992,8 +5993,11 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
         const sq=reduced?0:seg(t,shakeT0+n*.18,shakeT0+n*.18+.85);
         let wig=0,bob=0,sqw=1;
         if(sq>0&&sq<1){const env=Math.sin(Math.PI*sq);wig=Math.sin(sq*Math.PI*10)*13*env;bob=-Math.abs(Math.sin(sq*Math.PI*10))*2.5*env;sqw=1+.07*Math.sin(sq*Math.PI*20)*env;}
-        const prev=pose.getAttribute('transform')||'';
+        const current=pose.getAttribute('transform')||'';
+        const saved=shakeTransforms.get(pose);
+        const prev=saved&&saved.full===current?saved.base:current;
         pose.setAttribute('transform',prev+' rotate('+fmt(wig)+') translate(0 '+fmt(bob)+') scale('+(typeof sqw==='number'?sqw:1).toFixed(3)+' 1)');
+        shakeTransforms.set(pose,{base:prev,full:pose.getAttribute('transform')});
         if(sq>0&&sq<1&&!reduced){
           const c=day?(n?[266,578]:[94,578]):(n?[269,578]:[91,578]);
           for(let i=0;i<7;i++){
