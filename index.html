@@ -625,6 +625,19 @@ body.night #splashScreen .splash-sub {color:inherit;}
     body.night .faster-pill .faster-pill-main { color: #FFC24A; }
     body.night .faster-pill .faster-pill-x { color: #C9B58C; }
     body.driver-view .faster-pill { display: none; }
+    .route-delay-pill {
+      padding: 4px 10px; border-radius: 999px; pointer-events: none; white-space: nowrap;
+      font-family: var(--font-ui); font-size: 12px; font-weight: 300; letter-spacing: 0.01em;
+      font-variant-numeric: tabular-nums; line-height: 17px; color: #A52248;
+      background: rgba(251, 245, 232, 0.90); border: 1px solid rgba(165, 34, 72, 0.28);
+      box-shadow: 0 2px 10px rgba(40, 30, 20, 0.16); backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px); z-index: 2;
+    }
+    body.night .route-delay-pill {
+      color: #F3A0B2; background: rgba(24, 20, 16, 0.88); border-color: rgba(228, 92, 126, 0.38);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    }
+    body.driver-view .route-delay-pill { display: none; }
     #tripSummary .sum-fuel {
       font-size: 11px; font-weight: 400; padding: 2px 7px; border-radius: 999px;
       background: var(--sheet-accent-soft); color: var(--sheet-accent);
@@ -5910,6 +5923,7 @@ CastleSplash.play();
       map.addLayer({ id: 'route-line-casing', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#FAF7F0', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 9.5, 13, 11.5, 16, 13], 'line-opacity': 0.96 } });
       map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#A62B22', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5.5, 13, 7.5, 16, 9], 'line-opacity': 1 } });
       applyRouteLayerTheme();
+      if (typeof syncRouteTraffic === 'function') syncRouteTraffic(true);
     }
     function applyRouteLayerTheme() {
       if (typeof renderAltLines === 'function' && map.getLayer('castle-alt-line')) { try { var ac = altLineColors(); map.setPaintProperty('castle-alt-line', 'line-color', ac.color); map.setPaintProperty('castle-alt-line', 'line-opacity', ac.opacity); } catch (e) {} }
@@ -5930,6 +5944,7 @@ CastleSplash.play();
         map.setPaintProperty('route-line', 'line-width', ['interpolate', ['linear'], ['zoom'], 10, 5.5, 13, 7.5, 16, 9]);
         map.setPaintProperty('route-line', 'line-opacity', 1);
       }
+      if (typeof applyRouteTrafficTheme === 'function') applyRouteTrafficTheme();
     }
     // OpenFreeMap's airport and pier areas are flat, light-colored base layers.
     // Keep their original paint so switching back to day restores the existing look.
@@ -5988,7 +6003,209 @@ CastleSplash.play();
       map.setPaintProperty('3d-buildings', 'fill-extrusion-color', isNight ? '#211C18' : '#DFD8CC');
       map.setPaintProperty('3d-buildings', 'fill-extrusion-opacity', ['interpolate', ['linear'], ['zoom'], 14, 0, 15.2, isNav ? (isNight ? 0.22 : 0.26) : (isNight ? 0.30 : 0.85)]);
     }
+    // ---- v45: traffic colors and one delay pill along the active route ----
+    var ROUTE_TRAFFIC_LAYERS = ['castle-route-traffic-glow', 'castle-route-traffic', 'castle-route-traffic-closed'];
+    var routeTrafficState = null, routeDelayMarker = null, routeDelayTimer = null;
+
+    function ttRouteTrafficSections(sections, pts, cum) {
+      var out = [], total = cum[cum.length - 1];
+      (sections || []).forEach(function(s) {
+        if (!s || s.sectionType !== 'TRAFFIC') return;
+        if (!Number.isInteger(s.startPointIndex) || !Number.isInteger(s.endPointIndex)) return;
+        var a = Math.max(0, Math.min(pts.length - 1, s.startPointIndex));
+        var b = Math.max(0, Math.min(pts.length - 1, s.endPointIndex));
+        if (b <= a || !(total > 0)) return;
+        out.push({
+          startPointIndex: a, endPointIndex: b,
+          simpleCategory: s.simpleCategory || '',
+          magnitudeOfDelay: Number(s.magnitudeOfDelay) || 0,
+          delayInSeconds: Math.max(0, Number(s.delayInSeconds) || 0),
+          start: cum[a] / total, end: cum[b] / total
+        });
+      });
+      return out;
+    }
+    function routeTrafficKind(s) {
+      if (s.simpleCategory === 'ROAD_CLOSURE') return 'closed';
+      if (s.magnitudeOfDelay >= 3 || (s.magnitudeOfDelay === 2 && s.delayInSeconds >= 180)) return 'heavy';
+      return 'slow';
+    }
+    function removeRouteTraffic() {
+      ROUTE_TRAFFIC_LAYERS.slice().reverse().forEach(function(id) { if (map.getLayer(id)) map.removeLayer(id); });
+      if (map.getSource('castle-route-traffic')) map.removeSource('castle-route-traffic');
+      if (routeDelayMarker) { routeDelayMarker.remove(); routeDelayMarker = null; }
+      routeTrafficState = null;
+    }
+    function routeTrafficPoint(st, along) {
+      var i = routeTrimIndex(st.cum, along), a = st.line[i], b = st.line[i + 1] || a;
+      var d = (st.cum[i + 1] || st.cum[i]) - st.cum[i];
+      var t = d > 0 ? Math.max(0, Math.min(1, (along - st.cum[i]) / d)) : 0;
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    }
+    function routeTrafficData(st, progress) {
+      var features = [], total = st.cum[st.cum.length - 1];
+      if (progress > 0 && total - progress <= 8) return { type: 'FeatureCollection', features: features };
+      st.sections.forEach(function(s, index) {
+        var end = st.cum[s.endPointIndex], start = st.cum[s.startPointIndex];
+        if (end == null || start == null || end <= progress) return;
+        var a = s.startPointIndex, b = s.endPointIndex, coords = [];
+        if (progress > start) {
+          coords.push(routeTrafficPoint(st, progress));
+          a = routeTrimIndex(st.cum, progress) + 1;
+        }
+        for (var i = a; i <= b; i++) coords.push(st.line[i]);
+        if (coords.length < 2) return;
+        var kind = routeTrafficKind(s);
+        features.push({ type: 'Feature', properties: {
+          kind: kind, index: index, startPointIndex: s.startPointIndex, endPointIndex: s.endPointIndex,
+          delayInSeconds: s.delayInSeconds, magnitudeOfDelay: s.magnitudeOfDelay,
+          simpleCategory: s.simpleCategory, rank: kind === 'closed' ? 2 : (kind === 'heavy' ? 1 : 0)
+        }, geometry: { type: 'LineString', coordinates: coords } });
+      });
+      return { type: 'FeatureCollection', features: features };
+    }
+    function routeTrafficWidth(width, glow) {
+      var change = function(w) { return glow ? w + Math.max(4, w * 0.65) : Math.max(1, w - Math.max(1.4, w * 0.22)); };
+      if (typeof width === 'number') return change(width);
+      if (Array.isArray(width) && width[0] === 'interpolate') {
+        var out = width.slice();
+        for (var i = 4; i < out.length; i += 2) if (typeof out[i] === 'number') out[i] = change(out[i]);
+        return out;
+      }
+      return change(7.5);
+    }
+    function applyRouteTrafficTheme() {
+      try {
+        if (!map || !mapReady || !map.getLayer('route-line') || !map.getSource('castle-route-traffic')) return;
+        var night = document.body.classList.contains('night');
+        var cockpit = document.body.classList.contains('driver-view');
+        var width = map.getPaintProperty('route-line', 'line-width') || 7.5;
+        var amber = night ? '#EF8D2E' : '#D58A12';
+        var rose = night ? '#D94A70' : '#B51F50';
+        var colors = ['match', ['get', 'kind'], 'heavy', rose, 'closed', night ? '#A83D59' : '#8E2945', amber];
+        var set = function(id, props) {
+          if (!map.getLayer(id)) return;
+          Object.keys(props).forEach(function(k) {
+            if (JSON.stringify(map.getPaintProperty(id, k)) !== JSON.stringify(props[k])) map.setPaintProperty(id, k, props[k]);
+          });
+        };
+        set('castle-route-traffic-glow', {
+          'line-color': colors, 'line-width': routeTrafficWidth(width, true),
+          'line-blur': cockpit ? 7 : 5, 'line-opacity': cockpit ? (night ? 0.22 : 0.15) : (night ? 0.52 : 0.30)
+        });
+        set('castle-route-traffic', {
+          'line-color': ['match', ['get', 'kind'], 'heavy', night ? '#E45C7E' : '#B82452', night ? '#F29A35' : '#DC941D'],
+          'line-width': routeTrafficWidth(width, false), 'line-blur': 0.15,
+          'line-opacity': cockpit ? 0.76 : 1
+        });
+        set('castle-route-traffic-closed', {
+          'line-color': night ? '#17110F' : '#3B2926',
+          'line-width': routeTrafficWidth(width, false), 'line-opacity': cockpit ? 0.76 : 1
+        });
+        ROUTE_TRAFFIC_LAYERS.forEach(function(id) {
+          if (map.getLayer(id)) {
+            var visibility = map.getLayoutProperty('route-line', 'visibility') || 'visible';
+            if ((map.getLayoutProperty(id, 'visibility') || 'visible') !== visibility) map.setLayoutProperty(id, 'visibility', visibility);
+          }
+        });
+      } catch (e) { console.warn('Route traffic theme', e); }
+    }
+    function updateRouteDelayPill() {
+      try {
+        var st = routeTrafficState, selected = null;
+        var fasterVisible = typeof faster !== 'undefined' && faster && faster.marker &&
+          getComputedStyle(faster.marker.getElement()).display !== 'none';
+        if (st && activeRoute === st.route && map.getSource('route') && !fasterVisible) {
+          st.sections.forEach(function(s) {
+            if (s.delayInSeconds >= 120 && st.cum[s.endPointIndex] > st.progress &&
+                (!selected || s.delayInSeconds > selected.delayInSeconds)) selected = s;
+          });
+        }
+        if (!selected || document.body.classList.contains('driver-view')) {
+          if (routeDelayMarker) { routeDelayMarker.remove(); routeDelayMarker = null; }
+          return;
+        }
+        var point = routeTrafficPoint(st, (Math.max(st.progress, st.cum[selected.startPointIndex]) + st.cum[selected.endPointIndex]) / 2);
+        if (!routeDelayMarker) {
+          var el = document.createElement('div');
+          el.className = 'route-delay-pill';
+          el.setAttribute('role', 'img');
+          routeDelayMarker = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -10] }).setLngLat(point).addTo(map);
+        } else {
+          var old = routeDelayMarker.getLngLat();
+          if (old.lng !== point[0] || old.lat !== point[1]) routeDelayMarker.setLngLat(point);
+        }
+        var minutes = Math.round(selected.delayInSeconds / 60), text = '+' + minutes + ' min';
+        var pill = routeDelayMarker.getElement();
+        if (pill.textContent !== text) pill.textContent = text;
+        pill.setAttribute('aria-label', minutes + ' minutes of traffic delay');
+      } catch (e) { console.warn('Route delay pill', e); }
+    }
+    function syncRouteTraffic(force) {
+      if (typeof map === 'undefined' || !map || !mapReady) return;
+      try {
+        var line = routeCoordsLine;
+        if (!activeRoute || activeRoute.source !== 'tomtom' || !Array.isArray(activeRoute.trafficSections) ||
+            !activeRoute.trafficSections.length || !line || line.length < 2 || !map.getSource('route') || !map.getLayer('route-line')) {
+          if (routeTrafficState || map.getSource('castle-route-traffic') || routeDelayMarker) removeRouteTraffic();
+          return;
+        }
+        var progress = routeTrim && routeTrim.route === activeRoute && routeTrim.line === line ? routeTrim.along : 0;
+        var changed = false;
+        if (!routeTrafficState || routeTrafficState.route !== activeRoute || routeTrafficState.line !== line ||
+            routeTrafficState.sections !== activeRoute.trafficSections) {
+          var cum = [0];
+          for (var i = 1; i < line.length; i++) cum.push(cum[i - 1] + haversineMeters(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]));
+          routeTrafficState = { route: activeRoute, line: line, sections: activeRoute.trafficSections, cum: cum, progress: progress };
+          changed = true;
+        }
+        var st = routeTrafficState;
+        if (st.progress !== progress) { st.progress = progress; changed = true; }
+        if (!map.getSource('castle-route-traffic')) {
+          map.addSource('castle-route-traffic', { type: 'geojson', data: routeTrafficData(st, progress) });
+        } else if (changed || force) {
+          map.getSource('castle-route-traffic').setData(routeTrafficData(st, progress));
+        }
+        var layers = map.getStyle().layers;
+        var ri = layers.findIndex(function(l) { return l.id === 'route-line'; });
+        var before = layers[ri + 1] && layers[ri + 1].id;
+        var layout = { 'line-cap': 'round', 'line-join': 'round', 'line-sort-key': ['get', 'rank'] };
+        ROUTE_TRAFFIC_LAYERS.forEach(function(id) {
+          var first = id === ROUTE_TRAFFIC_LAYERS[0];
+          if (first && !map.getLayer(id)) {
+            var current = map.getStyle().layers, pos = current.findIndex(function(l) { return l.id === 'route-line'; });
+            before = current[pos + 1] && current[pos + 1].id;
+          }
+          if (!map.getLayer(id)) {
+            var layer = { id: id, type: 'line', source: 'castle-route-traffic', layout: Object.assign({}, layout), paint: {} };
+            if (id === 'castle-route-traffic') layer.filter = ['!=', ['get', 'kind'], 'closed'];
+            if (id === 'castle-route-traffic-closed') {
+              layer.filter = ['==', ['get', 'kind'], 'closed'];
+              layer.layout['line-cap'] = 'butt';
+              layer.paint['line-dasharray'] = [1.5, 1.1];
+            }
+            map.addLayer(layer, first ? before : undefined);
+            if (!first) {
+              // Keep the new layer directly above the preceding route-traffic layer.
+              var now = map.getStyle().layers;
+              var previousIndex = now.findIndex(function(l) { return l.id === ROUTE_TRAFFIC_LAYERS[ROUTE_TRAFFIC_LAYERS.indexOf(id) - 1]; });
+              var next = now[previousIndex + 1];
+              if (next && next.id !== id) map.moveLayer(id, next.id);
+            }
+          }
+        });
+        applyRouteTrafficTheme();
+        updateRouteDelayPill();
+        if (!routeDelayTimer) {
+          routeDelayTimer = setInterval(function() {
+            if (routeTrafficState || routeDelayMarker || (activeRoute && activeRoute.trafficSections && activeRoute.trafficSections.length)) syncRouteTraffic(false);
+          }, 400);
+        }
+      } catch (e) { console.warn('Route traffic', e); }
+    }
+
     function removeRouteLayers() {
+      removeRouteTraffic();
       if (map.getLayer('route-line')) map.removeLayer('route-line');
       if (map.getLayer('route-line-casing')) map.removeLayer('route-line-casing');
       if (map.getLayer('route-line-glow')) map.removeLayer('route-line-glow');
@@ -6150,6 +6367,7 @@ CastleSplash.play();
       // Route line, casing, and glow all share this source, so all three trim together.
       source.setData(data);
       tr.rendered = along;
+      if (typeof syncRouteTraffic === 'function') syncRouteTraffic(false);
     }
 
     function updateRouteTrim() {
@@ -13645,6 +13863,7 @@ CastleSplash.play();
         activeRoute.source = 'tomtom';
         activeRoute.trafficDelaySec = Math.max(0, Number(route.trafficDelaySec) || 0);
         activeRoute.trafficSpans = Array.isArray(route.trafficSpans) ? route.trafficSpans : [];
+        activeRoute.trafficSections = Array.isArray(route.trafficSections) ? route.trafficSections.slice() : [];
       }
       if (previousRouteStops) {
         activeRoute.routeStops = previousRouteStops.map(function(stop) {
@@ -13654,6 +13873,7 @@ CastleSplash.play();
       routeSteps = parseRouteSteps(route.legs); stepIndex = 0; lastSpokenKey = '';
       stopsDirty = false;
       resetRouteTrim(false);
+      syncRouteTraffic(true);
       saveRouteCache(route.geometry, activeRoute, routeSteps);
       updateTripSummary(); updateTurnBanner(); renderAltRoutePills(); renderHistory();
       if (typeof syncHud === 'function') syncHud();
@@ -13775,6 +13995,7 @@ CastleSplash.play();
     function clearFasterRoute() {
       faster.route = null; faster.saving = 0; faster.shownRoute = null;
       if (faster.marker) { try { faster.marker.remove(); } catch (e) {} faster.marker = null; }
+      if (typeof updateRouteDelayPill === 'function') updateRouteDelayPill();
     }
     function dismissFasterRoute() {
       if (faster.route) faster.dismissed.push(altSignature(faster.route));
@@ -13805,6 +14026,7 @@ CastleSplash.play();
     function renderFasterPill() {
       if (!faster.route || !altIsNavigating()) {
         if (faster.marker) { try { faster.marker.remove(); } catch (e) {} faster.marker = null; }
+        if (typeof updateRouteDelayPill === 'function') updateRouteDelayPill();
         return;
       }
       var mins = Math.max(1, Math.round(faster.saving / 60));
@@ -13823,6 +14045,7 @@ CastleSplash.play();
       var btn = faster.marker.getElement().querySelector('.faster-pill-main');
       if (btn.textContent !== text) btn.textContent = text;
       faster.marker.getElement().setAttribute('aria-label', text + '. Tap to switch');
+      if (typeof updateRouteDelayPill === 'function') updateRouteDelayPill();
     }
     function renderAltLines() {
       if (typeof map === 'undefined' || !map || !mapReady) return;
@@ -14210,6 +14433,7 @@ CastleSplash.play();
         source: 'tomtom',
         trafficDelaySec: Math.max(0, r.summary.trafficDelayInSeconds || 0),
         trafficSpans: spans,
+        trafficSections: ttRouteTrafficSections(sections, pts, cum),
         noTrafficSec: r.summary.noTrafficTravelTimeInSeconds || null
       };
     }
@@ -18765,6 +18989,7 @@ CastleSplash.play();
       syncInkGeoJSON();
       applyMapTheme();
       ensureStateMapLayers();
+      if (typeof syncRouteTraffic === 'function') syncRouteTraffic(true);
       if (typeof syncTrafficLayer === 'function') { syncTrafficLayer(); renderAltLines(); }
     }
     map.on('style.load', handleStyleLoad);
@@ -24528,6 +24753,7 @@ var driverView = (function() {
       map.setPaintProperty('route-line-glow', 'line-blur', widthExpr(st.night ? 110 : 20));
       map.setPaintProperty('route-line-glow', 'line-opacity', st.night ? 0.13 : 0.12);
     }
+    if (typeof applyRouteTrafficTheme === 'function') applyRouteTrafficTheme();
   }
   function styleBuildings() {
     if (!st.on || !map.getLayer('3d-buildings')) return;
