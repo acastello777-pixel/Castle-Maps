@@ -4102,6 +4102,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     return sky;
   }
 
+  const cloudMotion=new WeakMap();
   let seed=27;
   function random(){seed=(seed*16807)%2147483647;return (seed-1)/2147483646;}
   const particles=Array.from({length:64},()=>({x:random(),y:random(),v:.65+random()*.7,s:random()}));
@@ -4339,6 +4340,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       });
     }
     $('camp-sky-effects').innerHTML=back;
+    delete $('camp-sky-effects').dataset.cloudOrder;
     $('camp-weather-front').innerHTML=front;
     // Fog lines are part of the landscape; keep them behind the camp as well.
     $('camp-fog-back').textContent='';
@@ -5095,17 +5097,65 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       ripplePath.setAttribute('d',ripples);
       splashPath.setAttribute('d',splashes);
     }
+    // v55: steady left-to-right drift; smaller clouds move more slowly.
+    const skyLayer=$('camp-sky-effects');
+    if(celestial&&skyLayer.lastElementChild!==celestial&&!skyLayer.dataset.cloudOrder){
+      const moved=new Set();
+      clouds.forEach(e=>{
+        let top=e;
+        while(top.parentNode&&top.parentNode!==skyLayer)top=top.parentNode;
+        if(top.parentNode===skyLayer&&!moved.has(top)){
+          moved.add(top);skyLayer.insertBefore(top,celestial);
+        }
+      });
+      skyLayer.dataset.cloudOrder='behind';
+    }
+    const driftCloud=(e,i,outer)=>{
+      let info=cloudMotion.get(e);
+      if(!info){
+        const tr=(e.parentNode.getAttribute('transform')||'').match(/translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)/);
+        if(!tr)return;
+        info={x:Number(tr[1]),scale:Number(tr[3])};
+        cloudMotion.set(e,info);
+      }
+      const sc=info.scale;
+      const speed=4.5+6.5*sc+(i%3)*.65;
+      const min=bounds.x-60*sc-10,max=bounds.x+bounds.w+49*sc+10;
+      const range=max-min;
+      let x=info.x;
+      if(!reduced){
+        x=info.x+speed*a;
+        x=min+(((x-min)%range)+range)%range;
+      }
+      const value='translate('+fmt((x-info.x)/sc)+' 0)';
+      if(e.getAttribute('transform')!==value)e.setAttribute('transform',value);
+    };
     clouds.forEach((e,i)=>{
-      const parent=e.parentNode;
-      const scale=parent&&parent.getAttribute('transform');
-      const match=scale&&scale.match(/scale\(([\d.]+)\)/);
-      const localScale=match?Number(match[1]):1;
-      // Bounded drift, measured in scene units, preserves the reserved spacing.
-      const drift=reduced?0:Math.sin(a*.7+(i%2?.6:0))*5.5;
-      const enter=easeOut(seg(t,.35+i*.12,1.2+i*.12));
+      const enter=reduced?1:easeOut(seg(t,.35+i*.12,1.2+i*.12));
       fade(e,enter);
-      e.setAttribute('transform','translate('+fmt((drift-(1-enter)*(i%2?-18:18))/localScale)+' 0)');
+      driftCloud(e,i,false);
     });
+    const rainClouds=$('camp-intro-clouds');
+    if(rainClouds&&rainClouds.style.display!=='none'){
+      // Rain clouds also pass behind the sun or moon, preserving its visibility.
+      const background=$('camp-background');
+      if(rainClouds.parentNode!==background)background.insertBefore(rainClouds,skyLayer);
+      Array.from(rainClouds.children).forEach((g,i)=>{
+        const inner=g.firstElementChild;
+        let info=cloudMotion.get(g);
+        if(!info){
+          const tr=(inner.getAttribute('transform')||'').match(/translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)/);
+          if(!tr)return;
+          info={x:Number(tr[1]),scale:Number(tr[3])};cloudMotion.set(g,info);
+        }
+        const sc=info.scale,speed=4.5+6.5*sc+(i%3)*.65;
+        const min=bounds.x-60*sc-10,max=bounds.x+bounds.w+49*sc+10,range=max-min;
+        let x=info.x;
+        if(!reduced)x=min+(((info.x+speed*a-min)%range)+range)%range;
+        const value='translate('+fmt(x-info.x)+' 0)';
+        if(g.getAttribute('transform')!==value)g.setAttribute('transform',value);
+      });
+    }
     const birds=$('camp-birds-drift');
     if(birds){
       const enter=easeOut(seg(t,.55,1.7));
