@@ -1835,6 +1835,8 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
 #splashScreen[data-camp][data-period="night"][data-weather="snow"] {--camp-sky:#191510;}
 #splashScreen[data-camp][data-period="night"][data-weather="fog"] {--camp-sky:#211C16;--camp-hill:#29231C;}
 /* v41: staged intro. A probe lets the layout keep the title clear of safe areas. */
+#splashScreen[data-sleep-tent="true"] :is(#cm-cowboy,#cm-wife,#cm-dog-left,#cm-dog-right,#camp-backstage,#camp-cuddle,#camp-night-log,#camp-tug,#camp-intro-chase,#camp-umb-alex,#camp-umb-wife,#camp-umb-alex-arm,#camp-umb-wife-arm,#camp-intro-drops,#camp-intro-steam,#camp-blaze,#camp-sparks,#camp-flaps-open,#camp-flaps-closed,#camp-lantern){display:none!important}
+#splashScreen[data-sleep-tent="true"] #camp-sleep-tent{--camp-outline:#3D3027;--camp-ink:#2E2924;--camp-dog-a-line:#211D19;--camp-dog-b-line:#3D3027}
 #camp-safe-probe {position:absolute;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:var(--safe-top,0px) 0 var(--safe-bottom,0px) 0;}
 
     /* Nearby search and selected place */
@@ -4956,6 +4958,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       lightning.setAttribute('opacity',fmt(flash));
     }
     renderIntroWx(t,a,reduced);
+    renderSleepTent(t,a,reduced);
     syncOcclusionMask();
     // The lettering arrives with the fire and finishes as the family gathers.
     screen.querySelector('.splash-caption').style.opacity=String(smooth(seg(t,.7,1.1)));
@@ -5477,6 +5480,131 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       steam.innerHTML='<path d="'+d+'" opacity="'+fmt(.8*dim)+'"/>';
     }else if($('camp-blaze').style.opacity){$('camp-blaze').style.opacity='';}
   }
+  // v54: on rainy or stormy nights the whole family sleeps inside the open tent.
+  let sleepTentActive=false,sleepTentLabel='';
+  function createSleepTent(){
+    const parse=html=>{
+      const g=document.createElementNS(ns,'g');g.innerHTML=html;return g;
+    };
+    const copy=(nodes,extra='')=>{
+      const g=document.createElementNS(ns,'g');
+      nodes.forEach(n=>{if(n)g.appendChild(n.cloneNode(true));});
+      g.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
+      g.removeAttribute('id');
+      return g.innerHTML+extra;
+    };
+    const alex=parse(originalPoses.alex.html).querySelector('#camp-alex-body');
+    const wife=parse(originalPoses.wife.html).querySelector('#camp-wife-body');
+    const alexPaths=Array.from(alex.children),wifePaths=Array.from(wife.children);
+    const byD=(list,prefix)=>list.filter(e=>e.getAttribute('d')&&e.getAttribute('d').startsWith(prefix));
+    // Reuse the original heads, replacing the open eyes with sleeping lids.
+    const aHead=byD(alexPaths,'M0 -117').concat(
+      byD(alexPaths,'M-11 -132'),byD(alexPaths,'M-10.5 -126'),
+      byD(alexPaths,'M-12 -153'),byD(alexPaths,'M-12 -139'),
+      byD(alexPaths,'M-11 -143'),byD(alexPaths,'M-27 -145'));
+    const wHead=byD(wifePaths,'M-12 -137').concat(
+      byD(wifePaths,'M-10 -134'),byD(wifePaths,'M-11 -119'),byD(wifePaths,'M-3 -119'));
+    let aMarkup=copy(aHead,'<path d="M-6.5 -129 Q-4.5 -127 -2.5 -129 M4 -129 Q6 -127 8 -129 M1 -129 L1.6 -125 L0 -125" stroke="#2E2924" stroke-width="1.1"/>');
+    // The beard's small mouth detail is part of the original face.
+    aMarkup=aMarkup.replace('<path d="M-12 -139','<path d="M-3 -119 Q1 -117 4 -119" stroke="#DFBA97" stroke-width=".8"/><path d="M-12 -139');
+    const brim=aMarkup.match(/<path d="M-27 -145[^>]*>/);
+    if(brim)aMarkup=aMarkup.replace(brim[0],'<g transform="translate(0 -139) scale(.82 1) translate(0 139)">'+brim[0]+'</g>');
+    const wMarkup=copy(wHead,'<path d="M-6 -126 Q-4.5 -124 -3 -126 M2.5 -126 Q4 -124 5.5 -126" stroke="#29211F" stroke-width="1.1"/>');
+    const dog=k=>{
+      const g=parse(poseArt[k==='a'?'aNight':'bNight']);
+      g.querySelector('#camp-z-'+k).remove();
+      return copy([g.firstElementChild]);
+    };
+    const doorway='M151 255 C138 294 112 319 100 350 C91 376 86 414 84 442 Q151 450 219 442 C216 414 211 376 202 350 C190 319 165 294 151 255 Z';
+    const g=document.createElementNS(ns,'g');
+    g.setAttribute('id','camp-sleep-tent');
+    g.setAttribute('data-flaps','open');
+    g.innerHTML=
+      '<path id="camp-sleep-interior" d="'+doorway+'" fill="url(#camp-sleep-warmth)" stroke="#513A2C" stroke-width="1.1"/>'+
+      '<g clip-path="url(#camp-sleep-clip)">'+
+      '<path d="M151 259 L127 337 L103 398 M151 259 L177 337 L201 398 M92 403 Q151 391 212 403" stroke="#654629" stroke-width=".8" opacity=".55" fill="none"/>'+
+      '<path d="M80 432 Q151 420 224 432 L224 450 L80 450 Z" fill="#795336" stroke="none"/>'+
+      '<ellipse id="camp-sleep-lantern-glow" cx="151" cy="311" rx="38" ry="40" fill="url(#camp-sleep-lantern)" stroke="none"/>'+
+      copy(Array.from($('camp-lantern').children).map(e=>e)).replace('<path ','<path transform="translate(0 5)" ')+
+      '<g id="camp-sleep-family">'+
+        // Pillows and a long shared mattress.
+        '<path d="M94 386 Q91 369 108 365 Q126 360 151 366 Q177 359 194 366 Q211 373 207 389 Q151 398 94 386 Z" fill="#F2E5CB" stroke="#4A3529" stroke-width="1.1"/>'+
+        '<path d="M99 377 Q103 371 111 370 M192 371 Q200 373 202 379 M151 367 Q148 377 151 386" stroke="#B99D78" stroke-width=".85" fill="none"/>'+
+        '<path d="M91 427 Q151 418 213 427 L215 444 Q151 449 88 444 Z" fill="#52706B" stroke="#3D3027" stroke-width="1"/>'+
+        '<g id="camp-sleep-alex">'+
+          '<path d="M122 388 Q108 390 104 405 L102 425 L151 425 L151 400 Q145 389 137 387 Z" fill="#5B7890" stroke="#3D3027" stroke-width="1.1"/>'+
+          '<path d="M124 389 L130 400 L139 389 M124 389 L121 397 L128 405 L134 398" fill="none" stroke="#E4D8C0" stroke-width="1.1"/>'+
+          '<g transform="translate(133 375) rotate(13) scale(.94) translate(0 128)">'+aMarkup+'</g>'+
+        '</g>'+
+        '<g id="camp-sleep-wife">'+
+          '<path d="M164 389 Q180 389 191 402 Q196 414 197 426 L149 426 L149 401 Q153 391 164 389 Z" fill="#C6A078" stroke="#3D3027" stroke-width="1.1"/>'+
+          '<g transform="translate(163 380) rotate(-20) scale(.94) translate(0 128)">'+wMarkup+'</g>'+
+        '</g>'+
+        '<g id="camp-sleep-blanket">'+
+          '<path d="M113 399 Q128 395 140 400 Q151 404 162 399 Q181 395 193 403 Q205 414 211 439 Q151 449 91 440 Q96 413 113 399 Z" fill="#A64B3D" stroke="#3D3027" stroke-width="1.1"/>'+
+          '<path d="M106 409 Q125 406 139 410 Q151 414 164 409 Q181 405 198 412 M97 423 Q120 420 145 425 Q175 423 205 424 M93 435 Q151 442 210 435" stroke="#D9B48B" stroke-width="1" opacity=".8" fill="none"/>'+
+          '<path d="M113 400 Q108 419 105 441 M128 399 L125 442 M143 402 L143 443 M158 401 L160 442 M174 399 L178 442 M190 402 Q198 422 201 440" stroke="#D9B48B" stroke-width=".8" opacity=".65" fill="none"/>'+
+          '<path d="M111 400 Q127 394 140 400 Q151 404 162 399 Q180 394 195 404" stroke="#E7CDA8" stroke-width="2.6" fill="none"/>'+
+          '<path d="M105 402 Q111 397 119 402 Q119 408 111 410 Q103 409 105 402 Z" fill="#DFBA97" stroke="#3D3027" stroke-width=".8"/>'+
+        '</g>'+
+        '<g id="camp-sleep-dog-a" transform="translate(119 443)"><g class="camp-sleep-breath">'+dog('a')+'</g></g>'+
+        '<g id="camp-sleep-dog-b" transform="translate(184 443) scale(-1 1)"><g class="camp-sleep-breath">'+dog('b')+'</g></g>'+
+      '</g>'+
+      '<g id="camp-sleep-z" fill="none" stroke="#FFE3AD" stroke-width="1.35">'+
+        '<path d="M183 345 h7 l-7 8 h7 M194 330 h4.5 l-4.5 5 h4.5 M111 345 h5 l-5 6 h5"/>'+
+      '</g>'+
+      '</g>'+
+      // Both front flaps are tied fully back, revealing the whole family.
+      '<g id="camp-sleep-flaps">'+
+        '<path d="M151 255 C136 293 110 318 99 350 C90 376 86 414 84 442 L77 441 C78 414 80 390 82 378 Q77 365 84 346 C100 316 132 291 151 255 Z" fill="#9B7954" stroke="#493629" stroke-width="1"/>'+
+        '<path d="M151 255 C167 293 192 318 203 350 C212 376 216 414 219 442 L226 441 C225 414 223 390 221 378 Q226 365 219 346 C203 316 171 291 151 255 Z" fill="#9B7954" stroke="#493629" stroke-width="1"/>'+
+        '<path d="M81 378 Q86 381 94 377 M209 377 Q217 381 222 378" fill="none" stroke="#FFC24A" stroke-width="2"/>'+
+      '</g>';
+    const defs=svg.querySelector('defs');
+    defs.insertAdjacentHTML('beforeend',
+      '<linearGradient id="camp-sleep-warmth" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#805936"/><stop offset=".42" stop-color="#B8834E"/><stop offset="1" stop-color="#91633D"/></linearGradient>'+
+      '<radialGradient id="camp-sleep-lantern"><stop offset="0" stop-color="#FFE19B" stop-opacity=".8"/><stop offset="1" stop-color="#FFE19B" stop-opacity="0"/></radialGradient>'+
+      '<clipPath id="camp-sleep-clip" clipPathUnits="userSpaceOnUse"><path d="'+doorway+'"/></clipPath>');
+    $('camp-tent').appendChild(g);
+
+    const embers=document.createElementNS(ns,'g');
+    embers.setAttribute('id','camp-sleep-embers');
+    embers.setAttribute('transform','translate(180 552)');
+    embers.innerHTML=
+      '<ellipse cx="0" cy="-3" rx="13" ry="4" fill="#B9572D" opacity=".38" stroke="none"/>'+
+      '<path d="M-10 -3 l5 -2 M0 -1 l4 -2 M7 -4 l4 -1 M-3 -5 l3 0" stroke="#D7793B" stroke-width="1.8" opacity=".8"/>'+
+      '<path id="camp-sleep-smoke" d="M0 -10 C-7 -18 6 -23 0 -31 C-5 -38 3 -42 1 -49 M7 -9 C11 -15 5 -19 9 -24" fill="none" stroke="#B9AA91" stroke-width="1.1" opacity=".48"/>';
+    $('camp-fire').parentNode.parentNode.insertBefore(embers,$('camp-fire').parentNode.nextSibling);
+  }
+
+  function renderSleepTent(t,a,reduced){
+    const on=!!state&&!state.day&&(state.weather==='rain'||state.weather==='storm');
+    if(on&&!$('camp-sleep-tent'))createSleepTent();
+    const g=$('camp-sleep-tent'),embers=$('camp-sleep-embers');
+    if(!g)return;
+    if(on&&!sleepTentActive){
+      sleepTentLabel=svg.getAttribute('aria-label')||'';
+      svg.setAttribute('aria-label','A cowboy, his wife and their two pitbulls asleep together inside an open tent on a rainy night');
+    }else if(!on&&sleepTentActive){
+      svg.setAttribute('aria-label',state.day?
+        'A cowboy and his wife beside a campfire and a canvas tent, with two pitbulls playing tug-of-war':sleepTentLabel);
+    }
+    sleepTentActive=on;
+    if(on)screen.dataset.sleepTent='true';else delete screen.dataset.sleepTent;
+    show(g,on);show(embers,on);
+    if(!on)return;
+    tf(g,'translate(0 0)');
+    fade($('camp-sleep-family'),smooth(seg(t,.65,1.45)));
+    fade($('camp-sleep-z'),smooth(seg(t,1.5,2.4))*(reduced?.85:.78+.18*Math.sin(a*1.5)));
+    g.querySelectorAll('.camp-sleep-breath').forEach((e,i)=>{
+      const breath=reduced?0:Math.sin(a*1.8+i*1.4);
+      tf(e,'scale(1 '+fmt(1+.025*breath)+')');
+    });
+    fade(embers,smooth(seg(t,.55,.8)));
+    $('camp-fire-glow').style.opacity=fmt(.06*smooth(seg(t,.55,.8)));
+    $('camp-reflected').setAttribute('opacity','0');
+  }
+
   window.CastleSplash={play,seek,dismiss,reset,stop:stopAnimation,updateWeather,introWeather:()=>introWx,duration:DURATION,fadeDuration:750};
   try{
     const savedTheme=localStorage.getItem('eink_theme_mode_v1');
