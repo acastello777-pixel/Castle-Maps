@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v53" />
+  <meta name="castle-maps-version" content="v54" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -4142,16 +4142,39 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     const showSun=day||atSunset;
     const q=showSun?clamp((state.time-state.rise)/(state.set-state.rise)):clamp((state.time-state.nightStart)/(state.nightEnd-state.nightStart));
     const height=Math.sin(Math.PI*q);
-    const cx=mix(62,298,q);
     const originalCy=280-(showSun?174:158)*height;
     const lowScale=showSun?1+.38*(1-smooth(clamp(height/.65))):1;
     const lowRadius=(showSun?25:22)*lowScale;
+    // v54: keep low sun and moon, including the sun's rays, inside the frame.
+    const edge=(showSun?43*lowScale:35)+5;
+    const cx=mix(Math.max(62,edge),Math.min(298,360-edge),q);
     let ridgeAverage=0;
     for(let i=-4;i<=4;i++)ridgeAverage+=mountainY(cx+i*lowRadius/4);
     ridgeAverage/=9;
-    // Keep rising and setting bodies peeking out from behind the mountains.
-    const cy=Math.min(originalCy,ridgeAverage-lowRadius*.05);
-    const visibility={clear:1,'partly-cloudy':.95,cloudy:.78,rain:.50,storm:.38,snow:.65,fog:.55}[weather];
+    // Keep the whole disc just above the mountains and tent at sunrise and sunset.
+    // The lower rays may still sit just behind the ridge.
+    const tentProfile=[[36,450],[72,345],[77,337],[145,240],[151,230],[224,217],[230,230],[300,321],[304,330],[346,450]];
+    const tentY=x=>{
+      if(x<tentProfile[0][0]||x>tentProfile[tentProfile.length-1][0])return Infinity;
+      for(let i=1;i<tentProfile.length;i++){
+        const a=tentProfile[i-1],b=tentProfile[i];
+        if(x<=b[0])return mix(a[1],b[1],clamp((x-a[0])/(b[0]-a[0])));
+      }
+      return Infinity;
+    };
+    let clearY=Infinity;
+    const offsets=[];
+    for(let i=0;i<=120;i++)offsets.push(-lowRadius+2*lowRadius*i/120);
+    for(let i=0;i<mountainCoords.length-4;i+=2){
+      const dx=mountainCoords[i]-cx;
+      if(Math.abs(dx)<=lowRadius)offsets.push(dx);
+    }
+    offsets.forEach(dx=>{
+      const x=cx+dx,bottom=Math.sqrt(Math.max(0,lowRadius*lowRadius-dx*dx));
+      clearY=Math.min(clearY,Math.min(mountainY(x),tentY(x))-bottom-3);
+    });
+    const cy=Math.min(originalCy,clearY);
+    const visibility={clear:1,'partly-cloudy':.96,cloudy:.90,rain:.82,storm:.76,snow:.86,fog:.82}[weather]??1;
 
     if(sky.stars>0){
       back+='<g id="camp-stars" opacity="'+fmt(sky.stars*(weather==='clear'?1:weather==='partly-cloudy'?.8:.25))+'">';
@@ -4175,7 +4198,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       const scale=1+.38*low;
       back+='<g id="camp-sun" transform="scale('+fmt(scale)+')" style="stroke:var(--camp-accent)">';
       if(low>.01)back+='<ellipse rx="'+fmt(48+30*low)+'" ry="'+fmt(40+8*low)+'" fill="url(#camp-sun-glow)" stroke="none" opacity="'+fmt(low)+'"/>';
-      back+='<circle r="25" fill="'+(low>.35?'#EFAE83':'#F3D9A6')+'" fill-opacity=".55"/><circle r="19" stroke-width=".6" opacity=".5"/>';
+      back+='<circle r="25" fill="'+(low>.35?'#E9A16F':'#F3D9A6')+'" fill-opacity="'+(weather==='clear'||weather==='partly-cloudy'?'.8':'.95')+'"/><circle r="19" stroke-width=".6" opacity=".5"/>';
       for(let i=0;i<12;i++){const angle=i*Math.PI/6;back+='<path d="M'+fmt(Math.cos(angle)*33)+' '+fmt(Math.sin(angle)*33)+' L'+fmt(Math.cos(angle)*(i%2?39:42))+' '+fmt(Math.sin(angle)*(i%2?39:42))+'"/>';}
       back+='</g>';
     }else back+=moonMarkup(state);
@@ -4199,19 +4222,23 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     if(weather!=='clear'){
       const partial=weather==='partly-cloudy';
       const sc=partial?(state.fewClouds?.62:.74):weather==='fog'?.78:weather==='rain'||weather==='storm'?1:.94;
-      // Cross the lower part of the disc, leaving its upper part visible.
-      const cross=partial?.30:weather==='rain'||weather==='storm'?-.30:0;
-      let x=cx-5.5*sc;
-      let y=cy+discRadius*cross+22.4*sc;
-      const minX=8+49*sc+6,maxX=352-60*sc-6;
-      x=Math.max(minX,Math.min(maxX,x));
-      // As the sun or moon approaches the horizon, shift the cloud upward
-      // across its upper portion, keeping the cloud above the mountains.
-      if(y+11*sc>211)y=211-11*sc;
-      const box=cloudBox(x,y,sc);
-      occupied.push(box);
-      back+='<g id="camp-covering-cloud">'+
-        cloud(Number(fmt(x)),Number(fmt(y)),sc,'camp-cloud')+'</g>';
+      // Place a nearby cloud without covering the sun, moon, or rays.
+      let nearby=null,nearbyScore=Infinity;
+      for(const size of [sc,.72,.55]){
+        for(let yy=40;yy<=204;yy+=4){
+          for(let xx=30;xx<=330;xx+=4){
+            const b=cloudBox(xx,yy,size);
+            if(!inSky(b)||hitsCircle(b,bodyRadius,4))continue;
+            const score=Math.hypot(xx-cx,(yy-cy)*1.15)+(sc-size)*100;
+            if(score<nearbyScore){nearbyScore=score;nearby={x:xx,y:yy,size,b};}
+          }
+        }
+      }
+      if(nearby){
+        occupied.push(nearby.b);
+        back+='<g id="camp-covering-cloud">'+
+          cloud(nearby.x,nearby.y,nearby.size,'camp-cloud')+'</g>';
+      }
 
       if(weather==='storm'){
         let bestBolt=null,bestBoltScore=Infinity;
@@ -5198,23 +5225,56 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
   let introCloudKey='';
   function renderIntroSky(rain){
     const cel=$('camp-celestial'),stars=$('camp-stars');
-    if(cel)cel.style.display=rain?'none':'';
+    // Rain and storms no longer hide the sun or moon.
+    if(cel)cel.style.display='';
     if(stars)stars.style.display=rain?'none':'';
     svg.querySelectorAll('.camp-shooting-star').forEach(e=>{if(rain)e.style.display='none';});
     const g=$('camp-intro-clouds');
     setShown(g,rain);
     if(!rain)return;
-    const key=bounds.x+','+bounds.w+','+(cast.day?1:0);
+    const key=bounds.x+','+bounds.w+','+(cast.day?1:0)+','+(cel?cel.dataset.x+','+cel.dataset.y+','+cel.dataset.r:'');
     if(key!==introCloudKey){
       introCloudKey=key;
       const L=bounds.x,W=bounds.w;
       const cloud=(x,y,sc,op)=>'<g opacity="'+op+'">'+cloudShape(x,y,sc)+'</g>';
-      let m=cloud(178,78,1.25,.96)+cloud(92,104,.8,.9)+cloud(272,112,.86,.9);
+      const box=(x,y,sc)=>({l:x-49*sc,r:x+60*sc,t:y-23*sc,b:y+11*sc});
+      const blocks=b=>{
+        if(!cel)return false;
+        const cx=Number(cel.dataset.x),cy=Number(cel.dataset.y);
+        const radius=Number(cel.dataset.r)+(cel.dataset.body==='sun'?0:1);
+        const dx=Math.max(b.l-cx,0,cx-b.r),dy=Math.max(b.t-cy,0,cy-b.b);
+        return Math.hypot(dx,dy)<radius+4;
+      };
+      const hit=(a,b,gap=5)=>a.l<b.r+gap&&a.r>b.l-gap&&a.t<b.b+gap&&a.b>b.t-gap;
+      const initial=[[178,78,1.25,.96],[92,104,.8,.9],[272,112,.86,.9]];
+      const placed=initial.filter(c=>!blocks(box(c[0],c[1],c[2]))).map(c=>box(c[0],c[1],c[2]));
+      Array.from(svg.querySelectorAll('#camp-sky-effects .camp-cloud')).forEach(e=>{
+        const tr=(e.parentNode.getAttribute('transform')||'').match(/translate\(([^ ]+) ([^ )]+)\) scale\(([^ )]+)/);
+        if(tr){const b=box(Number(tr[1]),Number(tr[2]),Number(tr[3]));b.l-=6;b.r+=6;placed.push(b);}
+      });
+      let m='';
+      initial.forEach(([x,y,sc,op])=>{
+        if(!blocks(box(x,y,sc))){m+=cloud(x,y,sc,op);return;}
+        let best=null,bestScore=Infinity;
+        for(const size of [sc,.8,.62]){
+          for(let yy=40;yy<=204;yy+=4){
+            for(let xx=36;xx<=324;xx+=6){
+              const b=box(xx,yy,size);
+              if(b.l<8||b.r>352||b.t<18||b.b>211||blocks(b)||placed.some(o=>hit(b,o)))continue;
+              const score=Math.hypot(xx-x,yy-y)+(sc-size)*60;
+              if(score<bestScore){bestScore=score;best={x:xx,y:yy,size,b};}
+            }
+          }
+        }
+        if(best){placed.push(best.b);m+=cloud(best.x,best.y,best.size,op);}
+      });
       // Spread extra soft clouds across wide and landscape frames.
       for(let off=-360*6;off<=360*6;off+=360){
         if(!off)continue;
         if(off+360<L-20||off>L+W+20)continue;
-        m+=cloud(120+off,92,.95,.9)+cloud(262+off,70,.8,.85);
+        [[120+off,92,.95,.9],[262+off,70,.8,.85]].forEach(([x,y,sc,op])=>{
+          if(!blocks(box(x,y,sc)))m+=cloud(x,y,sc,op);
+        });
       }
       g.innerHTML=m;
     }
@@ -5776,7 +5836,7 @@ CastleSplash.play();
       </section>
               <!-- Castle Maps tour replay -->
               <button type="button" id="castleTourReplay"><span>Take the tour</span><span aria-hidden="true">›</span></button>
-              <div id="castleAppVersion">Castle Maps · v53</div>
+              <div id="castleAppVersion">Castle Maps · v54</div>
               <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
   </div>
@@ -26606,7 +26666,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v53';
+      var VERSION = 'castle-maps-v54';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
