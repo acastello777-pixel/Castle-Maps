@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v46" />
+  <meta name="castle-maps-version" content="v47" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -4937,7 +4937,7 @@ CastleSplash.play();
                 </button>
         </div>
       </section>
-              <div id="castleAppVersion">Castle Maps · v46</div>
+              <div id="castleAppVersion">Castle Maps · v47</div>
               <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
   </div>
@@ -23822,11 +23822,66 @@ CastleSplash.play();
         }
       }
 
+      // v47: combine Open-Meteo with the nearest NWS station observation (US only)
+      function isWetCode(code) {
+        code = Number(code);
+        return code === 95 || code === 96 || code === 99 || (code >= 51 && code <= 67) || (code >= 71 && code <= 77) || code === 85 || code === 86 || (code >= 80 && code <= 82);
+      }
+      var NWS_ST_KEY = 'castle_maps_nws_station_v1';
+      function nwsStation(p, signal) {
+        var key = p.lat.toFixed(1) + ',' + p.lon.toFixed(1);
+        try { var c = JSON.parse(localStorage.getItem(NWS_ST_KEY) || 'null'); if (c && c.key === key && c.url) return Promise.resolve(c.url); } catch (e) {}
+        return fetch('https://api.weather.gov/points/' + p.lat.toFixed(4) + ',' + p.lon.toFixed(4), { signal: signal }).then(function (r) {
+          if (!r.ok) throw new Error('nws points');
+          return r.json();
+        }).then(function (d) {
+          var url = d && d.properties && d.properties.observationStations;
+          if (!url) throw new Error('no stations');
+          return fetch(url, { signal: signal }).then(function (r) { if (!r.ok) throw new Error('nws stations'); return r.json(); }).then(function (st) {
+            var f = st && ((st.features && st.features[0] && (st.features[0].id || (st.features[0].properties && st.features[0].properties.stationIdentifier))) || (st.observationStations && st.observationStations[0]));
+            if (!f) throw new Error('no station');
+            var su = /^https?:/.test(f) ? f : 'https://api.weather.gov/stations/' + f;
+            try { localStorage.setItem(NWS_ST_KEY, JSON.stringify({ key: key, url: su })); } catch (e) {}
+            return su;
+          });
+        });
+      }
+      function nwsTextCode(props) {
+        var txt = String(props.textDescription || '');
+        // Some station reports leave textDescription empty; the raw METAR still names the weather.
+        var raw = String(props.rawMessage || '').split(' RMK ')[0];
+        if (/\s[-+]?(VC)?(TS|SH)?(RA|DZ)\b|\s[-+]?TS\b/.test(raw)) txt += ' rain';
+        if (/\s[-+]?(SH)?SN\b|\s[-+]?PL\b/.test(raw)) txt += ' snow';
+        if (/\s[-+]?TS/.test(raw)) txt += ' thunder';
+        var pw = Array.isArray(props.presentWeather) ? props.presentWeather : [];
+        pw.forEach(function (x) { if (x) txt += ' ' + (x.weather || '') + ' ' + (x.modifier || ''); });
+        if (/thunder|tstm/i.test(txt)) return 95;
+        if (/snow|sleet|ice pellets|flurr/i.test(txt)) return 71;
+        if (/drizzle/i.test(txt)) return 51;
+        if (/rain|shower|precip/i.test(txt)) return 63;
+        return 0;
+      }
+      function nwsObservedWet(p, signal) {
+        if (!(p.lat > 17 && p.lat < 72 && p.lon > -180 && p.lon < -64)) return Promise.resolve(0);
+        return nwsStation(p, signal).then(function (su) {
+          return fetch(su.replace(/\/$/, '') + '/observations/latest', { signal: signal });
+        }).then(function (r) {
+          if (!r.ok) throw new Error('nws obs');
+          return r.json();
+        }).then(function (o) {
+          var props = o && o.properties;
+          if (!props) return 0;
+          var ts = Date.parse(props.timestamp);
+          if (!isFinite(ts) || Date.now() - ts > 90 * 60 * 1000) return 0;
+          return nwsTextCode(props);
+        });
+      }
+
       function fetchWeather(p, controller) {
         if (navigator.onLine === false) return Promise.reject(new Error('offline'));
         var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(p.lat.toFixed(4)) +
           '&longitude=' + encodeURIComponent(p.lon.toFixed(4)) +
-          '&current=temperature_2m,weather_code,is_day&temperature_unit=fahrenheit';
+          '&current=temperature_2m,weather_code,is_day,precipitation,rain,showers&minutely_15=precipitation&forecast_minutely_15=2&temperature_unit=fahrenheit';
         var timer = setTimeout(function () { controller.abort(); }, 10000);
         return fetch(url, { signal: controller.signal, cache: 'no-store' }).then(function (r) {
           if (!r.ok) throw new Error('weather unavailable');
@@ -23835,7 +23890,17 @@ CastleSplash.play();
           var c = data && data.current;
           var w = c && { temperature: c.temperature_2m, code: c.weather_code, isDay: c.is_day, lat: p.lat, lon: p.lon, time: Date.now() };
           if (!validWeather(w)) throw new Error('invalid weather');
-          return w;
+          // v47: Open-Meteo can say "overcast" while it is raining; trust measured precipitation.
+          try {
+            var m15 = data.minutely_15 && Array.isArray(data.minutely_15.precipitation) ? data.minutely_15.precipitation : [];
+            var wetNow = [c.precipitation, c.rain, c.showers].concat(m15.slice(0, 2)).some(function (v) { return typeof v === 'number' && v > 0; });
+            if (wetNow && !isWetCode(w.code)) w.code = (typeof c.temperature_2m === 'number' && c.temperature_2m <= 32) ? 71 : 63;
+          } catch (e) {}
+          return nwsObservedWet(p, controller.signal).then(function (code) {
+            if (code && !isWetCode(w.code)) w.code = code;
+            else if (code === 95 && w.code !== 95) w.code = 95;
+            return w;
+          }, function () { return w; });
         }).finally(function () { clearTimeout(timer); });
       }
 
@@ -24237,7 +24302,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v46';
+      var VERSION = 'castle-maps-v47';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
@@ -24735,7 +24800,7 @@ CastleSplash.play();
   body.driver-view #driverView { display: block; animation: dvIn .45s ease both; }
   @keyframes dvIn { from { opacity: 0; } to { opacity: 1; } }
   #dvHaze, #dvHeadlights, #dvFrame, #dvCabin { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-  #dvHaze { background: linear-gradient(to bottom, rgba(250,243,228,0) calc(var(--dv-horizon) - 40px), rgba(250,243,228,.7) calc(var(--dv-horizon) + 22px), rgba(250,243,228,0) calc(var(--dv-horizon) + 130px)); }
+  #dvHaze { background: linear-gradient(to bottom, rgba(250,243,228,0) calc(var(--dv-horizon) - 40px), rgba(250,243,228,.22) calc(var(--dv-horizon) + 22px), rgba(250,243,228,0) calc(var(--dv-horizon) + 130px)); }
   body.night #dvHaze { background: linear-gradient(to bottom, rgba(46,35,24,0) calc(var(--dv-horizon) - 40px), rgba(46,35,24,.6) calc(var(--dv-horizon) + 22px), rgba(30,23,16,0) calc(var(--dv-horizon) + 130px)); }
   #dvHeadlights { display: none; }
   body.night #dvHeadlights {
@@ -24767,6 +24832,13 @@ CastleSplash.play();
   .dv-tick { stroke: var(--dv-muted); stroke-width: 1; }
   .dv-num { fill: var(--dv-muted); font: 400 8.5px var(--font-ui); text-anchor: middle; dominant-baseline: central; }
   .dv-label { fill: var(--dv-muted); font: 400 8.5px var(--font-ui); letter-spacing: .14em; text-anchor: middle; }
+  /* v47: speeding cue on the speedometer's outer ring */
+  #dvSpeedRing { fill: none; stroke: var(--dv-faint); stroke-width: 1.6; stroke-linecap: round; opacity: .9; transition: stroke .7s ease, stroke-width .7s ease, opacity .7s ease; }
+  #driverView.dv-fast #dvSpeedRing { stroke: #D08A1C; stroke-width: 3; opacity: 1; }
+  #driverView.dv-fast2 #dvSpeedRing { stroke: #B8324F; stroke-width: 3.2; opacity: 1; }
+  body.night #driverView.dv-fast #dvSpeedRing { stroke: #FFA033; }
+  body.night #driverView.dv-fast2 #dvSpeedRing { stroke: #F0607F; }
+  @media (prefers-reduced-motion: reduce) { #dvSpeedRing { transition: none; } }
   #dvSpeed { fill: var(--dv-ink); font: 300 28px var(--font-ui); text-anchor: middle; font-variant-numeric: tabular-nums; }
   #driverView.dv-over #dvSpeed { fill: var(--dv-over); }
   #dvCompass, #dvLimit { fill: var(--dv-ink); font: 400 16px var(--font-ui); text-anchor: middle; dominant-baseline: central; }
@@ -24781,6 +24853,17 @@ CastleSplash.play();
   #dvCabin.dv-moving { animation: dvBob 3.6s ease-in-out infinite; }
   @keyframes dvBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.2px); } }
 
+  /* v47: traffic delay chip on the cluster brow, above the speedometer */
+  #dvDelayChip {
+    position: absolute; transform: translate(-50%, -50%); z-index: 2;
+    padding: 2px 8px 2.5px; border-radius: 999px; white-space: nowrap;
+    font: 400 10.5px var(--font-ui); letter-spacing: .04em; font-variant-numeric: tabular-nums;
+    color: #9A6410; background: rgba(251, 245, 232, .92); border: 1px solid rgba(208, 138, 28, .55);
+  }
+  #dvDelayChip.dv-delay-heavy { color: #A62B4A; border-color: rgba(184, 50, 79, .55); }
+  body.night #dvDelayChip { color: #FFB454; background: rgba(15, 12, 9, .9); border-color: rgba(255, 160, 51, .5); }
+  body.night #dvDelayChip.dv-delay-heavy { color: #F27A95; border-color: rgba(240, 96, 127, .5); }
+  #dvDelayChip[hidden] { display: none; }
   #dvMirror { position: absolute; left: 50%; width: min(46vw, 196px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
   #dvMirror::before { content: ''; width: 6px; height: 14px; background: var(--dv-body2); border-left: 1px solid var(--dv-line); border-right: 1px solid var(--dv-line); }
   .dv-mirror-glass {
@@ -24877,9 +24960,10 @@ var driverView = (function() {
     var br = hudBanner.getBoundingClientRect(), tr = hudTrip.getBoundingClientRect();
     var top = br.height ? br.bottom : s.t + 90;
     if (!hudNavigating) top = Math.max(top, cruiseTopFloor(s) + 8);
-    var floor = tr.height ? tr.top : H - s.b - 56;
+    var floor = tr.height ? tr.top : H - s.b; // v47: dash reaches the bottom edge while cruising
     var short = H < 560;
     var roof = short ? Math.max(s.t, 0) + 8 : top + clamp(H * 0.034, 24, 36);
+    if (hudNavigating && !short) roof += 14; // v47: separation from the turn banner
     var avail = floor - top;
     var dashH = short ? clamp(avail * 0.38, 90, 128) : clamp(Math.min(avail * 0.30, W * 0.52), 160, 262);
     var dash = Math.round(floor - dashH);
@@ -24942,7 +25026,7 @@ var driverView = (function() {
 
     // Glass depth: soft inner shadow and a faint reflection
     o.push('<g clip-path="url(#dvGlassClip)">');
-    [34, 20, 10].forEach(function(w) { o.push('<path class="dv-shade" style="stroke-width:' + f1(w * u) + '" d="' + glass + '"/>'); });
+    [34, 20, 10].forEach(function(w) { o.push('<path class="dv-shade" style="stroke-width:' + f1(w * u) + (st.night ? '' : ';stroke-opacity:.45') + '" d="' + glass + '"/>'); });
     var gh = d - rf;
     o.push('<path fill="url(#dvReflG)" d="' + P(['M', xl + 20 * u, rf, 'L', xl + 120 * u, rf, 'L', bl - 20, rf + gh * 0.55, 'L', bl - 20, rf + gh * 0.3]) + 'Z"/>');
     o.push('<path fill="url(#dvReflG)" opacity=".6" d="' + P(['M', xl + 140 * u, rf, 'L', xl + 165 * u, rf, 'L', bl - 20, rf + gh * 0.72, 'L', bl - 20, rf + gh * 0.63]) + 'Z"/>');
@@ -25019,6 +25103,7 @@ var driverView = (function() {
     // gauge
     o.push('<circle class="dv-face" cx="0" cy="' + gy + '" r="' + (g + 9) + '"/><circle class="dv-line" cx="0" cy="' + gy + '" r="' + (g + 9) + '"/>');
     o.push('<path class="dv-faint" style="stroke-width:2.5" d="' + arc(0, gy, g + 4, -SWEEP, SWEEP) + '"/>');
+    o.push('<path id="dvSpeedRing" d="' + arc(0, gy, g + 9, -SWEEP, SWEEP) + '"/>');
     o.push('<path id="dvArc" class="dv-accent" style="stroke-width:2.6" pathLength="100" stroke-dasharray="0 100" d="' + arc(0, gy, g + 4, -SWEEP, SWEEP) + '"/>');
     for (var v = 0; v <= MAX_MPH; v += 10) {
       var a = needleAngle(v), major = v % 20 === 0;
@@ -25130,7 +25215,7 @@ var driverView = (function() {
   }
   function styleBuildings() {
     if (!st.on || !map.getLayer('3d-buildings')) return;
-    var c = st.night ? '#3A2E22' : '#FFF8EA', op = st.night ? 0.42 : 0.32;
+    var c = st.night ? '#3A2E22' : '#E9DCC3', op = st.night ? 0.42 : 0.78;
     if (map.getPaintProperty('3d-buildings', 'fill-extrusion-color') !== c) map.setPaintProperty('3d-buildings', 'fill-extrusion-color', c);
     if (map.getPaintProperty('3d-buildings', 'fill-extrusion-opacity') !== op) map.setPaintProperty('3d-buildings', 'fill-extrusion-opacity', op);
   }
@@ -25140,7 +25225,7 @@ var driverView = (function() {
     try {
       map.setSky(st.night
         ? { 'sky-color': '#0A0806', 'horizon-color': '#2E2318', 'fog-color': '#1A140E', 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.75 }
-        : { 'sky-color': '#E6DAC2', 'horizon-color': '#FAF3E4', 'fog-color': '#FBF5E8', 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.8 });
+        : { 'sky-color': '#E6DAC2', 'horizon-color': '#F3EAD8', 'fog-color': '#F6EEDD', 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.45, 'fog-ground-blend': 0.35 });
       if (map.getLayer('3d-buildings')) {
         map.setPaintProperty('3d-buildings', 'fill-extrusion-height', ['min', 60, ['max', 4, ['*', 0.6, ['coalesce', ['get', 'render_height'], ['get', 'height'], 8]]]]);
       }
@@ -25153,10 +25238,10 @@ var driverView = (function() {
           var minor = l.id.indexOf('minor') >= 0, casing = l.id.indexOf('casing') >= 0;
           map.setPaintProperty(l.id, 'line-width', widthExpr(minor ? 40 : (casing ? 62 : 56)));
           if (!casing) {
-            map.setPaintProperty(l.id, 'line-color', st.night ? '#33291F' : '#E2D9C8');
-            map.setPaintProperty(l.id, 'line-opacity', 0.85);
+            map.setPaintProperty(l.id, 'line-color', st.night ? '#33291F' : '#D3C6AE');
+            map.setPaintProperty(l.id, 'line-opacity', st.night ? 0.85 : 0.95);
           } else {
-            map.setPaintProperty(l.id, 'line-color', st.night ? '#4E3D2A' : '#CFC4B0');
+            map.setPaintProperty(l.id, 'line-color', st.night ? '#4E3D2A' : '#B9A98E');
             map.setPaintProperty(l.id, 'line-opacity', 0.7);
           }
         }
@@ -25303,6 +25388,40 @@ var driverView = (function() {
     return shortestAngleDelta(b0, b1);
   }
 
+  // v47: small traffic delay chip in the dash during navigation
+  var chip = document.createElement('div');
+  chip.id = 'dvDelayChip'; chip.hidden = true;
+  cabin.appendChild(chip);
+  function worstDelayAhead() {
+    try {
+      if (!hudNavigating || !activeRoute || !Array.isArray(activeRoute.trafficSections)) return null;
+      var stt = routeTrafficState, best = null;
+      if (stt && stt.route === activeRoute) {
+        stt.sections.forEach(function(x) {
+          if (x.delayInSeconds >= 120 && stt.cum[x.endPointIndex] > stt.progress && (!best || x.delayInSeconds > best.delayInSeconds)) best = x;
+        });
+      } else {
+        activeRoute.trafficSections.forEach(function(x) { if (x.delayInSeconds >= 120 && (!best || x.delayInSeconds > best.delayInSeconds)) best = x; });
+      }
+      return best;
+    } catch (e) { return null; }
+  }
+  function updateDelayChip(cruise) {
+    var best = cruise ? null : worstDelayAhead();
+    if (!best) { if (!chip.hidden) chip.hidden = true; root.classList.remove('dv-delay'); return; }
+    var mins = Math.max(2, Math.round(best.delayInSeconds / 60));
+    var txt = '+' + mins + ' min';
+    if (chip.textContent !== txt) chip.textContent = txt;
+    chip.classList.toggle('dv-delay-heavy', routeTrafficKind(best) !== 'slow');
+    var L = st.L;
+    if (L) {
+      var k = L.dashH / 230;
+      chip.style.top = Math.round(L.dash - 16) + "px";
+      chip.style.left = Math.round(L.W / 2) + 'px';
+    }
+    chip.hidden = false; root.classList.add('dv-delay');
+  }
+
   function readNav() {
     if (!st.on) return;
     var cruise = !hudNavigating;
@@ -25338,6 +25457,10 @@ var driverView = (function() {
     setText('dvLimit', lim ? String(lim) : '—');
     var lb = $('dvLimitBox'); if (lb) lb.classList.toggle('dv-unknown', !lim);
     root.classList.toggle('dv-over', !!lim && currentMph > lim + 5);
+    var overBy = lim ? (Number(currentMph) || 0) - lim : 0;
+    root.classList.toggle('dv-fast', !!lim && overBy > 3);
+    root.classList.toggle('dv-fast2', !!lim && overBy >= 10);
+    updateDelayChip(cruise);
     setText('dvCompass', bearingToCompass(orientNorm(map.getBearing())));
     var sunOn = false;
     if (hudSun && !hudSun.classList.contains('sun-collapsed') && !hudSun.classList.contains('sun-faded')) {
@@ -25583,7 +25706,7 @@ var driverView = (function() {
     rain:    { rate: 13, max: 56, size: 1, sweep: 1.5, rest: 1.3, fall: 16, veil: 0.06 },
     heavy:   { rate: 30, max: 84, size: 1.15, sweep: 0.95, rest: 0.12, fall: 28, veil: 0.11 },
     storm:   { rate: 26, max: 80, size: 1.12, sweep: 1.05, rest: 0.2, fall: 26, veil: 0.13 },
-    snow:    { rate: 7, max: 44, size: 1.25, sweep: 2.8, rest: 2.6, fall: 22, veil: 0.05 },
+    snow:    { rate: 12, max: 80, size: 1.25, sweep: 2.8, rest: 2.6, fall: 22, veil: 0.05 },
     fog:     { rate: 0 }
   };
   var JUMP_ON = 88, JUMP_OFF = 85, JUMP_HOLD = 1.5, CHARGE = 1.4, RUSH = 4.5;
@@ -25591,7 +25714,7 @@ var driverView = (function() {
   var S = { override: null, mode: 'clear', night: false, on: false, poll: 0, raf: 0, last: 0, held: false,
     t: 0, frames: 0, drops: [], spawn: 0, cleared: 0, wipes: 0, phase: 'rest', wt: 0, ang: 0, prevAng: 0,
     drift: 0, flashAt: 5, flashT: -1, flash: 0, key: '',
-    jForce: null, jOn: false, jHold: 0, jT: 0, jLevel: 0, jFlash: 0, bolts: [], boltAt: 0, trail: null, trailAt: 0 };
+    spdO: null, spd: 0, jForce: null, jOn: false, jHold: 0, jT: 0, jLevel: 0, jFlash: 0, bolts: [], boltAt: 0, trail: null, trailAt: 0 };
   var cv = null, ctx = null, back = null, backG = null, G = null, sprites = {}, veil = null, gcv = null, gctx = null, tag = null;
   var fall = [], rush = [];
   for (var i = 0; i < 28; i++) fall.push({ x: rnd(), y: rnd(), v: rnd(), p: rnd() * TAU });
@@ -25624,6 +25747,17 @@ var driverView = (function() {
     } catch (e) { return 'clear'; }
   }
   function wet() { return !!(MODES[S.mode] && MODES[S.mode].rate); }
+  // v47: speed-reactive weather
+  function fxEnabled() { try { var mw = window.CastleMapWeather && window.CastleMapWeather.status(); return !(mw && mw.enabled === false); } catch (e) { return true; } }
+  function rawSpeed() { return S.spdO !== null ? S.spdO : (Number(currentMph) || 0); }
+  function easeSpeed(dt) { var t = rawSpeed(); S.spd += (t - S.spd) * Math.min(1, dt * 1.6); if (Math.abs(t - S.spd) < 0.05) S.spd = t; }
+  function speedK() { return clamp(S.spd / 70, 0, 1.15); } // 0 stopped .. 1 at 70 mph
+  function wiperTiming() {
+    var m = MODES[S.mode] || {}, k = speedK();
+    var inten = S.mode === 'heavy' || S.mode === 'storm' ? 1 : S.mode === 'rain' ? 0.6 : 0.3;
+    var drive = clamp(k * 0.8 + inten * 0.35 * k + inten * 0.15, 0, 1.2);
+    return { sweep: (m.sweep || 1.5) * (1 - 0.42 * Math.min(1, drive)), rest: (m.rest || 0) * (1 - 0.9 * Math.min(1, drive)) + 0.05 };
+  }
 
   // ---- Geometry ----
   function geometry() {
@@ -25638,11 +25772,14 @@ var driverView = (function() {
     g.h = Math.ceil(base + 4 - g.y0);
     g.area = clamp(g.gw * g.gh / 240000, 0.6, 1.6);
     // Two tandem wipers. On tall phone glass the sweep is stretched upward a little so it covers the view.
+    // v47: each blade is long enough to reach the top of the glass on any phone height.
     var R = Math.min(g.gw * 0.56, g.gh * 0.95);
-    var sy = clamp(g.gh * 0.66 / R, 1, 1.55);
     g.wipers = [0.17, 0.52].map(function(f) {
-      var px = bl + g.gw * f;
-      return { x: px, y: edgeY(g, px) + 4 * u, R: R, sy: sy };
+      var px = bl + g.gw * f, py = edgeY(g, px) + 4 * u;
+      var need = py - (L.roof + 6 * u);
+      var Rw = Math.max(R, need / 2.4);
+      var sy = clamp(need / Rw, 1, 2.6);
+      return { x: px, y: py, R: Rw, sy: sy };
     });
     g.a0 = 5 * DEG; g.a1 = 95 * DEG;
     return g;
@@ -25788,15 +25925,17 @@ var driverView = (function() {
   }
   function stepWeather(dt) {
     var m = MODES[S.mode], i;
-    var mph = Number(currentMph) || 0;
-    S.spawn += m.rate * G.area * dt;
+    var mph = S.spd, k = speedK();
+    var snow = S.mode === 'snow';
+    S.spawn += m.rate * G.area * dt * (snow ? 1 + 2.2 * k : 0.55 + 1.6 * k);
     while (S.spawn >= 1) { S.spawn--; if (S.drops.length < m.max * G.area) addDrop(0); }
     if (S.mode === 'snow') S.drift = Math.min(1, S.drift + dt / 25);
     S.wt += dt; S.prevAng = S.ang;
+    var wtm = wiperTiming();
     if (S.phase === 'rest') {
-      if (S.wt >= m.rest) { S.phase = 'sweep'; S.wt = 0; }
+      if (S.wt >= wtm.rest) { S.phase = 'sweep'; S.wt = 0; }
     } else {
-      var q = Math.min(1, S.wt / m.sweep);
+      var q = Math.min(1, S.wt / wtm.sweep);
       S.ang = 0.5 - 0.5 * Math.cos(q * TAU);
       if (q >= 1) { S.phase = 'rest'; S.wt = 0; S.ang = 0; S.wipes++; }
     }
@@ -25807,11 +25946,33 @@ var driverView = (function() {
       var d = S.drops[i];
       d.age += dt;
       if (d.age > d.life) continue;
-      if (d.slide && d.age > d.wait) {
-        if (d.age - dt <= d.wait) d.dir = mph > 45 ? -1 : 1; // airflow pushes drops up at speed
-        var mv = d.slide * dt * (0.6 + 0.4 * Math.sin(d.age * 7 + d.x));
-        d.y += mv * d.dir; d.trail = Math.min(46, d.trail + mv);
-        if (d.y > G.base || d.y < G.top) continue;
+      if (!snow && k < 0.12 && d.slide && d.age > d.wait) {
+        // stopped: beads slowly slide down the glass
+        var mv = d.slide * dt * 0.35 * (0.6 + 0.4 * Math.sin(d.age * 7 + d.x));
+        d.y += mv; d.trail = Math.min(30, d.trail + mv); d.dir = 1; d.tx = 0;
+        if (d.y > G.base) continue;
+      } else if (!snow && k >= 0.12) {
+        // moving: airflow drags drops up and back, diagonally, more with speed
+        if (!d.flow) { d.flow = true; d.trail = 0; d.tx = 0; }
+        var sp = (14 + 150 * k * k) * (0.7 + 0.3 * d.s / 4);
+        var side = d.x >= G.cx ? 1 : -1;
+        var ang = (18 + 50 * Math.min(1, k)) * DEG; // from vertical toward sideways
+        var vy = -Math.cos(ang) * sp, vx = side * Math.sin(ang) * sp * (0.35 + 0.65 * Math.min(1, Math.abs(d.x - G.cx) / (G.gw * 0.4)));
+        d.y += vy * dt; d.x += vx * dt;
+        d.trail = Math.min(70, d.trail + sp * dt); d.dir = -1;
+        d.vx = vx; d.vy = vy;
+        if (d.y < G.top - 4 || d.x < G.bl - 30 || d.x > G.br + 30) continue;
+        d.life = Math.max(d.life, d.age + 1.5);
+      }
+      if (snow) {
+        // flakes: drift down when slow, rush outward from the horizon when fast
+        var dxs = d.x - G.cx, dys = d.y - G.hz, rr = Math.sqrt(dxs * dxs + dys * dys) || 1;
+        var out = (10 + 300 * k * k) * (0.25 + rr / (G.gh * 0.9)) * dt;
+        d.x += dxs / rr * out * (0.3 + 0.7 * k);
+        d.y += dys / rr * out * k + (16 + 10 * d.s) * (1 - k) * dt + Math.sin(d.age * 1.7 + d.x) * 6 * (1 - k) * dt;
+        d.z = clamp(rr / (G.gh * 0.8), 0, 1.4);
+        d.life = Math.max(d.life, 9);
+        if (d.y > G.base + 6 || d.y < G.top - 30 || d.x < -20 || d.x > G.W + 20) continue;
       }
       if (moving) {
         var hit = false;
@@ -25838,6 +25999,7 @@ var driverView = (function() {
   // ---- 88 mph effect ----
   function stepJump(dt) {
     var mph = Number(currentMph) || 0;
+    if (!fxEnabled()) { S.jOn = false; S.jHold = 0; S.jLevel = 0; S.jFlash = 0; return; }
     if (S.jForce !== null) S.jOn = S.jForce;
     else if (!S.jOn) {
       S.jHold = mph >= JUMP_ON ? S.jHold + dt : 0;
@@ -25946,8 +26108,14 @@ var driverView = (function() {
     var snow = S.mode === 'snow', still = reduced();
     if (!snow) {
       ctx.beginPath();
-      for (var i = 0; i < S.drops.length; i++) { var d = S.drops[i]; if (d.trail > 2) { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x, d.y - d.trail * d.dir); } }
-      ctx.lineWidth = 1.6; ctx.strokeStyle = S.night ? 'rgba(255,205,130,.16)' : 'rgba(110,80,62,.14)'; ctx.stroke();
+      for (var i = 0; i < S.drops.length; i++) {
+        var d = S.drops[i]; if (d.trail > 2) {
+          ctx.moveTo(d.x, d.y);
+          if (d.flow && d.vy) { var n = Math.sqrt(d.vx * d.vx + d.vy * d.vy) || 1; ctx.lineTo(d.x - d.vx / n * d.trail, d.y - d.vy / n * d.trail); }
+          else ctx.lineTo(d.x, d.y - d.trail * d.dir);
+        }
+      }
+      ctx.lineWidth = 1.6; ctx.strokeStyle = S.night ? 'rgba(255,205,130,.2)' : 'rgba(110,80,62,.17)'; ctx.stroke();
     }
     for (var j = 0; j < S.drops.length; j++) {
       var e = S.drops[j];
@@ -25961,6 +26129,14 @@ var driverView = (function() {
         if (lx * lx + ly * ly < 1) spr = sprites.glow;
       }
       var sz = e.s * k * pop;
+      if (snow && !still && speedK() > 0.25 && e.z !== undefined) {
+        var kk = speedK(), ddx = e.x - G.cx, ddy = e.y - G.hz, dn = Math.sqrt(ddx * ddx + ddy * ddy) || 1;
+        var sl = Math.min(46, (4 + 40 * kk) * (0.3 + e.z));
+        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x - ddx / dn * sl, e.y - ddy / dn * sl);
+        ctx.lineWidth = Math.max(0.8, sz * 0.16);
+        ctx.strokeStyle = S.night ? 'rgba(245,232,205,.55)' : 'rgba(120,98,80,.38)';
+        ctx.globalAlpha = al * Math.min(1, kk * 1.3); ctx.stroke();
+      }
       ctx.globalAlpha = al;
       ctx.drawImage(spr, e.x - sz / 2, e.y - sz / 2, sz, sz);
     }
@@ -26105,7 +26281,7 @@ var driverView = (function() {
     ctx.clearRect(0, 0, cv.width, cv.height);
     ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, -G.y0 * G.dpr);
     ctx.save(); ctx.clip(G.path); ctx.lineCap = 'round';
-    if (veil && S.mode !== 'clear') ctx.drawImage(veil, 0, G.y0, G.W, G.h);
+    if (veil && S.mode !== 'clear') { ctx.save(); if (S.mode === 'fog') ctx.globalAlpha = 1 - 0.3 * speedK(); ctx.drawImage(veil, 0, G.y0, G.W, G.h); ctx.restore(); }
     if (S.flash > 0) { ctx.fillStyle = 'rgba(255,250,235,' + S.flash * (S.night ? 0.16 : 0.4) + ')'; ctx.fillRect(0, G.y0, G.W, G.h); }
     drawJump();
     if (wet()) {
@@ -26123,6 +26299,7 @@ var driverView = (function() {
   function animated() { return !reduced() && (wet() || S.jLevel > 0); }
   function step(dt) {
     S.t += dt;
+    easeSpeed(dt);
     stepJump(dt);
     ensureLayer();
     if (cv && wet() && !reduced()) stepWeather(dt);
@@ -26184,7 +26361,7 @@ var driverView = (function() {
   var oZoom = getFollowZoom;
   getFollowZoom = function(mph) {
     var z = oZoom(mph);
-    if (S.on && S.jOn && !reduced() && S.jT > CHARGE && S.jT < CHARGE + RUSH && !maneuverZoom.paused) return z - 0.25;
+    if (S.on && S.jOn && fxEnabled() && !reduced() && S.jT > CHARGE && S.jT < CHARGE + RUSH && !maneuverZoom.paused) return z - 0.25;
     return z;
   };
 
@@ -26221,11 +26398,14 @@ var driverView = (function() {
     reseed: function(n, delay) { seed = n || 7; if (cv) { resetWeather(false); if (delay !== undefined && wet()) S.wt = MODES[S.mode].rest - delay; render(); } },
     flash: function() { if (S.mode === 'storm') S.flashAt = S.t; },
     modeFor: modeFor,
+    // v47: override speed for weather (mph); null returns to GPS speed
+    setSpeed: function(v) { S.spdO = (v === null || v === undefined || !isFinite(Number(v))) ? null : Math.max(0, Number(v)); if (S.spdO !== null && S.held) S.spd = S.spdO; return S.spdO; },
     drops: function() { return S.drops.map(function(d) { return { x: d.x, y: d.y, age: d.age, inSweep: swept(d.x, d.y) }; }); },
     status: function() {
       var m = MODES[S.mode] || {};
       return { active: !!cv, weather: S.on ? S.mode : (S.override || liveMode()), override: S.override, night: S.night, reduced: reduced(),
         running: !!S.raf, frames: S.frames, drops: S.drops.length, cleared: S.cleared, wipes: S.wipes,
+        speed: S.spd, speedOverride: S.spdO, speedK: speedK(), fxEnabled: fxEnabled(), wiperSweepNow: wiperTiming().sweep, wiperRestNow: wiperTiming().rest,
         wipers: !!cv && wet(), wiperPhase: S.phase, wiperAngle: S.ang, sweep: m.sweep || 0, rest: m.rest || 0,
         cycle: m.sweep ? m.sweep + m.rest : 0, drift: S.drift, flash: S.flash,
         jump: S.jOn, jumpLevel: S.jLevel, jumpTime: S.jT, jumpFlash: S.jFlash, jumpHold: S.jHold,
