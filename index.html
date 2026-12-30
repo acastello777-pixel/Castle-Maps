@@ -7147,6 +7147,165 @@ CastleSplash.play();
       } catch (e) {}
     }
 
+    // Street names: OpenFreeMap tiles contain full names only. Abbreviate in the
+    // style expression so searches, navigation instructions and saved data keep
+    // the original names.
+    var streetLabelDirections = { southwest:'SW', northwest:'NW', northeast:'NE', southeast:'SE', north:'N', south:'S', east:'E', west:'W' };
+    var streetLabelSuffixes = { avenue:'Ave', street:'St', court:'Ct', terrace:'Ter', place:'Pl', drive:'Dr', road:'Rd', lane:'Ln',
+      boulevard:'Blvd', highway:'Hwy', parkway:'Pkwy', circle:'Cir', trail:'Trl', expressway:'Expy', turnpike:'Tpke' };
+    var streetLabelLayers = new WeakMap();
+    // Each suffix length is checked once; keep the expression small enough for phones.
+    function streetLastWord(v, lengths) {
+      var out = '';
+      lengths.slice().sort(function(a,b) { return b-a; }).forEach(function(n) {
+        var total = ['length',v];
+        var start = ['-',total,n];
+        out = ['case',['all',['>',total,n],
+          ['==',['slice',v,['-',start,1],start],' ']],
+          ['slice',v,start],out];
+      });
+      return out;
+    }
+    function streetLabelMatch(v, dict, fallback) {
+      if (fallback === undefined) fallback = '';
+      var out = ['match',['downcase',v]];
+      Object.keys(dict).forEach(function(k) { out.push(k,dict[k]); });
+      out.push(fallback);
+      return out;
+    }
+    function streetSuffixTransform(v) {
+      var lengths = [], last = ['var','slEnd'];
+      Object.keys(streetLabelSuffixes).forEach(function(k) { if (lengths.indexOf(k.length)<0) lengths.push(k.length); });
+      var short = streetLabelMatch(last,streetLabelSuffixes);
+      return ['let','slEnd',streetLastWord(v,lengths),
+        ['let','slEndShort',short,
+          ['case',['==',['var','slEndShort'],''],v,
+            ['concat',['slice',v,0,['-',['length',v],['length',last]]],['var','slEndShort']]]]];
+    }
+    function abbreviatedStreetName(input) {
+      var name=['var','slName'], body=['var','slBody'], first=['var','slPrefix'];
+      var space=['var','slSpace'];
+      var rest=['slice',name,['+',space,1]];
+      var prefix=streetLabelMatch(['slice',name,0,['max',0,space]],streetLabelDirections);
+      var shortened=['case',
+        ['all',['>',space,0],['!=',first,''],
+          ['!',['in',['downcase',rest],['literal',Object.keys(streetLabelSuffixes)]]]],
+        ['concat',first,' ',rest],name];
+
+      // Handle an optional trailing direction, e.g. "153rd Place North".
+      var dirLengths=[];
+      Object.keys(streetLabelDirections).forEach(function(k){if(dirLengths.indexOf(k.length)<0)dirLengths.push(k.length);});
+      var tail=['var','slTail'], before=['var','slBefore'];
+      // Only treat it as a trailing direction when preceded by a street type.
+      var beforeShort=['var','slBeforeShort'];
+      var hasDirection=['all',['!=',streetLabelMatch(tail,streetLabelDirections),''],['!=',beforeShort,before]];
+      var ending=['let','slTail',streetLastWord(body,dirLengths),
+        ['let','slBefore',['slice',body,0,['max',0,['-',['length',body],['+',1,['length',tail]]]]],
+          ['let','slBeforeShort',
+            ['case',['!=',streetLabelMatch(tail,streetLabelDirections),''],streetSuffixTransform(before),before],
+            ['case',hasDirection,
+              ['concat',beforeShort,' ',streetLabelMatch(tail,streetLabelDirections)],
+              streetSuffixTransform(body)]]]];
+      return ['let','slName',['to-string',input],
+        ['let','slSpace',['index-of',' ',name],
+          ['let','slPrefix',['case',['>',space,0],prefix,''],
+            ['let','slBody',shortened,ending]]]];
+    }
+    function isStreetNameLayer(layer) {
+      return !!(layer && layer.type === 'symbol' && layer['source-layer'] === 'transportation_name' &&
+        !isRoadShieldLayer(layer) && layer.layout && layer.layout['text-field'] &&
+        (layer.layout['symbol-placement'] === 'line' || layer.layout['symbol-placement'] === 'line-center'));
+    }
+    function streetLabelSpacing(zoom) {
+      return zoom >= 17.5 ? 800 : (zoom >= 16.5 ? 600 : 450);
+    }
+    function applyStreetLabels(m) {
+      m = m || map;
+      if (!m || typeof map === 'undefined' || m !== map || !m.getStyle()) return;
+      var night = document.body.classList.contains('night');
+      var sketch = typeof isDrawMode !== 'undefined' && isDrawMode;
+      var cockpit = document.body.classList.contains('driver-view');
+      var palette = getActivePalette();
+      function same(a,b) { return JSON.stringify(a) === JSON.stringify(b); }
+      function layout(layer,k,v) { if (!same(m.getLayoutProperty(layer.id,k),v)) m.setLayoutProperty(layer.id,k,v); }
+      function paint(layer,k,v) { if (!same(m.getPaintProperty(layer.id,k),v)) m.setPaintProperty(layer.id,k,v); }
+      (m.getStyle().layers || []).forEach(function(layer) {
+        if (!isStreetNameLayer(layer)) return;
+        try {
+          var actual = m.getLayer(layer.id);
+          var minor = /minor|service|track/.test(layer.id.toLowerCase());
+          var path = /path|pedestrian/.test(layer.id.toLowerCase());
+          if (!streetLabelLayers.has(actual)) {
+            var original = layer.layout['text-field'];
+            var name;
+            if (typeof original === 'string') {
+              name = ['coalesce',['get','name_en'],['get','name'],''];
+            } else {
+              name = ['coalesce',['get','name_en'],['get','name'],['get','name:latin'],''];
+            }
+            var short = abbreviatedStreetName(name);
+            if (Array.isArray(original) && JSON.stringify(original).indexOf('name:nonlatin') !== -1) {
+              var bilingual = ['all',['has','name:nonlatin'],['has','name:latin']];
+              short = ['concat',abbreviatedStreetName(['case',bilingual,['get','name:latin'],name]),
+                ['case',bilingual,['concat',' ',['to-string',['get','name:nonlatin']]],'']];
+            }
+            var base = m.getFilter(layer.id);
+            var excluded = path ? ['service'] : ['service','track'];
+            var f = base ? ['all',base] : ['all'];
+            f.push(['!', ['in',['to-string',['coalesce',['get','class'],'']],['literal',excluded]]]);
+            if (layer.id === 'highway-name-major') {
+              f = ['all',['match',['to-string',['coalesce',['get','class'],'']],['motorway','primary','secondary','tertiary','trunk'],true,false]];
+              // Keep any additional conditions from a nonstandard source layer.
+              if (base && !(Array.isArray(base) && base[0] === 'match')) f = ['all',base,f[1]];
+            }
+            if (!cockpit) {
+              m.setFilter(layer.id,f);
+              m.setLayoutProperty(layer.id,'text-field',short);
+              streetLabelLayers.set(actual,{filter:f,text:short});
+            }
+          }
+          var zooms = path ? 16.5 : minor ? 15.5 : 11.5;
+          if (layer.minzoom !== zooms && /^highway-name-/.test(layer.id)) {
+            m.setLayerZoomRange(layer.id,zooms,layer.maxzoom == null ? 24 : layer.maxzoom);
+          }
+          var zoom = typeof lineNameSpacingZoomOverride === 'number' ? lineNameSpacingZoomOverride : m.getZoom();
+          if (!cockpit) {
+            layout(layer,'symbol-spacing',streetLabelSpacing(zoom) + (minor || path ? 50 : 0));
+            layout(layer,'text-padding',minor || path ? 10 : 8);
+            layout(layer,'text-size',path
+              ? ['interpolate',['linear'],['zoom'],16,10,19,11]
+              : minor ? ['interpolate',['linear'],['zoom'],15,10.5,18,11.5]
+              : ['interpolate',['linear'],['zoom'],11,11,14,12.5,17,14,19,14.5]);
+          }
+          layout(layer,'text-font',['Noto Sans Regular']);
+          layout(layer,'text-letter-spacing',minor || path ? 0.035 : 0.05);
+          layout(layer,'text-max-angle',28);
+          layout(layer,'text-keep-upright',true);
+          layout(layer,'text-allow-overlap',false);
+          layout(layer,'text-ignore-placement',false);
+          layout(layer,'symbol-sort-key',['match',['to-string',['coalesce',['get','class'],'']],
+            'motorway',0,'trunk',0,'primary',1,'secondary',2,'tertiary',3,5]);
+          layout(layer,'symbol-z-order','auto');
+          if (!sketch) {
+            var majorColor = cmMix(palette.label,palette.accent,night ? 0.32 : 0.42);
+            var minorColor = palette.label;
+            paint(layer,'text-color',['match',['to-string',['coalesce',['get','class'],'']],
+              ['motorway','trunk','primary','secondary'],majorColor,minorColor]);
+            paint(layer,'text-halo-color',palette.halo);
+            paint(layer,'text-halo-width',night ? 1.6 : 1.5);
+            paint(layer,'text-halo-blur',0.3);
+            paint(layer,'text-opacity',['match',['to-string',['coalesce',['get','class'],'']],
+              ['motorway','trunk','primary','secondary'],1,'tertiary',0.92,'path',0.62,0.76]);
+          } else {
+            paint(layer,'text-opacity',['match',['to-string',['coalesce',['get','class'],'']],
+              ['motorway','trunk','primary','secondary'],0.9,0.7]);
+          }
+        } catch (e) {
+          if (!m._streetLabelWarned) { m._streetLabelWarned = true; console.warn('Street labels could not be updated',e); }
+        }
+      });
+    }
+
     var sketchOrigWidths = Object.create(null);
     var lineNameOriginals = Object.create(null);
     // Set to the zoom the camera is heading for while leaving the cockpit, so the
@@ -7166,6 +7325,8 @@ CastleSplash.play();
       if (!original) {
         original = lineNameOriginals[layer.id] = { spacing: layout['symbol-spacing'], padding: layout['text-padding'] };
       }
+      // The main map's street labels are managed together below.
+      if (typeof map !== 'undefined' && m === map && isStreetNameLayer(layer)) return;
       var zoom = (typeof lineNameSpacingZoomOverride === 'number') ? lineNameSpacingZoomOverride : m.getZoom();
       if (document.body.classList.contains('driver-view')) return;
       var spacing = zoom >= 17.5 ? 800 : (zoom >= 16.5 ? 600 : original.spacing);
@@ -7179,6 +7340,7 @@ CastleSplash.play();
         var style = m.getStyle();
         if (!style || !style.layers) return;
         style.layers.forEach(function(layer) { spaceLineNameLabel(m, layer); });
+        applyStreetLabels(m);
       } catch (e) {}
     }
 
@@ -21228,6 +21390,7 @@ CastleSplash.play();
 
     function handleStyleLoad() {
       hideRoadShields();
+      applyStreetLabels(map);
       keepMapLabelsReadable();
       ensure3DBuildings();
       if (activeRoute && routeCoordsLine && routeCoordsLine.length > 1) {
@@ -21250,6 +21413,7 @@ CastleSplash.play();
     map.on('style.load', handleStyleLoad);
     map.on('zoomend', function() { if (mapReady) applyLineNameSpacing(map); });
     map.on('styledata', keepMapLabelsReadable);
+    map.on('styledata', function() { if (mapReady) applyStreetLabels(map); });
     map.on('styledata', function() {
       hideRoadShields();
       applyBaseFeatureTheme();
