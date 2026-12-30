@@ -5728,6 +5728,7 @@ CastleSplash.play();
         original = lineNameOriginals[layer.id] = { spacing: layout['symbol-spacing'], padding: layout['text-padding'] };
       }
       var zoom = m.getZoom();
+      if (document.body.classList.contains('driver-view')) return;
       var spacing = zoom >= 17.5 ? 800 : (zoom >= 16.5 ? 600 : original.spacing);
       var padding = zoom >= 16.5 ? 10 : original.padding;
       if (JSON.stringify(layout['symbol-spacing']) !== JSON.stringify(spacing)) m.setLayoutProperty(layer.id, 'symbol-spacing', spacing);
@@ -25215,9 +25216,142 @@ var driverView = (function() {
   }
   function styleBuildings() {
     if (!st.on || !map.getLayer('3d-buildings')) return;
-    var c = st.night ? '#3A2E22' : '#E9DCC3', op = st.night ? 0.42 : 0.78;
+    // v47: day buildings are soft warm stone, slightly translucent, so they don't read as a gray wall.
+    var c = st.night ? '#3A2E22' : '#FBF3E3', op = st.night ? 0.42 : 0.8;
+    // Day shading comes from the map light; soften it in the cockpit so the sides stay warm stone, not gray.
+    try {
+      if (st.night && st.light0 !== undefined) { if (st.light0) map.setLight(st.light0); st.light0 = undefined; }
+      if (!st.night) {
+        if (st.light0 === undefined) st.light0 = map.getLight() || null;
+        map.setLight({ anchor: 'viewport', color: '#FFF8EC', intensity: 0.18, position: [1.15, 210, 30] });
+      }
+    } catch (el) {}
+    try {
+      var vg = map.getPaintProperty('3d-buildings', 'fill-extrusion-vertical-gradient');
+      if (!st.night && vg === false) map.setPaintProperty('3d-buildings', 'fill-extrusion-vertical-gradient', true);
+    } catch (evg) {}
     if (map.getPaintProperty('3d-buildings', 'fill-extrusion-color') !== c) map.setPaintProperty('3d-buildings', 'fill-extrusion-color', c);
     if (map.getPaintProperty('3d-buildings', 'fill-extrusion-opacity') !== op) map.setPaintProperty('3d-buildings', 'fill-extrusion-opacity', op);
+  }
+
+  // v47: cockpit street labels. In the pitched Driver View, road names lie flat on the
+  // road and shrink toward the horizon. Stand them upright, space them out, and skip
+  // the road you are on (the windshield pill already names it). Restored on exit.
+  var dvLabelSaved = null, dvLabelRoadKey = null;
+  var DV_LABEL_PROPS = ['text-pitch-alignment', 'text-rotation-alignment', 'symbol-spacing', 'text-padding', 'text-size'];
+  function dvIsRoadNameLayer(l) {
+    return l && l.type === 'symbol' && l['source-layer'] === 'transportation_name' && l.layout && l.layout['text-field'] && (l.id || '').toLowerCase().indexOf('shield') === -1;
+  }
+  function dvNormRoad(n) {
+    n = String(n || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    var abbr = { southwest: 'sw', southeast: 'se', northwest: 'nw', northeast: 'ne', north: 'n', south: 's', east: 'e', west: 'w',
+      avenue: 'ave', street: 'st', road: 'rd', boulevard: 'blvd', drive: 'dr', lane: 'ln', terrace: 'ter', court: 'ct', place: 'pl',
+      parkway: 'pkwy', highway: 'hwy', expressway: 'expy', trail: 'trl', circle: 'cir' };
+    return n.split(' ').map(function(w) { return abbr[w] || w; }).join(' ');
+  }
+  function dvRoadVariants(n) {
+    var base = dvNormRoad(n), out = {};
+    if (!base) return [];
+    var expand = { sw: 'southwest', se: 'southeast', nw: 'northwest', ne: 'northeast', n: 'north', s: 'south', e: 'east', w: 'west',
+      ave: 'avenue', st: 'street', rd: 'road', blvd: 'boulevard', dr: 'drive', ln: 'lane', ter: 'terrace', ct: 'court', pl: 'place',
+      pkwy: 'parkway', hwy: 'highway', expy: 'expressway', trl: 'trail', cir: 'circle' };
+    var words = base.split(' ');
+    [0, 1].forEach(function(dir) { [0, 1].forEach(function(suf) {
+      out[words.map(function(w, i) {
+        if (i === 0 && dir && expand[w]) return expand[w];
+        if (i === words.length - 1 && suf && expand[w]) return expand[w];
+        return w;
+      }).join(' ')] = 1;
+    }); });
+    out[String(n).toLowerCase().trim()] = 1;
+    out[base] = 1;
+    return Object.keys(out);
+  }
+  // Fallback when the pill has no name yet: the named road drawn under the car.
+  // Fallback when the pill has no name: the named road nearest the car (from the tile data,
+  // so it still works after that road's label has been hidden).
+  var dvRoadCache = { key: '', name: '' };
+  function dvRoadUnderCar() {
+    try {
+      if (!userCoords || !mapReady) return '';
+      var lon = userCoords.lon, lat = userCoords.lat;
+      var key = lon.toFixed(4) + ',' + lat.toFixed(4);
+      if (dvRoadCache.key === key) return dvRoadCache.name;
+      var src = null;
+      (map.getStyle().layers || []).forEach(function(l) { if (!src && l['source-layer'] === 'transportation_name') src = l.source; });
+      if (!src) return '';
+      var fs = map.querySourceFeatures(src, { sourceLayer: 'transportation_name' });
+      var kx = Math.cos(lat * Math.PI / 180), best = '', bestD = 30;
+      fs.forEach(function(f) {
+        var pr = f.properties || {}, n = pr.name || pr['name:en'] || pr['name:latin'] || '';
+        if (!n || !f.geometry) return;
+        var lines = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [];
+        lines.forEach(function(line) {
+          for (var i = 0; i < line.length - 1; i++) {
+            var ax = (line[i][0] - lon) * kx * 111320, ay = (line[i][1] - lat) * 110540;
+            var bx = (line[i + 1][0] - lon) * kx * 111320, by = (line[i + 1][1] - lat) * 110540;
+            var dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+            var t = L2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0;
+            var d = Math.hypot(ax + dx * t, ay + dy * t);
+            if (d < bestD) { bestD = d; best = n; }
+          }
+        });
+      });
+      if (best) dvRoadCache = { key: key, name: best };
+      return best;
+    } catch (e) {}
+    return '';
+  }
+  function dvCockpitRoadName() {
+    try {
+      var t = document.getElementById('dvMirrorText');
+      var txt = t ? (t.textContent || '').trim() : '';
+      if (txt && txt !== 'Rerouting' && txt !== 'Castle Maps') return txt;
+      if (!body.classList.contains('navigating')) { var c = cruiseRoadName(); if (c) return c; }
+      return dvRoadUnderCar();
+    } catch (e) {}
+    return '';
+  }
+  function dvApplyLabels() {
+    if (!st.on || !mapReady) return;
+    try {
+      var layers = (map.getStyle().layers || []).filter(dvIsRoadNameLayer);
+      if (!dvLabelSaved) dvLabelSaved = {};
+      var road = dvCockpitRoadName(), variants = dvRoadVariants(road);
+      layers.forEach(function(l) {
+        var saved = dvLabelSaved[l.id];
+        if (!saved) {
+          saved = dvLabelSaved[l.id] = { layout: {}, filter: map.getFilter(l.id) };
+          DV_LABEL_PROPS.forEach(function(k) { saved.layout[k] = map.getLayoutProperty(l.id, k); });
+        }
+        var want = { 'text-pitch-alignment': 'viewport', 'text-rotation-alignment': 'viewport', 'symbol-spacing': 1400, 'text-padding': 24,
+          'text-size': ['interpolate', ['linear'], ['zoom'], 13, 13.5, 16, 15, 19, 16] };
+        DV_LABEL_PROPS.forEach(function(k) {
+          if (JSON.stringify(map.getLayoutProperty(l.id, k)) !== JSON.stringify(want[k])) map.setLayoutProperty(l.id, k, want[k]);
+        });
+        var f = saved.filter;
+        var nf = f ? ['all', f] : ['all'];
+        if (variants.length) {
+          ['name', 'name:en', 'name:latin'].forEach(function(prop) {
+            nf.push(['!', ['in', ['downcase', ['to-string', ['coalesce', ['get', prop], '']]], ['literal', variants]]]);
+          });
+        }
+        if (JSON.stringify(map.getFilter(l.id)) !== JSON.stringify(nf)) map.setFilter(l.id, nf);
+      });
+      dvLabelRoadKey = road;
+    } catch (e) {}
+  }
+  function dvRestoreLabels() {
+    if (!dvLabelSaved) return;
+    try {
+      Object.keys(dvLabelSaved).forEach(function(id) {
+        if (!map.getLayer(id)) return;
+        var saved = dvLabelSaved[id];
+        DV_LABEL_PROPS.forEach(function(k) { map.setLayoutProperty(id, k, saved.layout[k]); });
+        map.setFilter(id, saved.filter === undefined ? null : saved.filter);
+      });
+    } catch (e) {}
+    dvLabelSaved = null; dvLabelRoadKey = null;
   }
   var savedWidths = {};
   function styleMap() {
@@ -25246,7 +25380,7 @@ var driverView = (function() {
           }
         }
       });
-      styleBuildings(); styleRoute();
+      styleBuildings(); styleRoute(); dvApplyLabels();
     } catch (e) {}
   }
   function unstyleMap() {
@@ -25258,6 +25392,8 @@ var driverView = (function() {
       if (map.getLayer('3d-buildings')) map.setPaintProperty('3d-buildings', 'fill-extrusion-height', ['coalesce', ['get', 'render_height'], ['get', 'height'], 10]);
       map.setSky(undefined);
     } catch (e) {}
+    dvRestoreLabels();
+    try { if (st.light0 !== undefined) { if (st.light0) map.setLight(st.light0); st.light0 = undefined; } } catch (el) {}
     applyMapTheme();
   }
 
@@ -25650,7 +25786,7 @@ var driverView = (function() {
   function tick() {
     if (document.visibilityState === 'hidden') return;
     sync();
-    if (st.on) { layout(false); lens(true); readNav(); }
+    if (st.on) { layout(false); lens(true); readNav(); if (dvCockpitRoadName() !== dvLabelRoadKey) dvApplyLabels(); }
   }
   function toggle() {
     var reenter = st.wanted && approachSuppressed();
@@ -25772,14 +25908,11 @@ var driverView = (function() {
     g.h = Math.ceil(base + 4 - g.y0);
     g.area = clamp(g.gw * g.gh / 240000, 0.6, 1.6);
     // Two tandem wipers. On tall phone glass the sweep is stretched upward a little so it covers the view.
-    // v47: each blade is long enough to reach the top of the glass on any phone height.
     var R = Math.min(g.gw * 0.56, g.gh * 0.95);
+    var sy = clamp(g.gh * 0.66 / R, 1, 1.55);
     g.wipers = [0.17, 0.52].map(function(f) {
-      var px = bl + g.gw * f, py = edgeY(g, px) + 4 * u;
-      var need = py - (L.roof + 6 * u);
-      var Rw = Math.max(R, need / 2.4);
-      var sy = clamp(need / Rw, 1, 2.6);
-      return { x: px, y: py, R: Rw, sy: sy };
+      var px = bl + g.gw * f;
+      return { x: px, y: edgeY(g, px) + 4 * u, R: R, sy: sy };
     });
     g.a0 = 5 * DEG; g.a1 = 95 * DEG;
     return g;
@@ -25927,8 +26060,10 @@ var driverView = (function() {
     var m = MODES[S.mode], i;
     var mph = S.spd, k = speedK();
     var snow = S.mode === 'snow';
-    S.spawn += m.rate * G.area * dt * (snow ? 1 + 2.2 * k : 0.55 + 1.6 * k);
-    while (S.spawn >= 1) { S.spawn--; if (S.drops.length < m.max * G.area) addDrop(0); }
+    var hw = snow ? 0 : clamp((mph - 50) / 15, 0, 1.3); // builds from 50 mph, full at 65+
+    S.spawn += m.rate * G.area * dt * (snow ? 1 + 2.2 * k : (0.55 + 1.6 * k) * (1 + 1.3 * hw));
+    var cap = m.max * G.area * (snow ? 1 : 1 + 1.1 * Math.min(1, hw));
+    while (S.spawn >= 1) { S.spawn--; if (S.drops.length < cap) addDrop(0); }
     if (S.mode === 'snow') S.drift = Math.min(1, S.drift + dt / 25);
     S.wt += dt; S.prevAng = S.ang;
     var wtm = wiperTiming();
@@ -25959,7 +26094,7 @@ var driverView = (function() {
         var ang = (18 + 50 * Math.min(1, k)) * DEG; // from vertical toward sideways
         var vy = -Math.cos(ang) * sp, vx = side * Math.sin(ang) * sp * (0.35 + 0.65 * Math.min(1, Math.abs(d.x - G.cx) / (G.gw * 0.4)));
         d.y += vy * dt; d.x += vx * dt;
-        d.trail = Math.min(70, d.trail + sp * dt); d.dir = -1;
+        d.trail = Math.min(mph >= 55 ? 110 : 70, d.trail + sp * dt); d.dir = -1;
         d.vx = vx; d.vy = vy;
         if (d.y < G.top - 4 || d.x < G.bl - 30 || d.x > G.br + 30) continue;
         d.life = Math.max(d.life, d.age + 1.5);
@@ -26115,7 +26250,9 @@ var driverView = (function() {
           else ctx.lineTo(d.x, d.y - d.trail * d.dir);
         }
       }
-      ctx.lineWidth = 1.6; ctx.strokeStyle = S.night ? 'rgba(255,205,130,.2)' : 'rgba(110,80,62,.17)'; ctx.stroke();
+      var hwd = S.mode === 'snow' ? 0 : clamp((S.spd - 50) / 15, 0, 1);
+      ctx.lineWidth = 1.6 - 0.45 * hwd;
+      ctx.strokeStyle = S.night ? 'rgba(255,214,150,' + (0.2 + 0.34 * hwd).toFixed(3) + ')' : 'rgba(110,80,62,' + (0.17 + 0.2 * hwd).toFixed(3) + ')'; ctx.stroke();
     }
     for (var j = 0; j < S.drops.length; j++) {
       var e = S.drops[j];
