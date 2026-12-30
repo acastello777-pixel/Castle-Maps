@@ -4520,6 +4520,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       const flash=reduced?0:phase>=1.35&&phase<1.95?Math.sin(Math.PI*(phase-1.35)/.6):0;
       lightning.setAttribute('opacity',fmt(flash));
     }
+    renderIntroWx(t,a,reduced);
     syncOcclusionMask();
     // The lettering arrives with the fire and finishes as the family gathers.
     screen.querySelector('.splash-caption').style.opacity=String(smooth(seg(t,.7,1.1)));
@@ -4623,12 +4624,299 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
   function updateWeather(w){
     if(!screen.isConnected||screen.classList.contains('hide')||!validWeather(w))return;
     // Only fill in a missing first-launch cache; keep an existing scene stable.
-    if(state.source!=='fallback')return;
+    const introEarly=!introLocked&&!introOverride&&!introFreshSeen&&lastMs<1200;
+    if(introEarly){introWx=pickIntroWx(w);introFreshSeen=true;}
+    if(state.source!=='fallback'){if(introEarly)render(lastMs);return;}
     const next=conditions(w);
     buildWeather(next);
     render(lastMs);
   }
-  window.CastleSplash={play,seek,dismiss,reset,stop:stopAnimation,updateWeather,duration:DURATION,fadeDuration:750};
+
+  // ---- v47 intro weather: rain (umbrellas, wet dogs shake off) and cold (shiver, fur coats, dogs chase) ----
+  const INTRO_WX_KEY='castle_maps_intro_weather';
+  const INTRO_WX_MAX_AGE=3*60*60*1000;
+  let introOverride=null;
+  try{
+    const q=new URLSearchParams(location.search).get('introWeather');
+    const ls=localStorage.getItem(INTRO_WX_KEY);
+    const v=String(q||ls||'').toLowerCase();
+    if(['rain','cold','normal'].includes(v))introOverride=v;
+  }catch(e){}
+  function introClassify(w){
+    const c=w.code;
+    const rain=(c>=51&&c<=67)||(c>=80&&c<=82)||(c>=95&&c<=99);
+    const snow=(c>=71&&c<=77)||c===85||c===86;
+    const cold=snow||w.temperature<55;
+    return {kind:rain?'rain':cold?'cold':'normal',chase:cold,snow};
+  }
+  function introFresh(w){return validWeather(w)&&typeof w.time==='number'&&Date.now()-w.time<=INTRO_WX_MAX_AGE&&w.time-Date.now()<10*60*1000;}
+  let introWx={kind:'normal',chase:false,snow:false,source:'none'},introLocked=false,introFreshSeen=false;
+  function pickIntroWx(incoming){
+    if(introOverride)return {kind:introOverride,chase:introOverride==='cold',snow:false,source:'override'};
+    if(validWeather(incoming)){introFreshSeen=true;return Object.assign(introClassify(incoming),{source:'fresh'});}
+    const c=stored('castle_maps_weather_v1');
+    if(introFresh(c))return Object.assign(introClassify(c),{source:'cache'});
+    return {kind:'normal',chase:false,snow:false,source:c?'stale':'none'};
+  }
+  introWx=pickIntroWx(null);
+  const svgRoot=svg;
+  const wxLayer=document.createElementNS(ns,'g');
+  wxLayer.setAttribute('id','camp-intro-wx');
+  wxLayer.setAttribute('pointer-events','none');
+  $('camp-weather-front').parentNode.insertBefore(wxLayer,$('camp-weather-front'));
+  const chaseLayer=document.createElementNS(ns,'g');
+  chaseLayer.setAttribute('id','camp-intro-chase');
+  chaseLayer.style.display='none';
+  // Chasers run in front of the fire and the rope spot, behind nothing important.
+  $('camp-tug').parentNode.insertBefore(chaseLayer,$('camp-tug').nextSibling);
+  const OUT='stroke-linecap:round;stroke-linejoin:round';
+  function umbrellaMarkup(id,canopy,canopyDark){
+    return '<g id="'+id+'" style="display:none">'+
+      '<g id="'+id+'-closed">'+
+        '<path d="M0 0 L0 -62" style="stroke:var(--camp-outline)" stroke-width="3.2"/>'+
+        '<path d="M0 0 Q-6 2 -5 7 Q-3 10 0 7" style="stroke:var(--camp-outline);fill:none" stroke-width="2.2"/>'+
+        '<path d="M-5 -60 Q0 -68 5 -60 L4.5 -12 Q0 -8 -4.5 -12 Z" fill="'+canopy+'" style="stroke:var(--camp-outline)" stroke-width="1"/>'+
+        '<path d="M0 -66 L0 -70" style="stroke:var(--camp-outline)" stroke-width="1.4"/>'+
+      '</g>'+
+      '<g id="'+id+'-open" style="display:none">'+
+        '<path d="M0 -50 L0 -128" style="stroke:#3A2A20" stroke-width="2"/>'+
+        '<path d="M0 -50 Q-7 -48 -6 -42 Q-4 -38 0 -42" style="stroke:#3A2A20;fill:none" stroke-width="2.2"/>'+
+        '<path d="M0 -140 L0 -128" style="stroke:var(--camp-outline)" stroke-width="1.4"/>'+
+        '<path d="M-50 -122 Q-48 -150 0 -154 Q48 -150 50 -122 Q37.5 -129 25 -122 Q12.5 -129 0 -122 Q-12.5 -129 -25 -122 Q-37.5 -129 -50 -122 Z" fill="'+canopy+'" style="stroke:var(--camp-outline)" stroke-width="1.2"/>'+
+        '<path d="M0 -153 Q-20 -150 -25 -123 M0 -153 Q20 -150 25 -123 M0 -153 L0 -122" style="stroke:'+canopyDark+';fill:none" stroke-width=".9"/>'+
+        '<path d="M-40 -128 Q-30 -146 -8 -150" stroke="#FFF6E6" stroke-width="1.6" opacity=".35" style="fill:none"/>'+
+        '<circle cx="0" cy="-154" r="1.8" fill="'+canopyDark+'" stroke="none"/>'+
+      '</g></g>';
+  }
+  function coatMarkup(id,fur,furDark,trim){
+    // Oversized fluffy coat in the character's own local coordinates (feet at y 0).
+    const edge=[];
+    return '<g id="'+id+'" style="display:none">'+
+      '<path d="M-9 -114 Q-30 -112 -36 -98 Q-41 -80 -40 -52 Q-41 -30 -38 -14 Q-30 -8 -24 -13 Q-18 -7 -12 -13 Q-6 -7 0 -13 Q6 -7 12 -13 Q18 -7 24 -13 Q30 -8 38 -14 Q41 -30 40 -52 Q41 -80 36 -98 Q30 -112 9 -114 Z" fill="'+fur+'" style="stroke:var(--camp-outline)" stroke-width="1.2"/>'+
+      '<path d="M-33 -92 Q-36 -60 -34 -22 M33 -92 Q36 -60 34 -22" style="stroke:'+furDark+';fill:none" stroke-width=".8" opacity=".7"/>'+
+      '<path d="M-30 -84 l4 3 -4 3 M-31 -66 l4 3 -4 3 M-31 -48 l4 3 -4 3 M-30 -30 l4 3 -4 3 M30 -84 l-4 3 4 3 M31 -66 l-4 3 4 3 M31 -48 l-4 3 4 3 M30 -30 l-4 3 4 3" style="stroke:'+furDark+';fill:none" stroke-width=".8" opacity=".75"/>'+
+      '<path d="M-8 -114 Q-16 -104 -12 -92 Q-6 -100 0 -96 Q6 -100 12 -92 Q16 -104 8 -114 Q0 -110 -8 -114 Z" fill="'+trim+'" style="stroke:var(--camp-outline)" stroke-width="1"/>'+
+      '<path d="M0 -96 L0 -16" style="stroke:'+furDark+'" stroke-width=".9" opacity=".8"/>'+
+      '<path d="M-40 -56 Q-46 -40 -44 -22 Q-40 -18 -36 -22 Q-34 -38 -34 -54 Z M40 -56 Q46 -40 44 -22 Q40 -18 36 -22 Q34 -38 34 -54 Z" fill="'+furDark+'" style="stroke:var(--camp-outline)" stroke-width="1"/>'+
+      '</g>';
+  }
+  function breathMarkup(id){
+    return '<g id="'+id+'" style="display:none" fill="#DCE6EC" stroke="#7F93A3" stroke-width=".7" opacity=".85"><ellipse cx="0" cy="0" rx="5.5" ry="3.6"/><ellipse cx="6.5" cy="-3.2" rx="2.7" ry="1.9" opacity=".8"/></g>';
+  }
+  wxLayer.innerHTML=
+    umbrellaMarkup('camp-umb-alex','#8E352D','#6B241E')+
+    umbrellaMarkup('camp-umb-wife','#C9913F','#9A6A26')+
+    '<g id="camp-intro-rain" style="display:none"><path id="camp-intro-rain-path" style="stroke:var(--camp-rain);fill:none" stroke-width="1" opacity=".55" stroke-linecap="round"/></g>'+
+    '<g id="camp-intro-snow" style="display:none" fill="var(--camp-snow)" stroke="none"></g>'+
+    '<g id="camp-intro-drops" style="display:none" fill="#9FC3D8" stroke="#5E87A0" stroke-width=".5"></g>'+
+    '<g id="camp-intro-steam" style="display:none;stroke:var(--camp-fog);fill:none" stroke-width="1.4" stroke-linecap="round" opacity=".7"></g>';
+  const coatLayerNote=1;
+  // Coats live inside each character so they follow the body's shiver.
+  function ensureCoats(){
+    for(const [k,fur,dark,trim] of [['alex','#7A5236','#5A3A24','#C9A982'],['wife','#B9977A','#8E6E54','#EAD9C2']]){
+      const body=$('camp-'+k+'-body');
+      if(body&&!$('camp-coat-'+k)){
+        const g=document.createElementNS(ns,'g');
+        g.innerHTML=(poseDay?'':'<g transform="translate(0 '+(k==='alex'?30:32)+')">')+coatMarkup('camp-coat-'+k,fur,dark,trim)+breathMarkup('camp-breath-'+k)+(poseDay?'':'</g>');
+        while(g.firstChild)body.appendChild(g.firstChild);
+      }
+    }
+  }
+  function ensureChasers(){
+    if(chaseLayer.childNodes.length)return;
+    chaseLayer.innerHTML=['a','b'].map(k=>{
+      const art=rigArt[k].replace(/id="camp-rig-/g,'id="camp-chase-').replace('style="display:none"','');
+      return '<g id="camp-chaser-'+k+'">'+art+'</g>';
+    }).join('');
+  }
+  const umbPos={
+    day:{alex:{x:83-20*1.06,y:512-60*1.06,s:1.0,hx:83-18*1.06},wife:{x:277+22*.965,y:512-60*.965,s:.95}},
+    night:{alex:{x:112,y:482,s:.92},wife:{x:244,y:482,s:.88}}
+  };
+  function setShown(e,on){if(!e)return;const d=on?'':'none';if(e.style.display!==d)e.style.display=d;}
+  function renderIntroWx(t,a,reduced){
+    const kind=introWx.kind,rain=kind==='rain',cold=kind==='cold';
+    const chase=introWx.chase||cold;
+    if(t>1.2)introLocked=true;screen.dataset.introWeather=kind;screen.dataset.introSource=introWx.source;
+    screen.dataset.introChase=chase?'true':'false';
+    ensureCoats();
+    const day=cast.day;
+    const active=rain||cold;
+    // Umbrellas (rain): pulled out closed, then opened above the head.
+    const arrived=day?2.75:1.3;
+    for(const k of ['alex','wife']){
+      const u=$('camp-umb-'+k);
+      if(!rain){setShown(u,false);continue;}
+      const t0=arrived+(k==='wife'?.12:0);
+      const q=reduced?1:seg(t,t0,t0+.75);
+      setShown(u,q>0);
+      if(q<=0)continue;
+      const P=umbPos[day?'day':'night'][k];
+      const open=easeOut(seg(q,.38,1));
+      const rise=easeOut(seg(q,0,.5));
+      setShown($(u.id+'-closed'),open<=0);
+      setShown($(u.id+'-open'),open>0);
+      const sway=reduced?0:Math.sin(a*1.6+(k==='wife'?1:0))*1.5;
+      const sc=P.s*(open>0?mix(.8,1,open):mix(.85,1,rise));
+      tf(u,'translate('+fmt(P.x)+' '+fmt(P.y+ (1-rise)*26)+') rotate('+fmt(sway+(1-rise)*-18)+') scale('+sc.toFixed(3)+')');
+      fade(u,smooth(seg(q,0,.2)));
+      if(open>0){
+        const o=$('camp-umb-'+k+'-open');
+        tf(o,'translate(0 -128) scale('+fmt(.12+.88*open)+' '+fmt(.8+.2*open)+') translate(0 128)');
+      }
+    }
+    // Cold: shiver, then the fur coats come on.
+    const shiverT0=arrived,coatT0=arrived+.55,coatT1=arrived+1.05;
+    for(const k of ['alex','wife']){
+      const coat=$('camp-coat-'+k),breath=$('camp-breath-'+k),body=$('camp-'+k+'-body');
+      if(!coat)continue;
+      if(!cold){setShown(coat,false);setShown(breath,false);if(body&&body.dataset.wxShiver){body.dataset.wxShiver='';}continue;}
+      const sh=reduced?0:Math.sin(a*30+(k==='wife'?1.3:0))*4.2*(1-smooth(seg(t,coatT0,coatT1)))*smooth(seg(t,shiverT0-.3,shiverT0));
+      const cq=reduced?1:easeOut(seg(t,coatT0+(k==='wife'?.08:0),coatT1+(k==='wife'?.08:0)));
+      setShown(coat,cq>0);
+      if(cq>0){
+        tf(coat,'translate(0 '+fmt((1-cq)*-26)+') scale('+fmt(mix(.8,1,cq))+' '+fmt(mix(.55,1,cq))+')');
+        coat.style.transformOrigin='0px -60px';
+        fade(coat,smooth(seg(cq,0,.35)));
+      }
+      if(body){
+        const base=body.getAttribute('transform')||'';
+        if(sh){body.setAttribute('transform','translate('+fmt(sh*1.1)+' 0) rotate('+fmt(sh*.8)+')');body.dataset.wxShiver='1';}
+        else if(body.dataset.wxShiver){body.setAttribute('transform','');body.dataset.wxShiver='';}
+      }
+      const bq=reduced?0:seg(t,shiverT0,coatT1+.3);
+      const puff=bq>0&&bq<1?(Math.sin(a*2.4+(k==='wife'?1.5:0))*.5+.5):0;
+      setShown(breath,puff>.15);
+      if(puff>.15){
+        const dir=k==='alex'?1:-1;
+        const bx=day?(k==='alex'?16:-16):(k==='alex'?14:-14),by=day?-121:-120;
+        tf(breath,'translate('+fmt(bx+dir*puff*10)+' '+fmt(by-puff*5)+') scale('+fmt(.6+puff*.7)+')');
+        breath.style.opacity=fmt(.75*Math.sin(Math.PI*puff)*(day?1:.8));
+        if(!day)breath.setAttribute('fill',state.day?'#FFFFFF':'#E8DEC8');
+      }
+    }
+    // Dogs: wet look and shake-off in rain; chase loop when cold (also when rainy and cold).
+    const dogs=[['a',$('cm-dog-left')],['b',$('cm-dog-right')]];
+    const drops=$('camp-intro-drops');
+    let dropMarkup='';
+    if(chase&&(day||true)){
+      ensureChasers();
+      const start=day?1.9:1.0;
+      const q=reduced?1:smooth(seg(t,start,start+.35));
+      setShown(chaseLayer,q>0);
+      fade(chaseLayer,q);
+      if(q>0){
+        $('camp-tug').style.visibility='hidden';
+        for(const [k,el] of dogs)el.style.visibility='hidden';
+        const tt=reduced?1.0:Math.max(0,a);
+        ['a','b'].forEach((k,n)=>{
+          const ph=tt*1.55+(n?Math.PI*.82:0);
+          const cx=180,cy=day?596:598,rx=118,ry=17;
+          const x=cx+rx*Math.cos(ph),y=cy+ry*Math.sin(ph);
+          const vx=-Math.sin(ph);
+          const face=vx>=0?1:-1;
+          const depth=Math.sin(ph); // >0 front
+          const s=(day?1.02:1.08)*(1+depth*.06);
+          const g=$('camp-chaser-'+k);
+          // Emerge from the tent door, then join the loop.
+          const em=reduced?1:easeInOut(seg(t,start,start+.7));
+          const px=mix(n?168:140,x,em),py=mix(444,y,em);
+          tf(g,'translate('+fmt(px)+' '+fmt(py)+') scale('+fmt(face*s)+' '+fmt(s)+')');
+          const run=reduced?0:1;
+          const cyc=Math.sin(tt*15+n*1.7)*run;
+          tf($('camp-chase-'+k+'-up'),'translate(0 '+fmt(-Math.abs(cyc)*2.6)+') rotate('+fmt(3*run)+')');
+          [['l1',-14,-17,1],['l2',8,-15,-1],['l3',-21,-17,-1],['l4',9,-16,1]].forEach(([l,px2,py2,sgn])=>{
+            tf($('camp-chase-'+k+'-'+l),'rotate('+fmt(sgn*cyc*20)+' '+px2+' '+py2+')');
+          });
+          tf($('camp-chase-'+k+'-tail'),'rotate('+fmt(reduced?0:Math.sin(tt*12+n)*14-10)+' -27 -28)');
+          tf($('camp-chase-'+k+'-head'),'rotate('+fmt(cyc*3)+' 21 -34)');
+          if(rain)g.style.filter='brightness(.8) saturate(1.1)';
+        });
+      }
+    }else{
+      setShown(chaseLayer,false);
+      $('camp-tug').style.visibility='';
+      for(const [k,el] of dogs)el.style.visibility='';
+    }
+    if(rain){
+      const wet=smooth(seg(t,1.6,2.4));
+      const shakeT0=day?3.3:2.2;
+      dogs.forEach(([k,el],n)=>{
+        el.style.filter=wet>0?'brightness('+fmt(1-.2*wet)+') saturate('+fmt(1+.15*wet)+')':'';
+        const pose=$('camp-pose-'+k);
+        if(!pose)return;
+        if(chase){pose.removeAttribute('data-wx');return;}
+        const sq=reduced?0:seg(t,shakeT0+n*.18,shakeT0+n*.18+.85);
+        let wig=0,bob=0,sqw=1;
+        if(sq>0&&sq<1){const env=Math.sin(Math.PI*sq);wig=Math.sin(sq*Math.PI*10)*13*env;bob=-Math.abs(Math.sin(sq*Math.PI*10))*2.5*env;sqw=1+.07*Math.sin(sq*Math.PI*20)*env;}
+        const prev=pose.getAttribute('transform')||'';
+        pose.setAttribute('transform',prev+' rotate('+fmt(wig)+') translate(0 '+fmt(bob)+') scale('+(typeof sqw==='number'?sqw:1).toFixed(3)+' 1)');
+        if(sq>0&&sq<1&&!reduced){
+          const c=day?(n?[266,578]:[94,578]):(n?[269,578]:[91,578]);
+          for(let i=0;i<7;i++){
+            const f=((sq*2.2)+i/7)%1;
+            const side=i%2?1:-1;
+            const dx=side*(14+f*34+(i*3)%9),dy=-18-Math.sin(f*Math.PI)*16+f*26-((i*5)%7);
+            dropMarkup+='<ellipse cx="'+fmt(c[0]+dx)+'" cy="'+fmt(c[1]+dy)+'" rx="2.1" ry="2.9" opacity="'+fmt(1-.7*f)+'" transform="rotate('+fmt(side*30)+' '+fmt(c[0]+dx)+' '+fmt(c[1]+dy)+')"/>';
+          }
+        }
+        // A few drips hanging off a wet coat.
+        if(!chase||true){
+          const c=day?(n?[266,590]:[94,590]):(n?[269,588]:[91,588]);
+          const dq=(a*.9+n*.4)%1;
+          if(!reduced&&wet>.5)dropMarkup+='<ellipse cx="'+fmt(c[0]+(n?-20:20))+'" cy="'+fmt(c[1]-2+dq*8)+'" rx="1.1" ry="1.7" opacity="'+fmt(.8*(1-dq)*wet)+'"/>';
+        }
+      });
+    }else{
+      dogs.forEach(([k,el])=>{if(el.style.filter)el.style.filter='';});
+    }
+    drops.innerHTML=dropMarkup;
+    setShown(drops,!!dropMarkup);
+    // Extra light rain when the scene palette is not already rainy (e.g. debug override).
+    const extraRain=$('camp-intro-rain');
+    const needRain=rain&&!rainPath;
+    setShown(extraRain,needRain);
+    if(needRain){
+      let d='';
+      for(let i=0;i<46;i++){
+        const p=particles[i];
+        const y=bounds.y+((p.y+(reduced?.3:a*.85)*p.v)%1)*bounds.h;
+        const x=bounds.x+p.x*(bounds.w+60)-30-(y-bounds.y)*.12;
+        d+='M'+fmt(x)+' '+fmt(y)+' l-2.5 10 ';
+      }
+      $('camp-intro-rain-path').setAttribute('d',d);
+      extraRain.style.opacity=fmt(smooth(seg(t,.3,1.0)));
+    }
+    // Optional snow for a cold, snowy launch when the palette is not already snow.
+    const snowG=$('camp-intro-snow');
+    const needSnow=introWx.snow&&!cold ? false : (introWx.snow&&state.weather!=='snow');
+    setShown(snowG,needSnow);
+    if(needSnow){
+      if(!snowG.childNodes.length)snowG.innerHTML=particles.slice(0,40).map(p=>'<circle r="'+fmt(1+p.s*1.2)+'"/>').join('');
+      Array.from(snowG.children).forEach((e,i)=>{
+        const p=particles[i];
+        e.setAttribute('cx',fmt(bounds.x+p.x*bounds.w+(reduced?0:Math.sin(a*1.2+i)*6)));
+        e.setAttribute('cy',fmt(bounds.y+((p.y+(reduced?.3:a*.075)*p.v)%1)*bounds.h));
+      });
+      snowG.style.opacity=fmt(smooth(seg(t,.3,1.0)));
+    }
+    // Fire hisses and dims a little in the rain.
+    const steam=$('camp-intro-steam');
+    setShown(steam,rain);
+    if(rain){
+      const dim=smooth(seg(t,1.2,2.2));
+      $('camp-blaze').style.opacity=fmt(1-.22*dim);
+      let d='';
+      for(let i=0;i<3;i++){
+        const q=reduced?.5:((a*.45)+i/3)%1;
+        const x=180+(i-1)*9+Math.sin(q*5+i)*4,y=522-q*46;
+        d+='M'+fmt(x)+' '+fmt(y)+' q3 -5 0 -10 q-3 -5 0 -9 ';
+        steam.children.length;
+      }
+      steam.innerHTML='<path d="'+d+'" opacity="'+fmt(.8*dim)+'"/>';
+    }else if($('camp-blaze').style.opacity){$('camp-blaze').style.opacity='';}
+  }
+  window.CastleSplash={play,seek,dismiss,reset,stop:stopAnimation,updateWeather,introWeather:()=>introWx,duration:DURATION,fadeDuration:750};
   try{
     const savedTheme=localStorage.getItem('eink_theme_mode_v1');
     if(savedTheme==='night'||savedTheme==='day')document.body.classList.toggle('night',savedTheme==='night');
