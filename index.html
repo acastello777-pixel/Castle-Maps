@@ -4782,6 +4782,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
         '<path d="M0 -66 L0 -70" style="stroke:var(--camp-outline)" stroke-width="1.4"/>'+
       '</g>'+
       '<g id="'+id+'-open" style="display:none">'+
+        '<path d="M0 -50 L0 -128" style="stroke:var(--camp-outline)" stroke-width="4.2"/>'+
         '<path d="M0 -50 L0 -128" style="stroke:#3A2A20" stroke-width="2"/>'+
         '<path d="M0 -50 Q-7 -48 -6 -42 Q-4 -38 0 -42" style="stroke:#3A2A20;fill:none" stroke-width="2.2"/>'+
         '<path d="M0 -140 L0 -128" style="stroke:var(--camp-outline)" stroke-width="1.4"/>'+
@@ -4807,8 +4808,10 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     return '<g id="'+id+'" style="display:none" fill="#DCE6EC" stroke="#7F93A3" stroke-width=".7" opacity=".85"><ellipse cx="0" cy="0" rx="5.5" ry="3.6"/><ellipse cx="6.5" cy="-3.2" rx="2.7" ry="1.9" opacity=".8"/></g>';
   }
   wxLayer.innerHTML=
+    '<g id="camp-intro-clouds" style="display:none"></g>'+
     umbrellaMarkup('camp-umb-alex','#8E352D','#6B241E')+
     umbrellaMarkup('camp-umb-wife','#C9913F','#9A6A26')+
+    '<g id="camp-umb-alex-arm" style="display:none"></g><g id="camp-umb-wife-arm" style="display:none"></g>'+
     '<g id="camp-intro-rain" style="display:none"><path id="camp-intro-rain-path" style="stroke:var(--camp-rain);fill:none" stroke-width="1" opacity=".55" stroke-linecap="round"/></g>'+
     '<g id="camp-intro-snow" style="display:none" fill="var(--camp-snow)" stroke="none"></g>'+
     '<g id="camp-intro-drops" style="display:none" fill="#9FC3D8" stroke="#5E87A0" stroke-width=".5"></g>'+
@@ -4832,10 +4835,87 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       return '<g id="camp-chaser-'+k+'">'+art+'</g>';
     }).join('');
   }
+  // Umbrella placement is defined by where the hand grips the shaft (gx,gy) and a slight tilt
+  // of the canopy over the head. Alex holds his on his left, his wife on her right.
+  const UMB_GRIP_Y=-76;
   const umbPos={
-    day:{alex:{x:83-20*1.06,y:512-60*1.06,s:1.0,hx:83-18*1.06},wife:{x:277+22*.965,y:512-60*.965,s:.95}},
-    night:{alex:{x:112,y:482,s:.92},wife:{x:244,y:482,s:.88}}
+    day:{alex:{gx:50,gy:372,tilt:10,s:1.0,sh:[65,-405],sleeve:'#5B7890',sw:7.5,ow:10,skin:'#D9B18D',cuff:'#E4D8C0'},
+         wife:{gx:311,gy:376,tilt:-10,s:.95,sh:[299.2,-414.5],sleeve:'#C6A078',sw:11.5,ow:14,skin:'#DDB391',cuff:'#9F7953'}},
+    night:{alex:{gx:124,gy:392,tilt:10,s:.92,sit:1,sh:[141.7,-419.8],sleeve:'#5B7890',sw:7.2,ow:9.6,skin:'#D9B18D',cuff:'#E4D8C0'},
+           wife:{gx:236,gy:392,tilt:-10,s:.88,sit:1,sh:[216,-420],sleeve:'#C6A078',sw:10.5,ow:13,skin:'#DDB391',cuff:'#9F7953'}}
   };
+  function umbOrigin(P){
+    const r=P.tilt*Math.PI/180,ly=UMB_GRIP_Y*P.s;
+    return {x:P.gx+ly*Math.sin(r),y:P.gy-ly*Math.cos(r)};
+  }
+  // Raised outer arm from the shoulder up to the grip, in scene coordinates.
+  function armMarkup(P,k){
+    const sx=P.sh[0],sy=-P.sh[1],gx=P.gx,gy=P.gy;
+    const out=k==='alex'?-1:1;
+    let d;
+    if(P.sit){
+      // Seated night pose: upper arm drops a little, forearm rises to the hand.
+      const ex=sx+out*9,ey=sy+16;
+      d='M'+fmt(sx)+' '+fmt(sy)+' Q'+fmt(ex)+' '+fmt(ey)+' '+fmt(ex-out*1)+' '+fmt(ey-1)+' Q'+fmt(ex-out*2)+' '+fmt((ey+gy)/2)+' '+fmt(gx)+' '+fmt(gy+4);
+    }else{
+      const ex=sx+out*7,ey=sy+22;          // elbow, out and down from the shoulder
+      const wx=gx+out*1.5,wy=gy+11;        // wrist just below the grip
+      d='M'+fmt(sx)+' '+fmt(sy)+' Q'+fmt(ex+out*4)+' '+fmt(ey)+' '+fmt(ex)+' '+fmt(ey-2)+' Q'+fmt((ex+wx)/2+out*5)+' '+fmt((ey+wy)/2-4)+' '+fmt(wx)+' '+fmt(wy);
+    }
+    return '<path d="'+d+'" style="stroke:var(--camp-outline);fill:none" stroke-width="'+P.ow+'" stroke-linecap="round"/>'+
+      '<path d="'+d+'" stroke="'+P.sleeve+'" stroke-width="'+P.sw+'" fill="none" stroke-linecap="round"/>';
+  }
+  function handMarkup(P,k){
+    // Fist wrapped around the shaft: palm over the shaft with finger lines across it.
+    const gx=P.gx,gy=P.gy,r=P.tilt;
+    const k2=P.sit?1.15:1;
+    return '<g transform="translate('+fmt(gx)+' '+fmt(gy)+') rotate('+fmt(r)+') scale('+k2+')">'+
+      '<rect x="-5" y="-6.6" width="10" height="13.2" rx="4.4" fill="'+P.skin+'" style="stroke:var(--camp-outline)" stroke-width="1.1"/>'+
+      '<path d="M-3.8 -2.8 Q0 -3.7 3.8 -2.8 M-4 .3 Q0 -.6 4 .3 M-3.6 3.4 Q0 2.6 3.6 3.4" style="stroke:var(--camp-outline);fill:none" stroke-width=".8" opacity=".85"/>'+
+      '<path d="M'+(k==='alex'?'3.2':'-3.2')+' -4.6 Q'+(k==='alex'?'5.4':'-5.4')+' -1 '+(k==='alex'?'3.4':'-3.4')+' 1.6" style="stroke:var(--camp-outline);fill:none" stroke-width=".8" opacity=".8"/>'+
+      '</g>';
+  }
+  function hideOuterArm(k,hide){
+    const body=$('camp-'+k+'-body');if(!body)return;
+    const day=cast.day;
+    const ds=k==='alex'?['M-17 -101 Q-27 -87 -25 -72 L-19 -62']:(day?['M23 -101 Q35 -91 33 -76 L30 -65']:[]);
+    body.querySelectorAll('path').forEach(p=>{if(ds.includes(p.getAttribute('d')))p.style.display=hide?'none':'';});
+    body.querySelectorAll('circle').forEach(c=>{
+      const cx=c.getAttribute('cx'),cy=c.getAttribute('cy');
+      if(k==='alex'&&cx==='-18'&&cy==='-60')c.style.display=hide?'none':'';
+      if(k==='wife'&&day&&cx==='30'&&cy==='-59')c.style.display=hide?'none':'';
+    });
+  }
+  let introCloudKey='';
+  function renderIntroSky(rain){
+    const cel=$('camp-celestial'),stars=$('camp-stars');
+    if(cel)cel.style.display=rain?'none':'';
+    if(stars)stars.style.display=rain?'none':'';
+    svg.querySelectorAll('.camp-shooting-star').forEach(e=>{if(rain)e.style.display='none';});
+    const g=$('camp-intro-clouds');
+    setShown(g,rain);
+    if(!rain)return;
+    const key=bounds.x+','+bounds.w+','+(cast.day?1:0);
+    if(key!==introCloudKey){
+      introCloudKey=key;
+      const L=bounds.x,W=bounds.w;
+      const cloud=(x,y,sc,op)=>'<g opacity="'+op+'">'+cloudShape(x,y,sc)+'</g>';
+      let m=cloud(178,78,1.25,.96)+cloud(92,104,.8,.9)+cloud(272,112,.86,.9);
+      // Spread extra soft clouds across wide and landscape frames.
+      for(let off=-360*6;off<=360*6;off+=360){
+        if(!off)continue;
+        if(off+360<L-20||off>L+W+20)continue;
+        m+=cloud(120+off,92,.95,.9)+cloud(262+off,70,.8,.85);
+      }
+      g.innerHTML=m;
+    }
+  }
+  function cloudShape(x,y,sc){
+    return '<g transform="translate('+fmt(x)+' '+fmt(y)+') scale('+sc+')">'+
+      '<path d="M-48 8 C-49 0 -40 -5 -32 -3 C-29 -15 -15 -19 -7 -12 C1 -27 23 -25 29 -11 C40 -14 48 -6 48 0 C57 1 61 5 59 9 Q5 13 -48 8 Z" style="fill:var(--camp-cloud);stroke:var(--camp-fine)" stroke-width="1"/>'+
+      '<path d="M-29 3 Q-19 0 -10 2 M0 -1 Q12 -4 23 -1 M30 4 L43 3" style="stroke:var(--camp-fine);fill:none" stroke-width=".65"/>'+
+      '</g>';
+  }
   function setShown(e,on){if(!e)return;const d=on?'':'none';if(e.style.display!==d)e.style.display=d;}
   function renderIntroWx(t,a,reduced){
     const kind=introWx.kind,rain=kind==='rain',cold=kind==='cold';
@@ -4845,28 +4925,37 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     ensureCoats();
     const day=cast.day;
     const active=rain||cold;
+    renderIntroSky(rain);
     // Umbrellas (rain): pulled out closed, then opened above the head.
     const arrived=day?2.75:1.3;
     for(const k of ['alex','wife']){
       const u=$('camp-umb-'+k);
-      if(!rain){setShown(u,false);continue;}
+      if(!rain){setShown(u,false);setShown($('camp-umb-'+k+'-arm'),false);hideOuterArm(k,false);continue;}
       const t0=arrived+(k==='wife'?.12:0);
       const q=reduced?1:seg(t,t0,t0+.75);
       setShown(u,q>0);
       if(q<=0)continue;
       const P=umbPos[day?'day':'night'][k];
+      const O=umbOrigin(P);
       const open=easeOut(seg(q,.38,1));
       const rise=easeOut(seg(q,0,.5));
       setShown($(u.id+'-closed'),open<=0);
       setShown($(u.id+'-open'),open>0);
       const sway=reduced?0:Math.sin(a*1.6+(k==='wife'?1:0))*1.5;
       const sc=P.s*(open>0?mix(.8,1,open):mix(.85,1,rise));
-      tf(u,'translate('+fmt(P.x)+' '+fmt(P.y+ (1-rise)*26)+') rotate('+fmt(sway+(1-rise)*-18)+') scale('+sc.toFixed(3)+')');
+      tf(u,'translate('+fmt(O.x)+' '+fmt(O.y+ (1-rise)*26)+') rotate('+fmt(P.tilt+sway*.4+(1-rise)*-18)+') scale('+sc.toFixed(3)+')');
       fade(u,smooth(seg(q,0,.2)));
       if(open>0){
         const o=$('camp-umb-'+k+'-open');
         tf(o,'translate(0 -128) scale('+fmt(.12+.88*open)+' '+fmt(.8+.2*open)+') translate(0 128)');
       }
+      const arm=$('camp-umb-'+k+'-arm');
+      if(arm){
+        if(arm.dataset.k!==(day?'d':'n')){arm.dataset.k=day?'d':'n';arm.innerHTML=armMarkup(P,k)+handMarkup(P,k);}
+        setShown(arm,open>0);
+        fade(arm,smooth(seg(open,0,.4)));
+      }
+      hideOuterArm(k,true);
     }
     // Cold: shiver, then the fur coats come on.
     const shiverT0=arrived,coatT0=arrived+.55,coatT1=arrived+1.05;
