@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v47" />
+  <meta name="castle-maps-version" content="v48" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -254,6 +254,29 @@ body.night #splashScreen .splash-sub {color:inherit;}
       mix-blend-mode: multiply;
     }
     body.draw-mode #sketchPaperOverlay { opacity: 1; }
+    /* v48: artist's canvas draw mode — smoothly fade out all non-drawing HUD chrome */
+    #mapSearchWrap, #sunBox, #etaBox, #turnBanner, #tripStrip,
+    #drawBtn, #inkQuickVisBtn, #speedBox, #bottomRight,
+    #northBtn, #driverViewBtn, #hudAttribution, .maplibregl-ctrl-attrib {
+      transition: opacity 220ms ease, visibility 220ms ease;
+    }
+    body.draw-mode #mapSearchWrap,
+    body.draw-mode #sunBox,
+    body.draw-mode #etaBox,
+    body.draw-mode #turnBanner,
+    body.draw-mode #tripStrip,
+    body.draw-mode #drawBtn,
+    body.draw-mode #inkQuickVisBtn,
+    body.draw-mode #speedBox,
+    body.draw-mode #bottomRight,
+    body.draw-mode #northBtn,
+    body.draw-mode #driverViewBtn,
+    body.draw-mode #hudAttribution,
+    body.draw-mode .maplibregl-ctrl-attrib {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
     body.night #sketchPaperOverlay {
       background-image:
         radial-gradient(circle at 22% 18%, rgba(255, 194, 74, 0.045), transparent 58%),
@@ -1235,7 +1258,23 @@ body.night #splashScreen .splash-sub {color:inherit;}
       line-height: 1.25; margin-top: 3px; opacity: 0.65;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .turn-next:empty, .lane-strip:empty { display: none; }
+    .turn-next:empty, .lane-strip:empty, .tt-incident-chip:empty { display: none; }
+    .tt-incident-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      margin-top: 5px; padding: 2px 8px; border-radius: 999px;
+      font: 400 11px/1.3 var(--font-ui); letter-spacing: 0.01em;
+      background: rgba(166, 43, 34, 0.10); color: #A62B22;
+      border: 1px solid rgba(166, 43, 34, 0.30);
+      max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    body.night .tt-incident-chip {
+      background: rgba(255, 194, 74, 0.13); color: #FFC24A;
+      border-color: rgba(255, 194, 74, 0.36);
+    }
+    .tt-incident-dot {
+      width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto;
+      background: currentColor;
+    }
     .lane-strip { display: flex; gap: 4px; align-items: center; margin-top: 5px; }
     .lane-pill {
       min-width: 19px; height: 19px; padding: 0 3px;
@@ -5138,6 +5177,7 @@ CastleSplash.play();
         <div id="turnRoad" class="turn-road"></div>
         <div id="turnNext" class="turn-next"></div>
         <div id="laneStrip" class="lane-strip"></div>
+        <div id="ttIncidentChip" class="tt-incident-chip" role="status" aria-live="polite"></div>
       </div>
       <div id="bannerActions" data-count="1">
       <button id="bannerGasBtn" class="banner-gas-btn hidden" onclick="findCorridorGas()">Gas</button>
@@ -5419,7 +5459,7 @@ CastleSplash.play();
       </section>
               <!-- Castle Maps tour replay -->
               <button type="button" id="castleTourReplay"><span>Take the tour</span><span aria-hidden="true">›</span></button>
-              <div id="castleAppVersion">Castle Maps · v47</div>
+              <div id="castleAppVersion">Castle Maps · v48</div>
               <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
   </div>
@@ -8739,18 +8779,25 @@ CastleSplash.play();
     function isGlobalAddressQuery(q) {
       return !!(geoZipCode(q) || parseGeoAddress(q));
     }
-    // ---- v46: TomTom fuzzy search for typed places and addresses ----
+    // ---- v48: TomTom search with separate Geocode (20K/mo) and POI Fuzzy (2.5K/mo) quotas + localStorage cache ----
     var TT_SEARCH_QUOTA_KEY = 'castle_maps_tomtom_search_quota_v1';
-    var TT_SEARCH_DAILY_LIMIT = 500, TT_SEARCH_MONTHLY_LIMIT = 18000, TT_SEARCH_TIMEOUT_MS = 4000;
-    var ttSearchCache = new Map(), ttSearchPending = new Map(), ttSearchBlockedUntil = 0, ttSearchMemoryQuota = null;
+    var TT_SEARCH_DAILY_LIMIT = 80, TT_SEARCH_MONTHLY_LIMIT = 2400, TT_SEARCH_TIMEOUT_MS = 4000;
+    var TT_GEOCODE_QUOTA_KEY = 'castle_maps_tomtom_geocode_quota_v1';
+    var TT_GEOCODE_DAILY_LIMIT = 500, TT_GEOCODE_MONTHLY_LIMIT = 18000;
+    var TT_SEARCH_CACHE_KEY = 'castle_maps_tomtom_search_cache_v1';
+    var TT_SEARCH_CACHE_MAX = 80;
+    var TT_POI_CACHE_TTL_MS = 24 * 3600000, TT_GEO_CACHE_TTL_MS = 7 * 24 * 3600000;
+    var ttSearchCache = new Map(), ttSearchPending = new Map();
+    var ttSearchBlockedUntil = 0, ttSearchMemoryQuota = null;
+    var ttGeocodeBlockedUntil = 0, ttGeocodeMemoryQuota = null;
 
-    function ttSearchQuotaRead() {
+    function ttQuotaReadGeneric(storageKey, memVal) {
       var d = new Date(), day = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
       var month = d.getFullYear() + '-' + (d.getMonth() + 1);
       var result = { day: day, n: 0, month: month, monthly: 0 };
-      var q = ttSearchMemoryQuota;
+      var q = memVal;
       if (!q) {
-        try { q = JSON.parse(localStorage.getItem(TT_SEARCH_QUOTA_KEY) || 'null'); } catch (e) {}
+        try { q = JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch (e) {}
       }
       if (q && typeof q === 'object') {
         var count = function(v) { return typeof v === 'number' && isFinite(v) && v > 0 ? v : 0; };
@@ -8759,6 +8806,9 @@ CastleSplash.play();
       }
       return result;
     }
+    function ttSearchQuotaRead() {
+      return ttQuotaReadGeneric(TT_SEARCH_QUOTA_KEY, ttSearchMemoryQuota);
+    }
     function ttSearchQuotaCount() {
       var q = ttSearchQuotaRead();
       q.n++; q.monthly++;
@@ -8766,6 +8816,53 @@ CastleSplash.play();
         localStorage.setItem(TT_SEARCH_QUOTA_KEY, JSON.stringify(q));
         ttSearchMemoryQuota = null;
       } catch (e) { ttSearchMemoryQuota = q; }
+    }
+    function ttGeocodeQuotaRead() {
+      return ttQuotaReadGeneric(TT_GEOCODE_QUOTA_KEY, ttGeocodeMemoryQuota);
+    }
+    function ttGeocodeQuotaCount() {
+      var q = ttGeocodeQuotaRead();
+      q.n++; q.monthly++;
+      try {
+        localStorage.setItem(TT_GEOCODE_QUOTA_KEY, JSON.stringify(q));
+        ttGeocodeMemoryQuota = null;
+      } catch (e) { ttGeocodeMemoryQuota = q; }
+    }
+    function ttDiskCacheLoad() {
+      try {
+        var raw = JSON.parse(localStorage.getItem(TT_SEARCH_CACHE_KEY) || 'null');
+        if (raw && typeof raw === 'object') return raw;
+      } catch (e) {}
+      return {};
+    }
+    function ttDiskCacheGet(key, ttlMs) {
+      var store = ttDiskCacheLoad();
+      var entry = store[key];
+      if (!entry || typeof entry.t !== 'number' || (Date.now() - entry.t) > ttlMs) return undefined;
+      return entry.r;
+    }
+    function ttDiskCacheSet(key, val) {
+      try {
+        var store = ttDiskCacheLoad();
+        store[key] = { t: Date.now(), r: val };
+        var keys = Object.keys(store);
+        if (keys.length > TT_SEARCH_CACHE_MAX) {
+          keys.sort(function(a, b) { return (store[a] && store[a].t || 0) - (store[b] && store[b].t || 0); });
+          for (var i = 0; i < keys.length - TT_SEARCH_CACHE_MAX; i++) delete store[keys[i]];
+        }
+        localStorage.setItem(TT_SEARCH_CACHE_KEY, JSON.stringify(store));
+      } catch (e) {}
+    }
+    function ttIsAddressQuery(query) {
+      var q = String(query || '').trim();
+      if (!q) return false;
+      try {
+        if (isAddressSearch(q)) return true;
+        if (parseGeoAddress(q)) return true;
+        if (geoZipCode(q)) return true;
+        if (geoExtractAddress(q)) return true;
+      } catch (e) {}
+      return false;
     }
     function ttSearchCountry(query) {
       var embedded = geoExtractAddress(query), q = embedded ? embedded.address : query;
@@ -8929,30 +9026,44 @@ CastleSplash.play();
     }
     async function ttSearch(query, submitted) {
       query = String(query || '').trim();
-      if (query.length < 3) return [];
-      var key = ttSearchKey(query);
+      var isAddr = ttIsAddressQuery(query);
+      var minLen = isAddr ? 3 : (submitted ? 3 : 4);
+      if (query.length < minLen) return [];
+      var key = (isAddr ? 'geo|' : 'poi|') + ttSearchKey(query);
       if (ttSearchCache.has(key)) return ttSearchCopy(ttSearchCache.get(key));
+      var diskHit = ttDiskCacheGet(key, isAddr ? TT_GEO_CACHE_TTL_MS : TT_POI_CACHE_TTL_MS);
+      if (Array.isArray(diskHit) && diskHit.length) {
+        ttSearchCache.set(key, diskHit);
+        return ttSearchCopy(diskHit);
+      }
       if (ttSearchPending.has(key)) {
         var pending = await ttSearchPending.get(key);
         return ttSearchCopy(pending);
       }
       try {
-        var quota = ttSearchQuotaRead();
-        if (!TOMTOM_KEY || Date.now() < ttSearchBlockedUntil || quota.n >= TT_SEARCH_DAILY_LIMIT ||
-            quota.monthly >= TT_SEARCH_MONTHLY_LIMIT || (typeof navigator !== 'undefined' && navigator.onLine === false)) return [];
+        if (!TOMTOM_KEY || (typeof navigator !== 'undefined' && navigator.onLine === false)) return [];
+        if (isAddr) {
+          var gq = ttGeocodeQuotaRead();
+          if (Date.now() < ttGeocodeBlockedUntil || gq.n >= TT_GEOCODE_DAILY_LIMIT || gq.monthly >= TT_GEOCODE_MONTHLY_LIMIT) return [];
+        } else {
+          var pq = ttSearchQuotaRead();
+          if (Date.now() < ttSearchBlockedUntil || pq.n >= TT_SEARCH_DAILY_LIMIT || pq.monthly >= TT_SEARCH_MONTHLY_LIMIT) return [];
+        }
       } catch (e) { return []; }
       var promise = (async function() {
         var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         var timer;
         try {
           var ref = ttSearchRef(), country = ttSearchCountry(query);
-          // Location only biases results. No radius or bounding box: distant addresses remain searchable.
-          var url = 'https://api.tomtom.com/search/2/search/' + encodeURIComponent(query) + '.json?key=' + encodeURIComponent(TOMTOM_KEY) +
+          // Location only biases results. No radius or bounding box: distant US addresses remain searchable.
+          var endpoint = isAddr ? 'geocode' : 'search';
+          var url = 'https://api.tomtom.com/search/2/' + endpoint + '/' + encodeURIComponent(query) + '.json?key=' + encodeURIComponent(TOMTOM_KEY) +
             '&lat=' + ref.lat.toFixed(5) + '&lon=' + ref.lon.toFixed(5) + '&limit=8' +
             (country ? '&countrySet=' + encodeURIComponent(country) : '') +
             '&typeahead=' + (submitted ? 'false' : 'true') + '&language=en-US' +
-            '&openingHours=nextSevenDays';
-          ttSearchQuotaCount();
+            (isAddr ? '' : '&openingHours=nextSevenDays');
+          if (isAddr) ttGeocodeQuotaCount();
+          else ttSearchQuotaCount();
           var timeout = new Promise(function(resolve, reject) {
             timer = setTimeout(function() {
               if (ctrl) ctrl.abort();
@@ -8962,9 +9073,12 @@ CastleSplash.play();
           var request = (async function() {
             var res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
             if (!res.ok) {
-              if (res.status === 401 || res.status === 403) ttSearchBlockedUntil = Date.now() + 15 * 60000;
-              else if (res.status === 429) ttSearchBlockedUntil = Date.now() + 60000;
-              throw new Error('TomTom search ' + res.status);
+              var pauseMs = (res.status === 401 || res.status === 403) ? 15 * 60000 : (res.status === 429 ? 60000 : 0);
+              if (pauseMs) {
+                if (isAddr) ttGeocodeBlockedUntil = Date.now() + pauseMs;
+                else ttSearchBlockedUntil = Date.now() + pauseMs;
+              }
+              throw new Error('TomTom ' + endpoint + ' ' + res.status);
             }
             return res.json();
           })();
@@ -8974,6 +9088,7 @@ CastleSplash.play();
           list = ttMerge([], list);
           ttSearchCache.set(key, list);
           if (ttSearchCache.size > 150) ttSearchCache.delete(ttSearchCache.keys().next().value);
+          if (list.length) ttDiskCacheSet(key, list);
           return list;
         } catch (e) {
           return [];
@@ -10377,11 +10492,161 @@ CastleSplash.play();
     function renderSpeedLimit() {
       renderSpeedBox(currentHeading);
       updateSpeedLimitTint();
+      if (typeof driverView !== 'undefined' && driverView && driverView.isOn && driverView.isOn()) {
+        try { driverView.refresh(); } catch (e) {}
+      }
+    }
+
+    // ---- v48: TomTom Reverse Geocode speed limit (20K/mo free; road-change only, cached, daily cap) ----
+    var TT_REVGEO_QUOTA_KEY = 'castle_maps_tomtom_revgeo_quota_v1';
+    var TT_REVGEO_CACHE_KEY = 'castle_maps_tomtom_revgeo_cache_v1';
+    var TT_REVGEO_DAILY_LIMIT = 500, TT_REVGEO_MONTHLY_LIMIT = 18000, TT_REVGEO_TIMEOUT_MS = 4500;
+    var TT_REVGEO_CACHE_TTL_MS = 7 * 24 * 3600000, TT_REVGEO_CACHE_MAX = 150;
+    var ttRevGeoCache = new Map(), ttRevGeoInFlight = false, ttRevGeoBlockedUntil = 0, ttRevGeoMemoryQuota = null;
+    var ttRevLastRoadHint = '', ttRevLastPos = null, ttRevLastAt = 0;
+    var ttRevActiveLimit = null, ttRevActiveRoad = '';
+
+    function ttRevGeoQuotaRead() {
+      return ttQuotaReadGeneric(TT_REVGEO_QUOTA_KEY, ttRevGeoMemoryQuota);
+    }
+    function ttRevGeoQuotaCount() {
+      var q = ttRevGeoQuotaRead();
+      q.n++; q.monthly++;
+      try {
+        localStorage.setItem(TT_REVGEO_QUOTA_KEY, JSON.stringify(q));
+        ttRevGeoMemoryQuota = null;
+      } catch (e) { ttRevGeoMemoryQuota = q; }
+    }
+    function ttRevGeoDiskLoad() {
+      try {
+        var raw = JSON.parse(localStorage.getItem(TT_REVGEO_CACHE_KEY) || 'null');
+        if (raw && typeof raw === 'object') return raw;
+      } catch (e) {}
+      return {};
+    }
+    function ttRevGeoDiskGet(key) {
+      var store = ttRevGeoDiskLoad();
+      var entry = store[key];
+      if (!entry || typeof entry.t !== 'number' || (Date.now() - entry.t) > TT_REVGEO_CACHE_TTL_MS) return undefined;
+      return entry;
+    }
+    function ttRevGeoDiskSet(key, limit, road) {
+      try {
+        var store = ttRevGeoDiskLoad();
+        store[key] = { limit: limit, road: road || '', t: Date.now() };
+        var keys = Object.keys(store);
+        if (keys.length > TT_REVGEO_CACHE_MAX) {
+          keys.sort(function(a, b) { return (store[a] && store[a].t || 0) - (store[b] && store[b].t || 0); });
+          for (var i = 0; i < keys.length - TT_REVGEO_CACHE_MAX; i++) delete store[keys[i]];
+        }
+        localStorage.setItem(TT_REVGEO_CACHE_KEY, JSON.stringify(store));
+      } catch (e) {}
+    }
+    function ttParseSpeedLimit(raw) {
+      if (raw === null || raw === undefined) return null;
+      var m = String(raw).trim().match(/^([\d.]+)\s*(MPH|KPH|KMH|KM\/H)?$/i);
+      if (!m) return null;
+      var n = parseFloat(m[1]);
+      if (!isFinite(n) || n <= 0) return null;
+      var unit = (m[2] || 'MPH').toUpperCase();
+      var mph = (unit === 'MPH') ? Math.round(n) : Math.round(n * 0.621371);
+      return (mph >= 5 && mph <= 90) ? mph : null;
+    }
+    function ttCurrentRoadHint(match) {
+      if (match && match.way && match.way.tags) {
+        var wName = match.way.tags.name || match.way.tags.ref || '';
+        if (wName) return normalizeSearchText(wName);
+        if (match.way.id) return 'way:' + match.way.id;
+      }
+      if (typeof routeSteps !== 'undefined' && Array.isArray(routeSteps) && typeof stepIndex === 'number' && routeSteps[stepIndex]) {
+        var sRoad = routeSteps[stepIndex].road || '';
+        if (sRoad) return normalizeSearchText(sRoad);
+      }
+      return '';
+    }
+    async function ttPollSpeedLimit(lon, lat, roadHint) {
+      if (!validDistanceCoords(lat, lon)) return;
+      var cell = Math.round(lat * 50) + ',' + Math.round(lon * 50);
+      var key = roadHint ? ('r|' + roadHint + '|' + cell) : ('p|' + lat.toFixed(3) + ',' + lon.toFixed(3));
+      if (roadHint && roadHint === ttRevLastRoadHint) {
+        if (ttRevActiveLimit && ttRevActiveRoad === roadHint && currentSpeedLimitMph !== ttRevActiveLimit) {
+          currentSpeedLimitMph = ttRevActiveLimit;
+          renderSpeedLimit();
+        }
+        return;
+      }
+      var cached = ttRevGeoCache.has(key) ? ttRevGeoCache.get(key) : ttRevGeoDiskGet(key);
+      if (cached !== undefined) {
+        ttRevGeoCache.set(key, cached);
+        ttRevLastRoadHint = roadHint || cached.road || '';
+        ttRevActiveRoad = ttRevLastRoadHint;
+        ttRevActiveLimit = cached.limit;
+        if (cached.limit && currentSpeedLimitMph !== cached.limit) {
+          currentSpeedLimitMph = cached.limit;
+          renderSpeedLimit();
+        }
+        return;
+      }
+      var now = Date.now();
+      if (!roadHint) {
+        if (ttRevLastPos) {
+          var dist = haversineMeters(ttRevLastPos.lon, ttRevLastPos.lat, lon, lat);
+          if (dist < 350 || (now - ttRevLastAt) < 15000) return;
+        }
+      }
+      if (ttRevGeoInFlight) return;
+      try {
+        var rq = ttRevGeoQuotaRead();
+        if (!TOMTOM_KEY || now < ttRevGeoBlockedUntil || rq.n >= TT_REVGEO_DAILY_LIMIT ||
+            rq.monthly >= TT_REVGEO_MONTHLY_LIMIT || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+      } catch (e) { return; }
+
+      ttRevGeoInFlight = true;
+      ttRevLastPos = { lon: lon, lat: lat };
+      ttRevLastAt = now;
+      var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function() { ctrl.abort(); }, TT_REVGEO_TIMEOUT_MS) : null;
+      try {
+        var url = 'https://api.tomtom.com/search/2/reverseGeocode/' + Number(lat).toFixed(5) + ',' + Number(lon).toFixed(5) +
+          '.json?key=' + encodeURIComponent(TOMTOM_KEY) + '&returnSpeedLimit=true';
+        ttRevGeoQuotaCount();
+        var res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+        if (!res.ok) {
+          if (res.status === 401 || res.status === 403) ttRevGeoBlockedUntil = Date.now() + 15 * 60000;
+          else if (res.status === 429) ttRevGeoBlockedUntil = Date.now() + 60000;
+          throw new Error('TomTom reverseGeocode ' + res.status);
+        }
+        var data = await res.json();
+        var addr = data && Array.isArray(data.addresses) && data.addresses[0] && data.addresses[0].address || null;
+        var limit = addr ? ttParseSpeedLimit(addr.speedLimit) : null;
+        var ttRoad = addr ? normalizeSearchText(addr.streetName || (Array.isArray(addr.routeNumbers) && addr.routeNumbers[0]) || '') : '';
+        var rec = { limit: limit, road: ttRoad, t: Date.now() };
+        ttRevGeoCache.set(key, rec);
+        ttRevGeoDiskSet(key, limit, ttRoad);
+        if (ttRoad) {
+          var rk = 'r|' + ttRoad + '|' + cell;
+          ttRevGeoCache.set(rk, rec);
+          ttRevGeoDiskSet(rk, limit, ttRoad);
+        }
+        ttRevLastRoadHint = roadHint || ttRoad || '';
+        ttRevActiveRoad = ttRevLastRoadHint;
+        ttRevActiveLimit = limit;
+        if (limit && currentSpeedLimitMph !== limit) {
+          currentSpeedLimitMph = limit;
+          renderSpeedLimit();
+        }
+      } catch (e) {
+      } finally {
+        if (timer) clearTimeout(timer);
+        ttRevGeoInFlight = false;
+      }
     }
 
     function applyMatchedSpeedLimit(match) {
       speedLimitMatchedWay = match ? match.way.id : null;
+      var roadHint = ttCurrentRoadHint(match);
       var value = match ? match.limit : null;
+      if (ttRevActiveLimit && roadHint && roadHint === ttRevActiveRoad) value = ttRevActiveLimit;
       if (value !== currentSpeedLimitMph) {
         currentSpeedLimitMph = value;
         renderSpeedLimit();
@@ -10415,10 +10680,13 @@ CastleSplash.play();
         if (currentMph >= 3 || match || cacheDist > SPEED_LIMIT_FETCH_RADIUS - 50) applyMatchedSpeedLimit(match);
       }
 
+      var roadHint = ttCurrentRoadHint(match);
+      ttPollSpeedLimit(lon, lat, roadHint);
       var routeLimit = etaRouteLimitAtUser(lon, lat);
       if (routeLimit) {
-        if (currentSpeedLimitMph !== routeLimit) {
-          currentSpeedLimitMph = routeLimit;
+        var effectiveRouteLim = (ttRevActiveLimit && roadHint && roadHint === ttRevActiveRoad) ? ttRevActiveLimit : routeLimit;
+        if (currentSpeedLimitMph !== effectiveRouteLim) {
+          currentSpeedLimitMph = effectiveRouteLim;
           renderSpeedLimit();
         }
         return;
@@ -10470,6 +10738,7 @@ CastleSplash.play();
           latest = matchSpeedLimitWay(matchLon, matchLat, speedLimitWays, latestHeading);
         }
         applyMatchedSpeedLimit(latest);
+        ttPollSpeedLimit(matchLon, matchLat, ttCurrentRoadHint(latest));
         renderSpeedLimit();
       } catch (e) {
         speedLimitCacheFailed = true;
@@ -14107,7 +14376,7 @@ CastleSplash.play();
           if (!stopLocationMatches(q)) sugBox.classList.remove('show');
           return;
         }
-        timer = setTimeout(function() { fetchSuggestions(q, input, sugBox); }, detectCategoryQuery(q) ? 300 : 350);
+        timer = setTimeout(function() { fetchSuggestions(q, input, sugBox); }, detectCategoryQuery(q) ? 300 : (isAddressSearch(q) ? 350 : 550));
       });
       handle.addEventListener('touchstart', function(e) { e.preventDefault(); }, { passive: false });
       handle.addEventListener('pointerdown', function(e) {
@@ -15402,7 +15671,7 @@ CastleSplash.play();
     function syncTrafficLayer() {
       if (typeof map === 'undefined' || !map || !mapReady) return;
       try {
-        if (!trafficLayerOn || trafficTilesUsed() >= TRAFFIC_TILE_LIMIT) {
+        if (!trafficLayerOn || (typeof isDrawMode !== 'undefined' && isDrawMode) || trafficTilesUsed() >= TRAFFIC_TILE_LIMIT) {
           removeTrafficLayer();
           return;
         }
@@ -15435,8 +15704,17 @@ CastleSplash.play();
     }
     function applyTrafficLayerTheme() {
       try {
-        if (!map.getLayer('castle-traffic')) return;
         var cockpit = document.body.classList.contains('driver-view');
+        var drawOn = document.body.classList.contains('draw-mode') || (typeof isDrawMode !== 'undefined' && isDrawMode);
+        if (typeof ROUTE_TRAFFIC_LAYERS !== 'undefined') {
+          var rtVis = drawOn ? 'none' : 'visible';
+          ROUTE_TRAFFIC_LAYERS.forEach(function(id) {
+            if (map.getLayer(id) && (map.getLayoutProperty(id, 'visibility') || 'visible') !== rtVis) {
+              map.setLayoutProperty(id, 'visibility', rtVis);
+            }
+          });
+        }
+        if (!map.getLayer('castle-traffic')) return;
         if (map.getLayer('castle-alt-line')) map.setLayoutProperty('castle-alt-line', 'visibility', cockpit ? 'none' : 'visible');
         TRAFFIC_LAYER_IDS.forEach(function(id) {
           if (!map.getLayer(id)) return;
@@ -15444,7 +15722,7 @@ CastleSplash.play();
           Object.keys(paint).forEach(function(k) {
             if (JSON.stringify(map.getPaintProperty(id, k)) !== JSON.stringify(paint[k])) map.setPaintProperty(id, k, paint[k]);
           });
-          var visibility = cockpit ? 'none' : 'visible';
+          var visibility = (cockpit || drawOn) ? 'none' : 'visible';
           if ((map.getLayoutProperty(id, 'visibility') || 'visible') !== visibility) map.setLayoutProperty(id, 'visibility', visibility);
         });
       } catch (e) {}
@@ -16297,6 +16575,7 @@ CastleSplash.play();
       layoutDrawDock();
       if (mapReady && prev !== isDrawMode) {
         applyMapTheme();
+        if (typeof syncTrafficLayer === 'function') syncTrafficLayer();
         renderStrokes();
       }
     }
@@ -20304,13 +20583,13 @@ CastleSplash.play();
       var dock = document.getElementById('drawDock');
       if (!dock) return;
       var bottomHud = document.getElementById('bottomHud');
-      var base = 142;
-      if (bottomHud) {
+      var base = isDrawMode ? 16 : 142;
+      if (!isDrawMode && bottomHud) {
         var bh = bottomHud.getBoundingClientRect();
         if (bh.height) base = Math.max(document.body.classList.contains('navigating') ? 0 : 142, window.innerHeight - bh.top + 10);
       }
       var obstacles = [];
-      ['drawBtn','followBtn','gpsBtn','northBtn','recenterBtn','navSearchBtn','speedBox','scaleBox','tripStrip','cxHudTools'].forEach(function(id) {
+      if (!isDrawMode) ['drawBtn','followBtn','gpsBtn','northBtn','recenterBtn','navSearchBtn','speedBox','scaleBox','tripStrip','cxHudTools'].forEach(function(id) {
         var el = document.getElementById(id);
         if (!el || dock.contains(el)) return;
         var r = el.getBoundingClientRect();
@@ -20425,6 +20704,194 @@ CastleSplash.play();
       }, 2500); // v42: was 5000
     }
 
+    // ---- v48: TomTom Traffic Incidents during active nav only (polled every 5 min) ----
+    var TT_INCIDENT_QUOTA_KEY = 'castle_maps_tomtom_incident_quota_v1';
+    var TT_INCIDENT_DAILY_LIMIT = 80, TT_INCIDENT_MONTHLY_LIMIT = 2400;
+    var TT_INCIDENT_POLL_MS = 5 * 60000, TT_INCIDENT_TIMEOUT_MS = 5000;
+    var ttIncidentTimer = null, ttIncidentInFlight = false, ttIncidentBlockedUntil = 0, ttIncidentMemoryQuota = null;
+    var ttActiveIncidents = [];
+
+    function ttIncidentQuotaRead() {
+      return ttQuotaReadGeneric(TT_INCIDENT_QUOTA_KEY, ttIncidentMemoryQuota);
+    }
+    function ttIncidentQuotaCount() {
+      var q = ttIncidentQuotaRead();
+      q.n++; q.monthly++;
+      try {
+        localStorage.setItem(TT_INCIDENT_QUOTA_KEY, JSON.stringify(q));
+        ttIncidentMemoryQuota = null;
+      } catch (e) { ttIncidentMemoryQuota = q; }
+    }
+    function ttIncidentLabel(inc) {
+      var p = inc && inc.properties || {};
+      var cat = Number(p.iconCategory);
+      if (cat === 8) return 'Road closed';
+      if (cat === 7) return 'Lane closed';
+      if (cat === 1) return 'Crash';
+      if (cat === 9) return 'Roadwork';
+      var desc = p.events && p.events[0] && p.events[0].description;
+      return desc ? String(desc) : 'Traffic incident';
+    }
+    function ttIncidentPoint(inc) {
+      var g = inc && inc.geometry;
+      if (!g || !g.coordinates) return null;
+      if (g.type === 'Point' && g.coordinates.length >= 2) return [Number(g.coordinates[0]), Number(g.coordinates[1])];
+      if (g.type === 'LineString' && g.coordinates.length) {
+        var c = g.coordinates[0];
+        return [Number(c[0]), Number(c[1])];
+      }
+      if (g.type === 'MultiLineString' && g.coordinates.length && g.coordinates[0].length) {
+        var m = g.coordinates[0][0];
+        return [Number(m[0]), Number(m[1])];
+      }
+      return null;
+    }
+    function ttRenderIncidentLayer() {
+      try {
+        if (!map || !map.getStyle || !map.getStyle()) return;
+        var features = ttActiveIncidents.map(function(inc) {
+          var pt = ttIncidentPoint(inc);
+          if (!pt || !validDistanceCoords(pt[1], pt[0])) return null;
+          return {
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: pt },
+            properties: { label: ttIncidentLabel(inc), cat: Number(inc.properties && inc.properties.iconCategory || 0) }
+          };
+        }).filter(Boolean);
+        var fc = { type: 'FeatureCollection', features: features };
+        var src = map.getSource('tt-incidents');
+        var night = document.body.classList.contains('night');
+        if (src) {
+          src.setData(fc);
+          if (map.getLayer('tt-incidents-dots')) {
+            map.setPaintProperty('tt-incidents-dots', 'circle-color', night ? '#FFC24A' : '#A62B22');
+            map.setPaintProperty('tt-incidents-dots', 'circle-stroke-color', night ? '#16110D' : '#FBF5E8');
+          }
+        } else {
+          map.addSource('tt-incidents', { type: 'geojson', data: fc });
+          map.addLayer({
+            id: 'tt-incidents-dots',
+            type: 'circle',
+            source: 'tt-incidents',
+            paint: {
+              'circle-radius': 6,
+              'circle-color': night ? '#FFC24A' : '#A62B22',
+              'circle-stroke-width': 2,
+              'circle-stroke-color': night ? '#16110D' : '#FBF5E8'
+            }
+          });
+        }
+      } catch (e) {}
+    }
+    function ttUpdateIncidentChip() {
+      var chip = document.getElementById('ttIncidentChip');
+      if (!chip) return;
+      if (!hudNavigating || !ttActiveIncidents.length || !activeRoute || !activeRoute.geometry || !Array.isArray(activeRoute.geometry.coordinates)) {
+        chip.innerHTML = '';
+        return;
+      }
+      var coords = activeRoute.geometry.coordinates;
+      var refLon = userCoords ? userCoords.lon : coords[0][0];
+      var refLat = userCoords ? userCoords.lat : coords[0][1];
+      var best = null, bestDist = Infinity;
+      ttActiveIncidents.forEach(function(inc) {
+        var pt = ttIncidentPoint(inc);
+        if (!pt) return;
+        // Check if incident is near the route
+        var minRouteD = Infinity;
+        var step = Math.max(1, Math.floor(coords.length / 120));
+        for (var i = 0; i < coords.length; i += step) {
+          var d = haversineMeters(pt[0], pt[1], coords[i][0], coords[i][1]);
+          if (d < minRouteD) minRouteD = d;
+        }
+        if (minRouteD > 150) return;
+        var fromUser = haversineMeters(refLon, refLat, pt[0], pt[1]);
+        if (fromUser < bestDist) { bestDist = fromUser; best = inc; }
+      });
+      if (!best) { chip.innerHTML = ''; return; }
+      var mi = bestDist / 1609.344;
+      var distTxt = mi < 0.2 ? Math.round(bestDist * 3.28084 / 50) * 50 + ' ft' : mi.toFixed(1) + ' mi';
+      var road = best.properties && best.properties.from ? (' · ' + best.properties.from) : '';
+      chip.innerHTML = '<span class="tt-incident-dot" aria-hidden="true"></span><span>' +
+        escapeHtml(ttIncidentLabel(best) + ' ahead · ' + distTxt + road) + '</span>';
+    }
+    function ttClearIncidents() {
+      ttActiveIncidents = [];
+      ttRenderIncidentLayer();
+      var chip = document.getElementById('ttIncidentChip');
+      if (chip) chip.innerHTML = '';
+    }
+    function ttRouteIncidentBbox() {
+      if (!activeRoute || !activeRoute.geometry || !Array.isArray(activeRoute.geometry.coordinates) || !activeRoute.geometry.coordinates.length) return null;
+      var coords = activeRoute.geometry.coordinates;
+      var minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
+      var step = Math.max(1, Math.floor(coords.length / 80));
+      for (var i = 0; i < coords.length; i += step) {
+        var c = coords[i];
+        if (c[0] < minLon) minLon = c[0];
+        if (c[0] > maxLon) maxLon = c[0];
+        if (c[1] < minLat) minLat = c[1];
+        if (c[1] > maxLat) maxLat = c[1];
+      }
+      var pad = 0.015;
+      minLon -= pad; maxLon += pad; minLat -= pad; maxLat += pad;
+      // Clamp span to 0.45 deg around user/start so TomTom stays fast and compact
+      var cLon = userCoords ? userCoords.lon : (minLon + maxLon) / 2;
+      var cLat = userCoords ? userCoords.lat : (minLat + maxLat) / 2;
+      if (maxLon - minLon > 0.45) { minLon = cLon - 0.225; maxLon = cLon + 0.225; }
+      if (maxLat - minLat > 0.45) { minLat = cLat - 0.225; maxLat = cLat + 0.225; }
+      return minLon.toFixed(4) + ',' + minLat.toFixed(4) + ',' + maxLon.toFixed(4) + ',' + maxLat.toFixed(4);
+    }
+    async function ttPollTrafficIncidents() {
+      if (!hudNavigating || !activeRoute || ttIncidentInFlight) return;
+      var bbox = ttRouteIncidentBbox();
+      if (!bbox) return;
+      var now = Date.now();
+      try {
+        var iq = ttIncidentQuotaRead();
+        if (!TOMTOM_KEY || now < ttIncidentBlockedUntil || iq.n >= TT_INCIDENT_DAILY_LIMIT ||
+            iq.monthly >= TT_INCIDENT_MONTHLY_LIMIT || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+      } catch (e) { return; }
+      ttIncidentInFlight = true;
+      var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function() { ctrl.abort(); }, TT_INCIDENT_TIMEOUT_MS) : null;
+      try {
+        var fields = '{incidents{type,geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,events{description},from,to,delay,roadNumbers}}}';
+        var url = 'https://api.tomtom.com/traffic/services/5/incidentDetails?key=' + encodeURIComponent(TOMTOM_KEY) +
+          '&bbox=' + encodeURIComponent(bbox) +
+          '&fields=' + encodeURIComponent(fields) +
+          '&language=en-US&categoryFilter=1,7,8,9';
+        ttIncidentQuotaCount();
+        var res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+        if (!res.ok) {
+          if (res.status === 401 || res.status === 403) ttIncidentBlockedUntil = Date.now() + 15 * 60000;
+          else if (res.status === 429) ttIncidentBlockedUntil = Date.now() + 5 * 60000;
+          throw new Error('TomTom incidents ' + res.status);
+        }
+        var data = await res.json();
+        if (!hudNavigating) return;
+        ttActiveIncidents = Array.isArray(data && data.incidents) ? data.incidents : [];
+        ttRenderIncidentLayer();
+        ttUpdateIncidentChip();
+      } catch (e) {
+      } finally {
+        if (timer) clearTimeout(timer);
+        ttIncidentInFlight = false;
+      }
+    }
+    function ttStartIncidentPolling() {
+      ttStopIncidentPolling();
+      ttPollTrafficIncidents();
+      ttIncidentTimer = setInterval(function() {
+        if (hudNavigating && activeRoute) ttPollTrafficIncidents();
+        else ttStopIncidentPolling();
+      }, TT_INCIDENT_POLL_MS);
+    }
+    function ttStopIncidentPolling() {
+      if (ttIncidentTimer) { clearInterval(ttIncidentTimer); ttIncidentTimer = null; }
+      ttClearIncidents();
+    }
+
     function syncHud() {
       var navigating = hudBanner.classList.contains('active');
       // Keep the same layout while an automatic reroute is being calculated.
@@ -20463,6 +20930,8 @@ CastleSplash.play();
         applyMapTheme();
         showHudSun();
         wakeHudControls();
+        if (navigating) ttStartIncidentPolling();
+        else ttStopIncidentPolling();
       }
       var followingChanged = document.body.classList.contains('nav-following') !== !!isFollowing;
       document.body.classList.toggle('nav-following', !!isFollowing);
@@ -22634,7 +23103,7 @@ CastleSplash.play();
               msShowSearchMessage('No matches nearby. Try fewer words');
             }
           }
-        }, isAddressSearch(q) ? 350 : (q.length >= 3 ? 350 : 180));
+        }, isAddressSearch(q) ? 350 : (q.length >= 4 ? 600 : (q.length >= 3 ? 450 : 180)));
       }
 
       function msPauseFollowForSearch() {
@@ -22894,6 +23363,8 @@ CastleSplash.play();
         if (!place || !place.name || !validDistanceCoords(place.lat, place.lon)) return null;
         var key = normalizeSearchText(place.name) + '|' + Number(place.lat).toFixed(4) + '|' + Number(place.lon).toFixed(4);
         if (ttBizCache.has(key)) return ttBizCache.get(key);
+        var diskBiz = ttDiskCacheGet('biz|' + key, TT_POI_CACHE_TTL_MS);
+        if (diskBiz !== undefined) { ttBizCache.set(key, diskBiz); return diskBiz; }
         if (ttBizPending.has(key)) return ttBizPending.get(key);
         if (!ttBizQuotaOk()) return null;
         var job = (async function() {
@@ -22921,6 +23392,7 @@ CastleSplash.play();
             });
             var shaped = best ? ttSearchPlace(best) : null;
             ttBizCache.set(key, shaped);
+            if (shaped) ttDiskCacheSet('biz|' + key, shaped);
             return shaped;
           } catch (e) {
             return null;
@@ -25010,7 +25482,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v47';
+      var VERSION = 'castle-maps-v48';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
