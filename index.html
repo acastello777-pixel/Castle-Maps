@@ -5713,6 +5713,9 @@ CastleSplash.play();
 
     var sketchOrigWidths = Object.create(null);
     var lineNameOriginals = Object.create(null);
+    // Set to the zoom the camera is heading for while leaving the cockpit, so the
+    // label spacing changes once, before the zoom-out, instead of at each threshold on the way.
+    var lineNameSpacingZoomOverride = null, lineNameSpacingTimer = 0;
     // v45: fewer repeated names along roads, paths and waterways.
     // MapLibre also suppresses identical labels across separate OSM segments
     // using this spacing. Keep the original labels at normal zoom so short
@@ -5727,7 +5730,7 @@ CastleSplash.play();
       if (!original) {
         original = lineNameOriginals[layer.id] = { spacing: layout['symbol-spacing'], padding: layout['text-padding'] };
       }
-      var zoom = m.getZoom();
+      var zoom = (typeof lineNameSpacingZoomOverride === 'number') ? lineNameSpacingZoomOverride : m.getZoom();
       var spacing = zoom >= 17.5 ? 800 : (zoom >= 16.5 ? 600 : original.spacing);
       var padding = zoom >= 16.5 ? 10 : original.padding;
       if (JSON.stringify(layout['symbol-spacing']) !== JSON.stringify(spacing)) m.setLayoutProperty(layer.id, 'symbol-spacing', spacing);
@@ -5963,6 +5966,8 @@ CastleSplash.play();
           var isExtrusion = type === 'fill-extrusion';
           if (!isAirport && !isPier && !isExtrusion) return;
           if (layer.id === '3d-buildings') {
+            // The cockpit paints its own building color; don't fight it (it caused a set every frame).
+            if (document.body.classList.contains('driver-view')) return;
             var buildingColor = isNight ? '#211C18' : '#DFD8CC';
             var buildingOpacity = ['interpolate', ['linear'], ['zoom'], 14, 0, 15.2, isNav ? (isNight ? 0.22 : 0.26) : (isNight ? 0.30 : 0.85)];
             var bp = layer.paint || {};
@@ -24915,7 +24920,7 @@ var driverView = (function() {
   var PITCH = 78, MAX_MPH = 100, SWEEP = 120, BLINK_M = 300, WHEEL_MAX = 14;
   var body = document.body;
   var st = { wanted: false, on: false, night: null, speed: 0, wheel: 0, wheelTarget: 0, blink: '', raf: 0, last: 0,
-    timer: 0, prevMaxPitch: 60, restoreTimer: 0, L: null, layoutKey: '', lastBearing: null, rate: 0, shown: {}, hidden: [], hold: null };
+    timer: 0, prevMaxPitch: 60, restoreTimer: 0, L: null, layoutKey: '', lastBearing: null, rate: 0, shown: {}, hidden: [], hiddenPaint: {}, hold: null, blankWatch: 0, blankWatch2: 0 };
   try { st.wanted = localStorage.getItem(KEY) === '1'; } catch (e) {}
   var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   function reduced() { return !!(mq && mq.matches); }
@@ -25216,8 +25221,11 @@ var driverView = (function() {
   function styleBuildings() {
     if (!st.on || !map.getLayer('3d-buildings')) return;
     var c = st.night ? '#3A2E22' : '#E9DCC3', op = st.night ? 0.42 : 0.78;
-    if (map.getPaintProperty('3d-buildings', 'fill-extrusion-color') !== c) map.setPaintProperty('3d-buildings', 'fill-extrusion-color', c);
-    if (map.getPaintProperty('3d-buildings', 'fill-extrusion-opacity') !== op) map.setPaintProperty('3d-buildings', 'fill-extrusion-opacity', op);
+    // Only when the value changes (this runs every frame while the cockpit is on).
+    // Compare against what is actually on the layer: the base theme can reset it afterwards.
+    var same = function(a, b) { return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b); };
+    if (!same(map.getPaintProperty('3d-buildings', 'fill-extrusion-color'), c)) map.setPaintProperty('3d-buildings', 'fill-extrusion-color', c);
+    if (!same(map.getPaintProperty('3d-buildings', 'fill-extrusion-opacity'), op)) map.setPaintProperty('3d-buildings', 'fill-extrusion-opacity', op);
   }
   var savedWidths = {};
   function styleMap() {
@@ -25227,12 +25235,23 @@ var driverView = (function() {
         ? { 'sky-color': '#0A0806', 'horizon-color': '#2E2318', 'fog-color': '#1A140E', 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.75 }
         : { 'sky-color': '#E6DAC2', 'horizon-color': '#F3EAD8', 'fog-color': '#F6EEDD', 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.45, 'fog-ground-blend': 0.35 });
       if (map.getLayer('3d-buildings')) {
-        map.setPaintProperty('3d-buildings', 'fill-extrusion-height', ['min', 60, ['max', 4, ['*', 0.6, ['coalesce', ['get', 'render_height'], ['get', 'height'], 8]]]]);
+        var h = ['min', 60, ['max', 4, ['*', 0.6, ['coalesce', ['get', 'render_height'], ['get', 'height'], 8]]]];
+        if (JSON.stringify(map.getPaintProperty('3d-buildings', 'fill-extrusion-height')) !== JSON.stringify(h)) map.setPaintProperty('3d-buildings', 'fill-extrusion-height', h);
       }
       (map.getStyle().layers || []).forEach(function(l) {
         var src = l['source-layer'];
         if (l.type === 'symbol' && (src === 'place' || src === 'water_name' || src === 'waterway' || l.id.indexOf('castle-') === 0)) {
-          if (!l.layout || l.layout.visibility !== 'none') { map.setLayoutProperty(l.id, 'visibility', 'none'); if (st.hidden.indexOf(l.id) < 0) st.hidden.push(l.id); }
+          // Hide with paint opacity, not layout visibility: a visibility change makes MapLibre
+          // re-parse every basemap tile, which left the map blank after leaving the cockpit.
+          if ((!l.layout || l.layout.visibility !== 'none') && !st.hiddenPaint[l.id]) {
+            var saved = st.hiddenPaint[l.id] = {};
+            ['text-opacity', 'icon-opacity'].forEach(function(k) {
+              var v = map.getPaintProperty(l.id, k);
+              saved[k] = v === undefined ? null : v;
+              map.setPaintProperty(l.id, k, 0);
+            });
+            if (st.hidden.indexOf(l.id) < 0) st.hidden.push(l.id);
+          }
         } else if (l.type === 'line' && src === 'transportation' && /highway_(minor|major|motorway)/.test(l.id) && l.id.indexOf('subtle') < 0) {
           if (!(l.id in savedWidths)) savedWidths[l.id] = map.getPaintProperty(l.id, 'line-width');
           var minor = l.id.indexOf('minor') >= 0, casing = l.id.indexOf('casing') >= 0;
@@ -25251,8 +25270,19 @@ var driverView = (function() {
   }
   function unstyleMap() {
     try {
-      st.hidden.forEach(function(id) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'visible'); });
-      st.hidden = [];
+      st.hidden.forEach(function(id) {
+        if (!map.getLayer(id)) return;
+        var saved = st.hiddenPaint[id];
+        if (saved) {
+          ['text-opacity', 'icon-opacity'].forEach(function(k) {
+            // Only undo our own 0, so a theme change made meanwhile is kept.
+            if (map.getPaintProperty(id, k) === 0) map.setPaintProperty(id, k, saved[k] === null ? undefined : saved[k]);
+          });
+        } else if ((map.getLayoutProperty(id, 'visibility') || 'visible') !== 'visible') {
+          map.setLayoutProperty(id, 'visibility', 'visible');
+        }
+      });
+      st.hidden = []; st.hiddenPaint = {};
       Object.keys(savedWidths).forEach(function(id) { if (map.getLayer(id)) map.setPaintProperty(id, 'line-width', savedWidths[id]); });
       savedWidths = {};
       if (map.getLayer('3d-buildings')) map.setPaintProperty('3d-buildings', 'fill-extrusion-height', ['coalesce', ['get', 'render_height'], ['get', 'height'], 10]);
@@ -25600,6 +25630,8 @@ var driverView = (function() {
     if (!st.raised) { st.prevMaxPitch = map.getMaxPitch(); st.raised = true; }
     map.setMaxPitch(85);
     st.on = true; st.night = body.classList.contains('night');
+    clearTimeout(st.blankWatch); clearTimeout(st.blankWatch2);
+    clearSpacingHold();
     st.speed = Math.max(0, currentMph || 0); st.wheel = 0; st.rate = 0; st.lastBearing = null;
     navNorthOverride = false;
     clearManualManeuverZoom();
@@ -25614,11 +25646,60 @@ var driverView = (function() {
     body.classList.remove('driver-view');
     document.documentElement.style.removeProperty('--dv-lift');
     lens(false); unstyleMap(); layoutHud();
+    // Label spacing depends on zoom. Aim it at the zoom the camera is easing to, and hold it
+    // there until the ease is over, so the tiles are re-parsed at most once.
+    holdSpacingForExit();
     if (isFollowing && userCoords && !routeFitting) { clearManualManeuverZoom(); followCamera(reduced() ? 0 : 700); }
     else if (!isFollowing && !routeFitting && !body.classList.contains('cx-exits-open') && map.getPitch() > st.prevMaxPitch) {
       map.easeTo({ pitch: st.prevMaxPitch, duration: 400 });
     }
     st.restoreTimer = setTimeout(restorePitch, 1000);
+    watchBlankBasemap();
+  }
+  function clearSpacingHold() {
+    if (lineNameSpacingTimer) { clearTimeout(lineNameSpacingTimer); lineNameSpacingTimer = 0; }
+    lineNameSpacingZoomOverride = null;
+  }
+  function holdSpacingForExit() {
+    try {
+      clearSpacingHold();
+      var z = (isFollowing && userCoords && !routeFitting) ? getFollowZoom(currentMph) : map.getZoom();
+      if (typeof z !== 'number' || !isFinite(z)) return;
+      lineNameSpacingZoomOverride = z;
+      applyLineNameSpacing(map);
+      lineNameSpacingTimer = setTimeout(function() {
+        lineNameSpacingTimer = 0; lineNameSpacingZoomOverride = null;
+        try { applyLineNameSpacing(map); } catch (e) {}
+      }, 1600);
+    } catch (e) { lineNameSpacingZoomOverride = null; }
+  }
+  function basemapDrawn() {
+    try {
+      var c = (map.style.sourceCaches || map.style._sourceCaches).openmaptiles;
+      if (!c) return true;
+      var ids = (map.getStyle().layers || []).filter(function(l) { return l.source === 'openmaptiles' && l.type !== 'symbol' && (map.getLayoutProperty(l.id, 'visibility') || 'visible') !== 'none'; }).map(function(l) { return l.id; });
+      if (!ids.length) return true;
+      return map.queryRenderedFeatures({ layers: ids }).length > 0;
+    } catch (e) { return true; }
+  }
+  // Safety net: if the basemap is still blank ~2.5 s after leaving the cockpit, nudge the map
+  // once, and if it is still blank 1.5 s later reload the basemap tiles once. Never loops.
+  function watchBlankBasemap() {
+    clearTimeout(st.blankWatch); clearTimeout(st.blankWatch2);
+    st.blankWatch = setTimeout(function() {
+      st.blankWatch = 0;
+      if (st.on || basemapDrawn()) return;
+      try { map.resize(); map.triggerRepaint(); } catch (e) {}
+      st.blankWatch2 = setTimeout(function() {
+        st.blankWatch2 = 0;
+        if (st.on || basemapDrawn()) return;
+        try {
+          var c = (map.style.sourceCaches || map.style._sourceCaches).openmaptiles;
+          if (c && typeof c.reload === 'function') c.reload();
+          map.triggerRepaint();
+        } catch (e) {}
+      }, 1500);
+    }, 2500);
   }
   function restorePitch() {
     if (st.on || !st.raised) return;
