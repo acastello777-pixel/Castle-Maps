@@ -3946,6 +3946,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     const realNow=new Date();
     const now=new Date(realNow);
     if(timeOverride)now.setHours(timeOverride[0],timeOverride[1],0,0);
+    if(detailDate)now.setFullYear(detailDate.getFullYear(),detailDate.getMonth(),detailDate.getDate());
     let w=validWeather(incoming)?incoming:stored('castle_maps_weather_v1');
     const previousLocation=validWeather(w)&&validLocation(w)?w:null;
     if(!validWeather(w))w=null;
@@ -4970,6 +4971,287 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     }
   }
 
+  // v55 round 2: subtle seasonal and living details in the splash.
+  var detailDate=null,detailTemp=null,detailBirds=null;
+  try{
+    const ps=new URLSearchParams(location.search);
+    const dv=ps.get('splashDate')||'';
+    if(/^\d{4}-\d{2}-\d{2}$/.test(dv)){const [y,m,d]=dv.split('-').map(Number);detailDate=new Date(y,m-1,d,12);}
+    const tv=ps.get('splashTemp');
+    if(tv!==null&&tv!==''&&isFinite(Number(tv)))detailTemp=Number(tv);
+    const bv=ps.get('splashBirds');
+    if(bv==='1'||bv==='0')detailBirds=bv==='1';
+  }catch(e){}
+  function detailWeatherTemp(){
+    if(detailTemp!==null)return detailTemp;
+    const w=stored('castle_maps_weather_v1');
+    if(validWeather(w)&&!(typeof w.time==='number'&&Date.now()-w.time>12*60*60*1000))return w.temperature;
+    return null;
+  }
+  const detailLayer=document.createElementNS(ns,'g');
+  detailLayer.setAttribute('id','camp-details');
+  detailLayer.setAttribute('pointer-events','none');
+  $('camp-weather-front').parentNode.insertBefore(detailLayer,$('camp-weather-front'));
+  const groundLayer=document.createElementNS(ns,'g');
+  groundLayer.setAttribute('id','camp-tent-ground');
+  groundLayer.setAttribute('pointer-events','none');
+  $('camp-tent').parentNode.insertBefore(groundLayer,$('camp-tent'));
+  const skyDetail=document.createElementNS(ns,'g');
+  skyDetail.setAttribute('id','camp-sky-details');
+  skyDetail.setAttribute('pointer-events','none');
+  $('camp-sky-effects').parentNode.insertBefore(skyDetail,$('camp-sky-effects').nextSibling);
+
+  function tuft(x,y,s,snow){
+    const c=snow?'#D9D2C4':'var(--camp-fine)';
+    return '<path d="M'+fmt(x)+' '+fmt(y)+' q'+fmt(-3*s)+' '+fmt(-6*s)+' '+fmt(-5*s)+' '+fmt(-9*s)+' M'+fmt(x)+' '+fmt(y)+' q'+fmt(.5*s)+' '+fmt(-7*s)+' '+fmt(1.5*s)+' '+fmt(-11*s)+' M'+fmt(x)+' '+fmt(y)+' q'+fmt(3*s)+' '+fmt(-5*s)+' '+fmt(6*s)+' '+fmt(-7*s)+'" fill="none" stroke="'+c+'" stroke-width=".9" opacity=".7"/>'+
+      (snow?'<path d="M'+fmt(x-4*s)+' '+fmt(y-6*s)+' q'+fmt(4*s)+' '+fmt(-2*s)+' '+fmt(8*s)+' '+fmt(-1*s)+'" fill="none" stroke="#FFFCF3" stroke-width="1.6" opacity=".85"/>':'');
+  }
+  function buildGround(){
+    const w=state.weather,snow=w==='snow',wet=w==='rain'||w==='storm',night=!state.day;
+    const dirt=snow?'#E6E0D4':wet?(night?'#1A1814':'#C9BAA4'):(night?'#241D16':'#EADCC3');
+    let m='<ellipse cx="186" cy="447" rx="132" ry="11" fill="var(--camp-shadow)" stroke="none" opacity="'+(night?'.22':'.14')+'"/>'+
+      '<path d="M62 441 Q70 434 84 436 Q120 431 152 434 Q190 430 228 435 Q262 431 292 436 Q306 437 310 444 Q300 452 262 451 Q220 456 180 453 Q130 456 96 451 Q70 450 62 441 Z" fill="'+dirt+'" stroke="none" opacity="'+(snow?'.55':wet?'.8':'.7')+'"/>'+
+      '<path d="M70 444 Q120 440 170 443 T300 442" fill="none" style="stroke:var(--camp-detail)" stroke-width=".7" opacity=".35"/>';
+    const tufts=[[66,446,.8],[80,452,.7],[98,455,.9],[236,454,.8],[262,451,.7],[292,447,.9],[306,443,.7],[40,441,.8],[45,433,.6],[336,428,.8],[343,435,.6],[104,456,.6],[250,456,.6]];
+    tufts.forEach(([x,y,s])=>{m+=tuft(x,y,s,snow);});
+    m+='<ellipse cx="58" cy="449" rx="2.4" ry="1.3" style="fill:var(--camp-stone);stroke:var(--camp-detail)" stroke-width=".6"/>'+
+      '<ellipse cx="318" cy="440" rx="2" ry="1.1" style="fill:var(--camp-stone);stroke:var(--camp-detail)" stroke-width=".6"/>'+
+      '<ellipse cx="112" cy="458" rx="1.6" ry=".9" style="fill:var(--camp-stone);stroke:var(--camp-detail)" stroke-width=".5"/>';
+    if(snow)m+='<path d="M64 447 Q110 441 160 445 T306 443" fill="none" stroke="#FFFCF3" stroke-width="2.2" opacity=".7"/>';
+    groundLayer.innerHTML=m;
+    groundLayer.dataset.key=w+'|'+(night?1:0);
+  }
+
+  let detailKey='';
+  function buildDetails(){
+    const date=detailDate||new Date(state.time);
+    const month=date.getMonth()+1,dom=date.getDate();
+    const w=state.weather,day=state.day;
+    const temp=detailWeatherTemp();
+    const sleeping=!day&&(w==='rain'||w==='storm');
+    const summer=month>=5&&month<=9;
+    const fireflies=!day&&summer&&(w==='clear'||w==='partly-cloudy');
+    const lights=month===12;
+    const md=month*100+dom;
+    const autumn=md>=922&&md<=1130;
+    const hour=new Date(state.time).getHours()+new Date(state.time).getMinutes()/60;
+    const winter=month===12||month<=2;
+    const earlyMorning=state.time>=state.rise-20*MINUTE&&state.time<=state.rise+150*MINUTE;
+    const cold=!sleeping&&(temp!==null?temp<=50:(winter&&earlyMorning));
+    const nearSun=Math.abs(state.time-state.rise)<=60*MINUTE||Math.abs(state.time-state.set)<=60*MINUTE;
+    const birdDay=((date.getFullYear()*372+month*31+dom)%3)!==0;
+    const birds=nearSun&&w!=='storm'&&(detailBirds!==null?detailBirds:birdDay);
+    screen.dataset.detailDate=date.getFullYear()+'-'+String(month).padStart(2,'0')+'-'+String(dom).padStart(2,'0');
+    if(temp!==null)screen.dataset.detailTemp=String(temp);else delete screen.dataset.detailTemp;
+
+    let sky='';
+    if(fireflies){
+      const spots=[[28,330],[44,352],[18,372],[60,318],[318,326],[340,346],[330,372],[300,312],[52,392],[312,394]];
+      sky+='<g id="camp-fireflies">'+spots.map(([x,y],i)=>'<g class="camp-firefly" data-i="'+i+'"><circle r="4.2" fill="#FFD36A" opacity=".18" stroke="none"/><circle r="1.25" fill="#FFE39A" stroke="none"/></g>').join('')+'</g>';
+    }
+    if(birds){
+      sky+='<g id="camp-flock" fill="none" style="stroke:var(--camp-fine)" stroke-width=".95" stroke-linecap="round">'+
+        [[0,0,1],[16,7,.85],[30,-4,.9],[44,9,.75],[58,2,.8],[-14,10,.7]].map(([x,y,s],i)=>'<path class="camp-flock-bird" data-i="'+i+'" d="M'+fmt(x-6*s)+' '+fmt(y)+' q'+fmt(3*s)+' '+fmt(-4*s)+' '+fmt(6*s)+' 0 q'+fmt(3*s)+' '+fmt(-4*s)+' '+fmt(6*s)+' 0"/>').join('')+'</g>';
+    }
+    skyDetail.innerHTML=sky;
+
+    let m='';
+    // Lantern glow, flickering softly.
+    m+='<ellipse id="camp-lantern-glow" cx="151" cy="'+(sleeping?316:310)+'" rx="26" ry="24" fill="#FFD27A" stroke="none" opacity="0"/>';
+    // Rising embers from a burning fire, or a faint one or two when smoldering.
+    m+='<g id="camp-embers" stroke="none" fill="#F2A23A">'+Array.from({length:sleeping?2:5},(_,i)=>'<ellipse class="camp-ember" rx="'+(sleeping?.9:1.15)+'" ry="'+(sleeping?1.2:1.6)+'"/>').join('')+'</g>';
+    if(lights){
+      const bulbs=[];
+      const line=(x0,y0,x1,y1,n,sag)=>{for(let i=0;i<=n;i++){const u=i/n;bulbs.push([mix(x0,x1,u),mix(y0,y1,u)+Math.sin(Math.PI*u)*sag]);}};
+      line(78,336,150,246,7,7);
+      line(151,245,224,231,7,6);
+      line(225,232,299,320,7,7);
+      let wire='M78 336 ';
+      m+='<g id="camp-string-lights">';
+      const pts=[];
+      line(78,336,150,246,14,7); // placeholder replaced below
+      m+='<path d="M78 336 Q112 300 150 246 Q188 246 224 231 Q262 282 299 320" fill="none" style="stroke:var(--camp-detail)" stroke-width=".7" opacity=".7"/>';
+      bulbs.forEach(([x,y],i)=>{
+        const col=i%3===0?'#F2B544':i%3===1?'#E8772E':'#F6D27A';
+        m+='<g class="camp-bulb" data-i="'+i+'"><circle cy="'+fmt(y+2.2)+'" cx="'+fmt(x)+'" r="3.6" fill="'+col+'" opacity="'+(day?'.12':'.28')+'" stroke="none"/><circle cy="'+fmt(y+2.2)+'" cx="'+fmt(x)+'" r="1.45" fill="'+col+'" stroke="none" opacity="'+(day?'.75':'.95')+'"/></g>';
+      });
+      m+='</g>';
+    }
+    if(autumn){
+      m+='<g id="camp-leaves" fill="none" stroke-width=".8">'+Array.from({length:7},(_,i)=>{
+        const col=i%2?'#C8763A':'#A8452F';
+        return '<g class="camp-leaf" data-i="'+i+'"><path d="M0 -4 Q4 -2 3 2 Q0 5 -3 2 Q-4 -2 0 -4 Z" fill="'+col+'" opacity=".8" stroke="'+col+'"/><path d="M0 -3 L0 5" stroke="#6E3A22" stroke-width=".5"/></g>';
+      }).join('')+'</g>';
+    }
+    if(cold){
+      m+='<g id="camp-breath-cold" fill="#F4F7F8" stroke="#9FB0BC" stroke-width=".5"></g>';
+    }
+    if(w==='storm'){
+      m+='<path id="camp-storm-tent-flash" d="M151 245 L77 337 L76 440 Q151 450 228 443 L228 337 Z M151 245 Q187 235 224 230 L300 321 L300 421 Q264 430 228 443 L228 337 Z" fill="#FFF1CC" stroke="none" opacity="0"/>';
+    }
+    detailLayer.innerHTML=m;
+    const gk=w+'|'+(day?1:0);
+    if(groundLayer.dataset.key!==gk)buildGround();
+  }
+
+  function renderDetails(t,a,reduced){
+    const key=[state.time,state.weather,state.day,introWx.kind,detailDate?detailDate.getTime():0,detailTemp].join('|');
+    if(key!==detailKey){detailKey=key;buildDetails();}
+    const sleeping=screen.dataset.sleepTent==='true';
+    const fadeIn=smooth(seg(t,.6,1.3));
+    const time=reduced?1.4:a;
+
+    // Lantern flicker.
+    const glow=$('camp-lantern-glow');
+    if(glow){
+      const wobble=reduced?0:Math.sin(a*5.1)*.5+Math.sin(a*11.7+1.3)*.3+Math.sin(a*2.3+.4)*.2;
+      const base=sleeping?.36:state.day?.16:.28;
+      glow.setAttribute('opacity',fmt(fadeIn*base*(1+.38*wobble)));
+      glow.setAttribute('fill',wobble>0?'#FFD98A':'#F6BE62');
+    }
+
+    // Embers.
+    const embers=detailLayer.querySelectorAll('.camp-ember');
+    embers.forEach((e,i)=>{
+      const n=embers.length;
+      const period=sleeping?4.6:2.6;
+      const q=reduced?(.3+i*.12):((time/period+i/n)%1);
+      const x=180+(i-(n-1)/2)*5+Math.sin(q*7+i*1.7)*(3+q*6);
+      const y=(sleeping?546:520)-q*(sleeping?26:78);
+      e.setAttribute('cx',fmt(x));e.setAttribute('cy',fmt(y));
+      const vis=sleeping?.45:1;
+      e.setAttribute('opacity',fmt(fadeIn*vis*Math.sin(Math.PI*Math.min(1,q*1.05))*(reduced?.7:.75+.25*Math.sin(a*9+i))));
+    });
+
+    // String lights twinkle.
+    detailLayer.querySelectorAll('.camp-bulb').forEach(e=>{
+      const i=Number(e.dataset.i);
+      const tw=reduced?1:.78+.22*Math.sin(a*(1.3+(i%4)*.35)+i*1.9);
+      e.style.opacity=fmt(fadeIn*tw);
+    });
+
+    // Autumn leaves drift down.
+    detailLayer.querySelectorAll('.camp-leaf').forEach(e=>{
+      const i=Number(e.dataset.i);
+      const period=7+i*.6;
+      const q=reduced?(.2+i*.1):((time/period+i*.143)%1);
+      const x0=bounds.x+((i*97)%Math.max(1,bounds.w));
+      const x=x0+Math.sin(q*9+i)*14+(reduced?0:q*20);
+      const y=bounds.y-10+q*(bounds.h*.75);
+      const rot=reduced?i*30:q*360*(i%2?1:-1)+i*40;
+      e.setAttribute('transform','translate('+fmt(x)+' '+fmt(y)+') rotate('+fmt(rot)+')');
+      e.style.opacity=fmt(fadeIn*Math.min(1,q*8)*Math.min(1,(1-q)*6));
+    });
+
+    // Fireflies blink and wander a little.
+    skyDetail.querySelectorAll('.camp-firefly').forEach(e=>{
+      const i=Number(e.dataset.i);
+      const spots=[[28,330],[44,352],[18,372],[60,318],[318,326],[340,346],[330,372],[300,312],[52,392],[312,394]];
+      const [x,y]=spots[i];
+      const dx=reduced?0:Math.sin(a*.6+i)*5,dy=reduced?0:Math.cos(a*.45+i*1.3)*4;
+      e.setAttribute('transform','translate('+fmt(x+dx)+' '+fmt(y+dy)+')');
+      const blink=reduced?.6:Math.pow(.5+.5*Math.sin(a*(1.1+(i%3)*.3)+i*2.1),2);
+      e.style.opacity=fmt(fadeIn*blink);
+    });
+
+    // Flock crossing the sky.
+    const flock=$('camp-flock');
+    if(flock){
+      const span=bounds.w+140;
+      const prog=reduced?.5:((time/14)%1);
+      const x=bounds.x-70+prog*span;
+      const y=118+Math.sin(prog*Math.PI)*-14;
+      flock.setAttribute('transform','translate('+fmt(x)+' '+fmt(y)+')');
+      flock.style.opacity=fmt(smooth(seg(t,.8,1.6))*(reduced?1:Math.min(1,prog*6,(1-prog)*6)));
+      flock.querySelectorAll('.camp-flock-bird').forEach(b=>{
+        const i=Number(b.dataset.i);
+        const flap=reduced?1:1-.35*Math.abs(Math.sin(a*6+i));
+        b.setAttribute('transform','scale(1 '+fmt(flap)+')');
+      });
+    }
+
+    // Cold breath puffs.
+    const breath=$('camp-breath-cold');
+    if(breath){
+      let m='';
+      const src=[];
+      if(cast.day){src.push([100,392,1],[262,392,-1],[118,566,1],[246,566,-1]);}
+      else{src.push([160,372,1],[200,372,-1],[116,566,1],[244,566,-1]);}
+      src.forEach(([x,y,dir],i)=>{
+        const q=reduced?.5:((time/3.4+i*.27)%1);
+        if(q>.8)return;
+        const u=q/.8;
+        const px=x+dir*(6+u*16),py=y-u*7;
+        const r=(i<2?2.2:1.6)+u*(i<2?4:2.6);
+        m+='<ellipse cx="'+fmt(px)+'" cy="'+fmt(py)+'" rx="'+fmt(r*1.3)+'" ry="'+fmt(r*.8)+'" opacity="'+fmt(fadeIn*.55*Math.sin(Math.PI*u))+'"/>';
+      });
+      breath.innerHTML=m;
+    }
+
+    // Storm: soft lightning lights the tent, not a full-screen white flash.
+    if(lightning){
+      const phase=a%5.2;
+      let flash=0;
+      if(!reduced){
+        if(phase>=1.4&&phase<1.75)flash=Math.sin(Math.PI*(phase-1.4)/.35);
+        else if(phase>=1.95&&phase<2.2)flash=.6*Math.sin(Math.PI*(phase-1.95)/.25);
+      }
+      lightning.setAttribute('opacity',fmt(flash*.28));
+      const tentFlash=$('camp-storm-tent-flash');
+      if(tentFlash){
+        tentFlash.setAttribute('opacity',fmt(flash*.55));
+        tentFlash.setAttribute('transform',$('camp-tent').getAttribute('transform')||'');
+      }
+    }
+
+    // Dogs come alive: occasional tail wag when awake, ear twitch, sleepy stretch.
+    if(!sleeping){
+      const awake=cast.day;
+      ['a','b'].forEach((k,n)=>{
+        const tail=$('camp-tail-'+k);
+        if(tail){
+          if(tail.dataset.detailBase===undefined)tail.dataset.detailBase=tail.getAttribute('transform')||'';
+          const period=awake?5.2+n*1.4:7.2+n*1.1;
+          const cyc=((time+n*2.3)/period)%1;
+          let add='';
+          if(!reduced&&cyc<.26){
+            const u=cyc/.26,env=Math.sin(Math.PI*u);
+            add=awake?' rotate('+fmt(Math.sin(u*Math.PI*6)*15*env)+' -24 -28)':' rotate('+fmt(Math.sin(u*Math.PI*2)*5*env)+' -24 -8)';
+          }
+          tail.setAttribute('transform',tail.dataset.detailBase+add);
+        }
+        const pose=$('camp-pose-'+k);
+        if(pose){
+          const heads=Array.from(pose.querySelectorAll('g[transform*="translate(21 -34)"],g[transform*="translate(12 -12)"]'));
+          const ec=((time+n*3.1+1.4)/(awake?6.4:7.8))%1;
+          heads.forEach(h=>{
+            if(h.dataset.detailBase===undefined)h.dataset.detailBase=h.getAttribute('transform')||'';
+            const twitch=!reduced&&ec<.07?Math.sin(ec/.07*Math.PI*2)*10:0;
+            h.setAttribute('transform',h.dataset.detailBase+(twitch?' rotate('+fmt(twitch)+' 0 -4)':''));
+          });
+          if(pose.dataset.detailBase===undefined)pose.dataset.detailBase=pose.getAttribute('transform')||'';
+          const sc=((time+n*4.3+3)/10.5)%1;
+          const stretch=!reduced&&sc<.14?Math.sin(Math.PI*sc/.14):0;
+          pose.setAttribute('transform',pose.dataset.detailBase+(stretch?' translate('+fmt(stretch*(awake?2.5:-1.5))+' '+fmt(-stretch*(awake?1.2:2.2))+') scale('+fmt(1+stretch*.035)+' '+fmt(1+(awake?.02:.05)*stretch)+')':''));
+        }
+      });
+    }else if(!reduced){
+      ['a','b'].forEach((k,n)=>{
+        const dog=$('camp-sleep-dog-'+k);
+        if(!dog)return;
+        const heads=Array.from(dog.querySelectorAll('g[transform*="translate(12 -12)"]'));
+        const ec=((time+n*2.7+1.1)/(8+n))%1;
+        heads.forEach(h=>{
+          if(h.dataset.detailBase===undefined)h.dataset.detailBase=h.getAttribute('transform')||'';
+          const twitch=ec<.07?Math.sin(ec/.07*Math.PI*2)*8:0;
+          h.setAttribute('transform',h.dataset.detailBase+(twitch?' rotate('+fmt(twitch)+' 0 -4)':''));
+        });
+      });
+    }
+    fade(groundLayer,smooth(seg(t,.35,.9)));
+    groundLayer.setAttribute('transform',$('camp-tent').getAttribute('transform')||'');
+  }
+
   function render(ms){
     lastMs=ms;
     const reduced=media.matches;
@@ -5189,6 +5471,7 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     renderIntroWx(t,a,reduced);
     renderSleepTent(t,a,reduced);
     renderTentWeather(t,a,reduced);
+    renderDetails(t,a,reduced);
     syncOcclusionMask();
     // The lettering arrives with the fire and finishes as the family gathers.
     screen.querySelector('.splash-caption').style.opacity=String(smooth(seg(t,.7,1.1)));
