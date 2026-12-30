@@ -7226,6 +7226,7 @@ CastleSplash.play();
       var sketch = typeof isDrawMode !== 'undefined' && isDrawMode;
       var cockpit = document.body.classList.contains('driver-view');
       var palette = getActivePalette();
+      try { installStreetLabelPlacement(); } catch (e) {}
       function same(a,b) { return JSON.stringify(a) === JSON.stringify(b); }
       function layout(layer,k,v) { if (!same(m.getLayoutProperty(layer.id,k),v)) m.setLayoutProperty(layer.id,k,v); }
       function paint(layer,k,v) { if (!same(m.getPaintProperty(layer.id,k),v)) m.setPaintProperty(layer.id,k,v); }
@@ -7305,6 +7306,264 @@ CastleSplash.play();
         }
       });
     }
+
+    // MapLibre 4.7.1 allows line labels to run off the screen and does not
+    // reserve space for HTML markers. Limit these additions to the main map;
+    // exported parchment maps keep their own placement.
+    var streetPlacementInstalled = false;
+    var streetPlacementContext = null;
+    var streetPlacementStyles = new WeakMap();
+
+    function streetOverlayVisible(el) {
+      if (!el || !el.isConnected) return false;
+      if (el.checkVisibility) {
+        if (!el.checkVisibility({ checkOpacity:true, checkVisibilityCSS:true, opacityProperty:true, visibilityProperty:true })) return false;
+      } else {
+        var cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return false;
+      }
+      var r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    }
+
+    function streetPlacementExclusions(tr) {
+      var canvas = map.getCanvas().getBoundingClientRect();
+      var rects = [], pucks = [];
+      function addRect(el) {
+        if (!streetOverlayVisible(el)) return;
+        var r = el.getBoundingClientRect();
+        if (r.width >= tr.width * .98 && r.height >= tr.height * .5) return;
+        rects.push([r.left-canvas.left-3,r.top-canvas.top-3,r.right-canvas.left+3,r.bottom-canvas.top+3]);
+      }
+      ['turnBanner','mapSearchBar','hudToolbar .top-left','hudToolbar .top-right','searchThisAreaBtn',
+       'mapSearchStrip','bottomLeft','bottomRight .controls','scaleBox','tripStrip','dvMirror'].forEach(function(sel) {
+        var parts = sel.split(' ');
+        var el = parts.length === 1 ? document.getElementById(sel) : document.querySelector('#'+parts[0]+' '+parts[1]);
+        addRect(el);
+      });
+      if (freeDotMarker && streetOverlayVisible(freeDotMarker.getElement())) {
+        var ll = freeDotMarker.getLngLat();
+        var pt = typeof tr.locationPoint === 'function' ? tr.locationPoint(ll) : map.project(ll);
+        pucks.push({x:pt.x,y:pt.y});
+      }
+      if (streetOverlayVisible(fixedCenterDot)) {
+        var fr = fixedCenterDot.getBoundingClientRect();
+        pucks.push({x:fr.left+fr.width/2-canvas.left,y:fr.top+fr.height/2-canvas.top});
+      }
+      var route = [];
+      if (typeof activeRoute !== 'undefined' && activeRoute && typeof routeCoordsLine !== 'undefined' && routeCoordsLine && routeCoordsLine.length) {
+        var prev = null;
+        for (var i=0;i<routeCoordsLine.length;i++) {
+          var c = routeCoordsLine[i];
+          var q;
+          try { q = tr.locationPoint(new maplibregl.LngLat(c[0],c[1])); } catch(e) { break; }
+          if (prev && q && !(Math.max(prev.x,q.x)<-30 || Math.min(prev.x,q.x)>tr.width+30 ||
+              Math.max(prev.y,q.y)<-30 || Math.min(prev.y,q.y)>tr.height+30)) {
+            route.push([prev.x,prev.y,q.x,q.y]);
+          }
+          prev=q;
+        }
+      }
+      return {rects:rects,pucks:pucks,route:route};
+    }
+
+    function streetSegmentDistance(x,y,seg) {
+      var dx=seg[2]-seg[0],dy=seg[3]-seg[1],l=dx*dx+dy*dy;
+      var t=l ? Math.max(0,Math.min(1,((x-seg[0])*dx+(y-seg[1])*dy)/l)) : 0;
+      return Math.hypot(x-(seg[0]+t*dx),y-(seg[1]+t*dy));
+    }
+
+    function installStreetLabelPlacement() {
+      if (!map || !map.style) return;
+      var style=map.style;
+      var pl=style.placement || (style.pauseablePlacement && style.pauseablePlacement.placement);
+      if (!pl || !pl.collisionIndex || typeof pl.placeLayerBucketPart !== 'function') return;
+      if (typeof maplibregl.getVersion !== 'function' || maplibregl.getVersion() !== '4.7.1') return;
+
+      if (!streetPlacementInstalled) {
+        var pp=Object.getPrototypeOf(pl), cp=Object.getPrototypeOf(pl.collisionIndex);
+        if (!pp.placeLayerBucketPart || !cp.placeCollisionCircles || !cp.placeCollisionBox ||
+            !cp.insertCollisionCircles || !cp.insertCollisionBox) return;
+        streetPlacementInstalled=true;
+        var originalPart=pp.placeLayerBucketPart;
+        var originalCircles=cp.placeCollisionCircles, originalBox=cp.placeCollisionBox;
+        var originalInsertCircles=cp.insertCollisionCircles, originalInsertBox=cp.insertCollisionBox;
+
+        pp.placeLayerBucketPart=function(part) {
+          var previous=streetPlacementContext, ctx=null;
+          try {
+            var bucket=part.parameters.bucket, layer=bucket.layers && bucket.layers[0];
+            var owner=typeof map!=='undefined' && map && map.style;
+            if (owner && streetPlacementStyles.has(owner) && layer && /^highway-name-/.test(layer.id) &&
+                owner._layers[layer.id]===layer) {
+              var self=this;
+              if (!self._streetLabelState) {
+                self._streetLabelState={exclude:streetPlacementExclusions(self.transform),names:new Map(),labels:[]};
+              }
+              var cache=bucket._streetLabelLookup;
+              if (!cache) {
+                cache=bucket._streetLabelLookup={cross:new Map(),anchors:new Map(),features:new Map()};
+                for(var i=0;i<bucket.symbolInstances.length;i++) {
+                  var inst=bucket.symbolInstances.get(i);
+                  var info={index:inst.featureIndex,key:inst.key,cross:inst.crossTileID};
+                  cache.cross.set(inst.crossTileID,info);
+                  cache.anchors.set(inst.anchorX+','+inst.anchorY,info);
+                }
+              }
+              ctx={placement:this,bucket:bucket,layer:layer,cache:cache,state:this._streetLabelState,pending:null};
+            }
+          } catch(e) { ctx=null; }
+          streetPlacementContext=ctx;
+          try { return originalPart.apply(this,arguments); }
+          finally { streetPlacementContext=previous; }
+        };
+
+        function featureName(ctx,info) {
+          if (!info) return null;
+          var cache=ctx.cache;
+          if (cache.features.has(info.index)) return cache.features.get(info.index);
+          var name='key:'+info.key;
+          try {
+            var retained=ctx.placement.retainedQueryData[ctx.bucket.bucketInstanceId];
+            var fi=retained.featureIndex;
+            fi.loadVTLayers();
+            var sl=fi.sourceLayerCoder.decode(retained.sourceLayerIndex);
+            var props=fi.vtLayers[sl].feature(info.index).properties;
+            var raw=props['name:nonlatin'] ? (props['name:latin']||props.name) : (props.name_en||props.name||props['name:latin']);
+            if(raw) name=String(raw).toLowerCase();
+          } catch(e) {}
+          cache.features.set(info.index,name);
+          return name;
+        }
+
+        function check(ctx,info,points) {
+          var ex=ctx.state.exclude,tr=ctx.placement.transform;
+          if (!points.length) return true;
+          var minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+          for(var i=0;i<points.length;i++) {
+            var pt=points[i],x=pt[0],y=pt[1],hx=pt[2],hy=pt[3]===undefined?pt[2]:pt[3];
+            if(x-hx<2 || y-hy<2 || x+hx>tr.width-2 || y+hy>tr.height-2) return false;
+            minX=Math.min(minX,x-hx);maxX=Math.max(maxX,x+hx);
+            minY=Math.min(minY,y-hy);maxY=Math.max(maxY,y+hy);
+            for(var j=0;j<ex.pucks.length;j++) {
+              var pu=ex.pucks[j];
+              var dx=Math.max(Math.abs(x-pu.x)-hx,0),dy=Math.max(Math.abs(y-pu.y)-hy,0);
+              if(pt.length===3) {
+                if(Math.hypot(x-pu.x,y-pu.y)<32+hx) return false;
+              } else if(Math.hypot(dx,dy)<32) return false;
+            }
+            for(var k=0;k<ex.rects.length;k++) {
+              var r=ex.rects[k];
+              if(x+hx>r[0] && x-hx<r[2] && y+hy>r[1] && y-hy<r[3]) return false;
+            }
+          }
+          var cx=(minX+maxX)/2,cy=(minY+maxY)/2;
+          var name=featureName(ctx,info);
+          if(name) {
+            var seen=ctx.state.names.get(name)||[];
+            var distance=tr.width<=700 ? Math.max(900,tr.height) : 750;
+            for(var n=0;n<seen.length;n++) {
+              if(Math.hypot(seen[n][0]-cx,seen[n][1]-cy)<distance) return false;
+            }
+          }
+          // Keep the active route itself readable. Crossing streets still keep
+          // their names because only labels lying along the route are removed.
+          if(ex.route.length && points.length>1) {
+            var along=points.every(function(pt) {
+              for(var j=0;j<ex.route.length;j++) {
+                var seg=ex.route[j];
+                if(pt[0]<Math.min(seg[0],seg[2])-12 || pt[0]>Math.max(seg[0],seg[2])+12 ||
+                   pt[1]<Math.min(seg[1],seg[3])-12 || pt[1]>Math.max(seg[1],seg[3])+12) continue;
+                if(streetSegmentDistance(pt[0],pt[1],seg)<12) return true;
+              }
+              return false;
+            });
+            if(along) return false;
+          }
+          ctx.pending={name:name,x:cx,y:cy,id:ctx.layer.id,box:[minX,minY,maxX,maxY]};
+          return true;
+        }
+        function record(ctx) {
+          if(!ctx || !ctx.pending)return;
+          var item=ctx.pending;ctx.pending=null;
+          if(item.name) {
+            if(!ctx.state.names.has(item.name))ctx.state.names.set(item.name,[]);
+            ctx.state.names.get(item.name).push([item.x,item.y]);
+          }
+          ctx.state.labels.push(item);
+        }
+        function infoForBox(ctx,b) {
+          if(!b)return null;
+          return ctx.cache.anchors.get(b.anchorPointX+','+b.anchorPointY)||null;
+        }
+
+        cp.placeCollisionCircles=function(mode,symbol) {
+          var result=originalCircles.apply(this,arguments);
+          var ctx=streetPlacementContext;
+          if(!ctx || ctx.placement.collisionIndex!==this || !result || !result.circles.length || result.collisionDetected) return result;
+          try {
+            var padding=typeof arguments[13]==='number'?arguments[13]:0;
+            var points=[];
+            for(var i=0;i<result.circles.length;i+=4) {
+              points.push([result.circles[i]-100,result.circles[i+1]-100,Math.max(3,result.circles[i+2]-padding)]);
+            }
+            var info=ctx.cache.cross.get(symbol.crossTileID)||ctx.cache.anchors.get(symbol.anchorX+','+symbol.anchorY);
+            ctx.pending=null;
+            if(!check(ctx,info,points)) return {circles:[],offscreen:false,collisionDetected:true};
+          } catch(e) {}
+          return result;
+        };
+        cp.placeCollisionBox=function(box,mode) {
+          var result=originalBox.apply(this,arguments);
+          var ctx=streetPlacementContext;
+          if(!ctx || ctx.placement.collisionIndex!==this || !result || !result.placeable)return result;
+          try {
+            var info=infoForBox(ctx,box);
+            var pad=ctx.layer.layout.get('text-padding')||0,b=result.box;
+            // Line and cockpit labels can share anchor positions; match this
+            // box against the bucket's text collision boxes before filtering.
+            var isText=false;
+            if(info) {
+              for(var k=0;k<ctx.bucket.collisionArrays.length;k++) {
+                var c=ctx.bucket.collisionArrays[k];
+                if(c.textBox===box || c.verticalTextBox===box){isText=true;break;}
+              }
+            }
+            if(isText) {
+              ctx.pending=null;
+              var points=[[(b[0]+b[2])/2-100,(b[1]+b[3])/2-100,
+                Math.max(2,(b[2]-b[0])/2-pad),Math.max(2,(b[3]-b[1])/2-pad)]];
+              if(!check(ctx,info,points))return {box:b,placeable:false,offscreen:false};
+            }
+          } catch(e) {}
+          return result;
+        };
+        cp.insertCollisionCircles=function() {
+          var ctx=streetPlacementContext;
+          if(ctx && ctx.placement.collisionIndex===this && arguments[3]===ctx.bucket.bucketInstanceId)record(ctx);
+          return originalInsertCircles.apply(this,arguments);
+        };
+        cp.insertCollisionBox=function() {
+          var ctx=streetPlacementContext;
+          if(ctx && ctx.placement.collisionIndex===this && arguments[3]===ctx.bucket.bucketInstanceId)record(ctx);
+          return originalInsertBox.apply(this,arguments);
+        };
+      }
+      if(!streetPlacementStyles.has(style)) {
+        streetPlacementStyles.set(style,true);
+        map._placementDirty=true;
+        map.triggerRepaint();
+      }
+    }
+
+    window.CastleStreetLabels={
+      placed:function() {
+        try {
+          var st=map.style.placement._streetLabelState;
+          return st ? st.labels.slice() : [];
+        } catch(e) { return []; }
+      }
+    };
 
     var sketchOrigWidths = Object.create(null);
     var lineNameOriginals = Object.create(null);
@@ -21413,6 +21672,26 @@ CastleSplash.play();
     map.on('style.load', handleStyleLoad);
     map.on('zoomend', function() { if (mapReady) applyLineNameSpacing(map); });
     map.on('styledata', keepMapLabelsReadable);
+    // Refresh exclusions when the GPS arrow or the overlaid controls change,
+    // even if the camera itself stays still.
+    (function() {
+      var last = '', timer = setInterval(function() {
+        if (!mapReady || !map || document.hidden) return;
+        try {
+          installStreetLabelPlacement();
+          if (!map.style || !map.style.placement) return;
+          var ex = streetPlacementExclusions(map.transform);
+          var sig = JSON.stringify([ex.pucks.map(function(p){return [Math.round(p.x/4),Math.round(p.y/4)];}),
+            ex.rects.map(function(r){return r.map(function(v){return Math.round(v/4);});})]);
+          if (sig !== last) {
+            last=sig;
+            map._placementDirty=true;
+            map.triggerRepaint();
+          }
+        } catch(e) {}
+      },500);
+      map.on('remove',function(){clearInterval(timer);});
+    })();
     map.on('styledata', function() { if (mapReady) applyStreetLabels(map); });
     map.on('styledata', function() {
       hideRoadShields();
