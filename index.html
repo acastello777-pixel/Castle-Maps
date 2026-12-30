@@ -27978,10 +27978,10 @@ var driverView = (function() {
     if (map.getLayer('fire51-core-r')) return true;
     var night = document.body.classList.contains('night');
     var glow = night ? '#FF7A24' : '#D2501E', core = night ? '#FFE08A' : '#FFB347';
-    var before = map.getLayer('route-line-glow') ? 'route-line-glow' : undefined;
+    var before = undefined; // v51: draw the trails above the route line so they stay visible
     [-1, 1].forEach(function(s) {
       var side = s < 0 ? 'l' : 'r';
-      var off = ['*', s, ['interpolate', ['exponential', 2], ['zoom'], 12, 1.2, 15, 3.2, 17, 7, 19, 22, 21, 70]];
+      var off = ['interpolate', ['exponential', 2], ['zoom'], 12, s * 2, 15, s * 5, 17, s * 10, 19, s * 26, 21, s * 80];
       if (!map.getLayer('fire51-glow-' + side)) map.addLayer({ id: 'fire51-glow-' + side, type: 'line', source: 'fire51',
         layout: { 'line-join': 'round', 'line-cap': 'round' },
         paint: { 'line-color': glow, 'line-offset': off, 'line-blur': ['interpolate', ['linear'], ['zoom'], 14, 4, 18, 10],
