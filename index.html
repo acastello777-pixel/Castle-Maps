@@ -32347,7 +32347,7 @@ function beardArt(kind,c){
 }
 function glassesArt(){return '<g fill="none" stroke="#2A2520" stroke-width=".9"><circle cx="-5" cy="-129.6" r="3.4"/><circle cx="5.6" cy="-129.6" r="3.4"/><path d="M-1.6 -129.8 Q.3 -131 2.2 -129.8 M-8.4 -130 L-11 -131 M9 -130 L11.6 -131"/></g>';}
 function restylePerson(root,p,slot){
- if(!root||root.dataset.crewStyled)return;root.dataset.crewStyled='1';
+ if(!root||root.querySelector(':scope > .crew-styled-mark'))return;var mk0=document.createElementNS(NS,'g');mk0.setAttribute('class','crew-styled-mark');mk0.style.display='none';root.appendChild(mk0);
  var h=headInfo(root); if(!h.face)return;
  var skin=SKINS[p.skin],hair=HAIRS[p.hairColor],hairD=shade(hair,-.35),top=OUTFITS[p.outfit];
  var all=root.querySelectorAll('path,circle,ellipse,rect');
@@ -32419,8 +32419,7 @@ function restylePet(root,t,slot){
   root.appendChild(cat);
   return;
  }
- if(root.dataset.crewPet===t.shape+coat+t.markings)return;
- root.dataset.crewPet=t.shape+coat+t.markings;
+ var pk=t.shape+coat+t.markings,pm=root.querySelector(':scope > .crew-pet-mark');if(pm&&pm.getAttribute('data-k')===pk)return;if(!pm){pm=document.createElementNS(NS,'g');pm.setAttribute('class','crew-pet-mark');pm.style.display='none';root.appendChild(pm);}pm.setAttribute('data-k',pk);
  var base=slot==='a'?ALEX_DOG:WIFE_DOG;
  var all=root.querySelectorAll('path,circle,ellipse');
  for(var i=0;i<all.length;i++){var e=all[i];if(e.closest('.crew-cat')||e.closest('.crew-mark'))continue;
@@ -32498,6 +32497,7 @@ function applySplash(crew){
   var m=r.id.match(/camp-(?:rigb?|chase)-([ab])$/);if(!m)return;var t=pets[m[1]==='a'?0:1];if(t)restylePet(r,t,m[1]);
  });
  if(pets.length<2){var tug=$('camp-tug');if(tug)tug.setAttribute('data-crew-hide','1');}
+ if(layer){if(screen.dataset.sleepTent==='true')layer.setAttribute('data-crew-hide','1');else layer.removeAttribute('data-crew-hide');}
  screen.dataset.crew='custom';
  screen.dataset.crewPeople=String(ppl.length);screen.dataset.crewPets=String(pets.length);
 }
@@ -32530,7 +32530,7 @@ function applySleep(st,crew){
  });
 }
 function applyWelcome(crew){
- var svg=document.getElementById('welcomeHomeSvg');if(!svg)return;
+ var svg=document.getElementById('welcomeHomeSvg')||document.getElementById('wh-welcomeHomeSvg')||document.querySelector('#welcomeHomeScene svg');if(!svg)return;
  var $=function(id){return svg.querySelector('#wh-'+id);};
  var L=LAY.welcome,ppl=crew.people,pets=crew.pets;
  [['alex','cm-cowboy'],['wife','cm-wife']].forEach(function(s,i){
@@ -32611,7 +32611,7 @@ function petPreview(t,x,y,s,flip){
 function previewSvg(crew,night){
  var ppl=crew.people,pets=crew.pets,n=ppl.length;
  var sky=night?'#1A1612':'#F3EBDD',ground=night?'#2E2720':'#E4D3B6',hill=night?'#262019':'#E5D3B9';
- var s='<svg viewBox="0 300 360 320" xmlns="'+NS+'" style="--camp-shadow:#000"><rect x="0" y="300" width="360" height="320" fill="'+sky+'"/>'+
+ var s='<svg viewBox="0 290 360 345" xmlns="'+NS+'" style="--camp-shadow:#000"><rect x="0" y="300" width="360" height="320" fill="'+sky+'"/>'+
  '<path d="M0 470 Q90 430 180 462 Q270 432 360 466 L360 500 L0 500 Z" fill="'+hill+'"/>'+
  '<path d="M151 330 L100 440 L205 440 Z" fill="'+(night?'#8A6A48':'#B8956A')+'" stroke="#4A3529" stroke-width="1"/><path d="M151 330 L151 440 L176 440 Z" fill="'+(night?'#5A4330':'#8E6E4C')+'"/>'+
  '<rect x="0" y="500" width="360" height="120" fill="'+ground+'"/>';
