@@ -6609,6 +6609,7 @@ CastleSplash.play();
 
   <div id="map"></div>
   <div id="parchmentOverlay"></div>
+  <div id="skyLife" aria-hidden="true"></div>
   <div id="fixedCenterDot" class="nav-chevron-wrap"></div>
   <canvas id="mapWeatherCanvas" aria-hidden="true"></canvas>
   <div id="sketchPaperOverlay" aria-hidden="true"></div>
@@ -6854,6 +6855,27 @@ CastleSplash.play();
             <button type="button" class="seg-btn" role="radio" aria-checked="false" data-map-details="nature" onclick="chooseMapDetails('nature')">Nature</button>
             <button type="button" class="seg-btn" role="radio" aria-checked="false" data-map-details="city" onclick="chooseMapDetails('city')">City</button>
             <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-map-details="both" onclick="chooseMapDetails('both')">Both</button>
+          </div>
+        </div>
+        <div class="sheet-toggle-row" id="mapScaleRow">
+          <div class="sheet-toggle-copy">
+            <span class="sheet-toggle-title" id="mapScaleTitle">Map scale</span>
+            <span class="sheet-toggle-sub" id="mapScaleSub">Distance or viewing height</span>
+          </div>
+          <div id="mapScaleSeg" class="segmented-control" role="radiogroup" aria-labelledby="mapScaleTitle">
+            <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-scale-mode="off">Off</button>
+            <button type="button" class="seg-btn" role="radio" aria-checked="false" data-scale-mode="scale">Scale</button>
+            <button type="button" class="seg-btn" role="radio" aria-checked="false" data-scale-mode="height">Height</button>
+          </div>
+        </div>
+        <div class="sheet-toggle-row" id="skyLifeRow">
+          <div class="sheet-toggle-copy">
+            <span class="sheet-toggle-title" id="skyLifeTitle">Sky life</span>
+            <span class="sheet-toggle-sub">Clouds and planes when zoomed far out</span>
+          </div>
+          <div id="skyLifeSeg" class="segmented-control" role="radiogroup" aria-labelledby="skyLifeTitle">
+            <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-sky-life="true">On</button>
+            <button type="button" class="seg-btn" role="radio" aria-checked="false" data-sky-life="false">Off</button>
           </div>
         </div>
         <div class="sheet-toggle-row">
@@ -7121,11 +7143,12 @@ CastleSplash.play();
     <button id="recenterBtn" class="icon-btn" title="Recenter on route" aria-label="Recenter on route" onclick="resumeNavigation(800)"><span class="recenter-ring-wrap"><svg class="recenter-ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="recenter-ring-bg" cx="10" cy="10" r="8"/><circle id="recenterRingFg" class="recenter-ring-fg" cx="10" cy="10" r="8"/></svg><span class="recenter-arrow">➤</span></span><span>Recenter</span></button>
   </div>
 
-  <div id="scaleBox">
+  <div id="scaleBox" class="cm-scale-off" aria-hidden="true">
     <div class="scale-bar-mi" id="scaleBarMi"></div>
     <div class="scale-row"><span id="scaleLabelMi">1 mi</span></div>
     <div class="scale-bar-km" id="scaleBarKm"></div>
     <div class="scale-row"><span id="scaleLabelKm">1 km</span></div>
+    <div id="mapHeightReadout"></div>
   </div>
 
     </div>
@@ -7906,27 +7929,18 @@ CastleSplash.play();
       if (bar.style.width !== width) bar.style.width = width;
       if (label.textContent !== value.label) label.textContent = value.label;
     }
-    var scaleLayout = null, scaleSpeedWidth = 0;
+    var scaleSpeedWidth = 0, scaleBoxEl = document.getElementById('scaleBox');
     function updateScaleBar() {
       if (!mapReady) return;
+      if (window.CastleSky) window.CastleSky.requestReadout();
+    }
+    function renderScaleBar() {
+      if (!mapReady || !window.CastleSky) return;
       var center = map.getCenter(), metersPerPx = (156543.03392 / 2 * Math.cos(center.lat * Math.PI / 180)) / Math.pow(2, map.getZoom());
       if (!isFinite(metersPerPx) || metersPerPx <= 0) return;
-      var box = document.getElementById('scaleBox');
-      var mapEl = document.getElementById('map');
-      var hud = document.getElementById('bottomHud');
-      var viewport = Math.min(window.innerWidth, mapEl && mapEl.clientWidth || window.innerWidth);
-      var layoutKey = window.innerWidth + 'x' + window.innerHeight;
-      if (!scaleLayout || scaleLayout.key !== layoutKey) {
-        var hudStyle = hud ? getComputedStyle(hud) : null;
-        var cs = getComputedStyle(box);
-        scaleLayout = {
-          key: layoutKey,
-          hudPad: hudStyle ? (parseFloat(hudStyle.paddingLeft) || 0) + (parseFloat(hudStyle.paddingRight) || 0) : 0,
-          extra: (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) +
-            (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0)
-        };
-      }
-      var hudPad = scaleLayout.hudPad, extra = scaleLayout.extra;
+      var measurements = window.CastleSky.metrics();
+      var viewport = Math.min(window.innerWidth, measurements.mapWidth || window.innerWidth);
+      var hudPad = measurements.hudPad, extra = measurements.extra;
       var maxWidth = Math.min(110, Math.max(60, Math.round(window.innerWidth * 0.2)));
       // Leave room beside the scale for the speed and limit readout.
       maxWidth = Math.min(maxWidth, Math.floor((viewport - hudPad) * .45 - extra));
@@ -7936,7 +7950,7 @@ CastleSplash.play();
       maxWidth = Math.max(0, maxWidth);
       // A stable container keeps the control from shifting as the bars change.
       var boxWidth = (maxWidth + extra) + 'px';
-      if (box.style.width !== boxWidth) box.style.width = boxWidth;
+      if (scaleBoxEl.style.width !== boxWidth) scaleBoxEl.style.width = boxWidth;
       setScale('scaleBarMi', 'scaleLabelMi', chooseScale(scaleSteps.imperial, maxWidth, metersPerPx));
       setScale('scaleBarKm', 'scaleLabelKm', chooseScale(scaleSteps.metric, maxWidth, metersPerPx));
     }
@@ -34648,5 +34662,411 @@ window.CastleCrew={open:open,close:close,get:function(){return clone(active||DEF
 })();
 </script>
 
+<style id="castleSkyFinalStyles">
+    /* Sky height: optional transient scale/height readout and high-altitude sky */
+    #scaleBox.cm-scale-off { display:none !important; }
+    html body #scaleBox, html body #bottomHud #scaleBox {
+      opacity:0; transition:opacity .8s cubic-bezier(.22,1,.36,1);
+    }
+    html body #scaleBox.cm-readout-visible, html body #bottomHud #scaleBox.cm-readout-visible {
+      opacity:1; transition:opacity .38s cubic-bezier(.22,1,.36,1);
+    }
+    html body.nav-idle #scaleBox, html body.nav-idle #bottomHud #scaleBox { opacity:0; }
+    #mapHeightReadout { display:none; text-align:center; }
+    #scaleBox.cm-height > :not(#mapHeightReadout) { display:none; }
+    #scaleBox.cm-height > #mapHeightReadout { display:block; }
+    html body #scaleBox.cm-height, html body #bottomHud #scaleBox.cm-height {
+      width:auto !important; min-width:72px; padding:4px 12px; border-radius:999px;
+      font-family:var(--font-ui); font-size:13px; font-weight:300; line-height:1.3;
+      letter-spacing:.025em; font-variant-numeric:tabular-nums;
+      text-shadow:none;
+    }
+    #mapScaleSeg, #skyLifeSeg { flex:0 0 auto; width:168px; max-width:55%; padding:2px; border-radius:10px; }
+    #skyLifeSeg { grid-template-columns:repeat(2,minmax(0,1fr)); width:104px; }
+    #mapScaleSeg .seg-btn, #skyLifeSeg .seg-btn { min-height:32px; padding:0 4px; border-radius:8px; }
+    #skyLife {
+      position:fixed; inset:0; z-index:1; overflow:hidden; pointer-events:none;
+      contain:strict; opacity:0; transition:opacity 1s cubic-bezier(.22,1,.36,1);
+    }
+    #skyLife.visible { opacity:1; transition:opacity 1.4s cubic-bezier(.22,1,.36,1); }
+    #skyLife.paused, body:has(> #splashScreen:not(.hide)) > #skyLife { visibility:hidden; }
+    #skyLife.paused { transition:none; }
+    #skyLife > * { position:absolute; left:0; top:0; pointer-events:none; will-change:transform; }
+    #skyLife .sky-art { position:absolute; inset:0; width:100%; height:100%; background-size:100% 100%; background-repeat:no-repeat; }
+    #skyLife .sky-night { opacity:0; transition:opacity .8s cubic-bezier(.22,1,.36,1); }
+    #skyLife .sky-day { opacity:1; transition:opacity .8s cubic-bezier(.22,1,.36,1); }
+    body.night #skyLife .sky-night { opacity:1; }
+    body.night #skyLife .sky-day { opacity:0; }
+    #skyLife .sky-flight { width:32px; height:32px; transform-origin:16px 16px; }
+    #skyLife .sky-contrail { position:absolute; left:-150px; top:14px; width:164px; height:4px; transform-origin:100% 50%; }
+    #skyLife .sky-light {
+      position:absolute; left:10px; top:1px; width:5px; height:5px; border-radius:50%;
+      background:#FFE2A3; box-shadow:0 0 5px 2px rgba(255,194,74,.65); opacity:0;
+    }
+    @media (prefers-reduced-motion:reduce) {
+      html body #scaleBox, html body #bottomHud #scaleBox,
+      html body #scaleBox.cm-readout-visible, html body #bottomHud #scaleBox.cm-readout-visible,
+      #skyLife, #skyLife.visible, #skyLife .sky-art { transition:none; }
+    }
+</style>
+
+  <script id="castleSkyScript">
+  (function () {
+    'use strict';
+    var SCALE_KEY='castle_maps_scale_mode_v1', SKY_KEY='castle_maps_sky_life_v1';
+    var box=document.getElementById('scaleBox'), heightEl=document.getElementById('mapHeightReadout');
+    var mapEl=document.getElementById('map'), sky=document.getElementById('skyLife');
+    var scaleSeg=document.getElementById('mapScaleSeg'), skySeg=document.getElementById('skyLifeSeg');
+    var menu=document.getElementById('mainMenuPanel');
+    var media=window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : {matches:false};
+    function load(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+    function save(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+    function validMode(v){return v==='scale'||v==='height'?v:'off';}
+    var mode=validMode(load(SCALE_KEY)), skyEnabled=load(SKY_KEY)!=='false';
+    var readRaf=0, hideTimer=0, lastActivity=0, shown=false, lastHeight='';
+    var skyRaf=0, skyVisible=false, started=false, built=false, lastTime=0, elapsed=0;
+    var clouds=[], flight=null, trail=null, light=null, planeActive=false, planeStart=0, nextPlane=0, planeCount=0;
+    var planePath=null, frames=0, updates=0;
+    var metrics={mapWidth:window.innerWidth,hudPad:24,extra:18};
+
+    function extraOf(e){
+      var b=e.borderBoxSize&&(e.borderBoxSize[0]||e.borderBoxSize);
+      if(!b)return null;
+      var c=e.contentRect;
+      return Math.max(0,(b.inlineSize||0)-c.width);
+    }
+    if(window.ResizeObserver){
+      var hud=document.getElementById('bottomHud');
+      var ro=new ResizeObserver(function(entries){
+        for(var i=0;i<entries.length;i++){
+          var e=entries[i];
+          if(e.contentRect.width<=0)continue;
+          if(e.target===mapEl)metrics.mapWidth=e.contentRect.width;
+          else if(e.target===hud){var hp=extraOf(e);if(hp!==null&&hp>0)metrics.hudPad=hp;}
+          else if(e.target===box&&mode==='scale'){var ep=extraOf(e);if(ep!==null&&ep>0)metrics.extra=ep;}
+        }
+        requestReadout();
+      });
+      ro.observe(mapEl);if(hud)ro.observe(hud);ro.observe(box);
+    }
+
+    function altitudeMeters(){
+var center=map.getCenter(), tr=map.transform;
+      var h=(tr&&tr.height)||window.innerHeight;
+      var fov=tr&&typeof tr._fov==='number'&&tr._fov>0?tr._fov:2*Math.atan(1/3);
+      var distance=.5/Math.tan(fov/2)*h;
+      var mpp=40075016.68557849*Math.cos(center.lat*Math.PI/180)/(512*Math.pow(2,map.getZoom()));
+      var alt=distance*mpp*Math.cos((map.getPitch()||0)*Math.PI/180);
+      return Math.max(0,alt);
+    }
+    function formatHeight(meters){
+      var ft=Math.max(0,meters/.3048);
+      if(ft>5*5280){
+        var mi=ft/5280;
+        return Math.round(mi).toLocaleString('en-US')+' mi';
+      }
+      var step=ft<100?5:ft<1000?10:ft<10000?100:500;
+      var rounded=Math.max(ft>0?step:0,Math.round(ft/step)*step);
+      return rounded.toLocaleString('en-US')+' ft';
+    }
+    function requestReadout(){
+      if(mode==='off'||readRaf||document.hidden)return;
+      readRaf=requestAnimationFrame(renderReadout);
+    }
+    function renderReadout(){
+      readRaf=0;
+      if(mode==='off'||typeof mapReady==='undefined'||!mapReady)return;
+      updates++;
+      if(mode==='scale')renderScaleBar();
+      else{
+        var alt=altitudeMeters();
+        if(!isFinite(alt))return;
+        var text=formatHeight(alt);
+        if(text!==lastHeight){heightEl.textContent=text;lastHeight=text;}
+      }
+    }
+    function hideReadout(){
+      if(hideTimer){clearTimeout(hideTimer);hideTimer=0;}
+      if(shown){shown=false;box.classList.remove('cm-readout-visible');box.setAttribute('aria-hidden','true');}
+    }
+    function checkHide(){
+      hideTimer=0;
+      var remain=1000-(performance.now()-lastActivity);
+      if(remain>0){hideTimer=setTimeout(checkHide,remain);return;}
+      hideReadout();
+    }
+    function reveal(){
+      if(mode==='off'||document.hidden)return;
+      lastActivity=performance.now();
+      if(!shown){
+        shown=true;box.classList.add('cm-readout-visible');box.setAttribute('aria-hidden','false');
+      }
+      if(!hideTimer)hideTimer=setTimeout(checkHide,1000);
+      requestReadout();
+    }
+
+    function canvas(w,h){var c=document.createElement('canvas');c.width=w*2;c.height=h*2;var g=c.getContext('2d');g.scale(2,2);return {c:c,g:g};}
+    function blob(g,x,y,rx,ry,color,alpha){
+      g.save();g.translate(x,y);g.scale(rx,ry);
+      var grad=g.createRadialGradient(0,0,0,0,0,1);
+      grad.addColorStop(0,'rgba('+color+','+alpha+')');
+      grad.addColorStop(.45,'rgba('+color+','+(alpha*.65)+')');
+      grad.addColorStop(1,'rgba('+color+',0)');
+      g.fillStyle=grad;g.fillRect(-1,-1,2,2);g.restore();
+    }
+    function cloudSprite(night){
+      var s=canvas(320,150),g=s.g;
+      var puffs=[[70,88,58,29],[112,69,60,41],[164,54,66,45],[215,72,60,36],[253,89,51,25],[151,91,110,35],[190,87,70,33]];
+      puffs.forEach(function(p){blob(g,p[0],p[1]+9,p[2],p[3],night?'12,9,7':'133,111,80',night?.30:.20);});
+      puffs.forEach(function(p){blob(g,p[0],p[1],p[2]*.86,p[3]*.86,night?'184,157,119':'255,253,246',night?.43:.88);});
+      puffs.slice(1,4).forEach(function(p){blob(g,p[0],p[1]-10,p[2]*.60,p[3]*.60,night?'223,190,139':'255,255,252',night?.30:.85);});
+      return s.c.toDataURL('image/png');
+    }
+    function planeSprite(night){
+      var s=canvas(32,32),g=s.g;
+      g.translate(16,16);g.rotate(Math.PI/2);
+      g.beginPath();
+      g.moveTo(0,-14);
+      g.bezierCurveTo(2,-14,2.2,-10,2.2,-7);
+      g.lineTo(2.2,-3);g.lineTo(14,5);g.lineTo(14,7.5);g.lineTo(2.1,3);
+      g.lineTo(1.7,9);g.lineTo(6,12);g.lineTo(6,14);g.lineTo(0,12.5);
+      g.lineTo(-6,14);g.lineTo(-6,12);g.lineTo(-1.7,9);g.lineTo(-2.1,3);
+      g.lineTo(-14,7.5);g.lineTo(-14,5);g.lineTo(-2.2,-3);g.lineTo(-2.2,-7);
+      g.bezierCurveTo(-2.2,-10,-2,-14,0,-14);g.closePath();
+      g.lineJoin='round';g.lineWidth=1.7;g.strokeStyle=night?'rgba(30,22,15,.85)':'rgba(255,252,244,.95)';
+      g.stroke();g.fillStyle=night?'#F0C77F':'#655844';g.fill();
+      return s.c.toDataURL('image/png');
+    }
+    function trailSprite(night){
+      var s=canvas(164,4),g=s.g,grad=g.createLinearGradient(0,0,164,0);
+      var col=night?'233,190,121':'112,96,73';
+      grad.addColorStop(0,'rgba('+col+',0)');
+      grad.addColorStop(.65,'rgba('+col+','+(night?'.30':'.25')+')');
+      grad.addColorStop(1,'rgba('+col+','+(night?'.65':'.48')+')');
+      g.fillStyle=grad;g.fillRect(0,1,164,2);
+      return s.c.toDataURL('image/png');
+    }
+    function div(cls,parent){var d=document.createElement('div');d.className=cls;parent.appendChild(d);return d;}
+    function art(parent,day,night){
+      [['sky-day',day],['sky-night',night]].forEach(function(pair){
+        var d=div('sky-art '+pair[0],parent);d.style.backgroundImage='url('+pair[1]+')';
+      });
+    }
+    function build(){
+      if(built)return;built=true;
+      var cd=cloudSprite(false),cn=cloudSprite(true);
+      var defs=[[-.10,.17,1,.0,5.2],[.55,.34,.82,1.7,6.4],[.08,.57,.94,3.1,4.4],[.66,.75,.73,4.5,5.8]];
+      defs.forEach(function(d){
+        var el=div('sky-cloud',sky);art(el,cd,cn);
+        clouds.push({el:el,x:d[0],y:d[1],size:d[2],phase:d[3],speed:d[4],w:0,h:0,pos:null});
+      });
+      flight=div('sky-flight',sky);
+      trail=div('sky-contrail',flight);art(trail,trailSprite(false),trailSprite(true));
+      art(flight,planeSprite(false),planeSprite(true));
+      light=div('sky-light',flight);
+      flight.style.opacity='0';
+      sizeClouds();
+    }
+    function dims(){
+      var tr=map.transform||{};
+      return {w:tr.width||window.innerWidth,h:tr.height||window.innerHeight};
+    }
+    var W=window.innerWidth,H=window.innerHeight;
+    function sizeClouds(){
+      var d=dims();W=d.w;H=d.h;
+      for(var i=0;i<clouds.length;i++){
+        var c=clouds[i],w=Math.min(520,Math.max(230,W*.72))*c.size,h=w*150/320;
+        c.w=w;c.h=h;c.el.style.width=w.toFixed(1)+'px';c.el.style.height=h.toFixed(1)+'px';
+      }
+    }
+    function launchPlane(){
+      var dir=planeCount%2===0?1:-1;
+      var angle=dir>0?-.20:Math.PI+.16;
+      var dx=Math.cos(angle),dy=Math.sin(angle);
+      var margin=210;
+      var length=(W+margin*2)/Math.abs(dx);
+      var midY=H*(planeCount%3===0?.43:planeCount%3===1?.27:.64);
+      var startX=dir>0?-margin:W+margin;
+      planePath={x:startX,y:midY-dy*length/2,dx:dx,dy:dy,length:length,angle:angle,duration:Math.max(9,length/64)};
+      planeCount++;planeActive=true;planeStart=elapsed;
+    }
+    function drawSky(){
+      for(var i=0;i<clouds.length;i++){
+        var c=clouds[i],span=W+c.w;
+        var x=c.x*W+elapsed*c.speed;
+        x=((x+c.w)%span+span)%span-c.w;
+        var y=c.y*H+Math.sin(elapsed*.08+c.phase)*7;
+        c.el.style.transform='translate3d('+x.toFixed(2)+'px,'+y.toFixed(2)+'px,0)';
+      }
+      if(planeActive){
+        var p=planePath,t=(elapsed-planeStart)/p.duration;
+        if(t>=1){
+          planeActive=false;flight.style.opacity='0';
+          nextPlane=elapsed+8+Math.random()*8;
+        }else{
+          var px=p.x+p.dx*p.length*t,py=p.y+p.dy*p.length*t;
+          flight.style.transform='translate3d('+(px-16).toFixed(2)+'px,'+(py-16).toFixed(2)+'px,0) rotate('+p.angle.toFixed(4)+'rad)';
+          var fade=Math.min(1,t*12,(1-t)*12);
+          flight.style.opacity=String(Math.max(0,fade));
+          trail.style.opacity=(.72+.28*Math.cos(t*Math.PI)).toFixed(3);
+          trail.style.transform='scaleX('+Math.min(1,.35+t*8).toFixed(3)+')';
+          if(isNight){
+            var phase=(elapsed-planeStart)%1.6;
+            light.style.opacity=phase<.35?(Math.sin(phase/.35*Math.PI)).toFixed(3):'0';
+          }else if(light.style.opacity!=='0')light.style.opacity='0';
+        }
+      }
+    }
+    var isNight=document.body.classList.contains('night'),suppressed=false;
+    function tick(now){
+      skyRaf=0;
+      if(!skyVisible||document.hidden||media.matches)return;
+      var dt=lastTime?Math.min(.1,Math.max(0,(now-lastTime)/1000)):0;
+      lastTime=now;elapsed+=dt;frames++;
+      if(!planeActive&&elapsed>=nextPlane)launchPlane();
+      drawSky();
+      skyRaf=requestAnimationFrame(tick);
+    }
+    function stopSky(){
+      if(skyRaf)cancelAnimationFrame(skyRaf);
+      skyRaf=0;lastTime=0;
+    }
+    function skyThreshold(){
+      // Use a small hysteresis to avoid flicker when hovering at the boundary.
+      var z=map.getZoom();
+      if(z<=10)return true;
+      if(z>10.2)return false;
+      return skyVisible;
+    }
+    function syncSky(){
+      if(!started)return;
+      var allowed=skyEnabled&&!document.hidden&&!suppressed;
+      var want=allowed&&skyThreshold();
+      if(document.hidden){if(!sky.classList.contains('paused'))sky.classList.add('paused');}
+      else if(sky.classList.contains('paused'))sky.classList.remove('paused');
+      if(want!==skyVisible){
+        skyVisible=want;
+        if(want){
+          build();sizeClouds();
+          if(!planeActive)nextPlane=elapsed+.7;
+          drawSky();
+          sky.classList.add('visible');
+        }else{
+          sky.classList.remove('visible');
+        }
+      }
+      if(want&&!media.matches){
+        if(!skyRaf){lastTime=0;skyRaf=requestAnimationFrame(tick);}
+      }else stopSky();
+    }
+
+    function syncControls(){
+      box.classList.toggle('cm-scale-off',mode==='off');
+      box.classList.toggle('cm-height',mode==='height');
+      scaleSeg.querySelectorAll('[data-scale-mode]').forEach(function(b){
+        var on=b.getAttribute('data-scale-mode')===mode;b.classList.toggle('active',on);b.setAttribute('aria-checked',String(on));
+      });
+      skySeg.querySelectorAll('[data-sky-life]').forEach(function(b){
+        var on=(b.getAttribute('data-sky-life')==='true')===skyEnabled;b.classList.toggle('active',on);b.setAttribute('aria-checked',String(on));
+      });
+      document.getElementById('mapScaleSub').textContent=mode==='height'?'Viewing height while the map moves':mode==='scale'?'Distance while the map moves':'Distance or viewing height';
+    }
+    var previewOnMenuClose=false;
+    function setMode(v,persist){
+      mode=validMode(v);
+      if(persist!==false)save(SCALE_KEY,mode);
+      if(readRaf){cancelAnimationFrame(readRaf);readRaf=0;}
+      hideReadout();syncControls();
+      if(mode!=='off'){reveal();previewOnMenuClose=!!(menu&&menu.classList.contains('open'));}
+    }
+    function setSky(v,persist){
+      skyEnabled=!!v;
+      if(persist!==false)save(SKY_KEY,String(skyEnabled));
+      syncControls();syncSky();
+    }
+    scaleSeg.addEventListener('click',function(e){
+      var b=e.target.closest('[data-scale-mode]');if(b)setMode(b.getAttribute('data-scale-mode'));
+    });
+    skySeg.addEventListener('click',function(e){
+      var b=e.target.closest('[data-sky-life]');if(b)setSky(b.getAttribute('data-sky-life')==='true');
+    });
+    if(menu){
+      var menuOpen=menu.classList.contains('open');
+      new MutationObserver(function(){
+        var open=menu.classList.contains('open');
+        if(menuOpen&&!open&&previewOnMenuClose){previewOnMenuClose=false;reveal();}
+        menuOpen=open;
+      }).observe(menu,{attributes:true,attributeFilter:['class']});
+    }
+    map.on('move',function(){
+      if(typeof mapReady!=='undefined'&&mapReady){
+        if(mode!=='off')reveal();
+        syncSky();
+      }
+    });
+    map.on('moveend',function(){if(shown)reveal();syncSky();});
+    map.on('resize',function(){
+      if(built){sizeClouds();if(skyVisible)drawSky();}
+      requestReadout();
+    });
+    function bodyChanged(){
+      isNight=document.body.classList.contains('night');
+      var next=document.body.classList.contains('castle-drive-active')||document.body.classList.contains('driver-view');
+      if(next!==suppressed){suppressed=next;syncSky();}
+    }
+    new MutationObserver(bodyChanged).observe(document.body,{attributes:true,attributeFilter:['class']});
+    document.addEventListener('visibilitychange',function(){
+      if(document.hidden){
+        stopSky();hideReadout();
+        if(readRaf){cancelAnimationFrame(readRaf);readRaf=0;}
+        skyVisible=false;sky.classList.remove('visible');
+      }
+      syncSky();
+      if(!document.hidden)requestReadout();
+    });
+    window.addEventListener('pagehide',function(){stopSky();hideReadout();});
+    window.addEventListener('pageshow',function(){syncSky();});
+    window.addEventListener('storage',function(e){
+      if(e.key===SCALE_KEY)setMode(load(SCALE_KEY),false);
+      if(e.key===SKY_KEY)setSky(load(SKY_KEY)!=='false',false);
+      if(e.key===null){setMode('off',false);setSky(true,false);}
+    });
+    function motionChanged(){
+      if(media.matches&&flight){planeActive=false;flight.style.opacity='0';}
+      syncSky();
+    }
+    if(media.addEventListener)media.addEventListener('change',motionChanged);
+    else if(media.addListener)media.addListener(motionChanged);
+
+    function start(){
+      if(typeof mapReady==='undefined'||!mapReady){map.once('load',start);return;}
+      if(started)return;
+      started=true;bodyChanged();syncSky();requestReadout();
+    }
+    window.CastleSky={
+      requestReadout:requestReadout,
+      metrics:function(){return metrics;},
+      setMode:setMode,setSky:setSky,
+      altitudeMeters:altitudeMeters,formatHeight:formatHeight,
+      previewPlane:function(){
+        if(!skyVisible)return;
+        build();launchPlane();
+        var p=planePath;
+        // Place a preview plane within the viewport for captures.
+        var targetX=W*.62, travelled=(targetX-p.x)/p.dx;
+        planeStart=elapsed-travelled/p.length*p.duration;
+        drawSky();
+        if(isNight)light.style.opacity='1';
+      },
+      status:function(){return {mode:mode,shown:shown,skyEnabled:skyEnabled,skyVisible:skyVisible,running:!!skyRaf,frames:frames,updates:updates,
+        clouds:clouds.length,planes:planeActive?1:0,planeCount:planeCount,height:lastHeight};}
+    };
+    syncControls();
+    requestReadout();
+    if(window.CastleAfterSplash)window.CastleAfterSplash(start);
+    else if(document.readyState==='complete')start();
+    else window.addEventListener('load',start);
+  })();
+  <\/script>
 </body>
 </html>
