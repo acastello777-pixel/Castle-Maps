@@ -1385,7 +1385,7 @@
     m.__cdJumpOrig = orig;
     m.jumpTo = function() {
       // Allow only the game's own camera update, and not a nested jump from a move handler.
-      if (st.open && (!st.gameJump || st.jumpDepth > 0)) return m;
+      if (st.open && st.phase !== 'pick' && (!st.gameJump || st.jumpDepth > 0)) return m;
       st.jumpDepth = (st.jumpDepth || 0) + 1;
       try { return orig.apply(m, arguments); }
       finally { st.jumpDepth--; }
