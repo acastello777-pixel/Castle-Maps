@@ -34178,7 +34178,7 @@ function watch(){
 
 
 /* ---------- crewplus: outfit style, hats, height, habits, pet name/collar/ears/personality ---------- */
-function cleanName(s){s=String(s==null?'':s).replace(/[<>&"']/g,'').replace(/\s+/g,' ').trim();return s.slice(0,12);}
+function cleanName(s){s=String(s==null?'':s).replace(/<[^>]*>?/g,'').replace(/[<>&"']/g,'').replace(/\s+/g,' ').trim();return s.slice(0,12);}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function plusPerson(p){
  if(WEAR.indexOf(p.wear)<0)p.wear='';
