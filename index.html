@@ -27727,7 +27727,7 @@ CastleSplash.play();
         if (navigator.onLine === false) return Promise.reject(new Error('offline'));
         var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(p.lat.toFixed(4)) +
           '&longitude=' + encodeURIComponent(p.lon.toFixed(4)) +
-          '&current=temperature_2m,weather_code,is_day,precipitation,rain,showers&minutely_15=precipitation&forecast_minutely_15=2&temperature_unit=fahrenheit';
+          '&current=temperature_2m,weather_code,is_day,precipitation,rain,showers,wind_speed_10m,wind_direction_10m&hourly=snowfall&past_hours=6&forecast_hours=1&minutely_15=precipitation&forecast_minutely_15=2&temperature_unit=fahrenheit';
         var timer = setTimeout(function () { controller.abort(); }, 10000);
         var omP = fetch(url, { signal: controller.signal, cache: 'no-store' }).then(function (r) {
           return r.json().catch(function () { return null; }).then(function (data) {
@@ -27738,6 +27738,13 @@ CastleSplash.play();
         }).then(function (data) {
           var c = data && data.current;
           var w = c && { temperature: c.temperature_2m, code: c.weather_code, isDay: c.is_day, lat: p.lat, lon: p.lon, time: Date.now() };
+          // COD-76: keep wind (and recent snowfall) for the map weather effects.
+          try {
+            if (w && typeof c.wind_direction_10m === 'number') w.windDir = c.wind_direction_10m;
+            if (w && typeof c.wind_speed_10m === 'number') w.windSpeed = c.wind_speed_10m;
+            var sf = data.hourly && Array.isArray(data.hourly.snowfall) ? data.hourly.snowfall : [];
+            if (w && sf.length) w.snowRecent = sf.reduce(function (a, v) { return a + (typeof v === 'number' ? v : 0); }, 0);
+          } catch (e) {}
           if (!validWeather(w)) throw new Error('invalid weather');
           // v47: Open-Meteo can say "overcast" while it is raining; trust measured precipitation.
           try {
@@ -27970,6 +27977,554 @@ CastleSplash.play();
       else initialTimer = setTimeout(refresh, 600); // v49: fetch early so the intro can use fresh rain status
     })();
   </script>
+  <script id="castleMapFxScript">
+  /* COD-76: live weather that touches the map itself (wet streets, snow, fog/haze, lightning, wind, birds).
+     Self-contained: reads the weather the pill already stores (castle_maps_weather_v1) and only
+     changes style when the weather state changes. Exposes window.CastleMapFx. */
+  (function () {
+    'use strict';
+    var KEY = 'castle_maps_weather_v1', PREF = 'castle_maps_map_weather_v1';
+    var params; try { params = new URLSearchParams(location.search); } catch (e) { params = { get: function () { return null; } }; }
+    var forced = params.get('fxWeather');
+    if (forced === 'thunder') forced = 'storm';
+    if (['rain', 'snow', 'fog', 'storm', 'haze', 'clear', 'cloudy'].indexOf(forced) === -1) forced = null;
+    var forcedWind = null;
+    try {
+      var fw = params.get('fxWind');
+      if (fw) { var parts = fw.split(',').map(Number); if (isFinite(parts[0])) forcedWind = { dir: parts[0], speed: isFinite(parts[1]) ? parts[1] : 20 }; }
+    } catch (e) {}
+    var forceBirds = params.get('fxBirds') === '1';
+    var media = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+
+    var state = { kind: 'clear', temp: null, isDay: true, windDir: null, windSpeed: null };
+    var flags = { wet: false, snow: false, fog: false, haze: false, storm: false };
+    var enabled = true;
+    try { enabled = localStorage.getItem(PREF) !== 'false'; } catch (e) {}
+    var lowBattery = false, moving = false, moveTimer = 0, ready = false;
+    var saved = {};          // id|prop -> original paint (only while we override it)
+    var appliedKey = '';
+    var flashLevel = 0, flashTimers = [], nextFlashAt = 0, flashCount = 0;
+    var stats = { styleApplies: 0, frames: 0, birdFlights: 0 };
+
+    function night() { return document.body.classList.contains('night'); }
+    function navigating() { return document.body.classList.contains('navigating'); }
+    function cockpit() { return document.body.classList.contains('driver-view'); }
+    function sketch() { try { return typeof isDrawMode !== 'undefined' && !!isDrawMode; } catch (e) { return false; } }
+    function mapOk() { try { return typeof map !== 'undefined' && map && typeof mapReady !== 'undefined' && mapReady; } catch (e) { return false; } }
+
+    function kindOf(c) {
+      if (c === 95 || c === 96 || c === 99) return 'storm';
+      if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snow';
+      if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+      if (c === 45 || c === 48) return 'fog';
+      if (c >= 1 && c <= 3) return 'cloudy';
+      return 'clear';
+    }
+    function readState() {
+      var s = { kind: 'clear', temp: null, isDay: !night(), windDir: null, windSpeed: null, snowRecent: false };
+      try {
+        var w = JSON.parse(localStorage.getItem(KEY) || 'null');
+        if (w && typeof w.code === 'number' && isFinite(w.code) && !(typeof w.time === 'number' && Date.now() - w.time > 12 * 3600 * 1000)) {
+          s.kind = kindOf(w.code);
+          if (typeof w.temperature === 'number') s.temp = w.temperature;
+          if (w.isDay === 0 || w.isDay === 1) s.isDay = w.isDay === 1;
+          if (typeof w.windDir === 'number') s.windDir = w.windDir;
+          if (typeof w.windSpeed === 'number') s.windSpeed = w.windSpeed;
+          if (typeof w.snowRecent === 'number' && w.snowRecent > 0) s.snowRecent = true;
+        }
+      } catch (e) {}
+      if (forced) { s.kind = forced; if (forced === 'haze' && s.temp === null) s.temp = 92; }
+      if (forcedWind) { s.windDir = forcedWind.dir; s.windSpeed = forcedWind.speed; }
+      return s;
+    }
+    function computeFlags(s) {
+      var hour = new Date().getHours();
+      var hot = s.temp !== null && s.temp >= 86 && s.isDay && hour >= 11 && hour < 18;
+      return {
+        wet: s.kind === 'rain' || s.kind === 'storm',
+        snow: s.kind === 'snow' || (!!s.snowRecent && s.kind !== 'rain' && s.kind !== 'storm'),
+        fog: s.kind === 'fog',
+        haze: s.kind === 'haze' || (hot && (s.kind === 'clear' || s.kind === 'cloudy')),
+        storm: s.kind === 'storm'
+      };
+    }
+
+    // ---------- color helpers ----------
+    function parseColor(c) {
+      if (typeof c !== 'string') return null;
+      c = c.trim();
+      var m = /^#([0-9a-f]{3})$/i.exec(c);
+      if (m) return [parseInt(m[1][0] + m[1][0], 16), parseInt(m[1][1] + m[1][1], 16), parseInt(m[1][2] + m[1][2], 16), 1];
+      m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(c);
+      if (m) return [parseInt(m[1].slice(0, 2), 16), parseInt(m[1].slice(2, 4), 16), parseInt(m[1].slice(4, 6), 16), m[2] ? parseInt(m[2], 16) / 255 : 1];
+      m = /^rgba?\(([^)]+)\)$/i.exec(c);
+      if (m) { var p = m[1].split(/[,\s\/]+/).filter(Boolean).map(parseFloat); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; }
+      m = /^hsla?\(([^)]+)\)$/i.exec(c);
+      if (m) {
+        var q = m[1].split(/[,\s\/]+/).filter(Boolean).map(parseFloat);
+        var h = q[0] / 360, s = q[1] / 100, l = q[2] / 100, a = q.length > 3 ? q[3] : 1;
+        function f(n) { var k = (n + h * 12) % 12, x = s * Math.min(l, 1 - l); return Math.round(255 * (l - x * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }
+        return [f(0), f(8), f(4), a];
+      }
+      return null;
+    }
+    function mix(c, target, t) {
+      var a = parseColor(c), b = parseColor(target);
+      if (!a || !b) return c;
+      var r = Math.round(a[0] + (b[0] - a[0]) * t), g = Math.round(a[1] + (b[1] - a[1]) * t), bl = Math.round(a[2] + (b[2] - a[2]) * t);
+      return a[3] < 1 ? 'rgba(' + r + ',' + g + ',' + bl + ',' + a[3] + ')' : 'rgb(' + r + ',' + g + ',' + bl + ')';
+    }
+    function scaleExpr(v, k) {
+      if (typeof v === 'number') return v * k;
+      if (v === undefined || v === null) return k;
+      return ['*', k, v];
+    }
+
+    // ---------- style overrides (saved / restored) ----------
+    function setP(id, prop, value) {
+      if (!map.getLayer(id)) return;
+      var k = id + '|' + prop;
+      try {
+        if (!(k in saved)) { var cur = map.getPaintProperty(id, prop); saved[k] = cur === undefined ? null : cur; }
+        if (JSON.stringify(map.getPaintProperty(id, prop)) !== JSON.stringify(value)) map.setPaintProperty(id, prop, value);
+      } catch (e) {}
+    }
+    function baseOf(id, prop) {
+      var k = id + '|' + prop;
+      if (k in saved) return saved[k];
+      try { var cur = map.getPaintProperty(id, prop); return cur === undefined ? null : cur; } catch (e) { return null; }
+    }
+    function restoreAll() {
+      Object.keys(saved).forEach(function (k) {
+        var i = k.lastIndexOf('|'), id = k.slice(0, i), prop = k.slice(i + 1);
+        try { if (map.getLayer(id)) map.setPaintProperty(id, prop, saved[k] === null ? undefined : saved[k]); } catch (e) {}
+      });
+      saved = {};
+    }
+
+    var ROAD_RE = /^highway_(minor|major_inner|major_subtle|motorway_inner|motorway_subtle|motorway_bridge_inner|major_casing|motorway_casing|motorway_bridge_casing)$/;
+    function layers() { try { return map.getStyle().layers || []; } catch (e) { return []; } }
+    function firstSymbol() {
+      var ls = layers();
+      for (var i = 0; i < ls.length; i++) if (ls[i].type === 'symbol') return ls[i].id;
+      return undefined;
+    }
+    var WET_IDS = [];
+    function ensureWetLayers() {
+      var ls = layers(), before = firstSymbol();
+      ls.forEach(function (l) {
+        if (l.type !== 'line' || l['source-layer'] !== 'transportation' || !ROAD_RE.test(l.id)) return;
+        if (/casing/.test(l.id)) return;
+        var id = 'castle-fx-wet-' + l.id;
+        if (map.getLayer(id)) return;
+        var w = null;
+        try { w = map.getPaintProperty(l.id, 'line-width'); } catch (e) {}
+        if (w === undefined || w === null) w = 2;
+        try {
+          map.addLayer({
+            id: id, type: 'line', source: l.source, 'source-layer': 'transportation', filter: l.filter,
+            minzoom: l.minzoom, maxzoom: l.maxzoom,
+            layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
+            paint: { 'line-color': '#FFFFFF', 'line-width': scaleExpr(w, 0.22), 'line-blur': scaleExpr(w, 0.12), 'line-opacity': 0.3,
+              'line-offset': scaleExpr(w, -0.18) }
+          }, before);
+          WET_IDS.push(id);
+        } catch (e) {}
+      });
+    }
+    function wetColors() {
+      var n = night();
+      return { sheen: n ? '#FFE2A8' : '#FFFFFF', sheenOp: n ? 0.26 : 0.55, dark: n ? '#050403' : '#4A443C', darkT: n ? 0.35 : 0.16 };
+    }
+
+    function applyStyle(reason) {
+      if (!mapOk()) return;
+      stats.styleApplies++;
+      try {
+        var on = enabled && !cockpit() && !sketch();
+        var n = night();
+        // Wet streets: roads darken slightly (wet asphalt) + a thin glossy highlight down the middle.
+        if (on && flags.wet) {
+          ensureWetLayers();
+          var wc = wetColors();
+          layers().forEach(function (l) {
+            if (l.type === 'line' && l['source-layer'] === 'transportation' && ROAD_RE.test(l.id)) {
+              var base = baseOf(l.id, 'line-color');
+              if (typeof base === 'string') setP(l.id, 'line-color', mix(base, wc.dark, wc.darkT));
+            }
+          });
+          WET_IDS.forEach(function (id) {
+            if (!map.getLayer(id)) return;
+            map.setLayoutProperty(id, 'visibility', 'visible');
+            map.setPaintProperty(id, 'line-color', wc.sheen);
+            map.setPaintProperty(id, 'line-opacity', wc.sheenOp);
+          });
+          // Traffic glow reflects on the wet road: a touch wider and brighter.
+          if (map.getLayer('castle-traffic-glow')) {
+            var gb = baseOf('castle-traffic-glow', 'line-width'), go = baseOf('castle-traffic-glow', 'line-opacity');
+            setP('castle-traffic-glow', 'line-width', scaleExpr(gb, 1.35));
+            if (typeof go === 'number') setP('castle-traffic-glow', 'line-opacity', Math.min(1, go * 1.3));
+          }
+        } else {
+          WET_IDS.forEach(function (id) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); });
+        }
+
+        // Snow: rooftops (3D buildings and flat building fills) whiten, parks/grass turn pale.
+        if (on && flags.snow) {
+          layers().forEach(function (l) {
+            var src = l['source-layer'];
+            if (l.type === 'fill-extrusion') {
+              var bc = baseOf(l.id, 'fill-extrusion-color');
+              if (typeof bc === 'string') setP(l.id, 'fill-extrusion-color', mix(bc, n ? '#D9D2C2' : '#FBFAF6', n ? 0.42 : 0.62));
+            } else if (l.type === 'fill' && src === 'building') {
+              var fc = baseOf(l.id, 'fill-color');
+              if (typeof fc === 'string') setP(l.id, 'fill-color', mix(fc, n ? '#D9D2C2' : '#FBFAF6', n ? 0.35 : 0.55));
+            } else if (l.type === 'fill' && (src === 'park' || src === 'landcover' || src === 'landuse') && l.id !== 'cm-pitch') {
+              var pc = baseOf(l.id, 'fill-color');
+              if (typeof pc === 'string') setP(l.id, 'fill-color', mix(pc, n ? '#A9A69C' : '#F7F6F1', n ? 0.30 : 0.62));
+            }
+          });
+        }
+
+        // Fog: buildings lose contrast; the canvas adds the distance haze.
+        if (on && flags.fog) {
+          layers().forEach(function (l) {
+            if (l.type === 'fill-extrusion') {
+              var bc2 = baseOf(l.id, 'fill-extrusion-color');
+              if (typeof bc2 === 'string') setP(l.id, 'fill-extrusion-color', mix(bc2, n ? '#6E665A' : '#E9E5DC', n ? 0.35 : 0.45));
+              var bo = baseOf(l.id, 'fill-extrusion-opacity');
+              setP(l.id, 'fill-extrusion-opacity', scaleExpr(bo, 0.78));
+            }
+          });
+        }
+
+        // Lightning: brief brighten of the 3D buildings.
+        if (on && flashLevel > 0) {
+          layers().forEach(function (l) {
+            if (l.type === 'fill-extrusion') {
+              var cur = map.getPaintProperty(l.id, 'fill-extrusion-color');
+              if (typeof cur === 'string') {
+                var k = l.id + '|fill-extrusion-color';
+                if (!(k in saved)) saved[k] = cur;
+                map.setPaintProperty(l.id, 'fill-extrusion-color', mix(cur, n ? '#FFE7B8' : '#FFFFFF', (n ? 0.55 : 0.7) * flashLevel));
+              }
+            }
+          });
+        }
+
+        if (!(on && (flags.snow || flags.fog))) {
+          // snow/fog ended: give building and park colors back (roads handled below)
+          Object.keys(saved).forEach(function (k) {
+            if (/^(highway_|castle-traffic)/.test(k)) return;
+            var i = k.lastIndexOf('|');
+            try { if (map.getLayer(k.slice(0, i))) map.setPaintProperty(k.slice(0, i), k.slice(i + 1), saved[k] === null ? undefined : saved[k]); } catch (e) {}
+            delete saved[k];
+          });
+        }
+        if (!(on && flags.wet)) {
+          WET_IDS.forEach(function (id) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); });
+          Object.keys(saved).forEach(function (k) {
+            if (!/^(highway_|castle-traffic)/.test(k)) return;
+            var i = k.lastIndexOf('|');
+            try { if (map.getLayer(k.slice(0, i))) map.setPaintProperty(k.slice(0, i), k.slice(i + 1), saved[k] === null ? undefined : saved[k]); } catch (e) {}
+            delete saved[k];
+          });
+        }
+      } catch (e) { console.warn('CastleMapFx style', e); }
+    }
+
+    // Re-apply after the app repaints its theme (it resets road / building / park colors).
+    var reTimer = 0;
+    function scheduleReapply() {
+      if (reTimer || !(flags.wet || flags.snow || flags.fog || flashLevel > 0)) return;
+      reTimer = setTimeout(function () {
+        reTimer = 0;
+        if (!mapOk()) return;
+        // The theme just wrote fresh base colors: forget old bases, then lay our tint on top.
+        var keepFlash = flashLevel;
+        if (keepFlash > 0) flashLevel = 0;
+        restoreAll();
+        flashLevel = keepFlash;
+        applyStyle('theme');
+      }, 60);
+    }
+    function wrapTheme(name) {
+      var orig = window[name];
+      if (typeof orig !== 'function' || orig.__fxWrapped) return;
+      var w = function () { var r = orig.apply(this, arguments); scheduleReapply(); return r; };
+      w.__fxWrapped = true;
+      try { window[name] = w; } catch (e) {}
+    }
+
+    // ---------- canvas: wind, haze shimmer, lightning glow, birds ----------
+    var canvas = null, ctx = null, W = 0, H = 0, dpr = 1;
+    var raf = 0, timer = 0, lastT = 0, elapsed = 0;
+    function ensureCanvas() {
+      if (canvas) return;
+      canvas = document.createElement('canvas');
+      canvas.id = 'castleMapFxCanvas';
+      canvas.setAttribute('aria-hidden', 'true');
+      canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;display:none';
+      var ref = document.getElementById('mapWeatherCanvas');
+      if (ref && ref.parentNode) ref.parentNode.insertBefore(canvas, ref.nextSibling); else document.body.appendChild(canvas);
+      ctx = canvas.getContext('2d');
+    }
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      W = window.innerWidth; H = window.innerHeight;
+      var cw = Math.round(W * dpr), ch = Math.round(H * dpr);
+      if (canvas.width !== cw) canvas.width = cw;
+      if (canvas.height !== ch) canvas.height = ch;
+    }
+    function clearCanvas() { if (ctx) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); } }
+
+    // Wind: meteorological direction is where the wind blows FROM.
+    function windVector() {
+      if (state.windDir === null || state.windSpeed === null || !isFinite(state.windDir)) return null;
+      var to = (state.windDir + 180) * Math.PI / 180;
+      var bearing = 0;
+      try { bearing = map.getBearing() || 0; } catch (e) {}
+      to -= bearing * Math.PI / 180;
+      var s = Math.max(0, Math.min(60, state.windSpeed));
+      return { x: Math.sin(to) * s, y: -Math.cos(to) * s, speed: s };
+    }
+    window.__castleFxWindSlant = function () {
+      var v = windVector();
+      if (!v) return null;
+      // Horizontal drift per unit of fall; calm air keeps the old faint slant.
+      var fall = 30 + v.speed * 0.4;
+      return Math.max(-1.1, Math.min(1.1, v.x / fall)) + (Math.abs(v.x) < 0.5 ? -0.12 : 0);
+    };
+    window.__castleFxOverlayKind = function () { return forced; };
+    window.__castleFxOverlayPaused = function () { return moving || navigating() || lowBattery; };
+
+    // Birds
+    var birds = null, nextBirdAt = 0;
+    function startBirds(now) {
+      var fromLeft = Math.random() < 0.5;
+      var n = 3 + Math.floor(Math.random() * 3);
+      var list = [];
+      for (var i = 0; i < n; i++) list.push({ dx: -i * (14 + Math.random() * 8), dy: (i % 2 ? 1 : -1) * i * (6 + Math.random() * 4), ph: Math.random() * 6.28 });
+      birds = { t0: now, fromLeft: fromLeft, y: H * (0.18 + Math.random() * 0.3), slope: (Math.random() - 0.5) * 0.25, list: list, dur: 9000 };
+      stats.birdFlights++;
+    }
+    function drawBirds(now) {
+      if (!birds) return false;
+      var p = (now - birds.t0) / birds.dur;
+      if (p >= 1) { birds = null; nextBirdAt = now + (forceBirds ? 6000 : 150000 + Math.random() * 150000); return false; }
+      var n = night();
+      var span = W + 160;
+      var x0 = birds.fromLeft ? -80 + p * span : W + 80 - p * span;
+      var dir = birds.fromLeft ? 1 : -1;
+      var y0 = birds.y + birds.slope * (x0 - W / 2);
+      var fade = Math.min(1, p * 6, (1 - p) * 6);
+      ctx.save();
+      ctx.lineCap = 'round';
+      birds.list.forEach(function (b, i) {
+        var x = x0 + b.dx * dir, y = y0 + b.dy + Math.sin(now / 1400 + b.ph) * 2;
+        var flap = Math.sin(now / 170 + b.ph);
+        var s = 5.5 - i * 0.3;
+        // soft shadow on the ground, offset down-right
+        ctx.strokeStyle = n ? 'rgba(0,0,0,' + (0.22 * fade) + ')' : 'rgba(60,50,40,' + (0.13 * fade) + ')';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x + 10 - s, y + 16 + flap * 2); ctx.quadraticCurveTo(x + 10 - s / 2, y + 16 - 2 - flap * 2, x + 10, y + 16);
+        ctx.quadraticCurveTo(x + 10 + s / 2, y + 16 - 2 - flap * 2, x + 10 + s, y + 16 + flap * 2);
+        ctx.stroke();
+        ctx.strokeStyle = n ? 'rgba(232,206,150,' + (0.55 * fade) + ')' : 'rgba(58,50,42,' + (0.5 * fade) + ')';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x - s, y + flap * 2.2); ctx.quadraticCurveTo(x - s / 2, y - 2.4 - flap * 2.4, x, y);
+        ctx.quadraticCurveTo(x + s / 2, y - 2.4 - flap * 2.4, x + s, y + flap * 2.2);
+        ctx.stroke();
+      });
+      ctx.restore();
+      return true;
+    }
+
+    var hazePhase = 0;
+    function drawHaze() {
+      var n = night();
+      ctx.save();
+      var g = ctx.createLinearGradient(0, 0, 0, H * 0.55);
+      g.addColorStop(0, n ? 'rgba(255,194,110,0.05)' : 'rgba(255,236,200,0.16)');
+      g.addColorStop(1, 'rgba(255,236,200,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H * 0.55);
+      // a few faint, slowly drifting heat bands
+      ctx.lineWidth = 1;
+      for (var i = 0; i < 5; i++) {
+        var y = H * (0.12 + i * 0.08) + Math.sin(hazePhase * 0.6 + i) * 3;
+        ctx.strokeStyle = n ? 'rgba(255,210,140,0.035)' : 'rgba(255,255,255,0.16)';
+        ctx.beginPath();
+        for (var x = 0; x <= W; x += 16) {
+          var yy = y + Math.sin(x / 38 + hazePhase + i * 1.3) * 1.6;
+          if (x === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    function drawFogDepth() {
+      // Distance haze: stronger toward the top (far) of a tilted view, soft overall.
+      var n = night(), pitch = 0;
+      try { pitch = map.getPitch() || 0; } catch (e) {}
+      var top = pitch > 5 ? 0.34 : 0.16;
+      var g = ctx.createLinearGradient(0, 0, 0, H);
+      var col = n ? '196,186,166' : '236,233,226';
+      g.addColorStop(0, 'rgba(' + col + ',' + top + ')');
+      g.addColorStop(0.55, 'rgba(' + col + ',' + (top * 0.35) + ')');
+      g.addColorStop(1, 'rgba(' + col + ',0.04)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    }
+    function drawFlash() {
+      if (flashLevel <= 0) return;
+      var n = night();
+      ctx.fillStyle = 'rgba(' + (n ? '255,226,170' : '255,252,244') + ',' + (0.16 * flashLevel) + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    function animAllowed() {
+      return enabled && !document.hidden && !media.matches && !lowBattery && !moving && !navigating() && !cockpit();
+    }
+    function wantsCanvasAnim() {
+      return !!birds || (flags.haze && !flags.fog) || forceBirds || birdsWanted();
+    }
+    function birdsWanted() {
+      // birds on calm/clear-ish weather, daytime mostly; allowed at night too but rarer
+      return ['rain', 'storm', 'fog'].indexOf(state.kind) === -1;
+    }
+    function stopLoop() { if (raf) cancelAnimationFrame(raf); raf = 0; if (timer) clearTimeout(timer); timer = 0; lastT = 0; }
+    function frame(now) {
+      raf = 0;
+      if (!animAllowed()) { stopLoop(); paintStatic(); return; }
+      if (lastT && now - lastT < 40) { raf = requestAnimationFrame(frame); return; } // ~24 fps is plenty
+      var dt = lastT ? Math.min(100, now - lastT) : 0;
+      lastT = now;
+      hazePhase += dt / 1000;
+      if (!birds && birdsWanted() && now >= nextBirdAt) startBirds(now);
+      clearCanvas();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (flags.fog) drawFogDepth();
+      else if (flags.haze) drawHaze();
+      drawFlash();
+      var flying = drawBirds(now);
+      stats.frames++;
+      if (flying || flags.haze || birdsWanted()) raf = requestAnimationFrame(frame);
+      else { /* nothing animated */ }
+    }
+    function paintStatic() {
+      if (!canvas) return;
+      clearCanvas();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (enabled && !cockpit()) {
+        if (flags.fog) drawFogDepth();
+        else if (flags.haze) drawHaze();
+        drawFlash();
+      }
+      var show = enabled && !cockpit() && (flags.fog || flags.haze || flashLevel > 0);
+      canvas.style.display = show ? 'block' : 'none';
+    }
+    function syncLoop() {
+      if (!canvas) return;
+      stopLoop();
+      if (animAllowed() && (flags.haze || birdsWanted() || birds)) {
+        canvas.style.display = 'block';
+        raf = requestAnimationFrame(frame);
+      } else paintStatic();
+    }
+
+    // Lightning schedule: rare, soft double-free single swell (~700 ms).
+    function clearFlashTimers() { flashTimers.forEach(clearTimeout); flashTimers = []; }
+    function scheduleFlash() {
+      clearFlashTimers();
+      if (!(enabled && flags.storm) || media.matches || lowBattery) return;
+      var wait = nextFlashAt ? Math.max(500, nextFlashAt - Date.now()) : 7000 + Math.random() * 9000;
+      flashTimers.push(setTimeout(doFlash, wait));
+    }
+    function doFlash() {
+      if (!(enabled && flags.storm) || document.hidden || moving || navigating() || cockpit()) { nextFlashAt = Date.now() + 5000; scheduleFlash(); return; }
+      flashCount++;
+      var steps = [0.35, 1, 0.55, 0.2, 0], at = [0, 90, 220, 420, 720];
+      steps.forEach(function (lv, i) {
+        flashTimers.push(setTimeout(function () {
+          flashLevel = lv;
+          restoreAll();
+          applyStyle('flash');
+          if (!raf) paintStatic();
+          if (lv === 0) { nextFlashAt = Date.now() + 16000 + Math.random() * 18000; scheduleFlash(); }
+        }, at[i]));
+      });
+    }
+
+    // ---------- state sync ----------
+    function refresh(reason) {
+      state = readState();
+      var f = enabled ? computeFlags(state) : { wet: false, snow: false, fog: false, haze: false, storm: false };
+      var key = JSON.stringify([f, night(), navigating(), cockpit(), sketch(), enabled, state.kind]);
+      flags = f;
+      if (key !== appliedKey) {
+        appliedKey = key;
+        flashLevel = 0;
+        restoreAll();
+        applyStyle(reason || 'state');
+        scheduleFlash();
+        if (!birds && birdsWanted()) nextBirdAt = Math.min(nextBirdAt || Infinity, performance.now() + (forceBirds ? 1200 : 60000 + Math.random() * 90000));
+        if (!birdsWanted()) birds = null;
+      }
+      syncLoop();
+      document.documentElement.setAttribute('data-fx', Object.keys(flags).filter(function (k) { return flags[k]; }).join(' ') || 'none');
+    }
+
+    function onMoveStart() { moving = true; if (moveTimer) clearTimeout(moveTimer); if (raf) { stopLoop(); paintStatic(); } }
+    function onMoveEnd() { if (moveTimer) clearTimeout(moveTimer); moveTimer = setTimeout(function () { moving = false; syncLoop(); }, 250); }
+
+    function boot() {
+      if (ready) return;
+      if (!mapOk()) { setTimeout(boot, 300); return; }
+      ready = true;
+      ensureCanvas(); resize();
+      ['applyMapTheme', 'applyBaseFeatureTheme', 'apply3DBuildingTheme', 'applyTrafficLayerTheme'].forEach(wrapTheme);
+      map.on('movestart', onMoveStart); map.on('zoomstart', onMoveStart);
+      map.on('moveend', onMoveEnd); map.on('zoomend', onMoveEnd);
+      map.on('rotateend', function () { /* wind slant follows bearing on next overlay frame */ });
+      map.on('styledata', function () { if (flags.wet && WET_IDS.length === 0) scheduleReapply(); });
+      appliedKey = '';
+      refresh('boot');
+      setInterval(function () { refresh('poll'); }, 15000);
+    }
+    window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === PREF) { try { enabled = localStorage.getItem(PREF) !== 'false'; } catch (x) {} refresh('storage'); } });
+    // Same-tab writes to localStorage don't fire 'storage'; the weather pill rewrites it, so poll cheaply too.
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh('visible'); else stopLoop(); });
+    window.addEventListener('resize', function () { if (canvas) { resize(); if (!raf) paintStatic(); } });
+    new MutationObserver(function () { if (ready) refresh('class'); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(function () {
+      var t = document.getElementById('mapWeatherToggle');
+      if (t) { enabled = t.getAttribute('aria-checked') !== 'false'; refresh('toggle'); }
+    }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['aria-checked'] });
+    if (media.addEventListener) media.addEventListener('change', function () { syncLoop(); scheduleFlash(); });
+    if (navigator.getBattery) {
+      navigator.getBattery().then(function (b) {
+        function upd() { lowBattery = !b.charging && b.level <= 0.2; syncLoop(); scheduleFlash(); }
+        b.addEventListener('levelchange', upd); b.addEventListener('chargingchange', upd); upd();
+      }).catch(function () {});
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+
+    window.CastleMapFx = {
+      refresh: refresh,
+      flyBirds: function () { startBirds(performance.now()); syncLoop(); },
+      flash: function () { if (flags.storm) doFlash(); },
+      status: function () {
+        return { state: state, flags: flags, forced: forced, enabled: enabled, lowBattery: lowBattery, moving: moving,
+          reduced: media.matches, animating: !!raf, birds: !!birds, flashLevel: flashLevel, flashCount: flashCount,
+          wetLayers: WET_IDS.filter(function (id) { try { return map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none'; } catch (e) { return false; } }),
+          savedProps: Object.keys(saved), stats: stats, windSlant: window.__castleFxWindSlant() };
+      }
+    };
+  })();
+  </script>
   <script>
     /* Subtle weather effects over the live map. */
     (function () {
@@ -27998,6 +28553,8 @@ CastleSplash.play();
 
       function readWeather() {
         if (override) return override;
+        var fxk = window.__castleFxOverlayKind ? window.__castleFxOverlayKind() : null;
+        if (fxk) return fxk === 'haze' ? 'clear' : fxk;
         try {
           var w = JSON.parse(localStorage.getItem('castle_maps_weather_v1') || 'null');
           if (!w || typeof w.code !== 'number' || !isFinite(w.code)) return 'clear';
@@ -28081,7 +28638,9 @@ CastleSplash.play();
           for (var i=0;i<count;i++) {
             var p=particles[i];
             if (weather === 'snow') {
-              var sx = p.x*width + Math.sin(t*.45+p.p)*12;
+              var wss=(window.__castleFxWindSlant&&window.__castleFxWindSlant());
+              var sdrift=(wss===null||wss===undefined)?0:wss*(((p.y*(height+12)+t*(14+p.v*16))%(height+12)));
+              var sx = p.x*width + Math.sin(t*.45+p.p)*12 + sdrift;
               var sy = ((p.y*(height+12)+t*(14+p.v*16))%(height+12))-6;
               ctx.fillStyle='rgba('+(night?'239,220,181':'133,91,75')+','+(.38+p.v*.22)+')';
               ctx.beginPath();
@@ -28090,7 +28649,8 @@ CastleSplash.play();
             } else {
               var len=10+p.v*9;
               var ry=((p.y*(height+40)+t*(360+p.v*180))%(height+40))-20;
-              var rx=p.x*(width+40)-ry*.12;
+              var wsl=(window.__castleFxWindSlant&&window.__castleFxWindSlant());
+              var rx=p.x*(width+40)+ry*(wsl===null||wsl===undefined?-.12:wsl);
               ctx.strokeStyle='rgba('+color+','+(.15+p.v*.10)+')';
               ctx.beginPath();
               ctx.moveTo(rx,ry);
@@ -28119,6 +28679,8 @@ CastleSplash.play();
       function tick() {
         timer=0;
         if (document.hidden || !active()) { stop(); return; }
+        // COD-76: hold the overlay still while the map moves or during navigation (saves frames).
+        if (window.__castleFxOverlayPaused && window.__castleFxOverlayPaused()) { last=0; timer=setTimeout(tick,300); return; }
         var now=performance.now();
         if (last) elapsed += Math.min(100,now-last);
         last=now;
