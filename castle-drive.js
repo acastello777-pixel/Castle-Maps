@@ -450,16 +450,16 @@
     defs.push(roadLayer('fill-major', majorF, W.major));
     defs.push(roadLayer('fill-motorway', motoF, W.moto));
     var laneW = ['interpolate', ['linear'], ['zoom'], 15, 0.5, 17, 0.9, 19, 1.5, 20, 2];
-    var sheenW = ['interpolate', ['linear'], ['zoom'], 15, 1.2, 17, 2.6, 19, 4.5, 20, 6];
+    var sheenW = ['interpolate', ['exponential', 1.4], ['zoom'], 15, 2.5, 17, 5, 18.6, 8, 20, 12];
     defs.push({ before: after, layer: { id: GR_PREFIX + 'sheen-major', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15, filter: majorF,
       layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': sheenW, 'line-blur': 3, 'line-offset': ['interpolate', ['linear'], ['zoom'], 15, 1, 19, 4] } } });
     defs.push({ before: after, layer: { id: GR_PREFIX + 'sheen-motorway', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15, filter: motoF,
       layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': sheenW, 'line-blur': 3, 'line-offset': ['interpolate', ['linear'], ['zoom'], 15, 1.5, 19, 6] } } });
     // Wet look: soft glossy band along each road, plus small puddle glints (round dots from a tiny dash).
     var glossExtra = { 'line-blur': 4 };
-    defs.push(roadLayer('gloss-minor', minorCls, ['*', 0.55, W.minor], glossExtra));
-    defs.push(roadLayer('gloss-major', majorF, ['*', 0.55, W.major], glossExtra));
-    defs.push(roadLayer('gloss-motorway', motoF, ['*', 0.55, W.moto], glossExtra));
+    defs.push(roadLayer('gloss-minor', minorCls, ['interpolate', ['exponential', 1.5], ['zoom'], 14, 2.8, 17, 7, 18.6, 13, 20, 22], glossExtra));
+    defs.push(roadLayer('gloss-major', majorF, ['interpolate', ['exponential', 1.4], ['zoom'], 14, 4.4, 17, 13, 18.6, 20, 20, 32], glossExtra));
+    defs.push(roadLayer('gloss-motorway', motoF, ['interpolate', ['exponential', 1.4], ['zoom'], 14, 5.5, 17, 16, 18.6, 25, 20, 40], glossExtra));
     function glintLayer(name, filter, off) {
       return { before: after, layer: { id: GR_PREFIX + name, type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15.5, filter: filter,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
@@ -554,8 +554,8 @@
     grSet(m, GR_PREFIX + 'lane-major', 'line-color', p.lane);
     grSet(m, GR_PREFIX + 'lane-motorway', 'line-color', p.lane);
     if (gr.W) {
-      grSet(m, GR_PREFIX + 'sheen-major', 'line-width', ['*', 0.22, gr.W.major]);
-      grSet(m, GR_PREFIX + 'sheen-motorway', 'line-width', ['*', 0.22, gr.W.moto]);
+      
+      
       grSet(m, GR_PREFIX + 'sheen-major', 'line-offset', ['interpolate', ['linear'], ['zoom'], 16, 3, 18.6, 8, 20, 13]);
       grSet(m, GR_PREFIX + 'sheen-motorway', 'line-offset', ['interpolate', ['linear'], ['zoom'], 16, 4, 18.6, 10, 20, 16]);
       grSet(m, GR_PREFIX + 'lane-major', 'line-width', ['interpolate', ['linear'], ['zoom'], 15, 0.7, 17, 1.2, 18.6, 1.8, 20, 2.6]);
@@ -2505,6 +2505,56 @@
     ctx.restore();
   }
 
+
+  // Wet-road extras drawn only around the car: headlight glare on wet asphalt (night)
+  // and a light spray / mist trail behind the car while moving. Cheap: a few gradients.
+  function drawWetCarFx(ctx, m, cx, cy, carScreenAngle, beforeCar) {
+    if (gr.wet <= 0.02 || st.phase === 'pick') return;
+    var ppm = st.pxPerM || pxPerMeter(m) || 6;
+    var mph = Math.abs(st.speed) * 2.23694;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(carScreenAngle);
+    if (beforeCar) {
+      if (gr.night) {
+        // Elongated headlight reflection stretching back toward the viewer on the wet road.
+        var len = Math.max(90, ppm * 26), wdt = Math.max(10, ppm * 3.2);
+        var g = ctx.createLinearGradient(0, 0, 0, len * 0.55);
+        g.addColorStop(0, 'rgba(255,240,200,' + (0.62 * gr.wet).toFixed(3) + ')');
+        g.addColorStop(0.45, 'rgba(255,228,176,' + (0.32 * gr.wet).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(255,220,160,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(-wdt * 0.45, 0);
+        ctx.lineTo(wdt * 0.45, 0);
+        ctx.lineTo(wdt * 0.9, len * 0.55);
+        ctx.lineTo(-wdt * 0.9, len * 0.55);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else {
+      var amt = clamp((mph - 6) / 40, 0, 1) * gr.wet;
+      if (amt > 0.02) {
+        var L = Math.max(30, ppm * 9) * (0.6 + 0.6 * amt);
+        var w0 = Math.max(6, ppm * 1.6);
+        var mist = ctx.createLinearGradient(0, 0, 0, -L);
+        var col = gr.night ? '190,200,215' : '236,242,248';
+        mist.addColorStop(0, 'rgba(' + col + ',' + (0.42 * amt).toFixed(3) + ')');
+        mist.addColorStop(0.5, 'rgba(' + col + ',' + (0.20 * amt).toFixed(3) + ')');
+        mist.addColorStop(1, 'rgba(' + col + ',0)');
+        ctx.fillStyle = mist;
+        ctx.beginPath();
+        ctx.moveTo(-w0 * 0.6, -2);
+        ctx.quadraticCurveTo(-w0 * 2.2, -L * 0.55, -w0 * 2.6, -L);
+        ctx.lineTo(w0 * 2.6, -L);
+        ctx.quadraticCurveTo(w0 * 2.2, -L * 0.55, w0 * 0.6, -2);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   function render(m, now) {
     var ctx = st.ctx;
     if (!ctx || !st.canvas) return;
@@ -2525,6 +2575,7 @@
     var camRad = st.camBearing * Math.PI / 180;
     var carScreenAngle = st.heading - camRad;
     var night = isNightMode();
+    drawWetCarFx(ctx, m, cx, cy, carScreenAngle, true);
 
     // Faint speed streaks at high speed.
     var streakAmt = clamp((Math.abs(st.speed) * 2.23694 - 18) / 55, 0, 1);
@@ -2657,6 +2708,7 @@
       }
       drawCar(ctx, cx, cy, carScreenAngle, 0, blinkPower);
     }
+    drawWetCarFx(ctx, m, cx, cy, carScreenAngle, false);
 
     drawGoldenWash(ctx, w, h);
     // Suppress unused warning
