@@ -3747,6 +3747,16 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
 }
 </style>
 
+<script>/* introfix: run non-critical init only after the launch splash is gone */
+window.CastleAfterSplash=(function(){var q=[],done=false;function splashUp(){var el=document.getElementById('splashScreen');return !!(el&&el.isConnected&&!el.classList.contains('hide'));}
+function flush(){if(done)return;done=true;var f;while((f=q.shift())){try{f();}catch(e){console.warn('afterSplash',e);}}}
+function arm(){var el=document.getElementById('splashScreen');if(!splashUp()){setTimeout(flush,0);return;}
+ var mo=new MutationObserver(function(){if(!splashUp()){mo.disconnect();setTimeout(flush,300);}});
+ mo.observe(el,{attributes:true,attributeFilter:['class']});if(el.parentNode)mo.observe(el.parentNode,{childList:true});
+ setTimeout(function(){mo.disconnect();flush();},12000);}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',arm);else arm();
+return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
+</script>
 <!-- CastleCrew: prevent a flash of the default crew before the custom crew loads -->
 <script>(function(){try{var q=new URLSearchParams(location.search).get('crew'),on=false;if(['custom','solo','four','cats'].indexOf(q)>=0)on=true;else if(q!=='default'){var s=JSON.parse(localStorage.getItem('castle_maps_crew_v1')||'null');on=!!(s&&Array.isArray(s.people)&&!s.stock);}if(on){var st=document.createElement('style');st.id='crewPendingCss';st.textContent='#splashScreen :is(#cm-cowboy,#cm-wife,#cm-dog-left,#cm-dog-right,#camp-cuddle,#camp-backstage,#camp-sleep-family,#camp-tug,#camp-intro-chase),#splashScreen :is(#cm-cowboy,#cm-wife,#cm-dog-left,#cm-dog-right,#camp-cuddle,#camp-backstage,#camp-sleep-family,#camp-tug,#camp-intro-chase) *{visibility:hidden!important}';document.head.appendChild(st);setTimeout(function(){var x=document.getElementById('crewPendingCss');if(x)x.remove();},3000);}}catch(e){}})();</script>
 </head>
@@ -28809,7 +28819,7 @@ CastleSplash.play();
         b.addEventListener('levelchange', upd); b.addEventListener('chargingchange', upd); upd();
       }).catch(function () {});
     }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+    if (window.CastleAfterSplash) window.CastleAfterSplash(boot); else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
     window.CastleMapFx = {
       refresh: refresh,
@@ -34496,10 +34506,11 @@ function refresh(){pending=false;if(!custom)return;applying=true;try{applySplash
 function schedule(){if(pending||!custom)return;pending=true;Promise.resolve().then(refresh);}
 // Apply synchronously before the browser paints a frame.
 function syncFrame(rebuilt){
- if(rebuilt){rememberPristine(true);}
  if(!custom)return;
+ if(rebuilt){rememberPristine(true);}
  var svg=document.getElementById('cm-emblem');if(!svg)return;
- var dirty=!!rebuilt||!svg.querySelector('#crew-extra-people');
+ if(!rebuilt)return;
+ var dirty=true;
  if(!dirty){
   var ps=active.people.map(function(_,i){return i;});
   ['cm-cowboy','cm-wife','camp-cuddle','camp-sleep-alex','camp-sleep-wife'].forEach(function(id){
@@ -34522,16 +34533,17 @@ function watch(){
  if(!custom||!window.MutationObserver)return;
  var mo=new MutationObserver(function(muts){
   for(var i=0;i<muts.length;i++){var m=muts[i];
-   if(m.type==='childList'){var t=m.target;if(applying)continue;if(t.closest&&t.closest('.crew-art,.crew-mark,.crew-cat,#crew-extra-people,#crew-wh-extra,#crewSheet,#crew-sleep-extra'))continue;schedule();return;}
-   if(m.type==='attributes'&&m.attributeName==='data-pose'){schedule();return;}
+   if(m.type==='childList'){if(applying)continue;var lost=false;for(var j=0;j<m.addedNodes.length;j++){var an=m.addedNodes[j];if(an.nodeType===1&&(an.id==='camp-sleep-tent'||(an.querySelector&&an.querySelector('#camp-sleep-tent'))))lost=true;}
+    if(!lost){var tg=m.target;var host=tg.closest&&tg.closest('#cm-cowboy,#cm-wife,#cm-dog-left,#cm-dog-right,#camp-cuddle');if(host&&!host.querySelector('.crew-art,.crew-cat,.crew-shape'))lost=true;}
+    if(lost){syncFrame(true);return;}continue;}
+   if(m.type==='attributes'&&(m.attributeName==='data-pose'||m.attributeName==='data-sleep-tent')){syncFrame(true);return;}
   }
  });
  var svg=document.getElementById('cm-emblem');
  if(svg)mo.observe(svg,{childList:true,subtree:true});
  var sp=document.getElementById('splashScreen');if(sp)mo.observe(sp,{attributes:true,attributeFilter:['data-pose','data-sleep-tent']});
- mo.observe(document.body,{childList:true,subtree:true});
- schedule();
-}
+ }
+
 
 /* ---------- preview art (builder) ---------- */
 function personPreview(p,x,y,s,flip){
@@ -34752,7 +34764,7 @@ function addMenu(){
 function injectHideCss(){if(document.getElementById('crewHideCss'))return;var st=document.createElement('style');st.id='crewHideCss';st.textContent='[data-crew-hide]{display:none!important}';document.head.appendChild(st);}
 function init(){addMenu();if(custom){injectHideCss();watch();}else if(!initedWatch){initedWatch=true;}try{if(new URLSearchParams(location.search).get('crew')==='edit')setTimeout(open,1200);}catch(e){}}
 var initedWatch=false;
-if(document.getElementById('cm-emblem')){rememberPristine(true);if(custom)syncFrame(false);}
+if(custom&&document.getElementById('cm-emblem')){rememberPristine(true);syncFrame(true);}
 (function(){var pendingCss=document.getElementById('crewPendingCss');if(pendingCss)pendingCss.remove();})();
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 window.CastleCrew={open:open,close:close,get:function(){return clone(active||DEFAULT);},isCustom:function(){return custom;},presets:PRESETS,previewSvg:previewSvg,key:KEY,refresh:refresh,
@@ -35063,7 +35075,7 @@ window.CastleCrew={open:open,close:close,get:function(){return clone(active||DEF
     try { new MutationObserver(function () { if (installed && ready() && map.getLayer(HILL)) paint(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-color-theme'] }); } catch (e) {}
     if (m.isStyleLoaded()) syncAll(); else m.once('load', syncAll);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  if (window.CastleAfterSplash) window.CastleAfterSplash(boot); else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
   window.CastleTerrain = {
     elevationAt: elevationAt,
@@ -35239,7 +35251,7 @@ window.CastleCrew={open:open,close:close,get:function(){return clone(active||DEF
     setInterval(function () { if (!document.hidden) check(false); }, CHECK_MS);
     try { map.on('moveend', function () { check(false); }); } catch (e) {}
   }
-  if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
+  if (window.CastleAfterSplash) window.CastleAfterSplash(start); else if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
   window.CastleElevation = {
     check: check,
     meters: function () { return shown; },
