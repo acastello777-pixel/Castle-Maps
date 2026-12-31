@@ -35209,5 +35209,375 @@ window.CastleCrew={open:open,close:close,get:function(){return clone(active||DEF
 })();
 </script>
 
+<!-- CastleUserIcon: custom location icon (COD-97). Self-contained; the default arrow is left untouched. -->
+<style id="castleUserIconStyle">
+  .ui-user-icon { position: absolute; left: 50%; top: 50%; width: 46.8px; height: 46.8px; margin: -23.4px 0 0 -23.4px; display: block; pointer-events: none; z-index: 1; transform-origin: 50% 50%; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.32)); will-change: transform; }
+  .ui-user-icon > svg { width: 100%; height: 100%; display: block; }
+  .nav-chevron-wrap.ui-custom > .nav-chevron-svg { visibility: hidden; }
+  body.night .ui-user-icon { filter: drop-shadow(0 0 5px rgba(233,166,59,0.55)) drop-shadow(0 2px 5px rgba(0,0,0,0.85)); }
+  html[data-color-theme]:not([data-color-theme="castle"]) body.night .ui-user-icon { filter: drop-shadow(0 0 5px rgba(var(--cm-accent-rgb), 0.55)) drop-shadow(0 2px 5px rgba(0,0,0,0.85)); }
+  #userIconPicker { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .ui-opt { display: flex; flex-direction: column; align-items: center; gap: 5px; background: none; border: 0; padding: 2px 0; margin: 0; cursor: pointer; color: inherit; font: 300 11px var(--font-ui, "Inter", sans-serif); -webkit-tap-highlight-color: transparent; }
+  .ui-prev { width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #FFFFFF; border: 1.5px solid rgba(46,41,36,0.10); box-shadow: 0 1px 2px rgba(0,0,0,0.06); transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease; }
+  .ui-prev svg { width: 32px; height: 32px; display: block; }
+  body.night .ui-prev { background: rgba(0,0,0,0.42); border-color: rgba(255,255,255,0.10); box-shadow: none; }
+  .ui-opt[aria-checked="true"] .ui-prev { border-color: #8E352D; box-shadow: 0 0 0 1px #8E352D; transform: scale(1.04); }
+  body.night .ui-opt[aria-checked="true"] .ui-prev { border-color: #E9A63B; box-shadow: 0 0 0 1px #E9A63B; }
+  .ui-opt[aria-checked="true"] .ui-name { opacity: 1; }
+  .ui-name { opacity: .62; transition: opacity .18s ease; }
+  .ui-car-opts { display: grid; grid-template-rows: 0fr; opacity: 0; transition: opacity .32s cubic-bezier(.22,1,.36,1); }
+  .ui-car-opts:not(.open) { display: none; }
+  .ui-car-opts.open { grid-template-rows: 1fr; opacity: 1; }
+  .ui-car-opts > div { overflow: hidden; min-height: 0; }
+  .ui-models { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding-top: 4px; }
+  .ui-model { display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: 0; padding: 2px 0; color: inherit; font: 300 10px var(--font-ui, "Inter", sans-serif); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .ui-model svg { width: 30px; height: 34px; display: block; transition: transform .18s ease; }
+  .ui-model .ui-name { font-size: 10px; }
+  .ui-model[aria-checked="true"] svg { transform: scale(1.08); }
+  .ui-model[aria-checked="true"] .ui-name { opacity: 1; }
+  .ui-paints { display: flex; justify-content: space-between; gap: 4px; padding: 8px 4px 2px; }
+  .ui-paint { width: 30px; height: 30px; padding: 3px; border-radius: 50%; border: 1px solid transparent; background: none; cursor: pointer; transition: border-color .18s ease, box-shadow .18s ease; -webkit-tap-highlight-color: transparent; }
+  .ui-paint span { display: block; width: 100%; height: 100%; border-radius: 50%; border: 1px solid rgba(46,41,36,0.18); background: var(--c); }
+  .ui-paint[data-paint="auto"] span { background: linear-gradient(135deg, #8E352D 0 50%, #E9A63B 50% 100%); }
+  .ui-paint[aria-checked="true"] { border-color: #8E352D; box-shadow: 0 0 0 1px #8E352D; }
+  body.night .ui-paint[aria-checked="true"] { border-color: #E9A63B; box-shadow: 0 0 0 1px #E9A63B; }
+  @media (prefers-reduced-motion: reduce) { .ui-prev, .ui-model svg, .ui-car-opts { transition: none; } }
+</style>
+<script id="castleUserIconScript">
+(function () {
+  'use strict';
+  var KEY = 'castle_maps_user_icon_v1';
+  var ICONS = [['arrow', 'Arrow'], ['car', 'Car'], ['motorcycle', 'Motorcycle'], ['plane', 'Paper plane']];
+  var CARS = [['coupe', 'Coupe'], ['muscle', 'Muscle'], ['convertible', 'Convertible'], ['suv', 'SUV'], ['pickup', 'Pickup']];
+  var PAINTS = [['auto', 'Match theme', ''], ['gold', 'Gold', '#C8A45D'], ['black', 'Black', '#252322'], ['ivory', 'Ivory', '#E8E0CE'], ['red', 'Burgundy', '#9B3E3A'], ['blue', 'Midnight blue', '#365C80'], ['green', 'Forest green', '#466B59'], ['silver', 'Silver', '#A7AAAC']];
+  var has = function (list, id) { return list.some(function (x) { return x[0] === id; }); };
+
+  var state = { icon: 'arrow', car: 'coupe', paint: 'auto' };
+  try {
+    var s = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (s && typeof s === 'object') {
+      if (has(ICONS, s.icon)) state.icon = s.icon;
+      if (has(CARS, s.car)) state.car = s.car;
+      if (has(PAINTS, s.paint)) state.paint = s.paint;
+    }
+  } catch (e) {}
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  function shade(hex, amt) {
+    var n = parseInt(hex.slice(1), 16);
+    return 'rgb(' + [n >> 16, (n >> 8) & 255, n & 255].map(function (v) {
+      return Math.round(amt < 0 ? v * (1 + amt) : v + (255 - v) * amt);
+    }).join(',') + ')';
+  }
+  function night() { return document.body.classList.contains('night'); }
+  function themeAccent() {
+    try {
+      var v = getComputedStyle(document.documentElement).getPropertyValue('--cm-accent').trim();
+      var themed = document.documentElement.getAttribute('data-color-theme');
+      if (themed && themed !== 'castle' && /^#[0-9a-f]{6}$/i.test(v)) return v;
+    } catch (e) {}
+    return night() ? '#E9A63B' : '#8E352D';
+  }
+  function paintHex(paint) {
+    var p = PAINTS.filter(function (x) { return x[0] === (paint || state.paint); })[0];
+    return p && p[2] ? p[2] : themeAccent();
+  }
+  function lum(hex) { var n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; }
+
+  // ---- artwork (top-down, nose pointing up), built once per change as an SVG string ----
+  var OUT = ' stroke="#F4F0E8" stroke-width="1.6" stroke-linejoin="round"';
+  function outlineFor(c) { return lum(c) > 0.8 ? ' stroke="#8C8478" stroke-width="1.2" stroke-linejoin="round"' : OUT; }
+  var GLASS = '#23282B';
+
+  function carSvg(kind, color) {
+    var o = outlineFor(color), dark = shade(color, -0.32), lite = shade(color, 0.18);
+    var W = { coupe: 15, muscle: 16.5, convertible: 14.5, suv: 17, pickup: 17 }[kind] || 15;
+    var L = { coupe: 30, muscle: 31, convertible: 30, suv: 31, pickup: 33 }[kind] || 30;
+    var x0 = 20 - W / 2, x1 = 20 + W / 2, y0 = 20 - L / 2, y1 = 20 + L / 2;
+    var nose = kind === 'suv' || kind === 'pickup' ? 2.2 : kind === 'muscle' ? 2.6 : 4.2;
+    var tail = kind === 'suv' || kind === 'pickup' ? 1.8 : 3;
+    var b = 'M' + (x0 + nose) + ' ' + y0 + ' H' + (x1 - nose) + ' Q' + x1 + ' ' + y0 + ' ' + x1 + ' ' + (y0 + nose + 1) +
+      ' V' + (y1 - tail - 1) + ' Q' + x1 + ' ' + y1 + ' ' + (x1 - tail) + ' ' + y1 + ' H' + (x0 + tail) +
+      ' Q' + x0 + ' ' + y1 + ' ' + x0 + ' ' + (y1 - tail - 1) + ' V' + (y0 + nose + 1) + ' Q' + x0 + ' ' + y0 + ' ' + (x0 + nose) + ' ' + y0 + ' Z';
+    var s = '<g>';
+    // wheels
+    var wy = [y0 + 5.5, y1 - 8.5];
+    wy.forEach(function (y) { [-1, 1].forEach(function (sd) { var x = sd < 0 ? x0 - 1.6 : x1 - 0.6; s += '<rect x="' + x + '" y="' + y + '" width="2.2" height="5" rx="0.8" fill="#171513"/>'; }); });
+    // mirrors
+    [-1, 1].forEach(function (sd) { var x = sd < 0 ? x0 - 2 : x1; s += '<rect x="' + x + '" y="' + (y0 + L * 0.36) + '" width="2" height="1.8" rx="0.7" fill="' + dark + '"/>'; });
+    s += '<path d="' + b + '" fill="' + color + '"' + o + '/>';
+    // hood shading toward the nose
+    s += '<path d="M' + (x0 + 1.2) + ' ' + (y0 + L * 0.33) + ' L' + (x0 + nose * 0.6 + 0.6) + ' ' + (y0 + 1.2) + ' L' + (x1 - nose * 0.6 - 0.6) + ' ' + (y0 + 1.2) + ' L' + (x1 - 1.2) + ' ' + (y0 + L * 0.33) + ' Z" fill="' + lite + '" opacity=".55"/>';
+    var cw = W / 2 - 2.6, cx0 = 20 - cw, cx1 = 20 + cw;
+    var cabF = y0 + L * (kind === 'muscle' ? 0.42 : 0.36);
+    var cabB = kind === 'pickup' ? y0 + L * 0.6 : kind === 'suv' ? y1 - 2.6 : y1 - L * 0.2;
+    if (kind === 'convertible') {
+      s += '<rect x="' + cx0 + '" y="' + cabF + '" width="' + (cw * 2) + '" height="' + (cabB - cabF) + '" rx="2" fill="#302820"/>';
+      [-1, 1].forEach(function (sd) { s += '<rect x="' + (20 + sd * 3.3 - 2.2) + '" y="' + (cabF + 3.2) + '" width="4.4" height="5.2" rx="1.2" fill="#C9AD87"/>'; });
+      s += '<path d="M' + cx0 + ' ' + (cabF + 0.2) + ' L' + cx1 + ' ' + (cabF + 0.2) + ' L' + (cx1 - 0.8) + ' ' + (cabF - 1.8) + ' L' + (cx0 + 0.8) + ' ' + (cabF - 1.8) + ' Z" fill="' + GLASS + '" stroke="rgba(230,220,198,.8)" stroke-width=".5"/>';
+      s += '<rect x="' + cx0 + '" y="' + (cabB - 1.6) + '" width="' + (cw * 2) + '" height="2" rx="1" fill="#211D19"/>';
+    } else {
+      // windshield, side glass, rear glass, roof
+      s += '<path d="M' + cx0 + ' ' + (cabF + 3.4) + ' L' + (cx0 + 1) + ' ' + cabF + ' L' + (cx1 - 1) + ' ' + cabF + ' L' + cx1 + ' ' + (cabF + 3.4) + ' Z" fill="' + GLASS + '"/>';
+      s += '<rect x="' + cx0 + '" y="' + (cabF + 3.4) + '" width="1.5" height="' + (cabB - cabF - 5.4) + '" fill="' + GLASS + '"/>';
+      s += '<rect x="' + (cx1 - 1.5) + '" y="' + (cabF + 3.4) + '" width="1.5" height="' + (cabB - cabF - 5.4) + '" fill="' + GLASS + '"/>';
+      s += '<path d="M' + cx0 + ' ' + (cabB - 2) + ' L' + (cx0 + 1) + ' ' + cabB + ' L' + (cx1 - 1) + ' ' + cabB + ' L' + cx1 + ' ' + (cabB - 2) + ' Z" fill="' + GLASS + '"/>';
+      s += '<rect x="' + (cx0 + 1.3) + '" y="' + (cabF + 3.2) + '" width="' + (cw * 2 - 2.6) + '" height="' + (cabB - cabF - 5) + '" rx="1.6" fill="' + lite + '"/>';
+      if (kind === 'suv') { s += '<rect x="' + (cx0 + 2.4) + '" y="' + (cabF + 4) + '" width="0.9" height="' + (cabB - cabF - 6.6) + '" fill="#302C27"/><rect x="' + (cx1 - 3.3) + '" y="' + (cabF + 4) + '" width="0.9" height="' + (cabB - cabF - 6.6) + '" fill="#302C27"/>'; }
+    }
+    if (kind === 'pickup') {
+      s += '<rect x="' + (x0 + 1.8) + '" y="' + (cabB + 1.6) + '" width="' + (W - 3.6) + '" height="' + (y1 - cabB - 3.6) + '" rx="1" fill="' + dark + '" stroke="' + lite + '" stroke-width=".6"/>';
+      for (var r = -1; r <= 1; r++) s += '<rect x="' + (20 + r * 3.6 - 0.25) + '" y="' + (cabB + 2.6) + '" width="0.5" height="' + (y1 - cabB - 5.6) + '" fill="rgba(255,255,255,.16)"/>';
+    }
+    if (kind === 'muscle') {
+      [-3.1, 1.2].forEach(function (x) {
+        s += '<rect x="' + (20 + x) + '" y="' + (y0 + 0.8) + '" width="1.9" height="' + (cabF - y0 - 0.8) + '" fill="rgba(244,233,207,.82)"/>';
+        s += '<rect x="' + (20 + x) + '" y="' + (cabF + 3.2) + '" width="1.9" height="' + (cabB - cabF - 5) + '" fill="rgba(244,233,207,.82)"/>';
+        s += '<rect x="' + (20 + x) + '" y="' + cabB + '" width="1.9" height="' + (y1 - cabB - 0.8) + '" fill="rgba(244,233,207,.82)"/>';
+      });
+    }
+    if (kind === 'coupe' || kind === 'muscle') s += '<rect x="' + (x0 + 1.6) + '" y="' + (y1 - 3) + '" width="' + (W - 3.2) + '" height="1.3" rx="0.5" fill="' + dark + '"/>';
+    // lamps
+    [-1, 1].forEach(function (sd) {
+      var lx = 20 + sd * (W / 2 - 3.6);
+      s += '<rect x="' + (lx - 1.9) + '" y="' + (y0 + 0.7) + '" width="3.8" height="1.5" rx="0.6" fill="#FFF4D2"/>';
+      s += '<rect x="' + (lx - 1.7) + '" y="' + (y1 - 2) + '" width="3.4" height="1.2" rx="0.5" fill="#B8342B"/>';
+    });
+    return s + '</g>';
+  }
+
+  function motoSvg(color) {
+    var o = outlineFor(color), dark = shade(color, -0.30), lite = shade(color, 0.25);
+    var ink = '#24201D', cream = '#F4F0E8';
+    var bars = 'M2.5 16.4 C3.2 12.8 7.5 11.1 13 11.8 C18.5 11.1 22.8 12.8 23.5 16.4';
+    var s = '<g>';
+    // Mounts between the motorcycle and sidecar.
+    s += '<path d="M15 18 H26 M15 30 H26" stroke="' + ink + '" stroke-width="2.6" stroke-linecap="round"/>';
+
+    // Sidecar wheel and rounded tub on the right.
+    s += '<rect x="35.1" y="24" width="3.2" height="8.4" rx="1.6" fill="' + ink + '" stroke="' + cream + '" stroke-width=".8"/>';
+    s += '<path d="M29.3 13.5 C34.5 13.5 36.5 17.7 36.3 24 C36.1 30.3 33.2 36.1 29.3 36.8 C25.4 36.1 22.5 30.3 22.3 24 C22.1 17.7 24.1 13.5 29.3 13.5 Z" fill="' + color + '"' + o + '/>';
+    s += '<path d="M24.7 20 C24.9 16.5 26.8 15.2 29.3 15.1" fill="none" stroke="' + lite + '" stroke-width=".9" stroke-linecap="round"/>';
+    // Open cockpit with tan leather seat.
+    s += '<path d="M29.3 19.5 C32.3 19.5 33.7 21.8 33.5 25.6 C33.3 29.3 31.7 31.8 29.3 31.8 C26.9 31.8 25.3 29.3 25.1 25.6 C24.9 21.8 26.3 19.5 29.3 19.5 Z" fill="#3B2F27"/>';
+    s += '<path d="M25.8 27.2 Q29.3 25.8 32.8 27.2 Q32.3 30.8 29.3 30.8 Q26.3 30.8 25.8 27.2 Z" fill="#CDB48E"/>';
+    // Small curved windscreen.
+    s += '<path d="M24.6 20.8 Q29.3 14.5 34 20.8 Q29.3 18.9 24.6 20.8 Z" fill="#E4E9E5" stroke="' + dark + '" stroke-width=".8" stroke-linejoin="round"/>';
+
+    // Front wheel and fender.
+    s += '<rect x="11.2" y="1.5" width="3.6" height="11" rx="1.8" fill="' + ink + '" stroke="' + cream + '" stroke-width=".8"/>';
+    s += '<path d="M13 3.1 C14.4 3.1 14.6 4.6 14.6 6.4 V10.5 H11.4 V6.4 C11.4 4.6 11.6 3.1 13 3.1 Z" fill="' + color + '"/>';
+
+    // Fat rear wheel and broad rear fender.
+    s += '<rect x="9.9" y="27" width="6.2" height="11.5" rx="3" fill="' + ink + '" stroke="' + cream + '" stroke-width=".8"/>';
+    s += '<path d="M8.7 26 Q13 24.8 17.3 26 L17.8 32.3 C17.8 35.7 15.7 37.4 13 37.4 C10.3 37.4 8.2 35.7 8.2 32.3 Z" fill="' + color + '"' + o + '/>';
+    s += '<path d="M13 30.6 V34.3" stroke="' + lite + '" stroke-width="1" stroke-linecap="round"/>';
+    // Chrome exhaust on the left.
+    s += '<path d="M7.4 23.5 V33.8" stroke="' + cream + '" stroke-width="1.6" stroke-linecap="round"/>';
+    s += '<path d="M7.4 33.8 V34.4" stroke="' + ink + '" stroke-width="1.6" stroke-linecap="round"/>';
+
+    // Leather seat.
+    s += '<path d="M10.4 21 H15.6 L16 26 C16 28.3 14.7 29.8 13 29.8 C11.3 29.8 10 28.3 10 26 Z" fill="' + ink + '" stroke="' + cream + '" stroke-width=".8"/>';
+
+    // Teardrop fuel tank.
+    s += '<path d="M13 11.8 C17.6 11.8 18.5 14.8 17.9 17.8 C17.3 20.5 15.2 22.5 13 23.8 C10.8 22.5 8.7 20.5 8.1 17.8 C7.5 14.8 8.4 11.8 13 11.8 Z" fill="' + color + '"' + o + '/>';
+    s += '<path d="M10.4 17.1 C10.3 14.9 11.1 13.8 13 13.6" fill="none" stroke="' + lite + '" stroke-width="1.1" stroke-linecap="round"/>';
+
+    // Wide swept-back handlebars.
+    s += '<path d="' + bars + '" fill="none" stroke="' + cream + '" stroke-width="3.7" stroke-linecap="round"/>';
+    s += '<path d="' + bars + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linecap="round"/>';
+    s += '<path d="M2.5 16.4 C2.7 15.1 3.4 14.1 4.4 13.4 M23.5 16.4 C23.3 15.1 22.6 14.1 21.6 13.4" fill="none" stroke="' + ink + '" stroke-width="2.4" stroke-linecap="round"/>';
+    // Round headlamp.
+    s += '<circle cx="13" cy="9.7" r="2.15" fill="#FFF4D2" stroke="' + dark + '" stroke-width="1"/>';
+
+    // Small rider, leaning slightly forward.
+    s += '<path d="M10.3 24.3 Q7.5 22.8 7.8 20.9 M15.7 24.3 Q18.5 22.8 18.2 20.9" fill="none" stroke="#493D34" stroke-width="1.5" stroke-linecap="round"/>';
+    s += '<ellipse cx="13" cy="25.4" rx="4.2" ry="2.6" fill="#493D34" stroke="' + cream + '" stroke-width=".7"/>';
+    s += '<circle cx="13" cy="24.6" r="2.65" fill="' + cream + '" stroke="#493D34" stroke-width=".8"/>';
+    s += '<path d="M10.7 23.8 Q13 21.5 15.3 23.8" fill="none" stroke="' + ink + '" stroke-width="1" stroke-linecap="round"/>';
+    return s + '</g>';
+  }
+
+  function planeSvg(color) {
+    var o = outlineFor(color);
+    return '<g' + ' transform="rotate(0)">' +
+      '<path d="M20 3.2 L33.6 33.4 L20 27.2 Z" fill="' + shade(color, 0.22) + '"' + o + '/>' +
+      '<path d="M20 3.2 L6.4 33.4 L20 27.2 Z" fill="' + color + '"' + o + '/>' +
+      '<path d="M20 3.2 L20 34.6 L16.2 36.6 L17.6 27.9 Z" fill="' + shade(color, -0.28) + '" stroke="#F4F0E8" stroke-width="0.8" stroke-linejoin="round"/>' +
+      '<path d="M20 3.2 L20 27.2" stroke="rgba(255,255,255,.55)" stroke-width="0.7"/>' +
+      '</g>';
+  }
+
+  function arrowPreview() {
+    return '<svg viewBox="0 0 28 28" aria-hidden="true"><path class="nav-chevron-path" d="M14 2.75 L24.5 25.25 L14 19.95 L3.5 25.25 Z"/></svg>';
+  }
+  function iconSvg(kind, car, paint) {
+    var inner;
+    if (kind === 'car') inner = carSvg(car || state.car, paintHex(paint));
+    else if (kind === 'motorcycle') inner = motoSvg(themeAccent());
+    else if (kind === 'plane') inner = planeSvg(themeAccent());
+    else return arrowPreview();
+    return '<svg viewBox="0 0 40 40" aria-hidden="true">' + inner + '</svg>';
+  }
+
+  // ---- marker ----
+  var layer = null, shown = null, target = 0, raf = 0, lastT = 0, layerKey = '';
+  var reduced = false;
+  try { reduced = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+
+  function markerEl() { try { return freeDotMarker ? freeDotMarker.getElement() : null; } catch (e) { return null; } }
+  function currentKey() { return [state.icon, state.car, state.paint, night() ? 1 : 0, document.documentElement.getAttribute('data-color-theme') || ''].join('|'); }
+
+  function readTarget() {
+    var t = '';
+    try { t = freeDotSvg ? freeDotSvg.style.transform : ''; } catch (e) {}
+    var m = /rotate\(([-\d.e]+)deg\)/.exec(t);
+    return m ? parseFloat(m[1]) : 0;
+  }
+  function applyShown() { if (layer) layer.style.transform = 'rotate(' + (((shown % 360) + 360) % 360 > 180 ? ((shown % 360) + 360) % 360 - 360 : ((shown % 360) + 360) % 360).toFixed(2) + 'deg)'; }
+  function delta(a, b) { return ((b - a + 540) % 360) - 180; }
+  function step(now) {
+    raf = 0;
+    if (!layer || shown === null) return;
+    var dt = Math.max(0, Math.min(250, now - lastT)); lastT = now;
+    var d = delta(shown, target);
+    if (Math.abs(d) < 0.08) { shown = target; applyShown(); return; }
+    shown = shown + d * (1 - Math.exp(-dt / 85));
+    applyShown();
+    raf = requestAnimationFrame(step);
+  }
+  function syncRotation(snap) {
+    if (!layer) return;
+    target = readTarget();
+    if (shown === null || snap || reduced) { shown = target; applyShown(); return; }
+    if (!raf && Math.abs(delta(shown, target)) >= 0.08) { lastT = performance.now(); raf = requestAnimationFrame(step); }
+  }
+
+  function syncMarker(snap) {
+    var el = markerEl();
+    if (!el) return;
+    if (state.icon === 'arrow') {
+      if (layer) { layer.remove(); layer = null; layerKey = ''; shown = null; if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+      el.classList.remove('ui-custom');
+      return;
+    }
+    if (!layer || layer.parentNode !== el) {
+      if (!layer) { layer = document.createElement('div'); layer.className = 'ui-user-icon'; layer.setAttribute('aria-hidden', 'true'); }
+      el.appendChild(layer); layerKey = ''; shown = null;
+    }
+    el.classList.add('ui-custom');
+    var k = currentKey();
+    if (k !== layerKey) { layer.innerHTML = iconSvg(state.icon); layer.dataset.icon = state.icon; layerKey = k; }
+    syncRotation(snap);
+  }
+
+  function hook() {
+    try {
+      if (typeof updateChevronRotation === 'function' && !updateChevronRotation.__ui) {
+        var orig = updateChevronRotation;
+        var wrapped = function () { var r = orig.apply(this, arguments); if (layer) syncRotation(false); return r; };
+        wrapped.__ui = true; updateChevronRotation = wrapped;
+      }
+      if (typeof ensureUserArrow === 'function' && !ensureUserArrow.__ui) {
+        var oe = ensureUserArrow;
+        var we = function () { var r = oe.apply(this, arguments); syncMarker(true); return r; };
+        we.__ui = true; ensureUserArrow = we;
+      }
+    } catch (e) {}
+  }
+
+  // ---- menu ----
+  var ui = null;
+  function buildMenu() {
+    var anchor = document.getElementById('mapDetailsRow');
+    if (!anchor || document.getElementById('userIconRow')) return;
+    var row = document.createElement('div');
+    row.className = 'sheet-toggle-row sheet-toggle-stack';
+    row.id = 'userIconRow';
+    row.innerHTML =
+      '<div class="sheet-toggle-copy"><span class="sheet-toggle-title" id="userIconTitle">Your icon</span><span class="sheet-toggle-sub" id="userIconSub"></span></div>' +
+      '<div id="userIconPicker" role="radiogroup" aria-labelledby="userIconTitle"></div>' +
+      '<div class="ui-car-opts" id="userCarOpts"><div>' +
+        '<div class="ui-models" id="userCarModels" role="radiogroup" aria-label="Car model"></div>' +
+        '<div class="ui-paints" id="userCarPaints" role="radiogroup" aria-label="Car color"></div>' +
+      '</div></div>';
+    anchor.parentNode.insertBefore(row, anchor.nextSibling);
+    var pick = row.querySelector('#userIconPicker');
+    ICONS.forEach(function (it) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'ui-opt'; b.setAttribute('role', 'radio'); b.dataset.icon = it[0];
+      b.innerHTML = '<span class="ui-prev"></span><span class="ui-name">' + it[1] + '</span>';
+      b.addEventListener('click', function () { set({ icon: it[0] }); });
+      pick.appendChild(b);
+    });
+    var models = row.querySelector('#userCarModels');
+    CARS.forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'ui-model'; b.setAttribute('role', 'radio'); b.dataset.car = c[0];
+      b.innerHTML = '<span class="ui-art"></span><span class="ui-name">' + c[1] + '</span>';
+      b.addEventListener('click', function () { set({ car: c[0] }); });
+      models.appendChild(b);
+    });
+    var paints = row.querySelector('#userCarPaints');
+    PAINTS.forEach(function (p) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'ui-paint'; b.setAttribute('role', 'radio'); b.dataset.paint = p[0];
+      b.setAttribute('aria-label', p[1]); b.title = p[1];
+      if (p[2]) b.style.setProperty('--c', p[2]);
+      b.innerHTML = '<span></span>';
+      b.addEventListener('click', function () { set({ paint: p[0] }); });
+      paints.appendChild(b);
+    });
+    ui = row;
+    refreshMenu();
+  }
+  var menuKey = '';
+  function refreshMenu() {
+    if (!ui) return;
+    var k = currentKey();
+    ui.querySelectorAll('.ui-opt').forEach(function (b) { b.setAttribute('aria-checked', b.dataset.icon === state.icon ? 'true' : 'false'); });
+    ui.querySelectorAll('.ui-model').forEach(function (b) { b.setAttribute('aria-checked', b.dataset.car === state.car ? 'true' : 'false'); });
+    ui.querySelectorAll('.ui-paint').forEach(function (b) { b.setAttribute('aria-checked', b.dataset.paint === state.paint ? 'true' : 'false'); });
+    var co = ui.querySelector('#userCarOpts'); if (state.icon === 'car') { co.style.display = ''; requestAnimationFrame(function () { co.classList.add('open'); }); } else { co.classList.remove('open'); co.style.display = 'none'; }
+    ui.querySelector('#userCarOpts').setAttribute('aria-hidden', state.icon === 'car' ? 'false' : 'true');
+    var label = (ICONS.filter(function (x) { return x[0] === state.icon; })[0] || ICONS[0])[1];
+    if (state.icon === 'car') label = (CARS.filter(function (x) { return x[0] === state.car; })[0] || CARS[0])[1];
+    var sub = ui.querySelector('#userIconSub'); if (sub.textContent !== label) sub.textContent = label;
+    if (k === menuKey) return;
+    menuKey = k;
+    ui.querySelectorAll('.ui-opt').forEach(function (b) {
+      var id = b.dataset.icon;
+      b.querySelector('.ui-prev').innerHTML = id === 'arrow' ? arrowPreview() : iconSvg(id);
+    });
+    ui.querySelectorAll('.ui-model').forEach(function (b) { b.querySelector('.ui-art').innerHTML = iconSvg('car', b.dataset.car); });
+  }
+
+  function set(next) {
+    if (next.icon && has(ICONS, next.icon)) state.icon = next.icon;
+    if (next.car && has(CARS, next.car)) state.car = next.car;
+    if (next.paint && has(PAINTS, next.paint)) state.paint = next.paint;
+    save(); refreshMenu(); syncMarker(true);
+  }
+
+  function init() {
+    hook(); buildMenu(); syncMarker(true);
+    // Theme / night changes recolor "Match theme" and the themed icons. Cheap: only runs on class/attribute flips.
+    var mo = new MutationObserver(function () { syncMarker(true); refreshMenu(); });
+    mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-color-theme'] });
+    // The marker can be created before hooks if timing differs; a light check on the next frames covers it.
+    var tries = 0;
+    (function wait() { hook(); syncMarker(true); if (!markerEl() && tries++ < 40) setTimeout(wait, 500); })();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+
+  window.CastleUserIcon = {
+    get: function () { return { icon: state.icon, car: state.car, paint: state.paint }; },
+    set: set, key: KEY,
+    debug: function () { return { layer: !!layer, shown: shown, target: target, animating: !!raf }; }
+  };
+})();
+</script>
+
 </body>
 </html>
