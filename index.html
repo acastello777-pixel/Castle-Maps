@@ -8935,9 +8935,22 @@ CastleSplash.play();
             }
             zs.sort(function(a, b) { return a - b; });
             var cockpit = document.body.classList.contains('driver-view') && !sketch;
+            if (st.initialWidth === undefined && !sketch && !cockpit) st.initialWidth = width;
+            // The builder cannot rescale per-feature case expressions, so apply its road
+            // scale here to keep residential streets following the user's width setting.
+            var streetWidth = width;
+            if (builder && !cockpit && Math.abs(scale - 1) >= 0.01 &&
+                st.initialWidth !== undefined && JSON.stringify(width) === JSON.stringify(st.initialWidth)) {
+              var clampWidth = function(n) { return Math.max(0.25, Math.round(n * scale * 100) / 100); };
+              if (typeof width === 'number') streetWidth = clampWidth(width);
+              else {
+                streetWidth = width.slice();
+                for (var wi = 4; wi < streetWidth.length; wi += 2) streetWidth[wi] = clampWidth(streetWidth[wi]);
+              }
+            }
             var wexpr = ['interpolate', interp, ['zoom']];
             zs.forEach(function(z) {
-              var original = cmQuietRoadEval(width, z);
+              var original = cmQuietRoadEval(streetWidth, z);
               var g, d, f;
               if (sketch) {
                 g = original * 0.7; d = original * 0.55; f = original * 0.5;
