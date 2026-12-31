@@ -32314,7 +32314,7 @@ function up(v){return v?String(v).toUpperCase():v;}
 function isHat(e){var d=e.getAttribute('d')||'';return e.localName==='path'&&up(e.getAttribute('fill'))==='#211E1C'&&(/^M-27 -145|^M-31 -143/.test(d)||/^M-12 -139/.test(d));}
 function headInfo(root){
  var nodes=root.querySelectorAll('path'),face=null,beard=null,wifeHair=[];
- function shown(n){while(n&&n!==root.parentNode){if(n.nodeType===1&&(n.style.display==='none'||n.getAttribute('display')==='none'||(n.ownerSVGElement&&n.ownerSVGElement.id==='pv-emblem'&&getComputedStyle(n).display==='none')))return false;n=n.parentNode;}return true;}
+ function shown(n){while(n&&n!==root.parentNode){if(n.nodeType===1&&(n.style.display==='none'||n.getAttribute('display')==='none'||getComputedStyle(n).display==='none'))return false;n=n.parentNode;}return true;}
  for(var i=0;i<nodes.length;i++){var e=nodes[i],d=e.getAttribute('d')||'',f=up(e.getAttribute('fill'));
   if(!shown(e)){ if(f==='#29211F'&&(d.indexOf('M-12 -137')===0||d.indexOf('M-11 -119')===0))wifeHair.push(e); continue;}
   if(!face&&(d.indexOf('M-11 -132')===0||d.indexOf('M-10 -134')===0))face=e;
@@ -32657,7 +32657,7 @@ var pending=false,applying=false;
 function refresh(){pending=false;if(!custom)return;applying=true;try{applySplash(active);}catch(e){console.warn('crew',e);}try{applyWelcome(active);}catch(e){console.warn('crew wh',e);}setTimeout(function(){applying=false;},0);}
 function schedule(){if(pending||!custom)return;pending=true;setTimeout(refresh,0);}
 // poses can be swapped in after the first pass; re-apply a few times while the intro plays
-[400,1200,2600,4200].forEach(function(ms){setTimeout(function(){if(custom)refresh();},ms);});
+[400,1200,2600,4200,6000,8000].forEach(function(ms){setTimeout(function(){if(custom)refresh();},ms);});
 function watch(){
  if(!custom||!window.MutationObserver)return;
  var mo=new MutationObserver(function(muts){
