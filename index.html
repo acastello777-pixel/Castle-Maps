@@ -3668,7 +3668,13 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
       display: flex !important; grid-column: 1 / -1; grid-row: 4;
       gap: 8px; justify-content: center; flex-wrap: wrap; padding: 2px 0 0;
     }
-    html body #mainMenuPanel.open.theme-preview.layers-strip #themePreviewBack { visibility: hidden; pointer-events: none; }
+    html body #mainMenuPanel.open.theme-preview.layers-strip #themePreviewBack { display: none; pointer-events: none; }
+    #layersCustomizeBtn { display: none; }
+    html body #mainMenuPanel.open.theme-preview.layers-strip #layersCustomizeBtn { display: inline-flex; align-items: center; gap: 5px; opacity: 0.88; }
+    @media (orientation: landscape) and (max-height: 540px) {
+      html body #mainMenuPanel.open.theme-preview.layers-strip #layersCustomizeBtn { grid-column: 1; grid-row: 1 / 3; }
+    }
+    .cb-menu-btn { border: 1px solid rgba(128,128,128,0.28); background: transparent; color: inherit; border-radius: 999px; height: 32px; padding: 0 13px; font-family: var(--font-ui); font-size: 12.5px; font-weight: 300; letter-spacing: 0.02em; cursor: pointer; flex-shrink: 0; -webkit-tap-highlight-color: transparent; }
     .layers-chip {
       flex: 0 1 auto; min-width: 0; min-height: 36px; padding: 0 13px;
       border-radius: 18px; border: 1px solid rgba(46, 41, 36, 0.16); background: transparent;
@@ -6834,6 +6840,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
     </div>
     <div class="theme-preview-head">
       <button type="button" id="themePreviewBack" aria-label="Back to menu">‹ Menu</button>
+      <button type="button" id="layersCustomizeBtn" aria-label="Open Map builder" onclick="openMapBuilder()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Customize</button>
       <button type="button" id="themePreviewDone" aria-label="Done, return to map">Done</button>
     </div>
     <div id="layersChips" class="theme-preview-row" role="group" aria-label="Map layers">
@@ -6865,6 +6872,13 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
             <button type="button" class="cm-theme-opt" role="radio" aria-checked="false" data-color-theme="ink" onclick="chooseColorTheme('ink')"><span class="cm-theme-dot"></span><span class="cm-theme-name">Ink</span></button>
             <button type="button" class="cm-theme-opt" role="radio" aria-checked="false" data-color-theme="classic" onclick="chooseColorTheme('classic')"><span class="cm-theme-dot"></span><span class="cm-theme-name">Classic</span></button>
           </div>
+        </div>
+        <div class="sheet-toggle-row" id="mapBuilderMenuRow">
+          <div class="sheet-toggle-copy">
+            <span class="sheet-toggle-title" id="mapBuilderMenuTitle">Map builder</span>
+            <span class="sheet-toggle-sub" id="mapBuilderMenuSub">Presets, street &amp; building colors</span>
+          </div>
+          <button type="button" id="openMapBuilderBtn" class="cb-menu-btn" onclick="openMapBuilder()">Customize ›</button>
         </div>
         <div class="sheet-toggle-row sheet-toggle-stack" id="mapDetailsRow">
           <div class="sheet-toggle-copy">
@@ -7636,6 +7650,10 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       try { localStorage.setItem(MAP_DETAILS_KEY, d); } catch (e) {}
     }
     function getActivePalette() {
+      if (window.CastleBuilder && window.CastleBuilder.isActive()) {
+        var bp = window.CastleBuilder.getActivePalette();
+        if (bp) return bp;
+      }
       var t = getColorTheme(), night = document.body.classList.contains('night');
       return CASTLE_THEMES[t][night ? 'night' : 'day'];
     }
@@ -7659,14 +7677,15 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       }
     }
     function applyColorThemeUI() {
+      var cbActive = !!(window.CastleBuilder && window.CastleBuilder.isActive());
       var t = getColorTheme(), night = document.body.classList.contains('night');
-      var p = CASTLE_THEMES[t][night ? 'night' : 'day'];
+      var p = (cbActive && window.CastleBuilder.getActivePalette()) || CASTLE_THEMES[t][night ? 'night' : 'day'];
       var root = document.documentElement;
-      root.setAttribute('data-color-theme', t);
+      root.setAttribute('data-color-theme', cbActive ? 'custom' : t);
       root.setAttribute('data-map-details', getMapDetails());
       var rs = root.style;
       var dvEl = document.getElementById('driverView');
-      if (t === 'castle') {
+      if (t === 'castle' && !cbActive) {
         ['--cm-accent','--cm-accent2','--cm-accent-rgb','--cm-surface','--cm-surface-rgb','--cm-land','--cm-land-rgb','--cm-ink','--cm-ink-rgb','--cm-on-accent','--cm-route-case',
          '--cx-accent','--cx-bg','--cx-ink','--cx-muted','--cx-line','--cx-soft'].forEach(function(k) { rs.removeProperty(k); });
         if (dvEl) {
@@ -7728,6 +7747,8 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       syncColorThemeControls();
     }
     function chooseColorTheme(t) {
+      if (window.CastleBuilder && window.CastleBuilder.clearActive) { window.CastleBuilder.clearActive(); }
+      else { try { localStorage.removeItem('castle_maps_active_style_v1'); } catch (e) {} }
       setColorTheme(t);
       applyColorThemeUI();
       if (mapReady) { applyMapTheme(); applyRouteLayerTheme(); applyBaseFeatureTheme(); }
@@ -7768,6 +7789,10 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
     }
     function _applyColorThemeMapInner() {
       var isSketch = (typeof isDrawMode !== 'undefined' && isDrawMode);
+      if (!isSketch && window.CastleBuilder && window.CastleBuilder.isActive()) {
+        window.CastleBuilder.applyMap(map, true);
+        return;
+      }
       var t = getColorTheme(), d = getMapDetails(), night = document.body.classList.contains('night');
       var isNav = document.body.classList.contains('navigating');
       var p = CASTLE_THEMES[t][night ? 'night' : 'day'];
@@ -7896,6 +7921,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       applyColorThemeUI();
       if (!changed) return;
       if (mapReady) { applyMapTheme(); renderStrokes(); }
+      if (window.CastleBuilder && window.CastleBuilder.isOpen && window.CastleBuilder.isOpen()) window.CastleBuilder.renderUI();
     }
     function syncThemeControl() {
       var mode = getThemeMode(), seg = document.getElementById('nightBtn');
@@ -37176,6 +37202,45 @@ var center=map.getCenter(), tr=map.transform;
     if(window.CastleAfterSplash)window.CastleAfterSplash(start);
     else if(document.readyState==='complete')start();
     else window.addEventListener('load',start);
+  })();
+  </script>
+  <!-- ===== Map builder (lazy-loaded) ===== -->
+  <script>
+  (function() {
+    var cbLoading = false, cbQueue = [];
+    function loadCastleBuilder(cb) {
+      if (window.CastleBuilder && window.CastleBuilder._loaded) { if (cb) cb(); return; }
+      if (cb) cbQueue.push(cb);
+      if (cbLoading) return;
+      cbLoading = true;
+      var s = document.createElement('script');
+      s.src = './castle-builder.js';
+      s.async = true;
+      s.onload = function() {
+        cbLoading = false;
+        var q = cbQueue.splice(0);
+        for (var i = 0; i < q.length; i++) { try { q[i](); } catch (e) {} }
+      };
+      s.onerror = function() { cbLoading = false; cbQueue = []; };
+      document.head.appendChild(s);
+    }
+    window.openMapBuilder = function(tab) {
+      loadCastleBuilder(function() {
+        if (window.CastleBuilder) window.CastleBuilder.open(tab);
+      });
+    };
+    // Auto-load only if user has an active custom/preset builder style saved
+    try {
+      if (localStorage.getItem('castle_maps_active_style_v1')) {
+        loadCastleBuilder(function() {
+          if (typeof mapReady !== 'undefined' && mapReady && window.CastleBuilder && window.CastleBuilder.isActive()) {
+            if (typeof applyColorThemeUI === 'function') applyColorThemeUI();
+            window.CastleBuilder.applyMap(map, true);
+            if (typeof applyRouteLayerTheme === 'function') applyRouteLayerTheme();
+          }
+        });
+      }
+    } catch (e) {}
   })();
   </script>
 </body>
