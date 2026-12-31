@@ -24903,7 +24903,9 @@ CastleSplash.play();
       var text;
       if (step.type === 'arrive') {
         var finalStep = stepIndex === routeSteps.length - 1;
-        text = phase === 'now' ? (finalStep ? 'You are arriving at your destination' : 'You are arriving at your stop') :
+        var whVoice = false;
+        try { whVoice = finalStep && !!(window.CastleWelcomeHome && window.CastleWelcomeHome.isHomeArrival(cxTrip)); } catch (eWH3) {}
+        text = phase === 'now' ? (finalStep ? (whVoice ? 'Welcome home' : 'You are arriving at your destination') : 'You are arriving at your stop') :
           'In ' + cxVoiceDistance(d) + ', ' + (finalStep ? 'you will reach your destination' : 'you will reach your stop');
       } else if (phase === 'now') {
         text = instruction.charAt(0).toUpperCase() + instruction.slice(1) + ' now';
@@ -25116,13 +25118,16 @@ CastleSplash.play();
       cxSaveTrip(true);
       cxClosePanels();
       if (cx$('routePanel').classList.contains('open')) closeRoutePanel();
-      cxShowRecap(recap, false);
+      var whHome = false;
+      try { whHome = !!(window.CastleWelcomeHome && window.CastleWelcomeHome.isHomeArrival(t)); } catch (eWH) {}
+      if (whHome) cxShow('tripRecap', false); else cxShowRecap(recap, false);
       cxRenderHistory();
       cxRenderHud();
       // End navigation the same way the End button does, then keep the recap visible.
       if (typeof clearRoute === 'function') clearRoute();
       if (typeof syncHud === 'function') syncHud();
-      cxShow('tripRecap', true);
+      if (whHome) { try { window.CastleWelcomeHome.show({ miles: miles, driveSec: t.driveSec, speak: true }); } catch (eWH2) { cxShow('tripRecap', true); } }
+      else cxShow('tripRecap', true);
     }
     function cxShowRecap(r, historical) {
       cx$('cxRecapDestination').textContent = r.destination || 'Destination';
@@ -31854,5 +31859,380 @@ var CastleOdometer = (function() {
 })();
 </script>
 <!-- ===== Castle Maps v51: send feedback end ===== -->
+
+<!-- Welcome home arrival moment -->
+<style id="welcomeHomeStyle">
+#welcomeHomeScene[data-camp] {
+ --camp-bg:#FBF5E8;--camp-sky:#FBF5E8;--camp-line:#A62B22;--camp-fine:#B65F51;--camp-accent:#A62B22;
+ --camp-detail:#76543D;--camp-ink:#2E2924;--camp-outline:#3D3027;--camp-wood:#805638;
+ --camp-hill:#F5EBDA;--camp-ground:#FBF5E8;--camp-canvas:#F1E2C5;--camp-canvas-side:#DFC9A6;
+ --camp-inside:#6E503B;--camp-shadow:#3D3027;--camp-stone:#D8C9B1;
+ --camp-dog-a-line:#2A2A2E;--camp-dog-b-line:#3D3027;--camp-cloud:#FBF5E8;
+ --camp-puddle:#D9D0C0;--camp-puddle-line:#8D7563;--camp-ripple:#FBF5E8;--camp-rain:#8D6D5D;--camp-snow:#A99B87;--camp-fog:#FFFCF4;
+ --cm-bg:var(--camp-bg);
+ background:var(--camp-bg);color:#2E2924;
+}
+#welcomeHomeScene[data-camp][data-period="night"] {
+ --camp-bg:#17130F;--camp-sky:#100E0C;--camp-line:#D9BC8A;--camp-fine:#A88B60;--camp-accent:#FFC24A;
+ --camp-detail:#D5BC96;--camp-ink:#E8DEC8;--camp-outline:#CDBB9E;--camp-wood:#B18A60;
+ --camp-hill:#211A13;--camp-ground:#1B1611;--camp-canvas:#8D7050;--camp-canvas-side:#624B36;
+ --camp-inside:#302218;--camp-shadow:#000;--camp-stone:#756451;
+ --camp-dog-a-line:#CDBB9E;--camp-dog-b-line:#D8C9B1;--camp-cloud:#30271E;
+ --camp-puddle:#393126;--camp-puddle-line:#9C8668;--camp-ripple:#CDBB9E;--camp-rain:#B9AA91;--camp-snow:#F2EBDD;--camp-fog:#756653;
+ background:var(--camp-bg);color:#E8DEC8;
+}
+#welcomeHomeScene[data-camp][data-weather="cloudy"] {--camp-sky:#EDE4D5;--camp-cloud:#F5EDDF;}
+#welcomeHomeScene[data-camp][data-weather="storm"] {--camp-sky:#BDB3A6;--camp-cloud:#C9BEAE;}
+#welcomeHomeScene[data-camp][data-weather="snow"] {--camp-sky:#EEEAE0;--camp-ground:#FFFCF3;--camp-hill:#F3EEE3;}
+#welcomeHomeScene[data-camp][data-weather="fog"] {--camp-sky:#F0E9DC;--camp-hill:#F0E8DA;}
+#welcomeHomeScene[data-camp][data-period="night"][data-weather="cloudy"] {--camp-sky:#191510;--camp-cloud:#30271E;}
+#welcomeHomeScene[data-camp][data-period="night"][data-weather="rain"],
+#welcomeHomeScene[data-camp][data-period="night"][data-weather="storm"] {
+ --camp-bg:#141310;--camp-sky:#0D0D0C;--camp-hill:#1D1B16;--camp-ground:#171510;--camp-cloud:#292620;
+}
+#welcomeHomeScene[data-camp][data-period="night"][data-weather="snow"] {--camp-bg:#211C17;--camp-ground:#393128;--camp-hill:#2C251D;}
+#welcomeHomeScene[data-camp][data-period="night"][data-weather="fog"] {--camp-bg:#211C16;}
+#welcomeHomeScene[data-camp] .splash-rule,#welcomeHomeScene[data-camp] .splash-diamond {background:var(--camp-accent);}
+#welcomeHomeScene[data-camp] .splash-sub {color:var(--camp-accent);}
+#welcomeHomeScene[data-camp] .splash-caption {background:radial-gradient(ellipse at center,var(--camp-bg) 15%,transparent 72%);}
+#welcomeHomeScene[data-camp] {--camp-mountain:#E5D3B9;}
+#welcomeHomeScene[data-camp][data-period="night"] {--camp-mountain:#302820;}
+#welcomeHomeScene[data-camp][data-weather="rain"],#welcomeHomeScene[data-camp][data-weather="storm"] {--camp-mountain:#C9BDAA;}
+#welcomeHomeScene[data-camp][data-weather="snow"] {--camp-mountain:#E3DDD1;}
+#welcomeHomeScene[data-camp][data-weather="fog"] {--camp-mountain:#E4DACA;}
+#welcomeHomeScene[data-camp][data-period="night"][data-weather="rain"],#welcomeHomeScene[data-camp][data-period="night"][data-weather="storm"] {--camp-mountain:#282620;}
+#welcomeHomeScene[data-camp][data-period="night"][data-weather="cloudy"],#welcomeHomeScene[data-camp][data-period="night"][data-weather="snow"],#welcomeHomeScene[data-camp][data-period="night"][data-weather="fog"] {--camp-mountain:#302820;}
+#welcomeHomeScene[data-camp][data-period="night"][data-weather="snow"] {--camp-sky:#191510;}
+#welcomeHomeScene[data-camp][data-period="night"][data-weather="fog"] {--camp-sky:#211C16;--camp-hill:#29231C;}
+#welcomeHome { position: fixed; inset: 0; z-index: 10040; display: flex; align-items: flex-end; justify-content: center;
+  padding: 0 14px calc(18px + env(safe-area-inset-bottom, 0px)); background: rgba(30, 22, 14, 0); opacity: 0; visibility: hidden;
+  transition: opacity .55s ease, visibility 0s linear .55s, background .55s ease; pointer-events: none; }
+#welcomeHome.show { opacity: 1; visibility: visible; pointer-events: auto; background: rgba(30, 22, 14, .16); transition: opacity .55s ease, background .55s ease; }
+#welcomeHome.leaving { opacity: 0; pointer-events: none; }
+body.night #welcomeHome.show { background: rgba(0, 0, 0, .32); }
+.wh-card { position: relative; width: min(100%, 420px); border-radius: 22px; overflow: hidden; background: #FBF5E8; color: #2E2924;
+  border: 1px solid rgba(61, 48, 39, .16); box-shadow: 0 18px 50px rgba(30, 22, 14, .22), 0 2px 8px rgba(30, 22, 14, .08);
+  transform: translateY(26px) scale(.985); transition: transform .7s cubic-bezier(.22, 1, .36, 1); cursor: pointer; }
+#welcomeHome.show .wh-card { transform: none; }
+body.night .wh-card { background: #17130F; color: #E8DEC8; border-color: rgba(255, 194, 74, .22); box-shadow: 0 18px 50px rgba(0,0,0,.55); }
+#welcomeHomeScene { display: block; width: 100%; height: auto; aspect-ratio: 360 / 452; max-height: 62vh; object-fit: cover; background: var(--camp-bg, #FBF5E8); }
+.wh-text { text-align: center; padding: 14px 20px 18px; }
+.wh-title { font-family: "Cinzel", Georgia, serif; font-weight: 500; font-size: 21px; letter-spacing: .30em; padding-left: .30em; text-transform: uppercase; line-height: 1.2; }
+.wh-rule { display: flex; align-items: center; justify-content: center; gap: 9px; margin: 9px auto 0; width: 46%; }
+.wh-rule i { flex: 1; height: 1px; background: #8E352D; opacity: .6; }
+.wh-rule b { width: 5px; height: 5px; background: #8E352D; transform: rotate(45deg); opacity: .85; }
+body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
+.wh-stats { margin-top: 8px; font-family: "EB Garamond", Georgia, serif; font-style: italic; font-size: 15px; letter-spacing: .08em; opacity: .78; min-height: 1.2em; }
+.wh-stats:empty { display: none; }
+#welcomeHome.show .wh-title { animation: whTextIn .9s cubic-bezier(.22,1,.36,1) .35s both; }
+#welcomeHome.show .wh-rule, #welcomeHome.show .wh-stats { animation: whFadeIn .8s ease .8s both; }
+@keyframes whTextIn { from { opacity: 0; transform: translateY(6px); letter-spacing: .42em; } to { opacity: 1; transform: none; letter-spacing: .30em; } }
+@keyframes whFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* vignette motion */
+#welcomeHomeScene .wh-dog { transition: none; }
+#welcomeHomeScene.wh-anim .wh-dog-l { animation: whRunL 1.5s cubic-bezier(.2,.7,.3,1) .25s both; }
+#welcomeHomeScene.wh-anim .wh-dog-r { animation: whRunR 1.5s cubic-bezier(.2,.7,.3,1) .4s both; }
+@keyframes whRunL { from { transform: translateX(-230px); } to { transform: translateX(0); } }
+@keyframes whRunR { from { transform: translateX(230px); } to { transform: translateX(0); } }
+#welcomeHomeScene.wh-anim .wh-dog-l .wh-hop { animation: whTrot .26s ease-in-out .25s 5, whJump .62s ease-in-out 1.75s 3; }
+#welcomeHomeScene.wh-anim .wh-dog-r .wh-hop { animation: whTrot .26s ease-in-out .4s 5, whJump .62s ease-in-out 1.9s 3; }
+@keyframes whTrot { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes whJump { 0%,100% { transform: translateY(0) scaleY(1); } 25% { transform: translateY(2px) scaleY(.94); } 60% { transform: translateY(-17px) scaleY(1.03); } }
+#welcomeHomeScene .wh-tail { transform-box: fill-box; }
+#welcomeHomeScene.wh-anim .wh-dog-l .wh-tail { transform-origin: 100% 100%; animation: whWagL .22s ease-in-out 1.6s infinite alternate; }
+#welcomeHomeScene.wh-anim .wh-dog-r .wh-tail { transform-origin: 0% 100%; animation: whWagR .22s ease-in-out 1.75s infinite alternate; }
+@keyframes whWagL { from { transform: rotate(-18deg); } to { transform: rotate(22deg); } }
+@keyframes whWagR { from { transform: rotate(18deg); } to { transform: rotate(-22deg); } }
+#welcomeHomeScene.wh-anim .wh-legs > g { transform-box: fill-box; transform-origin: 50% 0%; }
+#welcomeHomeScene.wh-anim .wh-dog-l .wh-legs > g:nth-child(odd), #welcomeHomeScene.wh-anim .wh-dog-r .wh-legs > g:nth-child(even) { animation: whLeg .26s ease-in-out .25s 5 alternate; }
+#welcomeHomeScene.wh-anim .wh-dog-l .wh-legs > g:nth-child(even), #welcomeHomeScene.wh-anim .wh-dog-r .wh-legs > g:nth-child(odd) { animation: whLegB .26s ease-in-out .25s 5 alternate; }
+@keyframes whLeg { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+@keyframes whLegB { from { transform: rotate(16deg); } to { transform: rotate(-16deg); } }
+#welcomeHomeScene .wh-wave { transform-box: view-box; transform-origin: 23px -101px; }
+#welcomeHomeScene.wh-anim .wh-wave { animation: whWaveUp .55s cubic-bezier(.22,1,.36,1) 1.1s forwards, whWaveSwing .5s ease-in-out 1.65s 5 alternate; }
+@keyframes whWaveUp { from { transform: rotate(0deg); } to { transform: rotate(-118deg); } }
+@keyframes whWaveSwing { from { transform: rotate(-118deg); } to { transform: rotate(-146deg); } }
+#welcomeHomeScene [id$="camp-flame"], #welcomeHomeScene [id$="camp-flame-mid"], #welcomeHomeScene [id$="camp-flame-core"] { transform-box: fill-box; transform-origin: 50% 100%; }
+#welcomeHomeScene.wh-anim [id$="camp-flame"] { animation: whFlicker .42s ease-in-out infinite alternate; }
+#welcomeHomeScene.wh-anim [id$="camp-flame-mid"] { animation: whFlicker .31s ease-in-out infinite alternate-reverse; }
+#welcomeHomeScene.wh-anim [id$="camp-flame-core"] { animation: whFlicker .23s ease-in-out infinite alternate; }
+@keyframes whFlicker { from { transform: scaleY(1) scaleX(1) skewX(0deg); } to { transform: scaleY(.9) scaleX(1.05) skewX(3deg); } }
+#welcomeHomeScene.wh-anim [id$="camp-fire-glow"] { animation: whGlow 1.3s ease-in-out infinite alternate; }
+@keyframes whGlow { from { opacity: .85; } to { opacity: 1; } }
+#welcomeHomeScene .wh-spark { opacity: 0; }
+#welcomeHomeScene.wh-anim .wh-spark { animation: whSpark 1.9s ease-out infinite; }
+@keyframes whSpark { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: .95; } 100% { opacity: 0; transform: translate(var(--sx, 6px), -46px); } }
+#welcomeHome .wh-rain line { stroke: var(--camp-rain, #8D6D5D); stroke-width: 1; opacity: .55; }
+#welcomeHomeScene.wh-anim .wh-rain { animation: whRain .9s linear infinite; }
+@keyframes whRain { from { transform: translate(0, -40px); } to { transform: translate(-8px, 40px); } }
+#welcomeHome .wh-snow circle { fill: var(--camp-snow, #A99B87); opacity: .8; }
+#welcomeHomeScene.wh-anim .wh-snow { animation: whSnow 5s linear infinite; }
+@keyframes whSnow { from { transform: translate(0, -30px); } to { transform: translate(6px, 30px); } }
+@media (prefers-reduced-motion: reduce) {
+  #welcomeHome, #welcomeHome.show, .wh-card { transition: none !important; }
+  .wh-card { transform: none !important; }
+  #welcomeHome *, #welcomeHomeScene * { animation: none !important; }
+}
+#welcomeHome.wh-static *, #welcomeHome.wh-static .wh-card { animation: none !important; transition: none !important; }
+/* The card follows the vignette's time of day so the moment reads as one piece. */
+#welcomeHome[data-period="day"] .wh-card { background: #FBF5E8; color: #2E2924; border-color: rgba(61, 48, 39, .16); }
+#welcomeHome[data-period="day"] .wh-rule i, #welcomeHome[data-period="day"] .wh-rule b { background: #8E352D; }
+#welcomeHome[data-period="night"] .wh-card { background: #17130F; color: #E8DEC8; border-color: rgba(255, 194, 74, .22); box-shadow: 0 18px 50px rgba(0,0,0,.55); }
+#welcomeHome[data-period="night"] .wh-rule i, #welcomeHome[data-period="night"] .wh-rule b { background: #E9A63B; }
+#welcomeHome.wh-static .wh-card { transform: none !important; }
+</style>
+<div id="welcomeHome" role="dialog" aria-label="Welcome home" aria-hidden="true">
+  <div class="wh-card" id="welcomeHomeCard">
+    <div id="welcomeHomeScene" data-camp="true"></div>
+    <div class="wh-text">
+      <div class="wh-title">Welcome home</div>
+      <div class="wh-rule" aria-hidden="true"><i></i><b></b><i></i></div>
+      <div class="wh-stats" id="welcomeHomeStats"></div>
+    </div>
+  </div>
+</div>
+<script>
+(function initWelcomeHome() {
+  var ART = {"alexDay": "<g id=\"camp-rig-alex\" ><g id=\"camp-rig-alex-body\"><g id=\"camp-rig-alex-l\"><path d=\"M-7 -62 Q-9 -37 -11 -12\" style=\"stroke:var(--camp-ink)\" stroke-width=\"4.6\"/><path d=\"M-15 -18 L-7 -18 L-7 -6 Q-2 -5 0 -2 L0 1 L-16 1 Z\" fill=\"#4B3528\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1\"/></g><g id=\"camp-rig-alex-r\"><path d=\"M7 -62 Q10 -36 12 -12\" style=\"stroke:var(--camp-ink)\" stroke-width=\"4.6\"/><path d=\"M8 -18 L16 -18 L16 -6 Q23 -5 25 -1 L25 1 L7 1 Z\" fill=\"#4B3528\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1\"/></g><g id=\"camp-rig-alex-out\"> <path d=\"M-17 -101 Q-27 -87 -25 -72 L-19 -62\" style=\"stroke:var(--camp-outline)\" stroke-width=\"10\"/>\n <path d=\"M-17 -101 Q-27 -87 -25 -72 L-19 -62\" stroke=\"#526F83\" stroke-width=\"7.5\"/>\n <circle cx=\"-18\" cy=\"-60\" r=\"3.3\" fill=\"#D9B18D\" stroke=\"none\"/></g> <path d=\"M-6 -110 Q-19 -109 -22 -100 L-20 -62 Q0 -57 21 -62 L22 -100 Q18 -109 6 -110 Z\" fill=\"#5B7890\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1.2\"/>\n <path d=\"M-5 -109 L5 -109 L6 -61 L-5 -61 Z\" fill=\"#EEE2C9\" stroke=\"none\"/>\n <path d=\"M-7 -110 L-12 -101 L-5 -96 L-5 -109 M7 -110 L12 -101 L5 -96 M-17 -91 L-8 -91 L-8 -84 L-12 -81 L-17 -84 Z M9 -91 L18 -91 L18 -84 L13 -81 L9 -84 Z M-19 -67 L-6 -66 M7 -66 L20 -67\" stroke=\"#E4D8C0\" stroke-width=\".85\"/>\n <path d=\"M0 -101 v.5 M0 -91 v.5 M0 -81 v.5 M0 -71 v.5\" stroke=\"#6D5845\" stroke-width=\"1.5\"/><g id=\"camp-rig-alex-in\"> <path d=\"M18 -101 Q27 -88 29 -80 L43 -83\" style=\"stroke:var(--camp-outline)\" stroke-width=\"10\"/>\n <path d=\"M18 -101 Q27 -88 29 -80 L41 -83\" stroke=\"#5B7890\" stroke-width=\"7.5\"/>\n <path d=\"M39 -87 L41 -79\" stroke=\"#E4D8C0\" stroke-width=\"1.5\"/>\n <circle cx=\"45\" cy=\"-84\" r=\"3.4\" fill=\"#D9B18D\" stroke=\"none\"/></g> <path d=\"M0 -117 L0 -108\" stroke=\"#D9B18D\" stroke-width=\"6\"/>\n <path d=\"M-11 -132 Q-11 -143 0 -143 Q12 -143 12 -132 L11 -121 Q8 -112 0 -111 Q-10 -113 -11 -122 Z\" fill=\"#DFBA97\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1\"/>\n <path d=\"M-10.5 -126 Q-8 -122 -5 -122 Q0 -124 5 -122 Q9 -122 11.5 -127 L10.5 -119 Q7 -111 0 -110.5 Q-8 -112 -10.5 -119 Z\" fill=\"#4A3529\" stroke=\"none\"/>\n <path d=\"M-3 -119 Q1 -117 4 -119\" stroke=\"#DFBA97\" stroke-width=\".8\"/>\n <path d=\"M-5 -130 h.5 M6 -130 h.5 M1 -130 L2 -125 L0 -125\" stroke=\"#2E2924\" stroke-width=\"1.3\"/>\n <!-- black cowboy hat -->\n <path d=\"M-12 -139 L-10 -153 Q-6 -157 -1 -152 Q4 -157 9 -153 L13 -139 Z\" fill=\"#211E1C\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1.1\"/>\n <path d=\"M-11 -143 Q1 -141 12 -143 L13 -139 L-12 -138 Z\" fill=\"#6B5140\" stroke=\"none\"/>\n <path d=\"M-27 -145 Q-25 -134 -12 -136 Q1 -134 14 -136 Q25 -136 28 -146 Q20 -140 13 -140 L-13 -140 Q-21 -140 -27 -145 Z\" fill=\"#211E1C\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1.1\"/></g></g>", "wifeDay": "<g id=\"camp-rig-wife\" ><g id=\"camp-rig-wife-body\"> <path d=\"M-12 -137 C-20 -130 -17 -119 -20 -111 C-24 -103 -18 -98 -22 -89 C-24 -81 -17 -77 -13 -80 L14 -79 C22 -78 24 -85 20 -92 C18 -99 24 -104 19 -112 C17 -121 20 -132 12 -139 Z\" fill=\"#29211F\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1\"/><g id=\"camp-rig-wife-l\"><path d=\"M-12 -67 L0.6 -67 L0.6 -45 L0 -43 L-5 -11 L-19 -12 L-13 -30 Q-12 -40 -12 -49 Z\" fill=\"#26364D\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1.1\"/><path d=\"M-6 -57 L-7 -32 L-12 -15\" stroke=\"#46566C\" stroke-width=\".8\"/><path d=\"M-17 -17 L-6 -16 L-7 -6 Q-8 -3 -15 -2 L-23 -1 L-23 1 L-5 1 L-5 -5 L-6 -16\" fill=\"#805333\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1\"/><path d=\"M-15 -12 L-12 -9 L-8 -12\" stroke=\"#C0956B\" stroke-width=\".8\"/></g><g id=\"camp-rig-wife-r\"><path d=\"M-0.6 -67 L12 -67 L12 -49 Q12 -35 13 -29 L18 -12 L5 -11 L0 -43 L-0.6 -45 Z\" fill=\"#26364D\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1.1\"/><path d=\"M6 -57 L7 -32 L12 -15\" stroke=\"#46566C\" stroke-width=\".8\"/><path d=\"M5 -16 L16 -17 L16 1 L5 1 L-2 0 Q-3 -3 4 -5 L6 -7 Z\" fill=\"#805333\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1\"/><path d=\"M8 -12 L11 -9 L14 -12\" stroke=\"#C0956B\" stroke-width=\".8\"/></g><path d=\"M-11.4 -66.5 L11.4 -66.5 L11.4 -50 L0 -43.6 L-11.4 -50 Z\" fill=\"#26364D\" stroke=\"none\"/> <path d=\"M-4 -117 L-4 -109 Q-12 -108 -17 -103 L-20 -96 L15 -98 L14 -106 Q5 -108 4 -110 L4 -117 Z\" fill=\"#DDB391\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1\"/>\n <!-- oversized off shoulder sweater -->\n <path d=\"M-20 -99 Q-7 -99 4 -105 L13 -111 Q23 -108 26 -97 L29 -72 Q13 -68 -5 -69 L-27 -72 Q-28 -83 -25 -94 Z\" fill=\"#C6A078\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1.2\"/>\n <path d=\"M-21 -99 Q-6 -98 4 -104 L13 -111 L17 -107 Q6 -98 -5 -95 Q-14 -93 -23 -94 Z\" fill=\"#B38C64\" style=\"stroke:var(--camp-outline)\" stroke-width=\".8\"/>\n <path d=\"M-26 -75 Q0 -71 28 -76 M-20 -74 l0 3 M-13 -73 l0 3 M-6 -73 l0 3 M1 -73 l0 3 M8 -73 l0 3 M15 -73 l0 3 M22 -74 l0 3 M-12 -87 Q-10 -79 -13 -73 M12 -91 Q15 -81 13 -72\" stroke=\"#9F7953\" stroke-width=\".8\"/>\n <!-- belt -->\n <path d=\"M-12 -69 L12 -69 L12 -63 L-12 -63 Z\" fill=\"#79502F\" stroke=\"none\"/>\n <rect x=\"-3\" y=\"-70\" width=\"6\" height=\"7\" rx=\"1\" fill=\"none\" stroke=\"#E2C18B\" stroke-width=\"1.1\"/><g id=\"camp-rig-wife-out\"> <path d=\"M23 -101 Q35 -91 33 -76 L30 -65\" style=\"stroke:var(--camp-outline)\" stroke-width=\"14\"/>\n <path d=\"M23 -101 Q35 -91 33 -76 L30 -65\" stroke=\"#C6A078\" stroke-width=\"11.5\"/>\n <path d=\"M25 -68 L35 -67\" stroke=\"#9F7953\" stroke-width=\"2\"/>\n <circle cx=\"30\" cy=\"-59\" r=\"3.2\" fill=\"#DDB391\" stroke=\"none\"/></g><g id=\"camp-rig-wife-in\"> <path d=\"M-21 -95 Q-32 -86 -31 -77 L-43 -80\" style=\"stroke:var(--camp-outline)\" stroke-width=\"14\"/>\n <path d=\"M-21 -95 Q-32 -86 -31 -77 L-41 -80\" stroke=\"#C6A078\" stroke-width=\"11.5\"/>\n <path d=\"M-39 -85 L-41 -75\" stroke=\"#9F7953\" stroke-width=\"2\"/>\n <circle cx=\"-47\" cy=\"-81\" r=\"3.2\" fill=\"#DDB391\" stroke=\"none\"/></g> <path d=\"M-10 -134 Q-10 -143 0 -143 Q11 -143 11 -133 L10 -122 Q7 -114 0 -113 Q-8 -115 -10 -123 Z\" fill=\"#E2BC9B\" style=\"stroke:var(--camp-outline)\" stroke-width=\".9\"/>\n <path d=\"M-11 -119 C-16 -130 -13 -143 -2 -145 C10 -147 15 -139 13 -128 C12 -116 17 -108 13 -99 C12 -92 16 -88 12 -83 C7 -87 10 -94 8 -100 C5 -108 10 -116 7 -124 L7 -134 C1 -130 -4 -132 -7 -128 C-10 -119 -7 -111 -11 -103 C-14 -96 -9 -91 -13 -85 C-18 -91 -15 -97 -17 -103 C-19 -110 -13 -114 -11 -119 Z\" fill=\"#29211F\" stroke=\"none\"/>\n <path d=\"M-5 -126 h.5 M4 -126 h.5\" stroke=\"#29211F\" stroke-width=\"1.4\"/>\n <path d=\"M-3 -119 Q0 -117 3 -119\" stroke=\"#8D5144\" stroke-width=\".9\"/>\n <path d=\"M-3 -109 Q1 -104 5 -109\" stroke=\"#D8B66E\" stroke-width=\".8\"/>\n <!-- wide black hat -->\n <path d=\"M-12 -139 Q-13 -151 -8 -153 Q-3 -154 0 -150 Q5 -155 9 -152 Q13 -148 13 -139 Z\" fill=\"#211E1C\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1.1\"/>\n <path d=\"M-12 -143 Q0 -141 13 -143 L13 -139 L-12 -138 Z\" fill=\"#70513B\" stroke=\"none\"/>\n <path d=\"M-31 -143 Q-27 -134 -13 -135 Q2 -132 16 -135 Q29 -136 32 -145 Q23 -140 13 -140 L-13 -140 Q-24 -139 -31 -143 Z\" fill=\"#211E1C\" style=\"stroke:var(--camp-outline)\" stroke-width=\"1.1\"/></g></g>", "a": "<g id=\"camp-rig-a\" ><g id=\"camp-rig-a-body\"><ellipse cx=\"-3\" cy=\"1\" rx=\"35\" ry=\"3.5\" style=\"fill:var(--camp-shadow)\" opacity=\".12\" stroke=\"none\"/><g id=\"camp-rig-a-up\"><g id=\"camp-rig-a-l1\"><path d=\"M-19 -19 L-24 -8 L-23 -2 L-15 -2 L-14 -7 L-9 -17\" fill=\"#3B3B40\" style=\"stroke:var(--camp-dog-a-line)\" stroke-width=\"1\"/></g><g id=\"camp-rig-a-l2\"><path d=\"M10 -18 L18 -9 L24 -3 L18 0 L10 -6 L2 -13\" fill=\"#3B3B40\" style=\"stroke:var(--camp-dog-a-line)\" stroke-width=\"1\"/></g><path id=\"camp-rig-a-tail\" d=\"M-27 -25 C-37 -29 -41 -36 -39 -43 C-33 -37 -29 -34 -22 -32 Z\" fill=\"#2A2A2E\" style=\"stroke:var(--camp-dog-a-line)\" stroke-width=\"1\"/><path d=\"M-30 -24 C-31 -34 -20 -37 -10 -34 Q2 -31 12 -35 L22 -29 Q25 -17 16 -12 Q-5 -8 -22 -13 Q-30 -15 -30 -24 Z\" fill=\"#2A2A2E\" style=\"stroke:var(--camp-dog-a-line)\" stroke-width=\"1.1\"/><g id=\"camp-rig-a-l3\"><path d=\"M-27 -23 Q-30 -14 -36 -3 L-36 0 L-25 0 L-24 -4 L-15 -15\" fill=\"#2A2A2E\" style=\"stroke:var(--camp-dog-a-line)\" stroke-width=\"1\"/><path d=\"M-36 -3 L-25 -3 L-25 0 L-36 0 Z\" fill=\"#F2EEE6\" stroke=\"none\"/></g><g id=\"camp-rig-a-l4\"><path d=\"M12 -20 L17 -7 L24 -1 L24 1 L13 1 L4 -13\" fill=\"#2A2A2E\" style=\"stroke:var(--camp-dog-a-line)\" stroke-width=\"1\"/><path d=\"M16 -3 L24 -2 L24 1 L14 1 Z\" fill=\"#F2EEE6\" stroke=\"none\"/></g><path d=\"M-26 -29 l7 -4 6 3 -3 5 -7 1 Z M-12 -31 l8 1 2 5 -6 3 -5 -3 Z M-20 -19 l6 -3 5 4 -5 4 -6 -1 Z M1 -29 l6 -2 3 5 -5 3 -4 -2 Z M-5 -17 l5 -2 3 3 -4 2 Z\" fill=\"#8C8F96\" stroke=\"none\"/><path d=\"M12 -34 Q20 -33 21 -25 L17 -14 Q10 -18 9 -25 Z\" fill=\"#F2EEE6\" stroke=\"none\"/><g id=\"camp-rig-a-head\"><g transform=\"translate(21 -34) rotate(8)\"><path d=\"M-9 -5 L-11 -20 L-1 -11 L5 -12 L10 -21 L12 -6 Q14 2 10 6 L19 7 Q23 11 18 15 L2 15 Q-10 13 -11 4 Z\" fill=\"#2A2A2E\" style=\"stroke:var(--camp-dog-a-line)\" stroke-width=\"1.1\"/><path d=\"M-7 -3 l4 -3 4 3 -2 4 -5 0 Z\" fill=\"#8C8F96\" stroke=\"none\"/><path d=\"M5 7 Q12 5 19 8 Q22 11 18 15 L5 15 Q1 12 5 7 Z\" fill=\"#E8E2D7\" stroke=\"none\"/><path d=\"M17 7 Q22 7 21 11 L17 11 Z\" fill=\"#211E1C\" stroke=\"none\"/><path d=\"M5 0 l3 0\" stroke=\"#E8E2D7\" stroke-width=\"1.2\"/></g></g><path d=\"M11 -25 Q17 -19 25 -20\" stroke=\"#E8772E\" stroke-width=\"3.5\"/></g></g></g>", "b": "<g id=\"camp-rig-b\" ><g id=\"camp-rig-b-body\"><ellipse cx=\"-3\" cy=\"1\" rx=\"35\" ry=\"3.5\" style=\"fill:var(--camp-shadow)\" opacity=\".12\" stroke=\"none\"/><g id=\"camp-rig-b-up\"><g id=\"camp-rig-b-l1\"><path d=\"M-19 -19 L-24 -8 L-23 -2 L-15 -2 L-14 -7 L-9 -17\" fill=\"#DDD4C5\" style=\"stroke:var(--camp-dog-b-line)\" stroke-width=\"1\"/></g><g id=\"camp-rig-b-l2\"><path d=\"M10 -18 L18 -9 L24 -3 L18 0 L10 -6 L2 -13\" fill=\"#DDD4C5\" style=\"stroke:var(--camp-dog-b-line)\" stroke-width=\"1\"/></g><path id=\"camp-rig-b-tail\" d=\"M-27 -25 C-37 -29 -41 -36 -39 -43 C-33 -37 -29 -34 -22 -32 Z\" fill=\"#7A4E33\" style=\"stroke:var(--camp-dog-b-line)\" stroke-width=\"1\"/><path d=\"M-30 -24 C-31 -34 -20 -37 -10 -34 Q2 -31 12 -35 L22 -29 Q25 -17 16 -12 Q-5 -8 -22 -13 Q-30 -15 -30 -24 Z\" fill=\"#F2EEE6\" style=\"stroke:var(--camp-dog-b-line)\" stroke-width=\"1.1\"/><g id=\"camp-rig-b-l3\"><path d=\"M-27 -23 Q-30 -14 -36 -3 L-36 0 L-25 0 L-24 -4 L-15 -15\" fill=\"#F2EEE6\" style=\"stroke:var(--camp-dog-b-line)\" stroke-width=\"1\"/><path d=\"M-36 -3 L-25 -3 L-25 0 L-36 0 Z\" fill=\"#F2EEE6\" stroke=\"none\"/></g><g id=\"camp-rig-b-l4\"><path d=\"M12 -20 L17 -7 L24 -1 L24 1 L13 1 L4 -13\" fill=\"#F2EEE6\" style=\"stroke:var(--camp-dog-b-line)\" stroke-width=\"1\"/><path d=\"M16 -3 L24 -2 L24 1 L14 1 Z\" fill=\"#F2EEE6\" stroke=\"none\"/></g><path d=\"M-27 -30 Q-18 -37 -9 -33 L-7 -25 L-13 -22 L-15 -15 L-24 -16 L-29 -22 Z M0 -32 L10 -34 L13 -27 L5 -24 Z\" fill=\"#7A4E33\" stroke=\"none\"/><path d=\"M-24 -29 l2 6 M-19 -31 l2 7 M-14 -30 l2 5 M3 -31 l1 5 M8 -32 l1 4\" stroke=\"#4F3021\" stroke-width=\"1\"/><g id=\"camp-rig-b-head\"><g transform=\"translate(21 -34) rotate(8)\"><path d=\"M-10 -6 Q-11 -14 -2 -14 Q8 -16 12 -8 L13 0 L21 2 Q24 6 20 10 L5 12 Q-9 12 -12 3 Z\" fill=\"#F2EEE6\" style=\"stroke:var(--camp-dog-b-line)\" stroke-width=\"1.1\"/><path d=\"M-9 -9 Q-2 -15 5 -12 L4 -5 L-1 -1 L-3 7 L-10 5 Z\" fill=\"#7A4E33\" stroke=\"none\"/><path d=\"M-5 -12 Q-13 -17 -15 -10 L-12 1 Q-7 2 -4 -5 Z M6 -13 Q12 -18 15 -11 L15 -3 Q10 -3 6 -8 Z\" fill=\"#6E452D\" style=\"stroke:var(--camp-dog-b-line)\" stroke-width=\".9\"/><path d=\"M7 -3 l2 0\" stroke=\"#2E2924\" stroke-width=\"1.4\"/><path d=\"M19 1 Q24 1 23 5 L19 5 Z\" fill=\"#2E2924\" stroke=\"none\"/></g></g><path d=\"M11 -25 Q17 -19 25 -20\" stroke=\"#E8772E\" stroke-width=\"3.5\"/></g></g></g>"};
+  var root = document.getElementById('welcomeHome');
+  var scene = document.getElementById('welcomeHomeScene');
+  var statsEl = document.getElementById('welcomeHomeStats');
+  if (!root || !scene) return;
+  var NS = 'http://www.w3.org/2000/svg';
+  var HOLD_MS = 5000, shownFor = null, hideTimer = null, goneTimer = null, visible = false, count = 0;
+
+  function hav(aLon, aLat, bLon, bLat) {
+    var R = 6371000, r = Math.PI / 180, dl = (bLat - aLat) * r, dn = (bLon - aLon) * r;
+    var x = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(aLat * r) * Math.cos(bLat * r) * Math.sin(dn / 2) * Math.sin(dn / 2);
+    return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+  }
+  function savedHome() {
+    try {
+      if (window.CastleHomeWork && typeof window.CastleHomeWork.get === 'function') return window.CastleHomeWork.get('home');
+    } catch (e) {}
+    try {
+      var raw = JSON.parse(localStorage.getItem('castle_maps_favorites_v1') || 'null');
+      if (raw && raw.home && isFinite(Number(raw.home.lat)) && isFinite(Number(raw.home.lon))) return { lat: Number(raw.home.lat), lon: Number(raw.home.lon) };
+    } catch (e2) {}
+    return null;
+  }
+  // True only when this trip's final destination is the saved Home.
+  function isHomeArrival(trip) {
+    var home = savedHome();
+    if (!home || !trip || !trip.destination) return false;
+    var d = trip.destination;
+    if (!isFinite(Number(d.lon)) || !isFinite(Number(d.lat))) return false;
+    return hav(Number(d.lon), Number(d.lat), Number(home.lon), Number(home.lat)) <= 150;
+  }
+  function reduced() {
+    try { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+  }
+  function el(name, attrs) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+  function prefixIds(svg, pre) {
+    var ids = {};
+    svg.querySelectorAll('[id]').forEach(function(n) { ids[n.id] = 1; });
+    var fix = function(v) { return v.replace(/url\(#([^)]+)\)/g, function(m, id) { return ids[id] ? 'url(#' + pre + id + ')' : m; })
+      .replace(/^#(.+)$/, function(m, id) { return ids[id] ? '#' + pre + id : m; }); };
+    svg.querySelectorAll('*').forEach(function(n) {
+      Array.from(n.attributes).forEach(function(a) {
+        if (a.name === 'id') return;
+        if (a.value.indexOf('#') >= 0) n.setAttribute(a.name, fix(a.value));
+      });
+      if (n.id) n.id = pre + n.id;
+    });
+    if (svg.id) svg.id = pre + svg.id;
+  }
+  function parseArt(markup) {
+    var doc = new DOMParser().parseFromString('<svg xmlns="' + NS + '">' + markup + '</svg>', 'image/svg+xml');
+    return document.importNode(doc.documentElement.firstElementChild, true);
+  }
+  // The splash removes its SVG once it is dismissed, so keep a copy of the finished scene.
+  var snap = { svg: null, period: null, weather: null, vars: {} };
+  function snapshot() {
+    var src = document.getElementById('cm-emblem'), splash = document.getElementById('splashScreen');
+    if (!src || !splash) return;
+    snap.svg = src.cloneNode(true);
+    snap.period = splash.dataset.period || snap.period;
+    snap.weather = splash.dataset.weather || snap.weather;
+    ['--camp-sky', '--camp-bg', '--camp-cloud', '--camp-hill'].forEach(function(p) { snap.vars[p] = splash.style.getPropertyValue(p); });
+  }
+  snapshot();
+  window.addEventListener('load', function() { snapshot(); setTimeout(snapshot, 2500); setTimeout(snapshot, 6000); });
+  (function watchSplash() {
+    var splash = document.getElementById('splashScreen');
+    if (!splash || !window.MutationObserver) return;
+    var mo = new MutationObserver(function() { snapshot(); });
+    mo.observe(splash, { attributes: true, childList: true, subtree: true });
+    var parentMo = new MutationObserver(function() {
+      if (!document.getElementById('splashScreen')) { mo.disconnect(); parentMo.disconnect(); }
+      else snapshot();
+    });
+    parentMo.observe(splash.parentNode, { childList: true });
+  })();
+
+  function buildScene() {
+    snapshot();
+    var src = snap.svg, splash = document.getElementById('splashScreen');
+    scene.innerHTML = '';
+    if (!src) return;
+    var svg = src.cloneNode(true);
+    svg.removeAttribute('class');
+    svg.setAttribute('id', 'welcomeHomeSvg');
+    svg.setAttribute('viewBox', '0 150 360 452');
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+    svg.setAttribute('aria-hidden', 'true');
+    prefixIds(svg, 'wh-');
+    var q = function(id) { return svg.querySelector('#wh-' + id); };
+    // Standing family from the intro's own rig art, in place of the seated/cuddled poses.
+    ['camp-cuddle', 'camp-night-log', 'camp-tug', 'camp-backstage', 'camp-sleep-tent', 'camp-intro-chase'].forEach(function(id) {
+      var n = q(id); if (n) n.remove();
+    });
+    svg.querySelectorAll('[id*="camp-rig"]').forEach(function(n) { n.remove(); });
+    var place = function(id, markup, transform, cls) {
+      var g = q(id); if (!g) return null;
+      g.innerHTML = '';
+      g.style.opacity = ''; g.style.display = '';
+      g.removeAttribute('transform');
+      if (g.parentNode && transform) g.parentNode.setAttribute('transform', transform);
+      var art = parseArt(markup);
+      prefixIds(art, 'wh-');
+      if (cls) art.setAttribute('class', cls);
+      g.appendChild(art);
+      return art;
+    };
+    place('cm-cowboy', ART.alexDay, 'translate(92 520) scale(.92)');
+    var wife = place('cm-wife', ART.wifeDay, 'translate(268 520) scale(-.9 .9)');
+    if (wife) { var arm = wife.querySelector('#wh-camp-rig-wife-out'); if (arm) arm.classList.add('wh-wave'); }
+    var mkDog = function(id, markup, side) {
+      var g = q(id); if (!g) return;
+      g.innerHTML = ''; g.style.opacity = ''; g.style.display = ''; g.removeAttribute('transform');
+      var outer = g.parentNode;
+      outer.setAttribute('transform', side === 'l' ? 'translate(118 584) scale(1.02)' : 'translate(242 584) scale(-1.02 1.02)');
+      var run = el('g', { 'class': 'wh-dog wh-dog-' + side });
+      var hop = el('g', { 'class': 'wh-hop' });
+      var art = parseArt(markup);
+      prefixIds(art, 'wh-');
+      var tail = art.querySelector('#wh-camp-rig-' + (side === 'l' ? 'a' : 'b') + '-tail');
+      if (tail) tail.classList.add('wh-tail');
+      var legs = el('g', { 'class': 'wh-legs' });
+      ['l1', 'l2', 'l3', 'l4'].forEach(function(k) { var l = art.querySelector('#wh-camp-rig-' + (side === 'l' ? 'a' : 'b') + '-' + k); if (l) legs.appendChild(l); });
+      art.appendChild(legs);
+      hop.appendChild(art); run.appendChild(hop); g.appendChild(run);
+    };
+    mkDog('cm-dog-left', ART.a, 'l');
+    mkDog('cm-dog-right', ART.b, 'r');
+    // Tent flaps tied open, fire lit.
+    var fo = q('camp-flaps-open'), fc = q('camp-flaps-closed');
+    if (fo) fo.style.display = '';
+    if (fc) fc.style.display = 'none';
+    var blaze = q('camp-blaze'); if (blaze) blaze.style.display = '';
+    // Crackling embers
+    var fire = q('camp-fire');
+    if (fire) {
+      var sparks = el('g', { 'class': 'wh-sparks', stroke: 'none' });
+      [[-8, -30, -7, 1.3], [4, -36, 8, 1.1], [-2, -44, 3, .9], [9, -26, 12, 1.2], [-12, -22, -12, 1]].forEach(function(s, i) {
+        var c = el('circle', { cx: s[0], cy: s[1], r: s[3], fill: i % 2 ? '#FFD27A' : '#F2A33A', 'class': 'wh-spark' });
+        c.style.setProperty('--sx', s[2] + 'px');
+        c.style.animationDelay = (i * .38) + 's';
+        sparks.appendChild(c);
+      });
+      fire.appendChild(sparks);
+    }
+    // Sky follows the intro's current time and weather.
+    var period = snap.period || (document.body.classList.contains('night') ? 'night' : 'day');
+    var weather = snap.weather || 'clear';
+    scene.dataset.period = period;
+    scene.dataset.weather = weather;
+    root.dataset.period = period;
+    {
+      ['--camp-sky', '--camp-bg', '--camp-cloud', '--camp-hill'].forEach(function(p) {
+        var v = snap.vars[p];
+        if (v) scene.style.setProperty(p, v); else scene.style.removeProperty(p);
+      });
+    }
+    // Light weather in front of the scene.
+    var seed = 7, rnd = function() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    if (weather === 'rain' || weather === 'storm') {
+      var rain = el('g', { 'class': 'wh-rain' });
+      for (var i = 0; i < 46; i++) {
+        var x = rnd() * 380 - 10, y = 120 + rnd() * 300;
+        rain.appendChild(el('line', { x1: x, y1: y, x2: x - 3, y2: y + 13 }));
+      }
+      svg.appendChild(rain);
+    } else if (weather === 'snow') {
+      var snow = el('g', { 'class': 'wh-snow' });
+      for (var j = 0; j < 40; j++) snow.appendChild(el('circle', { cx: rnd() * 360, cy: 130 + rnd() * 280, r: .9 + rnd() * 1.3 }));
+      svg.appendChild(snow);
+    }
+    scene.appendChild(svg);
+  }
+  function fmtStats(o) {
+    if (!o) return '';
+    var parts = [];
+    if (isFinite(o.driveSec) && o.driveSec > 0) {
+      var m = Math.round(o.driveSec / 60);
+      parts.push(m < 1 ? '<1 min' : (m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'));
+    }
+    if (isFinite(o.miles) && o.miles > 0.05) parts.push((o.miles < 10 ? o.miles.toFixed(1) : String(Math.round(o.miles))) + ' mi');
+    return parts.join(' · ');
+  }
+  function speak() {
+    try {
+      if (typeof voiceMode === 'undefined' || voiceMode !== 'tts' || !('speechSynthesis' in window)) return;
+      var u = new SpeechSynthesisUtterance('Welcome home'); u.rate = 0.98;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  function hide() {
+    if (!visible) return;
+    visible = false;
+    clearTimeout(hideTimer); clearTimeout(goneTimer);
+    root.classList.add('leaving');
+    root.classList.remove('show');
+    root.setAttribute('aria-hidden', 'true');
+    goneTimer = setTimeout(function() { root.classList.remove('leaving'); scene.classList.remove('wh-anim'); }, 600);
+  }
+  function show(opts) {
+    opts = opts || {};
+    clearTimeout(hideTimer); clearTimeout(goneTimer);
+    buildScene();
+    statsEl.textContent = opts.stats !== undefined ? opts.stats : fmtStats(opts);
+    var still = reduced();
+    root.classList.toggle('wh-static', still);
+    scene.classList.toggle('wh-anim', !still);
+    root.classList.remove('leaving');
+    root.classList.add('show');
+    root.setAttribute('aria-hidden', 'false');
+    visible = true;
+    count++;
+    if (opts.speak) speak();
+    hideTimer = setTimeout(hide, opts.hold || HOLD_MS);
+  }
+  root.addEventListener('click', function(e) { e.stopPropagation(); hide(); });
+  root.addEventListener('touchstart', function(e) { e.stopPropagation(); }, { passive: true });
+
+  window.CastleWelcomeHome = {
+    show: show, hide: hide, isHomeArrival: isHomeArrival,
+    isVisible: function() { return visible; },
+    shownCount: function() { return count; },
+    state: function() { return { visible: visible, count: count, stats: statsEl.textContent, period: scene.dataset.period, weather: scene.dataset.weather, still: root.classList.contains('wh-static') }; }
+  };
+  // Preview for Alex: add ?preview=welcome to the app address.
+  try {
+    if (new URLSearchParams(location.search).get('preview') === 'welcome') {
+      var startPreview = function() {
+        setTimeout(function() { try { if (typeof dismissSplash === 'function') dismissSplash(true); } catch (e) {} show({ stats: '18 min · 7.4 mi' }); }, 900);
+      };
+      if (document.readyState === 'complete') startPreview(); else window.addEventListener('load', startPreview);
+    }
+  } catch (e) {}
+})();
+</script>
+
 </body>
 </html>
