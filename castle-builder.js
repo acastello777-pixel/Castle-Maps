@@ -1,4 +1,4 @@
-/* Castle Maps — Map Builder (lazy-loaded, zero-tile-reload paint engine) */
+/* Castle Maps — Full-Screen Map Builder (lazy-loaded, zero-tile-reload paint engine) */
 (function() {
   'use strict';
   if (window.CastleBuilder && window.CastleBuilder._loaded) return;
@@ -6,15 +6,11 @@
   var CUSTOM_STYLES_KEY = 'castle_maps_custom_styles_v1';
   var ACTIVE_STYLE_KEY = 'castle_maps_active_style_v1';
   var MAX_SAVED_STYLES = 8;
+  var MAX_UNDO = 30;
 
-  // 8 cohesive architectural/editorial presets, each with crafted Day & Night palettes.
-  // Keys match Castle Maps theme palettes so UI accents, route line, traffic glow,
-  // Home pin and weather FX stay legible in every preset.
   var PRESETS = [
     {
-      id: 'classic',
-      name: 'Classic',
-      sub: 'Warm parchment',
+      id: 'classic', name: 'Classic', sub: 'Warm parchment',
       day: {
         land: '#F4F0E8', water: '#CDD1C6', park: '#E5E3D8', bldg: '#E6E0D5', bldgLine: '#DDD6C9', bldg3d: '#DFD8CC',
         mot: '#A69E92', motCase: '#D9D3C7', major: '#B8B1A5', minor: '#CCC6BA', roadCase: '#E2DDD3',
@@ -29,11 +25,7 @@
       }
     },
     {
-      id: 'paper',
-      name: 'Paper',
-      sub: 'Cream & ink',
-      roadScale: 0.92,
-      bldgOpacity: 0.65,
+      id: 'paper', name: 'Paper', sub: 'Cream & ink', roadScale: 0.92, bldgOpacity: 0.65,
       day: {
         land: '#F6EFE0', water: '#CAD5D8', park: '#E8E0C9', bldg: '#EAE0CC', bldgLine: '#CFC3AB', bldg3d: '#E2D6BE',
         mot: '#3A3128', motCase: '#F6EFE0', major: '#5C5145', minor: '#9B8F7E', roadCase: '#EFE6D2',
@@ -48,11 +40,7 @@
       }
     },
     {
-      id: 'futuristic',
-      name: 'Futuristic',
-      sub: 'Neon cyber',
-      roadScale: 0.85,
-      bldgOpacity: 0.78,
+      id: 'futuristic', name: 'Futuristic', sub: 'Neon cyber', roadScale: 0.88, bldgOpacity: 0.78,
       day: {
         land: '#121828', water: '#091828', park: '#10242A', bldg: '#1A243B', bldgLine: '#25395C', bldg3d: '#1E2D4A',
         mot: '#FF3EA5', motCase: '#2B0D26', major: '#00E5FF', minor: '#256B8A', roadCase: '#0C1424',
@@ -67,11 +55,7 @@
       }
     },
     {
-      id: 'western',
-      name: 'Western',
-      sub: 'Sand & rust',
-      roadScale: 1.05,
-      bldgOpacity: 0.75,
+      id: 'western', name: 'Western', sub: 'Sand & rust', roadScale: 1.05, bldgOpacity: 0.75,
       day: {
         land: '#EFE0C4', water: '#B7B39C', park: '#DDD1AE', bldg: '#DFC7A2', bldgLine: '#C7AC84', bldg3d: '#D6BC93',
         mot: '#B24B2A', motCase: '#E8CFAF', major: '#8C5B32', minor: '#B8936A', roadCase: '#E7D5B6',
@@ -86,11 +70,7 @@
       }
     },
     {
-      id: 'blueprint',
-      name: 'Blueprint',
-      sub: 'Drafting blue',
-      roadScale: 0.9,
-      bldgOpacity: 0.72,
+      id: 'blueprint', name: 'Blueprint', sub: 'Drafting blue', roadScale: 0.9, bldgOpacity: 0.72,
       day: {
         land: '#163B6E', water: '#0E284D', park: '#1A447D', bldg: '#1F4F8F', bldgLine: '#5A95DB', bldg3d: '#24589E',
         mot: '#FFFFFF', motCase: '#0D264A', major: '#B8DCFF', minor: '#5E92CC', roadCase: '#12315C',
@@ -105,11 +85,7 @@
       }
     },
     {
-      id: 'noir',
-      name: 'Noir',
-      sub: 'Monochrome',
-      roadScale: 0.95,
-      bldgOpacity: 0.72,
+      id: 'noir', name: 'Noir', sub: 'Monochrome', roadScale: 0.95, bldgOpacity: 0.72,
       day: {
         land: '#F3F3F3', water: '#D4D4D4', park: '#E7E7E7', bldg: '#E2E2E2', bldgLine: '#C9C9C9', bldg3d: '#D9D9D9',
         mot: '#1E1E1E', motCase: '#F3F3F3', major: '#545454', minor: '#A8A8A8', roadCase: '#EAEAEA',
@@ -124,11 +100,7 @@
       }
     },
     {
-      id: 'forest',
-      name: 'Forest',
-      sub: 'Botanical moss',
-      roadScale: 0.96,
-      bldgOpacity: 0.68,
+      id: 'forest', name: 'Forest', sub: 'Botanical moss', roadScale: 0.96, bldgOpacity: 0.68,
       day: {
         land: '#EBF0E5', water: '#A8C7C4', park: '#C8DCBE', bldg: '#DCE4D4', bldgLine: '#C4D0BA', bldg3d: '#D2DCC9',
         mot: '#5B6E4E', motCase: '#E2E9D9', major: '#7F9170', minor: '#B0BEA4', roadCase: '#E1E8D8',
@@ -143,11 +115,7 @@
       }
     },
     {
-      id: 'ocean',
-      name: 'Ocean',
-      sub: 'Coastal chart',
-      roadScale: 0.95,
-      bldgOpacity: 0.7,
+      id: 'ocean', name: 'Ocean', sub: 'Coastal chart', roadScale: 0.95, bldgOpacity: 0.7,
       day: {
         land: '#EEF4F6', water: '#8CC0D8', park: '#DAEBE4', bldg: '#DDE8ED', bldgLine: '#C6D7E0', bldg3d: '#D2E0E7',
         mot: '#356487', motCase: '#E3EEF2', major: '#6590AD', minor: '#A4C0D2', roadCase: '#E2EDF2',
@@ -166,17 +134,17 @@
   var PRESET_MAP = Object.create(null);
   PRESETS.forEach(function(p) { PRESET_MAP[p.id] = p; });
 
-  var ELEMENTS = [
-    { key: 'major', label: 'Major roads', swatches: ['#A69E92', '#3A3128', '#00E5FF', '#B24B2A', '#B8DCFF', '#545454', '#5B6E4E', '#356487'] },
-    { key: 'minor', label: 'Minor streets', swatches: ['#CCC6BA', '#9B8F7E', '#256B8A', '#B8936A', '#5E92CC', '#A8A8A8', '#B0BEA4', '#A4C0D2'] },
-    { key: 'bldg',  label: 'Buildings', swatches: ['#E6E0D5', '#D6BC93', '#1E2D4A', '#24589E', '#D9D9D9', '#D2DCC9', '#D2E0E7', '#261F19'] },
-    { key: 'water', label: 'Water', swatches: ['#CDD1C6', '#8CC0D8', '#A8C7C4', '#B7B39C', '#0E284D', '#091828', '#D4D4D4', '#0F1418'] },
-    { key: 'park',  label: 'Parks', swatches: ['#E5E3D8', '#C8DCBE', '#DDD1AE', '#DAEBE4', '#10242A', '#1A447D', '#E7E7E7', '#171914'] },
-    { key: 'land',  label: 'Land', swatches: ['#F4F0E8', '#F6EFE0', '#EFE0C4', '#EEF4F6', '#EBF0E5', '#F3F3F3', '#163B6E', '#121828'] },
-    { key: 'label', label: 'Labels', swatches: ['#4A433B', '#141414', '#472B18', '#1F3B4D', '#F3E8D0', '#DDF6FF', '#F0F7FF', '#FFC24A'] }
-  ];
+  var SWATCHES = {
+    major: ['#A69E92', '#3A3128', '#00E5FF', '#B24B2A', '#B8DCFF', '#545454', '#5B6E4E', '#356487'],
+    minor: ['#CCC6BA', '#9B8F7E', '#256B8A', '#B8936A', '#5E92CC', '#A8A8A8', '#B0BEA4', '#A4C0D2'],
+    bldg:  ['#E6E0D5', '#D6BC93', '#1E2D4A', '#24589E', '#D9D9D9', '#D2DCC9', '#D2E0E7', '#261F19'],
+    park:  ['#E5E3D8', '#C8DCBE', '#DDD1AE', '#DAEBE4', '#10242A', '#1A447D', '#E7E7E7', '#171914'],
+    land:  ['#F4F0E8', '#F6EFE0', '#EFE0C4', '#EEF4F6', '#EBF0E5', '#F3F3F3', '#163B6E', '#121828'],
+    water: ['#CDD1C6', '#8CC0D8', '#A8C7C4', '#B7B39C', '#0E284D', '#091828', '#D4D4D4', '#0F1418'],
+    label: ['#4A433B', '#141414', '#472B18', '#1F3B4D', '#F3E8D0', '#DDF6FF', '#F0F7FF', '#FFC24A']
+  };
 
-  // --- Color helpers (hex <-> HSL, mix, luminance, auto night/day counterpart) ---
+  // --- Color helpers ---
   function normHex(h) {
     if (!h || typeof h !== 'string') return '#888888';
     h = h.trim();
@@ -230,7 +198,6 @@
     });
     return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
   }
-  // Auto-derive a harmonious opposite-mode color when an override was picked in day or night
   function adaptColorForMode(hex, key, targetNight) {
     var hsl = hexToHsl(hex);
     if (key === 'label') {
@@ -242,7 +209,6 @@
       if (key === 'land' || key === 'water' || key === 'park' || key === 'bldg') {
         return hslToHex(hsl[0], Math.min(hsl[1], 42), Math.max(6, Math.min(20, Math.round(hsl[2] * 0.16))));
       }
-      // roads in night: keep hue, moderate-bright for legibility
       return hslToHex(hsl[0], Math.min(100, Math.round(hsl[1] * 1.1)), Math.max(24, Math.min(72, 100 - hsl[2])));
     } else {
       if (key === 'land' || key === 'water' || key === 'park' || key === 'bldg') {
@@ -252,20 +218,42 @@
     }
   }
 
-  // --- State persistence ---
-  var activeState = null; // null = inactive (use built-in CastleTheme)
+  // --- State & Undo ---
+  var activeState = null; // null = Classic default
+  var undoStack = [];
   var uiEl = null;
   var isOpen = false;
-  var isCollapsed = false;
-  var activeTab = 'presets';
-  var selectedElKey = 'major';
+  var previewNight = false;
+  var comparingOriginal = false;
+  var activeTab = 'roads'; // roads | buildings | nature | water | labels | saved
+  var subKey = { roads: 'major', nature: 'park' };
+  var renamingId = null;
   var pendingRaf = 0;
 
-  // Cached layer buckets & original widths for zero-overhead batched setPaintProperty
   var cachedStyleObj = null;
   var layerCache = null;
   var origWidths = Object.create(null);
   var lastPaint = Object.create(null);
+
+  function cloneState(s) { return s ? JSON.parse(JSON.stringify(s)) : null; }
+
+  function pushUndo() {
+    undoStack.push(cloneState(activeState));
+    if (undoStack.length > MAX_UNDO) undoStack.shift();
+  }
+
+  function undo() {
+    if (!undoStack.length) return false;
+    activeState = undoStack.pop();
+    saveActiveToStorage();
+    if (!activeState) {
+      resetToClassic(false, true);
+    } else {
+      applyNow(true);
+    }
+    if (isOpen) { updatePreviewSvg(); renderUI(); }
+    return true;
+  }
 
   function loadActiveFromStorage() {
     try {
@@ -284,11 +272,8 @@
 
   function saveActiveToStorage() {
     try {
-      if (!activeState) {
-        localStorage.removeItem(ACTIVE_STYLE_KEY);
-      } else {
-        localStorage.setItem(ACTIVE_STYLE_KEY, JSON.stringify(activeState));
-      }
+      if (!activeState) localStorage.removeItem(ACTIVE_STYLE_KEY);
+      else localStorage.setItem(ACTIVE_STYLE_KEY, JSON.stringify(activeState));
     } catch (e) {}
     syncMenuSubtitle();
   }
@@ -303,9 +288,7 @@
   }
 
   function saveSavedStyles(list) {
-    try {
-      localStorage.setItem(CUSTOM_STYLES_KEY, JSON.stringify((list || []).slice(0, MAX_SAVED_STYLES)));
-    } catch (e) {}
+    try { localStorage.setItem(CUSTOM_STYLES_KEY, JSON.stringify((list || []).slice(0, MAX_SAVED_STYLES))); } catch (e) {}
   }
 
   function isDefaultClassic(st) {
@@ -321,7 +304,7 @@
       activeState = {
         preset: 'classic',
         overrides: {},
-        overrideMode: document.body.classList.contains('night') ? 'night' : 'day',
+        overrideMode: (isOpen ? previewNight : document.body.classList.contains('night')) ? 'night' : 'day',
         roadScale: 1,
         bldgOpacity: 0.72,
         labelDensity: 'normal'
@@ -330,30 +313,21 @@
     return activeState;
   }
 
-  // Compute the resolved palette for the current activeState & day/night mode
-  function getResolvedPalette(forNight) {
-    if (!activeState) return null;
-    var night = typeof forNight === 'boolean' ? forNight : document.body.classList.contains('night');
-    var preset = PRESET_MAP[activeState.preset] || PRESET_MAP.classic;
-    var base = preset[night ? 'night' : 'day'];
-    var p = Object.assign({}, base);
-    var ov = activeState.overrides || {};
-    var ovNight = activeState.overrideMode === 'night';
-
+  function resolvePaletteForState(st, night) {
+    if (!st) return Object.assign({}, PRESET_MAP.classic[night ? 'night' : 'day']);
+    var preset = PRESET_MAP[st.preset] || PRESET_MAP.classic;
+    var p = Object.assign({}, preset[night ? 'night' : 'day']);
+    var ov = st.overrides || {};
+    var ovNight = st.overrideMode === 'night';
     var getOv = function(k) {
       if (!ov[k]) return null;
       var val = normHex(ov[k]);
-      // If user picked this override in the opposite mode, adapt it cleanly
-      if (activeState.overrideMode && ovNight !== night) {
-        return adaptColorForMode(val, k, night);
-      }
+      if (st.overrideMode && ovNight !== night) return adaptColorForMode(val, k, night);
       return val;
     };
-
     var landOv = getOv('land');
     if (landOv) {
-      p.land = landOv;
-      p.halo = landOv;
+      p.land = landOv; p.halo = landOv;
       var isDarkLand = luminance(landOv) < 0.28;
       p.surface = isDarkLand ? mixHex(landOv, '#FFFFFF', 0.06) : mixHex(landOv, '#FFFFFF', 0.45);
       p.routeCase = isDarkLand ? mixHex(landOv, '#000000', 0.35) : mixHex(landOv, '#FFFFFF', 0.65);
@@ -365,12 +339,11 @@
     }
     var parkOv = getOv('park');
     if (parkOv) p.park = parkOv;
-
     var bldgOv = getOv('bldg');
     if (bldgOv) {
       p.bldg = bldgOv;
-      p.bldg3d = luminance(bldgOv) < 0.3 ? mixHex(bldgOv, '#FFFFFF', 0.08) : mixHex(bldgOv, '#000000', 0.05);
-      p.bldgLine = luminance(bldgOv) < 0.3 ? mixHex(bldgOv, '#FFFFFF', 0.18) : mixHex(bldgOv, '#000000', 0.12);
+      p.bldg3d = luminance(bldgOv) < 0.3 ? mixHex(bldgOv, '#FFFFFF', 0.08) : mixHex(bldgOv, '#000000', 0.06);
+      p.bldgLine = luminance(bldgOv) < 0.3 ? mixHex(bldgOv, '#FFFFFF', 0.18) : mixHex(bldgOv, '#000000', 0.14);
     }
     var majorOv = getOv('major');
     if (majorOv) {
@@ -381,17 +354,20 @@
     }
     var minorOv = getOv('minor');
     if (minorOv) p.minor = minorOv;
-
     var labelOv = getOv('label');
     if (labelOv) p.label = labelOv;
-
     return p;
   }
 
-  // --- Layer categorization & width scaling ---
+  function getResolvedPalette(forNight) {
+    if (!activeState) return null;
+    var night = typeof forNight === 'boolean' ? forNight : document.body.classList.contains('night');
+    return resolvePaletteForState(activeState, night);
+  }
+
+  // --- MapLibre batched paint-only engine (zero tile reload, zero pan overhead) ---
   function scaleWidthExpr(orig, scale) {
-    if (orig == null) return orig;
-    if (Math.abs(scale - 1) < 0.01) return orig;
+    if (orig == null || Math.abs(scale - 1) < 0.01) return orig;
     var clamp = function(n) { return Math.max(0.25, Math.round(n * scale * 100) / 100); };
     if (typeof orig === 'number') return clamp(orig);
     if (Array.isArray(orig)) {
@@ -400,9 +376,7 @@
         var out = orig.slice(0, 3);
         for (var i = 3; i < orig.length; i += 2) {
           out.push(orig[i]);
-          if (i + 1 < orig.length) {
-            out.push(typeof orig[i + 1] === 'number' ? clamp(orig[i + 1]) : scaleWidthExpr(orig[i + 1], scale));
-          }
+          if (i + 1 < orig.length) out.push(typeof orig[i + 1] === 'number' ? clamp(orig[i + 1]) : scaleWidthExpr(orig[i + 1], scale));
         }
         return out;
       }
@@ -410,9 +384,7 @@
         var outS = [orig[0], orig[1], typeof orig[2] === 'number' ? clamp(orig[2]) : scaleWidthExpr(orig[2], scale)];
         for (var j = 3; j < orig.length; j += 2) {
           outS.push(orig[j]);
-          if (j + 1 < orig.length) {
-            outS.push(typeof orig[j + 1] === 'number' ? clamp(orig[j + 1]) : scaleWidthExpr(orig[j + 1], scale));
-          }
+          if (j + 1 < orig.length) outS.push(typeof orig[j + 1] === 'number' ? clamp(orig[j + 1]) : scaleWidthExpr(orig[j + 1], scale));
         }
         return outS;
       }
@@ -420,9 +392,7 @@
     }
     if (typeof orig === 'object' && Array.isArray(orig.stops)) {
       return Object.assign({}, orig, {
-        stops: orig.stops.map(function(pair) {
-          return [pair[0], typeof pair[1] === 'number' ? clamp(pair[1]) : pair[1]];
-        })
+        stops: orig.stops.map(function(pair) { return [pair[0], typeof pair[1] === 'number' ? clamp(pair[1]) : pair[1]]; })
       });
     }
     return orig;
@@ -437,9 +407,7 @@
   function getLayerBuckets(m) {
     var style = m.getStyle();
     if (!style || !style.layers) return null;
-    if (cachedStyleObj === style && layerCache && layerCache.count === style.layers.length) {
-      return layerCache;
-    }
+    if (cachedStyleObj === style && layerCache && layerCache.count === style.layers.length) return layerCache;
     var b = {
       count: style.layers.length,
       bg: [], water: [], waterway: [], park: [], bldg: [], bldg3d: [],
@@ -447,14 +415,11 @@
       labels: [], waterLabels: [], streetLabels: [], minorLabels: []
     };
     style.layers.forEach(function(layer) {
-      var id = (layer.id || '').toLowerCase();
-      var src = (layer['source-layer'] || '').toLowerCase();
-      // Never touch traffic glow, route line, ink drawings, boundaries or custom theme overlays
+      var id = (layer.id || '').toLowerCase(), src = (layer['source-layer'] || '').toLowerCase();
       if (id === 'cm-green' || id === 'cm-pitch' || id === 'cm-classic-arterial') return;
       if (id === 'castle-traffic' || id === 'castle-traffic-glow' || id === 'castle-traffic-inner') return;
       if (id === 'route-line' || id === 'route-line-casing' || id === 'route-line-glow' || id.indexOf('castle-ink-') === 0) return;
       if (id.indexOf('castle-state-') === 0 || id.indexOf('castle-province-') === 0) return;
-
       if (layer.type === 'background') { b.bg.push(layer.id); return; }
       if (layer.type === 'fill' && (src === 'water' || id.indexOf('water') !== -1)) { b.water.push(layer.id); return; }
       if (layer.type === 'line' && (src === 'waterway' || id.indexOf('waterway') !== -1)) { b.waterway.push(layer.id); return; }
@@ -463,34 +428,27 @@
       if (layer.type === 'fill-extrusion') { b.bldg3d.push(layer.id); return; }
       if (layer.type === 'line' && (id.indexOf('motorway') !== -1 || id.indexOf('trunk') !== -1)) {
         if (!(layer.id in origWidths)) origWidths[layer.id] = layer.paint && layer.paint['line-width'] !== undefined ? layer.paint['line-width'] : null;
-        if (id.indexOf('casing') !== -1) b.motCase.push(layer.id);
-        else b.mot.push(layer.id);
+        if (id.indexOf('casing') !== -1) b.motCase.push(layer.id); else b.mot.push(layer.id);
         return;
       }
       if (layer.type === 'line' && (src === 'transportation' || id.indexOf('road') !== -1 || id.indexOf('highway') !== -1 || id.indexOf('street') !== -1)) {
         if (!(layer.id in origWidths)) origWidths[layer.id] = layer.paint && layer.paint['line-width'] !== undefined ? layer.paint['line-width'] : null;
         var isMinor = id.indexOf('minor') !== -1 || id.indexOf('service') !== -1 || id.indexOf('path') !== -1;
         if (id.indexOf('casing') !== -1) b.roadCase.push(layer.id);
-        else if (isMinor) b.minor.push(layer.id);
-        else b.major.push(layer.id);
+        else if (isMinor) b.minor.push(layer.id); else b.major.push(layer.id);
         return;
       }
       if (layer.type === 'symbol' && layer.layout && layer.layout['text-field']) {
         var isWaterLbl = src === 'water_name' || src === 'water' || src === 'waterway' || id.indexOf('water') !== -1;
-        if (isStreetNameLayerLocal(layer)) {
-          b.streetLabels.push(layer.id);
-        } else if (isWaterLbl) {
-          b.waterLabels.push(layer.id);
-        } else {
-          b.labels.push(layer.id);
-        }
+        if (isStreetNameLayerLocal(layer)) b.streetLabels.push(layer.id);
+        else if (isWaterLbl) b.waterLabels.push(layer.id);
+        else b.labels.push(layer.id);
         if (src === 'poi' || id.indexOf('poi') !== -1 || id.indexOf('housenumber') !== -1 || id.indexOf('minor') !== -1 || id.indexOf('path') !== -1) {
           b.minorLabels.push(layer.id);
         }
       }
     });
-    cachedStyleObj = style;
-    layerCache = b;
+    cachedStyleObj = style; layerCache = b;
     return b;
   }
 
@@ -499,58 +457,37 @@
     if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
     try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; }
   }
-
   function setPaintFast(m, lid, prop, val) {
     var k = lid + '|' + prop;
     if (sameVal(lastPaint[k], val)) return;
-    try {
-      m.setPaintProperty(lid, prop, val);
-      lastPaint[k] = val;
-    } catch (e) {}
+    try { m.setPaintProperty(lid, prop, val); lastPaint[k] = val; } catch (e) {}
   }
+  function resetPaintCache() { lastPaint = Object.create(null); }
 
-  function resetPaintCache() {
-    lastPaint = Object.create(null);
-  }
-
-  // Batched paint-only application (zero tile reload, zero layout thrash)
   function applyMap(m, force) {
     m = m || (typeof map !== 'undefined' ? map : null);
     if (!activeState || !m || !m.getStyle || !m.getStyle()) return;
     if (typeof isDrawMode !== 'undefined' && isDrawMode) return;
     if (force) resetPaintCache();
-
     var b = getLayerBuckets(m);
     if (!b) return;
     var night = document.body.classList.contains('night');
     var isNav = document.body.classList.contains('navigating');
     var p = getResolvedPalette(night);
     if (!p) return;
-
     var scale = typeof activeState.roadScale === 'number' ? activeState.roadScale : 1;
     var bldgOp = typeof activeState.bldgOpacity === 'number' ? activeState.bldgOpacity : 0.72;
     var density = activeState.labelDensity || 'normal';
 
-    // Hide classic theme detail overlays when a builder style is active
     if (m.getLayer('cm-classic-arterial')) setPaintFast(m, 'cm-classic-arterial', 'line-opacity', 0);
     if (m.getLayer('cm-green')) setPaintFast(m, 'cm-green', 'fill-opacity', 0);
     if (m.getLayer('cm-pitch')) setPaintFast(m, 'cm-pitch', 'fill-opacity', 0);
 
     var i, lid;
-    for (i = 0; i < b.bg.length; i++) {
-      setPaintFast(m, b.bg[i], 'background-color', p.land);
-    }
-    for (i = 0; i < b.water.length; i++) {
-      setPaintFast(m, b.water[i], 'fill-color', p.water);
-      setPaintFast(m, b.water[i], 'fill-outline-color', p.water);
-    }
-    for (i = 0; i < b.waterway.length; i++) {
-      setPaintFast(m, b.waterway[i], 'line-color', p.water);
-    }
-    for (i = 0; i < b.park.length; i++) {
-      setPaintFast(m, b.park[i], 'fill-color', p.park);
-      setPaintFast(m, b.park[i], 'fill-opacity', night ? 0.68 : 0.85);
-    }
+    for (i = 0; i < b.bg.length; i++) setPaintFast(m, b.bg[i], 'background-color', p.land);
+    for (i = 0; i < b.water.length; i++) { setPaintFast(m, b.water[i], 'fill-color', p.water); setPaintFast(m, b.water[i], 'fill-outline-color', p.water); }
+    for (i = 0; i < b.waterway.length; i++) setPaintFast(m, b.waterway[i], 'line-color', p.water);
+    for (i = 0; i < b.park.length; i++) { setPaintFast(m, b.park[i], 'fill-color', p.park); setPaintFast(m, b.park[i], 'fill-opacity', night ? 0.68 : 0.85); }
     var fillOp = isNav ? Math.min(bldgOp, 0.28) : bldgOp;
     for (i = 0; i < b.bldg.length; i++) {
       setPaintFast(m, b.bldg[i], 'fill-color', p.bldg);
@@ -566,63 +503,23 @@
       setPaintFast(m, lid, 'fill-extrusion-color', bldg3dCol);
       setPaintFast(m, lid, 'fill-extrusion-opacity', extExpr);
     }
-    for (i = 0; i < b.motCase.length; i++) {
-      lid = b.motCase[i];
-      setPaintFast(m, lid, 'line-color', p.motCase);
-      if (origWidths[lid] != null) setPaintFast(m, lid, 'line-width', scaleWidthExpr(origWidths[lid], scale));
-    }
-    for (i = 0; i < b.mot.length; i++) {
-      lid = b.mot[i];
-      setPaintFast(m, lid, 'line-color', p.mot);
-      if (origWidths[lid] != null) setPaintFast(m, lid, 'line-width', scaleWidthExpr(origWidths[lid], scale));
-    }
-    for (i = 0; i < b.roadCase.length; i++) {
-      lid = b.roadCase[i];
-      setPaintFast(m, lid, 'line-color', p.roadCase);
-      if (origWidths[lid] != null) setPaintFast(m, lid, 'line-width', scaleWidthExpr(origWidths[lid], scale));
-    }
-    for (i = 0; i < b.major.length; i++) {
-      lid = b.major[i];
-      setPaintFast(m, lid, 'line-color', p.major);
-      if (origWidths[lid] != null) setPaintFast(m, lid, 'line-width', scaleWidthExpr(origWidths[lid], scale));
-    }
-    for (i = 0; i < b.minor.length; i++) {
-      lid = b.minor[i];
-      setPaintFast(m, lid, 'line-color', p.minor);
-      if (origWidths[lid] != null) setPaintFast(m, lid, 'line-width', scaleWidthExpr(origWidths[lid], scale));
-    }
-    for (i = 0; i < b.labels.length; i++) {
-      lid = b.labels[i];
-      setPaintFast(m, lid, 'text-color', p.label);
-      setPaintFast(m, lid, 'text-halo-color', p.halo);
-      setPaintFast(m, lid, 'text-halo-width', night ? 1.6 : 1.15);
-    }
-    for (i = 0; i < b.waterLabels.length; i++) {
-      lid = b.waterLabels[i];
-      setPaintFast(m, lid, 'text-color', p.waterLabel);
-      setPaintFast(m, lid, 'text-halo-color', p.halo);
-    }
-    // Street labels: use same class-based match expression as applyStreetLabels so no tile reload!
+    for (i = 0; i < b.motCase.length; i++) { lid = b.motCase[i]; setPaintFast(m, lid, 'line-color', p.motCase); if (origWidths[lid] != null) setPaintFast(m, lid, 'line-width', scaleWidthExpr(origWidths[lid], scale)); }
+    for (i = 0; i < b.mot.length; i++) { lid = b.mot[i]; setPaintFast(m, lid, 'line-color', p.mot); if (origWidths[lid] != null) setPaintFast(m, lid, 'line-width', scaleWidthExpr(origWidths[lid], scale)); }
+    for (i = 0; i < b.roadCase.length; i++) { lid = b.roadCase[i]; setPaintFast(m, lid, 'line-color', p.roadCase); if (origWidths[lid] != null) setPaintFast(m, lid, 'line-width', scaleWidthExpr(origWidths[lid], scale)); }
+    for (i = 0; i < b.major.length; i++) { lid = b.major[i]; setPaintFast(m, lid, 'line-color', p.major); if (origWidths[lid] != null) setPaintFast(m, lid, 'line-width', scaleWidthExpr(origWidths[lid], scale)); }
+    for (i = 0; i < b.minor.length; i++) { lid = b.minor[i]; setPaintFast(m, lid, 'line-color', p.minor); if (origWidths[lid] != null) setPaintFast(m, lid, 'line-width', scaleWidthExpr(origWidths[lid], scale)); }
+    for (i = 0; i < b.labels.length; i++) { lid = b.labels[i]; setPaintFast(m, lid, 'text-color', p.label); setPaintFast(m, lid, 'text-halo-color', p.halo); setPaintFast(m, lid, 'text-halo-width', night ? 1.6 : 1.15); }
+    for (i = 0; i < b.waterLabels.length; i++) { lid = b.waterLabels[i]; setPaintFast(m, lid, 'text-color', p.waterLabel); setPaintFast(m, lid, 'text-halo-color', p.halo); }
     var majorLbl = mixHex(p.label, p.accent, night ? 0.30 : 0.36);
     var tertLbl = mixHex(p.label, p.accent, night ? 0.16 : 0.20);
     var streetColorExpr = ['match', ['to-string', ['coalesce', ['get', 'class'], '']],
       ['motorway', 'trunk', 'primary', 'secondary'], majorLbl, 'tertiary', tertLbl, p.label];
-    for (i = 0; i < b.streetLabels.length; i++) {
-      lid = b.streetLabels[i];
-      setPaintFast(m, lid, 'text-color', streetColorExpr);
-      setPaintFast(m, lid, 'text-halo-color', p.halo);
-      setPaintFast(m, lid, 'text-halo-width', night ? 1.6 : 1.15);
-    }
-    // Label density via text-opacity (paint property -> zero tile reload!)
+    for (i = 0; i < b.streetLabels.length; i++) { lid = b.streetLabels[i]; setPaintFast(m, lid, 'text-color', streetColorExpr); setPaintFast(m, lid, 'text-halo-color', p.halo); setPaintFast(m, lid, 'text-halo-width', night ? 1.6 : 1.15); }
     var minorOp = density === 'fewer' ? 0 : (density === 'more' ? 1 : 0.85);
-    for (i = 0; i < b.minorLabels.length; i++) {
-      setPaintFast(m, b.minorLabels[i], 'text-opacity', minorOp);
-    }
+    for (i = 0; i < b.minorLabels.length; i++) setPaintFast(m, b.minorLabels[i], 'text-opacity', minorOp);
     var mainOp = density === 'fewer' ? 0.78 : 1;
     for (i = 0; i < b.labels.length; i++) {
-      if (b.minorLabels.indexOf(b.labels[i]) === -1) {
-        setPaintFast(m, b.labels[i], 'text-opacity', mainOp);
-      }
+      if (b.minorLabels.indexOf(b.labels[i]) === -1) setPaintFast(m, b.labels[i], 'text-opacity', mainOp);
     }
   }
 
@@ -630,15 +527,11 @@
     m = m || (typeof map !== 'undefined' ? map : null);
     if (!m || !m.getStyle || !m.getStyle()) return;
     Object.keys(origWidths).forEach(function(lid) {
-      if (origWidths[lid] != null && m.getLayer(lid)) {
-        try { m.setPaintProperty(lid, 'line-width', origWidths[lid]); } catch (e) {}
-      }
+      if (origWidths[lid] != null && m.getLayer(lid)) { try { m.setPaintProperty(lid, 'line-width', origWidths[lid]); } catch (e) {} }
     });
     if (layerCache) {
       layerCache.minorLabels.concat(layerCache.labels).forEach(function(lid) {
-        if (m.getLayer(lid)) {
-          try { m.setPaintProperty(lid, 'text-opacity', 1); } catch (e) {}
-        }
+        if (m.getLayer(lid)) { try { m.setPaintProperty(lid, 'text-opacity', 1); } catch (e) {} }
       });
     }
     resetPaintCache();
@@ -656,22 +549,24 @@
     if (pendingRaf) return;
     pendingRaf = requestAnimationFrame(function() {
       pendingRaf = 0;
+      if (isOpen) updatePreviewSvg();
       applyNow(false);
     });
   }
 
-  // --- Public state mutations ---
-  function selectPreset(presetId) {
+  // --- Mutations ---
+  function selectPreset(presetId, skipUndo) {
     var preset = PRESET_MAP[presetId];
     if (!preset) return;
+    if (!skipUndo) pushUndo();
     if (presetId === 'classic') {
-      resetToClassic();
+      resetToClassic(false, true);
       return;
     }
     activeState = {
       preset: presetId,
       overrides: {},
-      overrideMode: document.body.classList.contains('night') ? 'night' : 'day',
+      overrideMode: (isOpen ? previewNight : document.body.classList.contains('night')) ? 'night' : 'day',
       roadScale: preset.roadScale != null ? preset.roadScale : 1,
       bldgOpacity: preset.bldgOpacity != null ? preset.bldgOpacity : 0.72,
       labelDensity: 'normal',
@@ -679,14 +574,15 @@
     };
     saveActiveToStorage();
     applyNow(true);
-    renderUI();
+    if (isOpen) { updatePreviewSvg(); renderUI(); }
   }
 
-  function setElementColor(key, hex) {
+  function setElementColor(key, hex, recordUndo) {
+    if (recordUndo) pushUndo();
     var st = ensureActiveState();
     st.overrides = st.overrides || {};
     st.overrides[key] = normHex(hex);
-    st.overrideMode = document.body.classList.contains('night') ? 'night' : 'day';
+    st.overrideMode = (isOpen ? previewNight : document.body.classList.contains('night')) ? 'night' : 'day';
     delete st.savedId;
     saveActiveToStorage();
     scheduleApply();
@@ -695,24 +591,24 @@
 
   function clearElementColor(key) {
     if (!activeState || !activeState.overrides) return;
+    pushUndo();
     delete activeState.overrides[key];
-    if (isDefaultClassic(activeState)) {
-      resetToClassic();
-      return;
-    }
+    if (isDefaultClassic(activeState)) { resetToClassic(false, true); return; }
     saveActiveToStorage();
     applyNow(true);
-    renderUI();
+    if (isOpen) { updatePreviewSvg(); renderUI(); }
   }
 
-  function setRoadScale(val) {
+  function setRoadScale(val, recordUndo) {
+    if (recordUndo) pushUndo();
     var st = ensureActiveState();
     st.roadScale = Math.max(0.55, Math.min(1.85, Math.round(Number(val) * 100) / 100));
     saveActiveToStorage();
     scheduleApply();
   }
 
-  function setBldgOpacity(val) {
+  function setBldgOpacity(val, recordUndo) {
+    if (recordUndo) pushUndo();
     var st = ensureActiveState();
     st.bldgOpacity = Math.max(0, Math.min(1, Math.round(Number(val) * 100) / 100));
     saveActiveToStorage();
@@ -721,14 +617,16 @@
 
   function setLabelDensity(mode) {
     if (mode !== 'fewer' && mode !== 'normal' && mode !== 'more') return;
+    pushUndo();
     var st = ensureActiveState();
     st.labelDensity = mode;
     saveActiveToStorage();
     applyNow(false);
-    renderUI();
+    if (isOpen) { updatePreviewSvg(); renderUI(); }
   }
 
-  function resetToClassic(skipMapReapply) {
+  function resetToClassic(skipMapReapply, skipUndo) {
+    if (!skipUndo && activeState) pushUndo();
     var m = typeof map !== 'undefined' ? map : null;
     activeState = null;
     saveActiveToStorage();
@@ -742,7 +640,7 @@
         if (typeof applyBaseFeatureTheme === 'function') applyBaseFeatureTheme();
       }
     }
-    if (isOpen) renderUI();
+    if (isOpen) { updatePreviewSvg(); renderUI(); }
   }
 
   function clearActive() {
@@ -751,7 +649,7 @@
     activeState = null;
     saveActiveToStorage();
     restoreOriginalRoadWidths(m);
-    if (isOpen) renderUI();
+    if (isOpen) { updatePreviewSvg(); renderUI(); }
   }
 
   // --- My Styles CRUD ---
@@ -761,13 +659,13 @@
     var list = loadSavedStyles();
     if (list.length >= MAX_SAVED_STYLES) return { ok: false, reason: 'limit' };
     var st = ensureActiveState();
-    var p = getResolvedPalette(false) || PRESET_MAP.classic.day;
+    var p = resolvePaletteForState(st, false);
     var item = {
       id: 'cs_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
       name: name,
       preset: st.preset || 'classic',
       overrides: Object.assign({}, st.overrides || {}),
-      overrideMode: st.overrideMode || (document.body.classList.contains('night') ? 'night' : 'day'),
+      overrideMode: st.overrideMode || 'day',
       roadScale: st.roadScale != null ? st.roadScale : 1,
       bldgOpacity: st.bldgOpacity != null ? st.bldgOpacity : 0.72,
       labelDensity: st.labelDensity || 'normal',
@@ -779,15 +677,15 @@
     st.savedId = item.id;
     st.name = item.name;
     saveActiveToStorage();
-    renderUI();
+    if (isOpen) renderUI();
     return { ok: true, item: item };
   }
 
   function applySavedStyle(id) {
-    var list = loadSavedStyles();
-    var found = null;
+    var list = loadSavedStyles(), found = null;
     for (var i = 0; i < list.length; i++) { if (list[i].id === id) { found = list[i]; break; } }
     if (!found) return false;
+    pushUndo();
     activeState = {
       preset: PRESET_MAP[found.preset] ? found.preset : 'classic',
       overrides: Object.assign({}, found.overrides || {}),
@@ -800,155 +698,240 @@
     };
     saveActiveToStorage();
     applyNow(true);
-    renderUI();
+    if (isOpen) { updatePreviewSvg(); renderUI(); }
     return true;
   }
 
   function renameSavedStyle(id, newName) {
     var name = String(newName || '').trim().slice(0, 32);
     if (!name) return false;
-    var list = loadSavedStyles();
-    var updated = false;
-    for (var i = 0; i < list.length; i++) {
-      if (list[i].id === id) { list[i].name = name; updated = true; break; }
-    }
+    var list = loadSavedStyles(), updated = false;
+    for (var i = 0; i < list.length; i++) { if (list[i].id === id) { list[i].name = name; updated = true; break; } }
     if (!updated) return false;
     saveSavedStyles(list);
-    if (activeState && activeState.savedId === id) {
-      activeState.name = name;
-      saveActiveToStorage();
-    }
-    renderUI();
+    if (activeState && activeState.savedId === id) { activeState.name = name; saveActiveToStorage(); }
+    if (isOpen) renderUI();
     return true;
   }
 
   function deleteSavedStyle(id) {
     var list = loadSavedStyles().filter(function(item) { return item.id !== id; });
     saveSavedStyles(list);
-    if (activeState && activeState.savedId === id) {
-      delete activeState.savedId;
-      saveActiveToStorage();
-    }
-    renderUI();
+    if (activeState && activeState.savedId === id) { delete activeState.savedId; saveActiveToStorage(); }
+    if (isOpen) renderUI();
     return true;
   }
 
   function syncMenuSubtitle() {
     var sub = document.getElementById('mapBuilderMenuSub');
     if (!sub) return;
-    if (!activeState) {
-      sub.textContent = 'Presets, street & building colors';
-    } else {
+    if (!activeState) sub.textContent = 'Presets, street & building colors';
+    else {
       var label = activeState.name || (PRESET_MAP[activeState.preset] ? PRESET_MAP[activeState.preset].name : 'Custom');
       var hasOv = activeState.overrides && Object.keys(activeState.overrides).length > 0;
       sub.textContent = 'Active: ' + label + (hasOv && !activeState.savedId ? ' (edited)' : '');
     }
   }
 
-  // --- UI Styles (injected once, minimal luxury day/night) ---
+  // --- Pre-built Sample Town SVG (updates live at 60fps with zero MapLibre overhead) ---
+  function buildSampleTownSvg(p, roadScale, bldgOp, density) {
+    var sc = typeof roadScale === 'number' ? roadScale : 1;
+    var bo = typeof bldgOp === 'number' ? bldgOp : 0.72;
+    var mwCase = (10.5 * sc).toFixed(2), mw = (7.2 * sc).toFixed(2);
+    var majCase = (7.0 * sc).toFixed(2), maj = (4.6 * sc).toFixed(2);
+    var minCase = (4.0 * sc).toFixed(2), min = (2.4 * sc).toFixed(2);
+    var minorLblOp = density === 'fewer' ? 0 : (density === 'more' ? 0.95 : 0.78);
+    var mainLblOp = density === 'fewer' ? 0.85 : 1;
+    var b3 = p.bldg3d || p.bldg;
+    var bLine = p.bldgLine || p.bldg;
+    var park2 = mixHex(p.park, p.land, 0.25);
+
+    return [
+      '<svg viewBox="0 0 420 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sample town map preview">',
+      '  <defs>',
+      '    <filter id="cbPinShadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#000" flood-opacity="0.34"/></filter>',
+      '  </defs>',
+      // Land background
+      '  <rect width="420" height="260" fill="' + p.land + '"/>',
+      // Park / Nature (upper right + neighborhood greenbelt + pond)
+      '  <path d="M 248 0 L 420 0 L 420 112 C 392 118 358 106 322 108 C 284 110 266 84 252 54 C 242 32 240 14 248 0 Z" fill="' + p.park + '"/>',
+      '  <path d="M 18 158 C 52 146 98 152 118 176 C 134 196 122 232 94 246 L 16 246 Z" fill="' + p.park + '" opacity="0.88"/>',
+      '  <path d="M 284 32 C 312 24 352 38 380 68" fill="none" stroke="' + park2 + '" stroke-width="2" stroke-dasharray="3 4" stroke-linecap="round"/>',
+      // Water (coastal bay / river winding along bottom-right & cove)
+      '  <path d="M 250 260 C 266 218 294 188 334 172 C 366 160 398 156 420 146 L 420 260 Z" fill="' + p.water + '"/>',
+      '  <ellipse cx="332" cy="58" rx="26" ry="15" transform="rotate(-12 332 58)" fill="' + p.water + '"/>',
+      '  <path d="M 0 114 C 34 124 58 144 82 184 C 102 218 124 242 152 260" fill="none" stroke="' + p.water + '" stroke-width="7" stroke-linecap="round" opacity="0.85"/>',
+      // Minor streets (casing + fill)
+      '  <g fill="none" stroke-linecap="round" stroke-linejoin="round">',
+      '    <path d="M 18 42 L 178 42 M 18 82 L 178 82 M 64 10 L 64 146 M 122 10 L 122 146 M 186 142 L 320 142 M 234 94 L 234 218 M 156 196 L 280 196" stroke="' + p.roadCase + '" stroke-width="' + minCase + '"/>',
+      '    <path d="M 18 42 L 178 42 M 18 82 L 178 82 M 64 10 L 64 146 M 122 10 L 122 146 M 186 142 L 320 142 M 234 94 L 234 218 M 156 196 L 280 196" stroke="' + p.minor + '" stroke-width="' + min + '"/>',
+      '  </g>',
+      // Major arterial roads (casing + fill)
+      '  <g fill="none" stroke-linecap="round" stroke-linejoin="round">',
+      '    <path d="M 0 116 L 182 116 C 218 116 244 118 286 132 L 420 132" stroke="' + p.roadCase + '" stroke-width="' + majCase + '"/>',
+      '    <path d="M 182 0 L 182 260" stroke="' + p.roadCase + '" stroke-width="' + majCase + '"/>',
+      '    <path d="M 0 116 L 182 116 C 218 116 244 118 286 132 L 420 132" stroke="' + p.major + '" stroke-width="' + maj + '"/>',
+      '    <path d="M 182 0 L 182 260" stroke="' + p.major + '" stroke-width="' + maj + '"/>',
+      '  </g>',
+      // Highway / Motorway sweeping diagonally (casing + fill)
+      '  <g fill="none" stroke-linecap="round">',
+      '    <path d="M -10 214 C 58 178 124 146 182 106 C 234 70 282 32 332 -8" stroke="' + p.motCase + '" stroke-width="' + mwCase + '"/>',
+      '    <path d="M -10 214 C 58 178 124 146 182 106 C 234 70 282 32 332 -8" stroke="' + p.mot + '" stroke-width="' + mw + '"/>',
+      '  </g>',
+      // Buildings (2D footprints + subtle 3D roof extrusion offset)
+      '  <g opacity="' + bo.toFixed(2) + '">',
+      // Block 1 (top-left)
+      '    <rect x="26" y="14" width="26" height="18" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
+      '    <rect x="24" y="11" width="26" height="18" rx="2" fill="' + b3 + '" stroke="' + bLine + '" stroke-width="0.7"/>',
+      '    <rect x="76" y="14" width="34" height="18" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
+      '    <rect x="74" y="10" width="34" height="18" rx="2" fill="' + b3 + '" stroke="' + bLine + '" stroke-width="0.7"/>',
+      '    <rect x="136" y="16" width="30" height="16" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
+      // Block 2 (mid-left)
+      '    <rect x="24" y="54" width="28" height="18" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
+      '    <rect x="76" y="52" width="32" height="20" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
+      '    <rect x="73" y="48" width="32" height="20" rx="2" fill="' + b3 + '" stroke="' + bLine + '" stroke-width="0.7"/>',
+      '    <rect x="134" y="52" width="32" height="22" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
+      '    <rect x="131" y="47" width="32" height="22" rx="2" fill="' + b3 + '" stroke="' + bLine + '" stroke-width="0.7"/>',
+      // Block 3 (downtown / center-right)
+      '    <rect x="198" y="152" width="26" height="32" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
+      '    <rect x="194" y="146" width="26" height="32" rx="2" fill="' + b3 + '" stroke="' + bLine + '" stroke-width="0.7"/>',
+      '    <rect x="248" y="150" width="34" height="24" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
+      '    <rect x="245" y="145" width="34" height="24" rx="2" fill="' + b3 + '" stroke="' + bLine + '" stroke-width="0.7"/>',
+      '    <rect x="198" y="208" width="38" height="22" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
+      '    <rect x="142" y="156" width="26" height="26" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
+      '    <rect x="139" y="151" width="26" height="26" rx="2" fill="' + b3 + '" stroke="' + bLine + '" stroke-width="0.7"/>',
+      '  </g>',
+      // Route line (casing + accent line from highway to Home)
+      '  <g fill="none" stroke-linecap="round" stroke-linejoin="round">',
+      '    <path d="M 38 189 C 88 164 138 136 182 106 L 182 142 L 234 142 L 234 114" stroke="' + p.routeCase + '" stroke-width="8.5" opacity="0.95"/>',
+      '    <path d="M 38 189 C 88 164 138 136 182 106 L 182 142 L 234 142 L 234 114" stroke="' + p.accent + '" stroke-width="4.6"/>',
+      '  </g>',
+      // Home castle pin at (234, 110)
+      '  <g transform="translate(234, 108)" filter="url(#cbPinShadow)">',
+      '    <circle cx="0" cy="0" r="13.5" fill="' + p.surface + '" stroke="' + p.accent + '" stroke-width="2"/>',
+      '    <path d="M -6 5 L -6 -3 L -4 -3 L -4 -1 L -2 -1 L -2 -4 L 2 -4 L 2 -1 L 4 -1 L 4 -3 L 6 -3 L 6 5 Z M -1.8 5 L -1.8 1.4 C -1.8 0.4 1.8 0.4 1.8 1.4 L 1.8 5 Z" fill="' + p.accent + '"/>',
+      '  </g>',
+      // Labels (with crisp halos)
+      '  <g font-family="var(--font-ui, -apple-system, BlinkMacSystemFont, sans-serif)" paint-order="stroke" stroke-linejoin="round">',
+      '    <text x="114" y="138" font-size="9.5" font-weight="500" letter-spacing="0.06em" fill="' + p.label + '" stroke="' + p.halo + '" stroke-width="3" opacity="' + mainLblOp + '" transform="rotate(-31 114 138)">EXPRESSWAY</text>',
+      '    <text x="294" y="128" font-size="9" font-weight="400" letter-spacing="0.04em" fill="' + p.label + '" stroke="' + p.halo + '" stroke-width="2.6" opacity="' + mainLblOp + '">SW 88th St</text>',
+      '    <text x="188" y="232" font-size="8.5" font-weight="400" fill="' + p.label + '" stroke="' + p.halo + '" stroke-width="2.5" opacity="' + minorLblOp + '">Castle Ave</text>',
+      '    <text x="310" y="92" font-size="9.5" font-weight="400" letter-spacing="0.08em" fill="' + p.label + '" stroke="' + p.halo + '" stroke-width="2.6" opacity="' + mainLblOp + '">PALMS PARK</text>',
+      '    <text x="320" y="218" font-size="9.5" font-style="italic" font-weight="400" letter-spacing="0.05em" fill="' + p.waterLabel + '" stroke="' + p.halo + '" stroke-width="2.4" opacity="' + mainLblOp + '">Biscayne Bay</text>',
+      '    <text x="32" y="78" font-size="8" font-weight="300" fill="' + p.label + '" stroke="' + p.halo + '" stroke-width="2.2" opacity="' + minorLblOp + '">Pinecrest</text>',
+      '  </g>',
+      '</svg>'
+    ].join('');
+  }
+
+  function updatePreviewSvg() {
+    if (!uiEl) return;
+    var wrap = uiEl.querySelector('#cbPreviewCanvas');
+    if (!wrap) return;
+    var st = comparingOriginal ? null : activeState;
+    var p = resolvePaletteForState(st, previewNight);
+    var roadScale = st && typeof st.roadScale === 'number' ? st.roadScale : 1;
+    var bldgOp = st && typeof st.bldgOpacity === 'number' ? st.bldgOpacity : 0.72;
+    var density = st && st.labelDensity ? st.labelDensity : 'normal';
+    wrap.innerHTML = buildSampleTownSvg(p, roadScale, bldgOp, density);
+    var cmpBadge = uiEl.querySelector('#cbCompareBadge');
+    if (cmpBadge) cmpBadge.classList.toggle('show', comparingOriginal);
+  }
+
+  // --- Full-screen Crew-style Editor CSS (opacity/transform transitions only) ---
   function injectStyles() {
     if (document.getElementById('castleBuilderCss')) return;
     var style = document.createElement('style');
     style.id = 'castleBuilderCss';
     style.textContent = [
+      'body.cb-editor-open #map, body.cb-editor-open #topHud, body.cb-editor-open #bottomHud, body.cb-editor-open #layersBtn, body.cb-editor-open #followBtn {',
+      '  transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1), transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);',
+      '  opacity: 0.08 !important; transform: scale(0.985); pointer-events: none;',
+      '}',
       '#castleBuilderSheet {',
-      '  position: fixed; left: 0; right: 0; bottom: 0; z-index: 2600;',
-      '  max-height: 54vh; display: flex; flex-direction: column;',
-      '  background: rgba(251, 248, 242, 0.93); color: #241F1A;',
-      '  backdrop-filter: blur(20px) saturate(1.25); -webkit-backdrop-filter: blur(20px) saturate(1.25);',
-      '  border-top: 1px solid rgba(46, 41, 36, 0.12);',
-      '  border-radius: 20px 20px 0 0;',
-      '  box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.14);',
-      '  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);',
-      '  transform: translateY(104%); opacity: 0; pointer-events: none;',
-      '  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;',
-      '  padding-bottom: env(safe-area-inset-bottom, 0px);',
-      '  box-sizing: border-box;',
+      '  position: fixed; inset: 0; z-index: 100001; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;',
+      '  --cb-bg: #F7F3EB; --cb-ink: #2E2924; --cb-muted: rgba(46,41,36,.58); --cb-line: rgba(46,41,36,.12); --cb-accent: #A62B22; --cb-on-accent: #FFF8EC; --cb-card: rgba(46,41,36,.035);',
+      '  background: var(--cb-bg); color: var(--cb-ink);',
+      '  font-family: var(--font-ui, "Inter", system-ui, -apple-system, sans-serif); font-weight: 300;',
+      '  opacity: 0; transform: translateY(14px) scale(0.992); pointer-events: none;',
+      '  transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1), transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);',
+      '  will-change: opacity, transform;',
       '}',
-      '#castleBuilderSheet.open { transform: translateY(0); opacity: 1; pointer-events: auto; }',
-      '#castleBuilderSheet.collapsed { max-height: 58px; }',
-      '#castleBuilderSheet.collapsed .cb-tabs, #castleBuilderSheet.collapsed .cb-body { display: none; }',
-      'body.night #castleBuilderSheet {',
-      '  background: rgba(18, 15, 12, 0.93); color: #EFE6D5;',
-      '  border-top-color: rgba(255, 200, 96, 0.18);',
-      '  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.55);',
+      '#castleBuilderSheet.open { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }',
+      'body.night #castleBuilderSheet, #castleBuilderSheet.cb-night-ui {',
+      '  --cb-bg: #161310; --cb-ink: #ECE2CE; --cb-muted: rgba(236,226,206,.56); --cb-line: rgba(233,166,59,.18); --cb-accent: #E9A63B; --cb-on-accent: #161310; --cb-card: rgba(233,166,59,.055);',
       '}',
-      '.cb-grab { width: 36px; height: 3.5px; border-radius: 2px; background: currentColor; opacity: 0.18; margin: 7px auto 2px; flex-shrink: 0; }',
-      '.cb-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 14px 8px; gap: 8px; flex-shrink: 0; }',
-      '.cb-title-wrap { display: flex; align-items: baseline; gap: 8px; min-width: 0; }',
-      '.cb-title { font-size: 15px; font-weight: 400; letter-spacing: 0.02em; margin: 0; }',
-      '.cb-badge { font-size: 11px; font-weight: 300; opacity: 0.62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }',
-      '.cb-head-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }',
-      '.cb-icon-btn { border: 1px solid rgba(128,128,128,0.22); background: transparent; color: inherit; border-radius: 999px; height: 30px; padding: 0 10px; font-size: 12px; font-weight: 300; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; -webkit-tap-highlight-color: transparent; }',
-      '.cb-done-btn { border: 0; background: var(--cm-accent, #A62B22); color: var(--cm-on-accent, #FBF5E8); border-radius: 999px; height: 30px; padding: 0 14px; font-size: 12.5px; font-weight: 400; letter-spacing: 0.02em; cursor: pointer; -webkit-tap-highlight-color: transparent; }',
-      'body.night .cb-done-btn { background: var(--cm-accent, #E8B858); color: var(--cm-on-accent, #16110D); }',
-      '.cb-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0 14px 10px; padding: 3px; border-radius: 11px; background: rgba(128,128,128,0.10); flex-shrink: 0; }',
-      '.cb-tab { border: 0; background: transparent; color: inherit; opacity: 0.68; font-size: 12.5px; font-weight: 300; letter-spacing: 0.02em; padding: 7px 6px; border-radius: 8px; cursor: pointer; transition: background 0.15s, opacity 0.15s; -webkit-tap-highlight-color: transparent; }',
-      '.cb-tab.active { background: rgba(255,255,255,0.88); opacity: 1; font-weight: 400; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }',
-      'body.night .cb-tab.active { background: rgba(255,210,120,0.14); color: #F5DFB0; box-shadow: none; }',
-      '.cb-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 14px 16px; flex: 1; min-height: 0; }',
-      /* Presets grid */
-      '.cb-preset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }',
-      '.cb-preset-card { border: 1px solid rgba(128,128,128,0.18); background: rgba(255,255,255,0.45); color: inherit; border-radius: 13px; padding: 9px 10px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 6px; transition: border-color 0.15s, transform 0.12s; -webkit-tap-highlight-color: transparent; }',
-      'body.night .cb-preset-card { background: rgba(255,255,255,0.035); border-color: rgba(255,255,255,0.10); }',
-      '.cb-preset-card:active { transform: scale(0.98); }',
-      '.cb-preset-card.active { border-color: var(--cm-accent, #A62B22); box-shadow: 0 0 0 1px var(--cm-accent, #A62B22); }',
-      'body.night .cb-preset-card.active { border-color: var(--cm-accent, #E8B858); box-shadow: 0 0 0 1px var(--cm-accent, #E8B858); }',
-      '.cb-swatch-bar { display: flex; height: 14px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(128,128,128,0.16); }',
+      '.cb-panel { width: 100%; max-width: 520px; height: 100%; display: flex; flex-direction: column; overflow: hidden; padding-top: env(safe-area-inset-top, 0px); box-sizing: border-box; }',
+      '.cb-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 8px; flex-shrink: 0; }',
+      '.cb-head-left { display: flex; align-items: baseline; gap: 9px; min-width: 0; }',
+      '.cb-title { margin: 0; font-size: 17px; font-weight: 300; letter-spacing: 0.08em; }',
+      '.cb-badge { font-size: 11.5px; color: var(--cb-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }',
+      '.cb-x { border: 0; background: none; color: var(--cb-muted); font-size: 24px; line-height: 1; padding: 4px 6px; cursor: pointer; -webkit-tap-highlight-color: transparent; }',
+      /* Sample Town Preview Frame */
+      '.cb-preview-wrap { position: relative; flex: 0 0 auto; margin: 0 16px 10px; border: 1px solid var(--cb-line); border-radius: 18px; overflow: hidden; box-shadow: 0 6px 24px rgba(0,0,0,0.08); user-select: none; -webkit-user-select: none; touch-action: manipulation; }',
+      '#cbPreviewCanvas { display: block; width: 100%; aspect-ratio: 420 / 248; }',
+      '#cbPreviewCanvas svg { display: block; width: 100%; height: 100%; }',
+      '.cb-prev-top-right { position: absolute; top: 9px; right: 9px; display: flex; border-radius: 999px; overflow: hidden; border: 1px solid rgba(255,255,255,0.22); background: rgba(20,17,14,0.58); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }',
+      '.cb-prev-top-right button { border: 0; background: transparent; color: rgba(255,255,255,0.75); font: inherit; font-size: 11px; letter-spacing: 0.04em; padding: 4px 10px; cursor: pointer; }',
+      '.cb-prev-top-right button.on { background: rgba(255,255,255,0.92); color: #1C1713; font-weight: 400; }',
+      '.cb-compare-pill { position: absolute; bottom: 9px; right: 9px; border: 1px solid rgba(255,255,255,0.22); background: rgba(20,17,14,0.56); color: rgba(255,255,255,0.88); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 999px; font: inherit; font-size: 11px; letter-spacing: 0.03em; padding: 4px 10px; cursor: pointer; user-select: none; -webkit-user-select: none; }',
+      '.cb-compare-badge { position: absolute; top: 9px; left: 9px; background: rgba(20,17,14,0.72); color: #FFF8EC; border-radius: 999px; font-size: 11px; letter-spacing: 0.04em; padding: 4px 10px; opacity: 0; transform: translateY(-4px); transition: opacity 0.16s ease, transform 0.16s ease; pointer-events: none; }',
+      '.cb-compare-badge.show { opacity: 1; transform: translateY(0); }',
+      /* Preset strip */
+      '.cb-sec { margin: 2px 16px 6px; font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--cb-muted); flex-shrink: 0; }',
+      '.cb-preset-strip { display: flex; gap: 7px; overflow-x: auto; padding: 0 16px 10px; scrollbar-width: none; flex-shrink: 0; }',
+      '.cb-preset-strip::-webkit-scrollbar { display: none; }',
+      '.cb-preset-chip { flex-shrink: 0; border: 1px solid var(--cb-line); background: var(--cb-card); color: var(--cb-ink); border-radius: 12px; padding: 6px 9px; display: flex; flex-direction: column; gap: 4px; min-width: 76px; cursor: pointer; text-align: left; transition: border-color 0.15s, transform 0.12s; -webkit-tap-highlight-color: transparent; }',
+      '.cb-preset-chip:active { transform: scale(0.97); }',
+      '.cb-preset-chip.on { border-color: var(--cb-accent); box-shadow: 0 0 0 1px var(--cb-accent); }',
+      '.cb-swatch-bar { display: flex; height: 9px; border-radius: 4px; overflow: hidden; border: 1px solid rgba(128,128,128,0.16); }',
       '.cb-swatch-bar span { flex: 1; }',
-      '.cb-preset-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }',
-      '.cb-preset-name { font-size: 13px; font-weight: 400; letter-spacing: 0.01em; }',
-      '.cb-preset-sub { font-size: 10.5px; font-weight: 300; opacity: 0.58; }',
-      /* Customize tab */
-      '.cb-el-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }',
-      '.cb-el-strip::-webkit-scrollbar { display: none; }',
-      '.cb-el-pill { flex-shrink: 0; border: 1px solid rgba(128,128,128,0.20); background: transparent; color: inherit; border-radius: 999px; padding: 6px 11px; font-size: 12px; font-weight: 300; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; -webkit-tap-highlight-color: transparent; }',
-      '.cb-el-pill.active { border-color: var(--cm-accent, #A62B22); background: rgba(166,43,34,0.08); font-weight: 400; }',
-      'body.night .cb-el-pill.active { border-color: var(--cm-accent, #E8B858); background: rgba(232,184,88,0.12); }',
-      '.cb-dot { width: 11px; height: 11px; border-radius: 50%; border: 1px solid rgba(128,128,128,0.35); flex-shrink: 0; }',
-      '.cb-picker-card { border: 1px solid rgba(128,128,128,0.14); border-radius: 13px; padding: 10px 12px; margin-bottom: 10px; background: rgba(255,255,255,0.40); }',
-      'body.night .cb-picker-card { background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.08); }',
-      '.cb-swatch-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 10px; }',
-      '.cb-swatch-btn { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid rgba(128,128,128,0.28); cursor: pointer; padding: 0; transition: transform 0.12s; -webkit-tap-highlight-color: transparent; }',
-      '.cb-swatch-btn.active { transform: scale(1.14); box-shadow: 0 0 0 2px var(--cm-accent, #A62B22); }',
-      'body.night .cb-swatch-btn.active { box-shadow: 0 0 0 2px var(--cm-accent, #E8B858); }',
-      '.cb-slider-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }',
+      '.cb-preset-name { font-size: 11.5px; font-weight: 400; letter-spacing: 0.02em; }',
+      /* Category tabs */
+      '.cb-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 16px 10px; scrollbar-width: none; flex-shrink: 0; }',
+      '.cb-tabs::-webkit-scrollbar { display: none; }',
+      '.cb-tab { flex-shrink: 0; border: 1px solid var(--cb-line); background: transparent; color: var(--cb-ink); font: inherit; font-size: 12.5px; letter-spacing: 0.02em; border-radius: 999px; padding: 5px 13px; cursor: pointer; transition: border-color 0.15s, color 0.15s, background 0.15s; -webkit-tap-highlight-color: transparent; }',
+      '.cb-tab.on { border-color: var(--cb-accent); color: var(--cb-accent); background: var(--cb-card); font-weight: 400; }',
+      /* Scrollable body */
+      '.cb-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 2px 16px 14px; }',
+      '.cb-card { border: 1px solid var(--cb-line); border-radius: 15px; padding: 12px 13px; background: var(--cb-card); margin-bottom: 10px; }',
+      '.cb-sub-seg { display: inline-flex; border: 1px solid var(--cb-line); border-radius: 999px; overflow: hidden; margin-bottom: 11px; }',
+      '.cb-sub-seg button { border: 0; background: transparent; color: var(--cb-ink); font: inherit; font-size: 12px; padding: 4px 13px; cursor: pointer; }',
+      '.cb-sub-seg button.on { background: var(--cb-accent); color: var(--cb-on-accent); font-weight: 400; }',
+      '.cb-swatch-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 12px; }',
+      '.cb-sw { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--cb-line); padding: 0; cursor: pointer; transition: transform 0.12s; -webkit-tap-highlight-color: transparent; }',
+      '.cb-sw.on { transform: scale(1.12); outline: 2px solid var(--cb-accent); outline-offset: 2px; }',
+      '.cb-slider-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }',
       '.cb-slider-row:last-child { margin-bottom: 0; }',
-      '.cb-slider-lbl { font-size: 11.5px; font-weight: 300; opacity: 0.72; width: 68px; flex-shrink: 0; }',
-      '.cb-slider-val { font-size: 11px; font-weight: 400; opacity: 0.78; width: 54px; text-align: right; font-variant-numeric: tabular-nums; flex-shrink: 0; }',
-      '.cb-range { -webkit-appearance: none; appearance: none; flex: 1; height: 8px; border-radius: 999px; outline: none; background: rgba(128,128,128,0.22); cursor: pointer; }',
+      '.cb-slider-lbl { font-size: 12px; color: var(--cb-muted); width: 68px; flex-shrink: 0; }',
+      '.cb-slider-val { font-size: 11.5px; color: var(--cb-ink); opacity: 0.78; width: 54px; text-align: right; font-variant-numeric: tabular-nums; flex-shrink: 0; }',
+      '.cb-range { -webkit-appearance: none; appearance: none; flex: 1; height: 7px; border-radius: 999px; outline: none; background: var(--cb-line); cursor: pointer; }',
       '.cb-range.hue { background: linear-gradient(90deg, #E84A4A 0%, #E8C04A 17%, #4AE86B 33%, #4AE8E8 50%, #4A6BE8 67%, #C04AE8 83%, #E84A4A 100%); }',
-      '.cb-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; border: 1.5px solid rgba(0,0,0,0.28); box-shadow: 0 1px 4px rgba(0,0,0,0.28); cursor: pointer; }',
-      '.cb-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; border: 1.5px solid rgba(0,0,0,0.28); box-shadow: 0 1px 4px rgba(0,0,0,0.28); cursor: pointer; }',
-      '.cb-tune-card { border: 1px solid rgba(128,128,128,0.14); border-radius: 13px; padding: 10px 12px; background: rgba(255,255,255,0.40); }',
-      'body.night .cb-tune-card { background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.08); }',
-      '.cb-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; flex: 1; padding: 2px; border-radius: 8px; background: rgba(128,128,128,0.12); }',
-      '.cb-seg button { border: 0; background: transparent; color: inherit; font-size: 11.5px; font-weight: 300; padding: 5px 4px; border-radius: 6px; cursor: pointer; opacity: 0.72; }',
-      '.cb-seg button.active { background: rgba(255,255,255,0.9); opacity: 1; font-weight: 400; color: #1E1A16; }',
-      'body.night .cb-seg button.active { background: rgba(255,210,120,0.18); color: #F5DFB0; }',
-      /* My styles tab */
+      '.cb-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #FFF; border: 1.5px solid rgba(0,0,0,0.28); box-shadow: 0 1px 4px rgba(0,0,0,0.26); cursor: pointer; }',
+      '.cb-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #FFF; border: 1.5px solid rgba(0,0,0,0.28); box-shadow: 0 1px 4px rgba(0,0,0,0.26); cursor: pointer; }',
+      '.cb-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; flex: 1; padding: 2px; border-radius: 999px; border: 1px solid var(--cb-line); }',
+      '.cb-seg button { border: 0; background: transparent; color: var(--cb-ink); font: inherit; font-size: 12px; padding: 5px 4px; border-radius: 999px; cursor: pointer; opacity: 0.72; }',
+      '.cb-seg button.on { background: var(--cb-accent); color: var(--cb-on-accent); opacity: 1; font-weight: 400; }',
+      /* My styles */
       '.cb-save-bar { display: flex; gap: 8px; margin-bottom: 10px; }',
-      '.cb-input { flex: 1; min-width: 0; height: 36px; border-radius: 10px; border: 1px solid rgba(128,128,128,0.24); background: rgba(255,255,255,0.7); color: inherit; padding: 0 11px; font-size: 13px; font-weight: 300; font-family: inherit; outline: none; }',
-      'body.night .cb-input { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.14); }',
-      '.cb-save-btn { height: 36px; padding: 0 14px; border-radius: 10px; border: 0; background: var(--cm-accent, #A62B22); color: var(--cm-on-accent, #FBF5E8); font-size: 12.5px; font-weight: 400; cursor: pointer; flex-shrink: 0; }',
-      'body.night .cb-save-btn { background: var(--cm-accent, #E8B858); color: var(--cm-on-accent, #16110D); }',
-      '.cb-saved-list { display: flex; flex-direction: column; gap: 7px; margin-bottom: 10px; }',
-      '.cb-saved-row { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 11px; border: 1px solid rgba(128,128,128,0.16); background: rgba(255,255,255,0.45); }',
-      'body.night .cb-saved-row { background: rgba(255,255,255,0.035); border-color: rgba(255,255,255,0.10); }',
-      '.cb-saved-row.active { border-color: var(--cm-accent, #A62B22); }',
-      'body.night .cb-saved-row.active { border-color: var(--cm-accent, #E8B858); }',
+      '.cb-input { flex: 1; min-width: 0; height: 36px; border-radius: 999px; border: 1px solid var(--cb-line); background: transparent; color: var(--cb-ink); padding: 0 14px; font: inherit; font-size: 13px; outline: none; }',
+      '.cb-save-btn { height: 36px; padding: 0 16px; border-radius: 999px; border: 0; background: var(--cb-accent); color: var(--cb-on-accent); font: inherit; font-size: 12.5px; font-weight: 400; cursor: pointer; flex-shrink: 0; }',
+      '.cb-saved-list { display: flex; flex-direction: column; gap: 7px; }',
+      '.cb-saved-row { display: flex; align-items: center; gap: 9px; padding: 8px 11px; border-radius: 13px; border: 1px solid var(--cb-line); background: var(--cb-card); }',
+      '.cb-saved-row.on { border-color: var(--cb-accent); }',
       '.cb-saved-apply { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; display: flex; align-items: center; gap: 9px; text-align: left; cursor: pointer; padding: 0; }',
       '.cb-mini-dots { display: flex; gap: 3px; flex-shrink: 0; }',
       '.cb-mini-dots span { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(128,128,128,0.25); }',
       '.cb-saved-name { font-size: 13px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
-      '.cb-saved-sub { font-size: 10.5px; opacity: 0.56; font-weight: 300; }',
-      '.cb-row-act { border: 1px solid rgba(128,128,128,0.20); background: transparent; color: inherit; border-radius: 8px; height: 28px; padding: 0 8px; font-size: 11.5px; font-weight: 300; cursor: pointer; flex-shrink: 0; }',
-      '.cb-empty { text-align: center; padding: 18px 8px; font-size: 12.5px; font-weight: 300; opacity: 0.6; }',
-      '.cb-footer-row { display: flex; align-items: center; justify-content: space-between; padding-top: 6px; border-top: 1px solid rgba(128,128,128,0.12); }',
-      '.cb-count { font-size: 11px; font-weight: 300; opacity: 0.58; }',
-      '.cb-reset-btn { border: 1px solid rgba(128,128,128,0.26); background: transparent; color: inherit; border-radius: 999px; height: 30px; padding: 0 12px; font-size: 12px; font-weight: 300; cursor: pointer; }',
-      '.cb-inline-rename { flex: 1; min-width: 0; height: 28px; border-radius: 7px; border: 1px solid var(--cm-accent, #A62B22); background: rgba(255,255,255,0.85); color: #1E1A16; padding: 0 8px; font-size: 12.5px; font-family: inherit; }',
-      'body.night .cb-inline-rename { background: rgba(0,0,0,0.45); color: #F2E8D5; border-color: var(--cm-accent, #E8B858); }'
+      '.cb-saved-sub { font-size: 10.5px; color: var(--cb-muted); }',
+      '.cb-row-act { border: 1px solid var(--cb-line); background: transparent; color: var(--cb-ink); border-radius: 999px; height: 27px; padding: 0 10px; font: inherit; font-size: 11.5px; cursor: pointer; flex-shrink: 0; }',
+      '.cb-inline-rename { flex: 1; min-width: 0; height: 28px; border-radius: 999px; border: 1px solid var(--cb-accent); background: transparent; color: var(--cb-ink); padding: 0 10px; font: inherit; font-size: 12.5px; }',
+      '.cb-empty { text-align: center; padding: 20px 8px; font-size: 12.5px; color: var(--cb-muted); }',
+      /* Footer (Crew-builder style) */
+      '.cb-foot { display: flex; gap: 8px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--cb-line); flex-shrink: 0; }',
+      '.cb-foot button { border-radius: 999px; padding: 10px 14px; font: inherit; font-size: 13.5px; letter-spacing: 0.04em; cursor: pointer; border: 1px solid var(--cb-line); background: transparent; color: var(--cb-ink); -webkit-tap-highlight-color: transparent; }',
+      '.cb-foot button:disabled { opacity: 0.35; cursor: default; }',
+      '.cb-foot .cb-apply { flex: 1; background: var(--cb-accent); border-color: var(--cb-accent); color: var(--cb-on-accent); font-weight: 400; }'
     ].join('\n');
     document.head.appendChild(style);
   }
@@ -964,58 +947,102 @@
     uiEl.id = 'castleBuilderSheet';
     uiEl.setAttribute('aria-label', 'Map builder');
     uiEl.innerHTML = [
-      '<div class="cb-grab" aria-hidden="true"></div>',
-      '<div class="cb-head">',
-      '  <div class="cb-title-wrap"><h2 class="cb-title">Map builder</h2><span class="cb-badge" id="cbActiveBadge"></span></div>',
-      '  <div class="cb-head-actions">',
-      '    <button type="button" class="cb-icon-btn" id="cbModeToggle" aria-label="Toggle day or night preview"></button>',
-      '    <button type="button" class="cb-icon-btn" id="cbCollapseBtn" aria-label="Preview full map">Preview</button>',
-      '    <button type="button" class="cb-done-btn" id="cbDoneBtn">Done</button>',
+      '<div class="cb-panel">',
+      '  <div class="cb-head">',
+      '    <div class="cb-head-left"><h2 class="cb-title">Map builder</h2><span class="cb-badge" id="cbActiveBadge"></span></div>',
+      '    <button type="button" class="cb-x" id="cbCloseBtn" aria-label="Close Map builder">&times;</button>',
       '  </div>',
-      '</div>',
-      '<div class="cb-tabs" role="tablist">',
-      '  <button type="button" class="cb-tab active" role="tab" data-cb-tab="presets">Presets</button>',
-      '  <button type="button" class="cb-tab" role="tab" data-cb-tab="customize">Customize</button>',
-      '  <button type="button" class="cb-tab" role="tab" data-cb-tab="saved">My styles</button>',
-      '</div>',
-      '<div class="cb-body" id="cbBody"></div>'
+      '  <div class="cb-preview-wrap" id="cbPreviewWrap">',
+      '    <div id="cbPreviewCanvas"></div>',
+      '    <div class="cb-compare-badge" id="cbCompareBadge">Original Classic</div>',
+      '    <div class="cb-prev-top-right" role="group" aria-label="Preview day or night">',
+      '      <button type="button" id="cbPrevDayBtn" data-cb-prev-mode="day">Day</button>',
+      '      <button type="button" id="cbPrevNightBtn" data-cb-prev-mode="night">Night</button>',
+      '    </div>',
+      '    <button type="button" class="cb-compare-pill" id="cbCompareBtn">Hold to compare</button>',
+      '  </div>',
+      '  <div class="cb-sec">Start from a preset</div>',
+      '  <div class="cb-preset-strip" id="cbPresetStrip"></div>',
+      '  <div class="cb-tabs" role="tablist">',
+      '    <button type="button" class="cb-tab" role="tab" data-cb-tab="roads">Roads</button>',
+      '    <button type="button" class="cb-tab" role="tab" data-cb-tab="buildings">Buildings</button>',
+      '    <button type="button" class="cb-tab" role="tab" data-cb-tab="nature">Nature</button>',
+      '    <button type="button" class="cb-tab" role="tab" data-cb-tab="water">Water</button>',
+      '    <button type="button" class="cb-tab" role="tab" data-cb-tab="labels">Labels</button>',
+      '    <button type="button" class="cb-tab" role="tab" data-cb-tab="saved">My styles</button>',
+      '  </div>',
+      '  <div class="cb-body" id="cbBody"></div>',
+      '  <div class="cb-foot">',
+      '    <button type="button" id="cbUndoBtn">Undo</button>',
+      '    <button type="button" id="cbResetClassicBtn">Reset</button>',
+      '    <button type="button" class="cb-apply" id="cbDoneBtn">Apply to map</button>',
+      '  </div>',
+      '</div>'
     ].join('');
     document.body.appendChild(uiEl);
 
-    uiEl.querySelector('#cbDoneBtn').addEventListener('click', close);
-    uiEl.querySelector('#cbCollapseBtn').addEventListener('click', function() {
-      isCollapsed = !isCollapsed;
-      uiEl.classList.toggle('collapsed', isCollapsed);
-      uiEl.querySelector('#cbCollapseBtn').textContent = isCollapsed ? 'Edit' : 'Preview';
+    uiEl.querySelector('#cbCloseBtn').addEventListener('click', close);
+    uiEl.querySelector('#cbDoneBtn').addEventListener('click', function() {
+      applyNow(true);
+      close();
     });
-    uiEl.querySelector('#cbModeToggle').addEventListener('click', function() {
-      var isNight = document.body.classList.contains('night');
-      if (typeof chooseThemeMode === 'function') chooseThemeMode(isNight ? 'day' : 'night');
-      renderUI();
+    uiEl.querySelector('#cbUndoBtn').addEventListener('click', undo);
+    uiEl.querySelector('#cbResetClassicBtn').addEventListener('click', function() { resetToClassic(); });
+
+    uiEl.querySelectorAll('[data-cb-prev-mode]').forEach(function(btn) {
+      btn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        previewNight = btn.getAttribute('data-cb-prev-mode') === 'night';
+        uiEl.classList.toggle('cb-night-ui', previewNight);
+        updatePreviewSvg();
+        renderUI();
+      });
     });
+
+    // Press-and-hold to compare with original Classic (works on button or preview canvas)
+    var startCompare = function(e) {
+      if (e.target && e.target.closest && e.target.closest('.cb-prev-top-right')) return;
+      comparingOriginal = true;
+      updatePreviewSvg();
+    };
+    var endCompare = function() {
+      if (!comparingOriginal) return;
+      comparingOriginal = false;
+      updatePreviewSvg();
+    };
+    var prevWrap = uiEl.querySelector('#cbPreviewWrap');
+    prevWrap.addEventListener('pointerdown', startCompare);
+    window.addEventListener('pointerup', endCompare);
+    window.addEventListener('pointercancel', endCompare);
+    prevWrap.addEventListener('pointerleave', endCompare);
+
     uiEl.querySelectorAll('[data-cb-tab]').forEach(function(btn) {
       btn.addEventListener('click', function() {
         activeTab = btn.getAttribute('data-cb-tab');
-        if (isCollapsed) {
-          isCollapsed = false;
-          uiEl.classList.remove('collapsed');
-          uiEl.querySelector('#cbCollapseBtn').textContent = 'Preview';
-        }
         renderUI();
       });
     });
     return uiEl;
   }
 
+  function getActiveColorKey() {
+    if (activeTab === 'roads') return subKey.roads || 'major';
+    if (activeTab === 'buildings') return 'bldg';
+    if (activeTab === 'nature') return subKey.nature || 'park';
+    if (activeTab === 'water') return 'water';
+    if (activeTab === 'labels') return 'label';
+    return 'major';
+  }
+
   function getCurrentElementHex(key) {
-    var night = document.body.classList.contains('night');
-    var p = getResolvedPalette(night) || PRESET_MAP.classic[night ? 'night' : 'day'];
+    var p = resolvePaletteForState(activeState, previewNight);
     return normHex(p[key] || '#888888');
   }
 
   function updatePickerVisuals() {
-    if (!uiEl || activeTab !== 'customize') return;
-    var hex = getCurrentElementHex(selectedElKey);
+    if (!uiEl) return;
+    var key = getActiveColorKey();
+    var hex = getCurrentElementHex(key);
     var hsl = hexToHsl(hex);
     var hexEl = uiEl.querySelector('#cbHexVal');
     if (hexEl) hexEl.textContent = hex;
@@ -1024,259 +1051,212 @@
       lSlider.style.background = 'linear-gradient(90deg, ' + hslToHex(hsl[0], Math.max(hsl[1], 18), 8) + ' 0%, ' +
         hslToHex(hsl[0], Math.max(hsl[1], 18), 50) + ' 50%, ' + hslToHex(hsl[0], Math.max(hsl[1], 18), 96) + ' 100%)';
     }
-    var dot = uiEl.querySelector('.cb-el-pill[data-cb-el="' + selectedElKey + '"] .cb-dot');
-    if (dot) dot.style.background = hex;
+    var undoBtn = uiEl.querySelector('#cbUndoBtn');
+    if (undoBtn) undoBtn.disabled = undoStack.length === 0;
     var badge = uiEl.querySelector('#cbActiveBadge');
     if (badge) badge.textContent = activeState ? (activeState.name || (PRESET_MAP[activeState.preset] ? PRESET_MAP[activeState.preset].name : 'Custom')) : 'Classic';
   }
 
-  var renamingId = null;
+  function renderColorControlsHtml(key) {
+    var curHex = getCurrentElementHex(key);
+    var hsl = hexToHsl(curHex);
+    var swList = SWATCHES[key] || SWATCHES.major;
+    var hasOv = !!(activeState && activeState.overrides && activeState.overrides[key]);
+    var swatches = swList.map(function(sw) {
+      var act = normHex(sw) === curHex;
+      return '<button type="button" class="cb-sw' + (act ? ' on' : '') + '" data-cb-swatch="' + sw + '" style="background:' + sw + '" aria-label="Color ' + sw + '"></button>';
+    }).join('');
+    var lGrad = 'linear-gradient(90deg, ' + hslToHex(hsl[0], Math.max(hsl[1], 18), 8) + ' 0%, ' +
+      hslToHex(hsl[0], Math.max(hsl[1], 18), 50) + ' 50%, ' + hslToHex(hsl[0], Math.max(hsl[1], 18), 96) + ' 100%)';
+    return [
+      '<div class="cb-swatch-row">' + swatches + '</div>',
+      '<div class="cb-slider-row"><span class="cb-slider-lbl">Hue</span><input type="range" class="cb-range hue" id="cbHueRange" min="0" max="359" value="' + hsl[0] + '"><span class="cb-slider-val" id="cbHexVal">' + curHex + '</span></div>',
+      '<div class="cb-slider-row"><span class="cb-slider-lbl">Lightness</span><input type="range" class="cb-range" id="cbLightRange" min="5" max="96" value="' + hsl[2] + '" style="background:' + lGrad + '">' +
+        (hasOv ? '<button type="button" class="cb-row-act" id="cbClearOvBtn" style="width:54px;height:24px;font-size:10.5px;">Reset</button>' : '<span class="cb-slider-val">' + hsl[2] + '%</span>') + '</div>'
+    ].join('');
+  }
+
+  function wireColorControls(body, key) {
+    var curHex = getCurrentElementHex(key);
+    var hsl = hexToHsl(curHex);
+    var curSat = Math.max(hsl[1], 36);
+    body.querySelectorAll('[data-cb-swatch]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        setElementColor(key, btn.getAttribute('data-cb-swatch'), true);
+        renderUI();
+      });
+    });
+    var hueInp = body.querySelector('#cbHueRange');
+    var lightInp = body.querySelector('#cbLightRange');
+    var recorded = false;
+    var onSlide = function() {
+      var h = Number(hueInp.value), l = Number(lightInp.value);
+      setElementColor(key, hslToHex(h, curSat, l), !recorded);
+      recorded = true;
+    };
+    var onEnd = function() { recorded = false; };
+    if (hueInp) { hueInp.addEventListener('input', onSlide); hueInp.addEventListener('change', onEnd); }
+    if (lightInp) { lightInp.addEventListener('input', onSlide); lightInp.addEventListener('change', onEnd); }
+    var clr = body.querySelector('#cbClearOvBtn');
+    if (clr) clr.addEventListener('click', function() { clearElementColor(key); });
+  }
 
   function renderUI() {
     if (!uiEl) return;
-    var night = document.body.classList.contains('night');
-    var badge = uiEl.querySelector('#cbActiveBadge');
     var activePresetId = activeState ? activeState.preset : 'classic';
-    if (badge) {
-      var lbl = activeState ? (activeState.name || (PRESET_MAP[activePresetId] ? PRESET_MAP[activePresetId].name : 'Custom')) : 'Classic';
-      badge.textContent = lbl;
-    }
-    var modeBtn = uiEl.querySelector('#cbModeToggle');
-    if (modeBtn) modeBtn.textContent = night ? 'Night' : 'Day';
+    var badge = uiEl.querySelector('#cbActiveBadge');
+    if (badge) badge.textContent = activeState ? (activeState.name || (PRESET_MAP[activePresetId] ? PRESET_MAP[activePresetId].name : 'Custom')) : 'Classic';
+
+    uiEl.querySelector('#cbPrevDayBtn').classList.toggle('on', !previewNight);
+    uiEl.querySelector('#cbPrevNightBtn').classList.toggle('on', previewNight);
+    uiEl.querySelector('#cbUndoBtn').disabled = undoStack.length === 0;
+
+    // Preset strip
+    var strip = uiEl.querySelector('#cbPresetStrip');
+    strip.innerHTML = PRESETS.map(function(pr) {
+      var pal = pr[previewNight ? 'night' : 'day'];
+      var isAct = (!activeState && pr.id === 'classic') || (activeState && activeState.preset === pr.id);
+      return '<button type="button" class="cb-preset-chip' + (isAct ? ' on' : '') + '" data-cb-preset="' + pr.id + '">' +
+        '<div class="cb-swatch-bar"><span style="background:' + pal.land + '"></span><span style="background:' + pal.water + '"></span><span style="background:' + pal.park + '"></span><span style="background:' + pal.mot + '"></span></div>' +
+        '<span class="cb-preset-name">' + escHtml(pr.name) + '</span>' +
+      '</button>';
+    }).join('');
+    strip.querySelectorAll('[data-cb-preset]').forEach(function(btn) {
+      btn.addEventListener('click', function() { selectPreset(btn.getAttribute('data-cb-preset')); });
+    });
 
     uiEl.querySelectorAll('[data-cb-tab]').forEach(function(btn) {
       var on = btn.getAttribute('data-cb-tab') === activeTab;
-      btn.classList.toggle('active', on);
+      btn.classList.toggle('on', on);
       btn.setAttribute('aria-selected', on ? 'true' : 'false');
     });
 
     var body = uiEl.querySelector('#cbBody');
-    if (activeTab === 'presets') {
-      var html = '<div class="cb-preset-grid">';
-      PRESETS.forEach(function(pr) {
-        var pal = pr[night ? 'night' : 'day'];
-        var isAct = (!activeState && pr.id === 'classic') || (activeState && activeState.preset === pr.id && (!activeState.overrides || Object.keys(activeState.overrides).length === 0));
-        html += '<button type="button" class="cb-preset-card' + (isAct ? ' active' : '') + '" data-cb-preset="' + pr.id + '">' +
-          '<div class="cb-swatch-bar">' +
-            '<span style="background:' + pal.land + '"></span>' +
-            '<span style="background:' + pal.water + '"></span>' +
-            '<span style="background:' + pal.park + '"></span>' +
-            '<span style="background:' + pal.major + '"></span>' +
-            '<span style="background:' + pal.mot + '"></span>' +
-          '</div>' +
-          '<div class="cb-preset-meta"><span class="cb-preset-name">' + escHtml(pr.name) + '</span><span class="cb-preset-sub">' + escHtml(pr.sub) + '</span></div>' +
-        '</button>';
-      });
-      html += '</div>';
-      body.innerHTML = html;
-      body.querySelectorAll('[data-cb-preset]').forEach(function(btn) {
-        btn.addEventListener('click', function() { selectPreset(btn.getAttribute('data-cb-preset')); });
-      });
+    var roadScale = activeState && typeof activeState.roadScale === 'number' ? activeState.roadScale : 1;
+    var bldgOp = activeState && typeof activeState.bldgOpacity === 'number' ? activeState.bldgOpacity : 0.72;
+    var density = activeState && activeState.labelDensity ? activeState.labelDensity : 'normal';
+
+    if (activeTab === 'roads') {
+      var rk = subKey.roads || 'major';
+      body.innerHTML = '<div class="cb-card">' +
+        '<div class="cb-sub-seg"><button type="button" data-cb-sub="major" class="' + (rk === 'major' ? 'on' : '') + '">Major &amp; highway</button><button type="button" data-cb-sub="minor" class="' + (rk === 'minor' ? 'on' : '') + '">Minor streets</button></div>' +
+        renderColorControlsHtml(rk) +
+      '</div><div class="cb-card">' +
+        '<div class="cb-slider-row"><span class="cb-slider-lbl">Road width</span><input type="range" class="cb-range" id="cbRoadScale" min="0.6" max="1.8" step="0.05" value="' + roadScale + '"><span class="cb-slider-val" id="cbRoadScaleVal">' + roadScale.toFixed(2) + 'x</span></div>' +
+      '</div>';
+      body.querySelectorAll('[data-cb-sub]').forEach(function(b) { b.addEventListener('click', function() { subKey.roads = b.getAttribute('data-cb-sub'); renderUI(); }); });
+      wireColorControls(body, rk);
+      var rInp = body.querySelector('#cbRoadScale'), rVal = body.querySelector('#cbRoadScaleVal'), rRec = false;
+      rInp.addEventListener('input', function() { var v = Number(rInp.value); rVal.textContent = v.toFixed(2) + 'x'; setRoadScale(v, !rRec); rRec = true; });
+      rInp.addEventListener('change', function() { rRec = false; });
       return;
     }
 
-    if (activeTab === 'customize') {
-      var curHex = getCurrentElementHex(selectedElKey);
-      var hsl = hexToHsl(curHex);
-      var curElObj = ELEMENTS[0];
-      for (var i = 0; i < ELEMENTS.length; i++) { if (ELEMENTS[i].key === selectedElKey) { curElObj = ELEMENTS[i]; break; } }
-      var roadScale = activeState && typeof activeState.roadScale === 'number' ? activeState.roadScale : 1;
-      var bldgOp = activeState && typeof activeState.bldgOpacity === 'number' ? activeState.bldgOpacity : 0.72;
-      var density = activeState && activeState.labelDensity ? activeState.labelDensity : 'normal';
-      var hasOv = activeState && activeState.overrides && activeState.overrides[selectedElKey];
+    if (activeTab === 'buildings') {
+      body.innerHTML = '<div class="cb-card">' + renderColorControlsHtml('bldg') + '</div>' +
+        '<div class="cb-card"><div class="cb-slider-row"><span class="cb-slider-lbl">Opacity</span><input type="range" class="cb-range" id="cbBldgOp" min="0" max="1" step="0.05" value="' + bldgOp + '"><span class="cb-slider-val" id="cbBldgOpVal">' + Math.round(bldgOp * 100) + '%</span></div></div>';
+      wireColorControls(body, 'bldg');
+      var bInp = body.querySelector('#cbBldgOp'), bVal = body.querySelector('#cbBldgOpVal'), bRec = false;
+      bInp.addEventListener('input', function() { var v = Number(bInp.value); bVal.textContent = Math.round(v * 100) + '%'; setBldgOpacity(v, !bRec); bRec = true; });
+      bInp.addEventListener('change', function() { bRec = false; });
+      return;
+    }
 
-      var pills = ELEMENTS.map(function(el) {
-        var c = getCurrentElementHex(el.key);
-        return '<button type="button" class="cb-el-pill' + (el.key === selectedElKey ? ' active' : '') + '" data-cb-el="' + el.key + '">' +
-          '<span class="cb-dot" style="background:' + c + '"></span>' + escHtml(el.label) + '</button>';
-      }).join('');
+    if (activeTab === 'nature') {
+      var nk = subKey.nature || 'park';
+      body.innerHTML = '<div class="cb-card">' +
+        '<div class="cb-sub-seg"><button type="button" data-cb-sub="park" class="' + (nk === 'park' ? 'on' : '') + '">Parks &amp; green</button><button type="button" data-cb-sub="land" class="' + (nk === 'land' ? 'on' : '') + '">Land &amp; ground</button></div>' +
+        renderColorControlsHtml(nk) +
+      '</div>';
+      body.querySelectorAll('[data-cb-sub]').forEach(function(b) { b.addEventListener('click', function() { subKey.nature = b.getAttribute('data-cb-sub'); renderUI(); }); });
+      wireColorControls(body, nk);
+      return;
+    }
 
-      var swatches = curElObj.swatches.map(function(sw) {
-        var act = normHex(sw) === curHex;
-        return '<button type="button" class="cb-swatch-btn' + (act ? ' active' : '') + '" data-cb-swatch="' + sw + '" style="background:' + sw + '" aria-label="Color ' + sw + '"></button>';
-      }).join('');
+    if (activeTab === 'water') {
+      body.innerHTML = '<div class="cb-card">' + renderColorControlsHtml('water') + '</div>';
+      wireColorControls(body, 'water');
+      return;
+    }
 
-      var lGrad = 'linear-gradient(90deg, ' + hslToHex(hsl[0], Math.max(hsl[1], 18), 8) + ' 0%, ' +
-        hslToHex(hsl[0], Math.max(hsl[1], 18), 50) + ' 50%, ' + hslToHex(hsl[0], Math.max(hsl[1], 18), 96) + ' 100%)';
-
-      body.innerHTML = [
-        '<div class="cb-el-strip">' + pills + '</div>',
-        '<div class="cb-picker-card">',
-        '  <div class="cb-swatch-row">' + swatches + '</div>',
-        '  <div class="cb-slider-row"><span class="cb-slider-lbl">Hue</span><input type="range" class="cb-range hue" id="cbHueRange" min="0" max="359" value="' + hsl[0] + '"><span class="cb-slider-val" id="cbHexVal">' + curHex + '</span></div>',
-        '  <div class="cb-slider-row"><span class="cb-slider-lbl">Lightness</span><input type="range" class="cb-range" id="cbLightRange" min="5" max="96" value="' + hsl[2] + '" style="background:' + lGrad + '">' +
-             (hasOv ? '<button type="button" class="cb-row-act" id="cbClearOvBtn" style="width:54px;height:24px;font-size:10.5px;">Reset</button>' : '<span class="cb-slider-val">' + hsl[2] + '%</span>') + '</div>',
-        '</div>',
-        '<div class="cb-tune-card">',
-        '  <div class="cb-slider-row"><span class="cb-slider-lbl">Road width</span><input type="range" class="cb-range" id="cbRoadScale" min="0.6" max="1.8" step="0.05" value="' + roadScale + '"><span class="cb-slider-val" id="cbRoadScaleVal">' + roadScale.toFixed(2) + 'x</span></div>',
-        '  <div class="cb-slider-row"><span class="cb-slider-lbl">Buildings</span><input type="range" class="cb-range" id="cbBldgOp" min="0" max="1" step="0.05" value="' + bldgOp + '"><span class="cb-slider-val" id="cbBldgOpVal">' + Math.round(bldgOp * 100) + '%</span></div>',
-        '  <div class="cb-slider-row"><span class="cb-slider-lbl">Labels</span><div class="cb-seg" role="radiogroup" aria-label="Label density">' +
-             '<button type="button" data-cb-density="fewer" class="' + (density === 'fewer' ? 'active' : '') + '">Fewer</button>' +
-             '<button type="button" data-cb-density="normal" class="' + (density === 'normal' ? 'active' : '') + '">Normal</button>' +
-             '<button type="button" data-cb-density="more" class="' + (density === 'more' ? 'active' : '') + '">More</button>' +
-           '</div></div>',
-        '</div>'
-      ].join('');
-
-      body.querySelectorAll('[data-cb-el]').forEach(function(btn) {
-        btn.addEventListener('click', function() { selectedElKey = btn.getAttribute('data-cb-el'); renderUI(); });
-      });
-      body.querySelectorAll('[data-cb-swatch]').forEach(function(btn) {
-        btn.addEventListener('click', function() {
-          var sw = btn.getAttribute('data-cb-swatch');
-          setElementColor(selectedElKey, sw);
-          renderUI();
-        });
-      });
-      var hueInp = body.querySelector('#cbHueRange');
-      var lightInp = body.querySelector('#cbLightRange');
-      var curSat = Math.max(hsl[1], 36);
-      var onColorSlide = function() {
-        var h = Number(hueInp.value), l = Number(lightInp.value);
-        setElementColor(selectedElKey, hslToHex(h, curSat, l));
-      };
-      hueInp.addEventListener('input', onColorSlide);
-      lightInp.addEventListener('input', onColorSlide);
-
-      var clrBtn = body.querySelector('#cbClearOvBtn');
-      if (clrBtn) clrBtn.addEventListener('click', function() { clearElementColor(selectedElKey); });
-
-      var roadInp = body.querySelector('#cbRoadScale');
-      var roadVal = body.querySelector('#cbRoadScaleVal');
-      roadInp.addEventListener('input', function() {
-        var v = Number(roadInp.value);
-        roadVal.textContent = v.toFixed(2) + 'x';
-        setRoadScale(v);
-      });
-      var bldgInp = body.querySelector('#cbBldgOp');
-      var bldgVal = body.querySelector('#cbBldgOpVal');
-      bldgInp.addEventListener('input', function() {
-        var v = Number(bldgInp.value);
-        bldgVal.textContent = Math.round(v * 100) + '%';
-        setBldgOpacity(v);
-      });
-      body.querySelectorAll('[data-cb-density]').forEach(function(btn) {
-        btn.addEventListener('click', function() { setLabelDensity(btn.getAttribute('data-cb-density')); });
-      });
+    if (activeTab === 'labels') {
+      body.innerHTML = '<div class="cb-card">' + renderColorControlsHtml('label') + '</div>' +
+        '<div class="cb-card"><div class="cb-slider-row"><span class="cb-slider-lbl">Density</span><div class="cb-seg" role="radiogroup" aria-label="Label density">' +
+          '<button type="button" data-cb-density="fewer" class="' + (density === 'fewer' ? 'on' : '') + '">Fewer</button>' +
+          '<button type="button" data-cb-density="normal" class="' + (density === 'normal' ? 'on' : '') + '">Normal</button>' +
+          '<button type="button" data-cb-density="more" class="' + (density === 'more' ? 'on' : '') + '">More</button>' +
+        '</div></div></div>';
+      wireColorControls(body, 'label');
+      body.querySelectorAll('[data-cb-density]').forEach(function(b) { b.addEventListener('click', function() { setLabelDensity(b.getAttribute('data-cb-density')); }); });
       return;
     }
 
     if (activeTab === 'saved') {
       var list = loadSavedStyles();
-      var rowsHtml = '';
-      if (!list.length) {
-        rowsHtml = '<div class="cb-empty">No saved styles yet. Customize a look and save it here.</div>';
-      } else {
-        rowsHtml = '<div class="cb-saved-list">' + list.map(function(item) {
-          var isAct = activeState && activeState.savedId === item.id;
-          var dots = (item.swatches || ['#F4F0E8','#CDD1C6','#E5E3D8','#B8B1A5']).slice(0, 4).map(function(c) {
-            return '<span style="background:' + escHtml(c) + '"></span>';
-          }).join('');
-          if (renamingId === item.id) {
-            return '<div class="cb-saved-row' + (isAct ? ' active' : '') + '" data-cb-saved-id="' + escHtml(item.id) + '">' +
-              '<input type="text" class="cb-inline-rename" id="cbRenameInput" value="' + escHtml(item.name) + '" maxlength="32">' +
-              '<button type="button" class="cb-row-act" data-cb-rename-ok="' + escHtml(item.id) + '">Save</button>' +
-              '<button type="button" class="cb-row-act" data-cb-rename-cancel="1">Cancel</button>' +
+      var rowsHtml = !list.length
+        ? '<div class="cb-empty">No saved styles yet. Name your look above to keep it.</div>'
+        : '<div class="cb-saved-list">' + list.map(function(item) {
+            var isAct = activeState && activeState.savedId === item.id;
+            var dots = (item.swatches || ['#F4F0E8','#CDD1C6','#E5E3D8','#B8B1A5']).slice(0, 4).map(function(c) { return '<span style="background:' + escHtml(c) + '"></span>'; }).join('');
+            if (renamingId === item.id) {
+              return '<div class="cb-saved-row' + (isAct ? ' on' : '') + '"><input type="text" class="cb-inline-rename" id="cbRenameInput" value="' + escHtml(item.name) + '" maxlength="32"><button type="button" class="cb-row-act" data-cb-rename-ok="' + escHtml(item.id) + '">Save</button><button type="button" class="cb-row-act" data-cb-rename-cancel="1">Cancel</button></div>';
+            }
+            var pName = PRESET_MAP[item.preset] ? PRESET_MAP[item.preset].name : 'Custom';
+            return '<div class="cb-saved-row' + (isAct ? ' on' : '') + '">' +
+              '<button type="button" class="cb-saved-apply" data-cb-apply="' + escHtml(item.id) + '"><div class="cb-mini-dots">' + dots + '</div><div style="min-width:0"><div class="cb-saved-name">' + escHtml(item.name) + '</div><div class="cb-saved-sub">' + escHtml(pName) + '</div></div></button>' +
+              '<button type="button" class="cb-row-act" data-cb-rename="' + escHtml(item.id) + '">Rename</button>' +
+              '<button type="button" class="cb-row-act" data-cb-delete="' + escHtml(item.id) + '">Delete</button>' +
             '</div>';
-          }
-          var pName = PRESET_MAP[item.preset] ? PRESET_MAP[item.preset].name : 'Custom';
-          return '<div class="cb-saved-row' + (isAct ? ' active' : '') + '" data-cb-saved-id="' + escHtml(item.id) + '">' +
-            '<button type="button" class="cb-saved-apply" data-cb-apply="' + escHtml(item.id) + '">' +
-              '<div class="cb-mini-dots">' + dots + '</div>' +
-              '<div style="min-width:0"><div class="cb-saved-name">' + escHtml(item.name) + '</div><div class="cb-saved-sub">' + escHtml(pName) + '</div></div>' +
-            '</button>' +
-            '<button type="button" class="cb-row-act" data-cb-rename="' + escHtml(item.id) + '">Rename</button>' +
-            '<button type="button" class="cb-row-act" data-cb-delete="' + escHtml(item.id) + '" aria-label="Delete ' + escHtml(item.name) + '">Delete</button>' +
-          '</div>';
-        }).join('') + '</div>';
-      }
+          }).join('') + '</div>';
 
-      body.innerHTML = [
-        '<div class="cb-save-bar">',
-        '  <input type="text" class="cb-input" id="cbStyleNameInput" placeholder="Name this style..." maxlength="32">',
-        '  <button type="button" class="cb-save-btn" id="cbSaveStyleBtn"' + (list.length >= MAX_SAVED_STYLES ? ' disabled' : '') + '>Save</button>',
-        '</div>',
-        rowsHtml,
-        '<div class="cb-footer-row">',
-        '  <span class="cb-count">' + list.length + ' / ' + MAX_SAVED_STYLES + ' saved</span>',
-        '  <button type="button" class="cb-reset-btn" id="cbResetClassicBtn">Reset to Classic</button>',
-        '</div>'
-      ].join('');
-
+      body.innerHTML = '<div class="cb-save-bar"><input type="text" class="cb-input" id="cbStyleNameInput" placeholder="Name this style..." maxlength="32"><button type="button" class="cb-save-btn" id="cbSaveStyleBtn"' + (list.length >= MAX_SAVED_STYLES ? ' disabled' : '') + '>Save (' + list.length + '/' + MAX_SAVED_STYLES + ')</button></div>' + rowsHtml;
       var nameInp = body.querySelector('#cbStyleNameInput');
-      var doSave = function() {
-        var res = saveCurrentStyle(nameInp.value);
-        if (res.ok) nameInp.value = '';
-      };
+      var doSave = function() { var r = saveCurrentStyle(nameInp.value); if (r.ok) nameInp.value = ''; };
       body.querySelector('#cbSaveStyleBtn').addEventListener('click', doSave);
       nameInp.addEventListener('keydown', function(e) { if (e.key === 'Enter') doSave(); });
-      body.querySelector('#cbResetClassicBtn').addEventListener('click', function() { resetToClassic(); });
-
-      body.querySelectorAll('[data-cb-apply]').forEach(function(btn) {
-        btn.addEventListener('click', function() { applySavedStyle(btn.getAttribute('data-cb-apply')); });
-      });
-      body.querySelectorAll('[data-cb-rename]').forEach(function(btn) {
-        btn.addEventListener('click', function() {
-          renamingId = btn.getAttribute('data-cb-rename');
-          renderUI();
-          var rInp = uiEl.querySelector('#cbRenameInput');
-          if (rInp) { rInp.focus(); rInp.select(); }
-        });
-      });
-      body.querySelectorAll('[data-cb-rename-ok]').forEach(function(btn) {
-        btn.addEventListener('click', function() {
-          var rInp = uiEl.querySelector('#cbRenameInput');
-          var id = btn.getAttribute('data-cb-rename-ok');
-          renamingId = null;
-          if (rInp) renameSavedStyle(id, rInp.value);
-          else renderUI();
-        });
-      });
-      body.querySelectorAll('[data-cb-rename-cancel]').forEach(function(btn) {
-        btn.addEventListener('click', function() { renamingId = null; renderUI(); });
-      });
-      body.querySelectorAll('[data-cb-delete]').forEach(function(btn) {
-        btn.addEventListener('click', function() { deleteSavedStyle(btn.getAttribute('data-cb-delete')); });
-      });
+      body.querySelectorAll('[data-cb-apply]').forEach(function(b) { b.addEventListener('click', function() { applySavedStyle(b.getAttribute('data-cb-apply')); }); });
+      body.querySelectorAll('[data-cb-rename]').forEach(function(b) { b.addEventListener('click', function() { renamingId = b.getAttribute('data-cb-rename'); renderUI(); var ri = uiEl.querySelector('#cbRenameInput'); if (ri) { ri.focus(); ri.select(); } }); });
+      body.querySelectorAll('[data-cb-rename-ok]').forEach(function(b) { b.addEventListener('click', function() { var ri = uiEl.querySelector('#cbRenameInput'); var id = b.getAttribute('data-cb-rename-ok'); renamingId = null; if (ri) renameSavedStyle(id, ri.value); else renderUI(); }); });
+      body.querySelectorAll('[data-cb-rename-cancel]').forEach(function() { renamingId = null; renderUI(); });
+      body.querySelectorAll('[data-cb-delete]').forEach(function(b) { b.addEventListener('click', function() { deleteSavedStyle(b.getAttribute('data-cb-delete')); }); });
     }
   }
 
   function open(tab) {
-    if (typeof closeRoutePanel === 'function') {
-      try { closeRoutePanel(); } catch (e) {}
-    }
+    if (typeof closeRoutePanel === 'function') { try { closeRoutePanel(); } catch (e) {} }
     buildSheet();
-    if (tab && (tab === 'presets' || tab === 'customize' || tab === 'saved')) activeTab = tab;
+    previewNight = document.body.classList.contains('night');
+    uiEl.classList.toggle('cb-night-ui', previewNight);
+    if (tab && ['roads','buildings','nature','water','labels','saved'].indexOf(tab) !== -1) activeTab = tab;
+    else if (tab === 'presets' || tab === 'customize') activeTab = 'roads';
     isOpen = true;
-    isCollapsed = false;
-    uiEl.classList.remove('collapsed');
-    uiEl.querySelector('#cbCollapseBtn').textContent = 'Preview';
+    comparingOriginal = false;
+    updatePreviewSvg();
     renderUI();
+    document.body.classList.add('cb-editor-open');
     requestAnimationFrame(function() { if (uiEl) uiEl.classList.add('open'); });
   }
 
   function close() {
     isOpen = false;
     renamingId = null;
+    comparingOriginal = false;
+    document.body.classList.remove('cb-editor-open');
     if (uiEl) uiEl.classList.remove('open');
   }
 
-  // Initialize from localStorage on script load
   activeState = loadActiveFromStorage();
   syncMenuSubtitle();
-  if (activeState && typeof mapReady !== 'undefined' && mapReady) {
-    applyNow(true);
-  }
+  if (activeState && typeof mapReady !== 'undefined' && mapReady) applyNow(true);
 
   window.CastleBuilder = {
     _loaded: true,
     PRESETS: PRESETS,
-    ELEMENTS: ELEMENTS,
     open: open,
     close: close,
     isOpen: function() { return isOpen; },
     isActive: function() { return !!activeState; },
-    getActiveState: function() { return activeState ? JSON.parse(JSON.stringify(activeState)) : null; },
+    getActiveState: function() { return cloneState(activeState); },
     getActivePalette: getResolvedPalette,
     applyMap: applyMap,
     selectPreset: selectPreset,
@@ -1285,6 +1265,10 @@
     setRoadScale: setRoadScale,
     setBldgOpacity: setBldgOpacity,
     setLabelDensity: setLabelDensity,
+    undo: undo,
+    canUndo: function() { return undoStack.length > 0; },
+    setPreviewNight: function(n) { previewNight = !!n; if (uiEl) uiEl.classList.toggle('cb-night-ui', previewNight); if (isOpen) { updatePreviewSvg(); renderUI(); } },
+    setCompareOriginal: function(c) { comparingOriginal = !!c; if (isOpen) updatePreviewSvg(); },
     resetToClassic: resetToClassic,
     clearActive: clearActive,
     saveCurrentStyle: saveCurrentStyle,
