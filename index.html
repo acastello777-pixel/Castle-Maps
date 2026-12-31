@@ -35258,8 +35258,8 @@ html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip #end
  }
  hookMap();
  function modeChanged(){
-  if(!bottom()){ setOpen(false); body.classList.remove('bs-route-reveal','bs-side-open'); open=false; }
-  if(!nav()){ clearTimeout(hideTimer); body.classList.remove('bs-route-reveal'); }
+  if(!bottom()){ setOpen(false); if(revealed()||body.classList.contains('bs-side-open')) body.classList.remove('bs-route-reveal','bs-side-open'); open=false; }
+  if(!nav()){ clearTimeout(hideTimer); if(revealed()) body.classList.remove('bs-route-reveal'); }
   if(open) syncPanel();
  }
  new MutationObserver(modeChanged).observe(body,{attributes:true,attributeFilter:['class']});
