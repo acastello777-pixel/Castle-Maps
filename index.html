@@ -3,6 +3,25 @@
 <head>
   <!-- Castle Maps © 2026 Alex Castello Jr. All rights reserved. -->
   <meta charset="utf-8" />
+  <script id="castleSkipIntroEarly">
+  (function () {
+    window.CastleSkipIntro = false;
+    try {
+      if (localStorage.getItem('castle_maps_skip_intro_v1') !== '1') return;
+      var q = new URLSearchParams(location.search), override = q.get('preview') === 'welcome' || q.has('introWeather');
+      q.forEach(function (v, k) { if (k.indexOf('splash') === 0) override = true; });
+      if (override) return;
+      window.CastleSkipIntro = true;
+      var st = document.createElement('style');
+      st.id = 'castleSkipIntroStyle';
+      st.textContent = 'html #splashScreen{display:none!important;visibility:hidden!important;pointer-events:none!important;transition:none!important}html #splashScreen *{animation:none!important}';
+      document.head.appendChild(st);
+      document.addEventListener('DOMContentLoaded', function () {
+        if (typeof dismissSplash === 'function') dismissSplash(true);
+      });
+    } catch (e) {}
+  })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#F4F0E8" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -3780,7 +3799,7 @@ body:has(> #splashScreen:not(.hide)) > #mapPlaceCard * {
 </style>
 
 <script>/* introfix: run non-critical init only after the launch splash is gone */
-window.CastleAfterSplash=(function(){var q=[],done=false;function splashUp(){var el=document.getElementById('splashScreen');return !!(el&&el.isConnected&&!el.classList.contains('hide'));}
+window.CastleAfterSplash=(function(){var q=[],done=false;function splashUp(){if(window.CastleSkipIntro)return false;var el=document.getElementById('splashScreen');return !!(el&&el.isConnected&&!el.classList.contains('hide'));}
 function flush(){if(done)return;done=true;var f;while((f=q.shift())){try{f();}catch(e){console.warn('afterSplash',e);}}}
 function arm(){var el=document.getElementById('splashScreen');if(!splashUp()){setTimeout(flush,0);return;}
  var mo=new MutationObserver(function(){if(!splashUp()){mo.disconnect();setTimeout(flush,300);}});
@@ -4095,6 +4114,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
       </div>
     </div>
   </div>
+  <script>if(window.CastleSkipIntro)document.getElementById('splashScreen').classList.add('hide');</script>
   <script>
 
 (function () {
@@ -6604,7 +6624,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
   }catch(e){}
   render(media.matches?DURATION:0);
 })();
-CastleSplash.play();
+if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash.stop();}else CastleSplash.play();
   </script>
 
   <div id="map"></div>
@@ -7195,6 +7215,16 @@ CastleSplash.play();
       if (splashDismissed) return;
       var el = document.getElementById('splashScreen');
       if (!el) return;
+      if (window.CastleSkipIntro) {
+        splashDismissed = true;
+        if (window.CastleSplash) window.CastleSplash.stop();
+        el.classList.remove('hide');
+        el.classList.add('hide');
+        // Trigger the HUD observer; the splash remains hidden by the skip-intro CSS.
+        requestAnimationFrame(function () { if (el.parentNode) el.parentNode.removeChild(el); });
+        setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 100);
+        return;
+      }
       var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       var minimum = reducedMotion ? 1000 : 4000;
       var delay = immediate ? 0 : Math.max(0, minimum - (Date.now() - splashStartMs));
@@ -30863,6 +30893,7 @@ var driverView = (function() {
     navNorthOverride = false;
     clearManualManeuverZoom();
     body.classList.add('driver-view');
+    if (window.CastleSafety) CastleSafety.once('cockpit');
     layout(true); lens(true); styleMap(); layoutHud();
     followCamera(reduced() ? 0 : 900);
   }
@@ -31405,6 +31436,7 @@ var driverView = (function() {
       S.jHold = mph >= JUMP_ON ? S.jHold + dt : 0;
       if (S.jHold >= JUMP_HOLD) { S.jOn = true; S.jT = 0; S.bolts = []; S.boltAt = 0; }
     } else if (mph < JUMP_OFF) { S.jOn = false; S.jHold = 0; }
+    if (S.jOn && window.CastleSafety && !CastleSafety.done('egg')) CastleSafety.once('egg');
     if (reduced()) { S.jLevel = S.jOn ? 1 : 0; S.jFlash = 0; return; }
     if (S.jOn || S.jLevel > 0) {
       S.jT += dt;
@@ -34645,6 +34677,179 @@ window.CastleCrew={open:open,close:close,get:function(){return clone(active||DEF
     text: function () { return shown === null ? '' : format(shown); },
     format: format
   };
+})();
+</script>
+
+<!-- Castle Maps safety & rules -->
+<style id="castleSafetyStyle">
+  #castleSafety { flex: none; margin: -22px 0 0; border-top: 1px solid var(--sheet-hairline); font-family: var(--font-ui); }
+  #castleSafetyToggle {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; padding: 2px 0;
+    border: 0; background: transparent; color: var(--sheet-ink); text-align: left;
+    font-family: var(--font-ui); font-size: 13px; font-weight: 300; letter-spacing: .005em;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  #castleSafetyToggle svg {
+    width: 15px; height: 15px; flex: none; stroke: var(--sheet-muted); stroke-width: 1.5;
+    fill: none; stroke-linecap: round; stroke-linejoin: round;
+    transition: transform 240ms cubic-bezier(.22, 1, .36, 1);
+  }
+  #castleSafety.expanded #castleSafetyToggle svg { transform: rotate(180deg); }
+  #castleSafetyToggle:focus-visible { outline: 1px solid #A62B22; outline-offset: 2px; }
+  body.night #castleSafetyToggle:focus-visible { outline-color: #FFC24A; }
+  #castleSafetyBody {
+    display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden;
+    transition: grid-template-rows 240ms cubic-bezier(.22, 1, .36, 1), opacity 200ms ease-out, visibility 0s linear 240ms;
+  }
+  #castleSafety.expanded #castleSafetyBody {
+    grid-template-rows: 1fr; opacity: 1; visibility: visible;
+    transition: grid-template-rows 240ms cubic-bezier(.22, 1, .36, 1), opacity 200ms ease-out, visibility 0s;
+  }
+  #castleSafetyBody > div { min-height: 0; overflow: hidden; }
+  #castleSafety dl { margin: 0; padding: 0 0 4px; display: flex; flex-direction: column; gap: 14px; }
+  #castleSafety dt, #castleSafety dd { margin: 0; }
+  #castleSafety dt { font-family: var(--font-ui); font-size: 12px; font-weight: 400; color: var(--sheet-ink); }
+  #castleSafety dd { margin-top: 2px; font-family: var(--font-ui); font-size: 12px; font-weight: 300; line-height: 1.5; color: var(--sheet-muted); }
+  #castleSafetyNote {
+    position: fixed; z-index: 16; left: 50%; top: 42%; transform: translateX(-50%);
+    box-sizing: border-box; width: max-content; max-width: calc(100vw - 32px); padding: 8px 14px;
+    border: 1px solid var(--sheet-hairline); border-radius: 999px;
+    background: rgba(251, 245, 232, .94); color: #2E2924;
+    font-family: var(--font-ui); font-size: 12px; font-weight: 300; line-height: 1.35;
+    text-align: center; pointer-events: none !important;
+    animation: castleSafetyNote 4.5s ease both;
+  }
+  body.night #castleSafetyNote { background: rgba(22, 17, 13, .94); color: #EDE4D3; }
+  @keyframes castleSafetyNote { 0%, 100% { opacity: 0; } 8%, 85% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    #castleSafetyToggle svg, #castleSafetyBody, #castleSafety.expanded #castleSafetyBody { transition: none; }
+    #castleSafetyNote { animation: none; }
+  }
+</style>
+
+  <script id="castleSkipIntroToggleScript">
+  (function () {
+    var fs = document.getElementById('fsBtn');
+    var anchor = fs && fs.closest('#displaySection .sheet-toggle-row');
+    if (!anchor || document.getElementById('castleSkipIntroToggle')) return;
+    var key = 'castle_maps_skip_intro_v1';
+    var row = document.createElement('div');
+    row.className = 'sheet-toggle-row';
+    row.id = 'castleSkipIntroRow';
+    row.innerHTML = '<div class="sheet-toggle-copy"><span class="sheet-toggle-title">Skip intro animation</span>' +
+      '<span class="sheet-toggle-sub">Open straight to the map</span></div>' +
+      '<button id="castleSkipIntroToggle" type="button" class="sheet-switch" role="switch" aria-checked="false" aria-label="Skip intro animation"><span class="btn-tag"></span></button>';
+    anchor.parentNode.insertBefore(row, anchor.nextSibling);
+    var btn = row.querySelector('button');
+    var on = false;
+    try { on = localStorage.getItem(key) === '1'; } catch (e) {}
+    btn.setAttribute('aria-checked', on ? 'true' : 'false');
+    btn.addEventListener('click', function () {
+      var next = !on;
+      try { localStorage.setItem(key, next ? '1' : '0'); } catch (e) { return; }
+      on = next;
+      btn.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    window.addEventListener('storage', function (e) {
+      if (e.key !== key && e.key !== null) return;
+      try { on = localStorage.getItem(key) === '1'; } catch (err) {}
+      btn.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+  })();
+  </script>
+<script id="castleSafetyScript">
+(function () {
+  var version = document.getElementById('castleAppVersion');
+  if (version && version.parentNode && !document.getElementById('castleSafety')) {
+    var section = document.createElement('section');
+    section.id = 'castleSafety';
+    section.innerHTML =
+      '<h3 style="margin:0" id="castleSafetyHeading"><button type="button" id="castleSafetyToggle" aria-expanded="false" aria-controls="castleSafetyBody">' +
+      '<span>Safety &amp; rules</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button></h3>' +
+      '<div id="castleSafetyBody" role="region" aria-labelledby="castleSafetyToggle" inert><div><dl>' +
+      '<div><dt>Driving game</dt><dd>A game for fun, not for the road. Play only when parked or as a passenger. Never play while driving.</dd></div>' +
+      '<div><dt>88 mph Easter egg</dt><dd>Just for fun. We never encourage speeding or breaking the law. Always obey speed limits; this effect should only be experienced in a safe, controlled environment, such as a closed course.</dd></div>' +
+      '<div><dt>Cockpit view</dt><dd>A stylized view for enjoyment. Keep your eyes on the road and follow all traffic laws. Don\'t interact with the app while driving.</dd></div>' +
+      '<div><dt>General</dt><dd>Castle Maps is for general guidance. Routes, speed limits, traffic and weather may be inaccurate. Always follow road signs, local laws and your own judgment.</dd></div>' +
+      '</dl></div></div>';
+    version.parentNode.insertBefore(section, version);
+    var toggle = section.querySelector('#castleSafetyToggle');
+    var panel = section.querySelector('#castleSafetyBody');
+    toggle.addEventListener('click', function () {
+      var open = !section.classList.contains('expanded');
+      section.classList.toggle('expanded', open);
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      panel.inert = !open;
+      if (open) {
+        setTimeout(function () {
+          if (!section.classList.contains('expanded')) return;
+          var menu = section.closest('.main-menu-body');
+          if (!menu) return;
+          var s = section.getBoundingClientRect(), m = menu.getBoundingClientRect();
+          var below = s.bottom - m.bottom + 12;
+          if (below > 0) {
+            var delta = Math.min(below, Math.max(0, s.top - m.top - 8));
+            if (delta > 0) {
+              var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+              menu.scrollBy({ top: delta, behavior: reduce ? 'auto' : 'smooth' });
+            }
+          }
+        }, 260);
+      }
+    });
+  }
+
+  var messages = {
+    egg: 'Just for fun. Never speed; controlled environments only.',
+    cockpit: 'Keep your eyes on the road and follow all traffic laws.'
+  };
+  var seen = {};
+  function readSeen(kind) {
+    if (seen[kind]) return true;
+    try { seen[kind] = localStorage.getItem('castle_maps_safety_' + kind + '_v1') === '1'; } catch (e) {}
+    return !!seen[kind];
+  }
+  readSeen('egg'); readSeen('cockpit');
+  var timer = 0, delay = 0;
+
+  function flush() {
+    delay = 0;
+    if (!window.driverView || !window.driverView.isOn()) return;
+    var splash = document.getElementById('splashScreen');
+    if (splash) {
+      var cs = getComputedStyle(splash);
+      if (cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity) > .05) {
+        delay = setTimeout(flush, 500); return;
+      }
+    }
+    if (document.getElementById('castleSafetyNote')) { delay = setTimeout(flush, 500); return; }
+    var kind = pending.shift();
+    if (kind === 'egg' && window.CastleDriverWeather && !window.CastleDriverWeather.status().jump) kind = pending.shift();
+    if (!kind) return;
+    seen[kind] = true;
+    try { localStorage.setItem('castle_maps_safety_' + kind + '_v1', '1'); } catch (e) {}
+    var note = document.createElement('div');
+    note.id = 'castleSafetyNote';
+    note.setAttribute('role', 'status');
+    note.dataset.kind = kind;
+    note.textContent = messages[kind];
+    document.body.appendChild(note);
+    clearTimeout(timer);
+    timer = setTimeout(function () { note.remove(); }, 4500);
+    if (pending.length) delay = setTimeout(flush, 4600);
+  }
+
+  var pending = [];
+  window.CastleSafety = {
+    done: function (kind) { return !!seen[kind]; },
+    once: function (kind) {
+      if (!messages[kind] || seen[kind]) return;
+      if (pending.indexOf(kind) === -1) pending.push(kind);
+      if (!delay) delay = setTimeout(flush, 500);
+    }
+  };
+  if (window.driverView && window.driverView.isOn()) window.CastleSafety.once('cockpit');
 })();
 </script>
 
