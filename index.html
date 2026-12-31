@@ -8051,7 +8051,11 @@ CastleSplash.play();
       compass51.lastEvent = now;
       compass51.raw = h;
       if (compass51.heading === null || now - compass51.time > 3000) compass51.heading = h;
-      else compass51.heading = orientNorm(compass51.heading + shortestAngleDelta(compass51.heading, h) * 0.3);
+      else {
+        var cdt = Math.max(0.016, Math.min(0.5, (now - compass51.time) / 1000));
+        var cd = shortestAngleDelta(compass51.heading, h);
+        if (Math.abs(cd) >= 1.5) compass51.heading = orientNorm(compass51.heading + cd * (1 - Math.exp(-cdt / 0.35)));
+      }
       compass51.time = now;
       try { compass51Apply(); } catch (err) {}
     }
@@ -8083,14 +8087,8 @@ CastleSplash.play();
       if (!compass51Use()) return;
       arrowCourse.heading = compass51.heading;
       try { updateChevronRotation(); } catch (e) {}
-      try {
-        var o = mapOrientation;
-        if (o.mode === 'heading-up' && isFollowing && mapReady && !routeFitting && !o.manualAlign &&
-            typeof orientationCameraActive === 'function' && orientationCameraActive() &&
-            Math.abs(shortestAngleDelta(map.getBearing(), compass51.heading)) > 1.5) {
-          map.easeTo({ bearing: compass51.heading, duration: 250 });
-        }
-      } catch (e) {}
+      // The compass only turns the location marker. The map and cockpit camera
+      // follow the GPS course and hold still when stopped.
     }
     try {
       compass51Start();
@@ -14367,7 +14365,10 @@ CastleSplash.play();
 
     function orientationLastCourse() {
       var o = mapOrientation;
-      if (typeof arrowCourse !== 'undefined' && orientFinite(arrowCourse.heading)) return arrowCourse.heading;
+      // The arrow may point at the phone compass while stopped; the camera uses the last travel course.
+      if (orientFinite(o.heldCourse)) return o.heldCourse;
+      if (typeof arrowCourse !== 'undefined' && orientFinite(arrowCourse.heading) &&
+          !(typeof compass51Use === 'function' && compass51Use() && Math.abs(shortestAngleDelta(arrowCourse.heading, compass51.heading)) < 0.01)) return arrowCourse.heading;
       if (orientFinite(o.gpsHeading)) return o.gpsHeading;
       var route = getFollowBearing();
       return orientFinite(route) ? route : null;
@@ -14376,14 +14377,15 @@ CastleSplash.play();
     function orientationUserHeading() {
       var o = mapOrientation;
       if (orientationTravelFresh()) {
+        // Slow crawl (under ~3 mph) while still "moving": the arrow may show the compass, the camera holds the course.
+        if (typeof compass51Use === 'function' && compass51Use() && orientFinite(o.heldCourse)) return o.heldCourse;
         if (typeof arrowCourse !== 'undefined' && orientFinite(arrowCourse.heading)) return arrowCourse.heading;
         if (typeof navMotion !== 'undefined' && navMotion.routeLine && navMotion.routeLine === routeCoordsLine &&
             routeStartsNearUser && !navMotion.rawOffRoute && navMotion.toAlong !== null &&
             orientFinite(navMotion.targetBearing)) return navMotion.targetBearing;
         return orientFinite(o.gpsHeading) ? o.gpsHeading : null;
       }
-      // v51: stopped in heading-up, face where the phone points.
-      if (!o.manualAlign && typeof compass51Use === 'function' && compass51Use()) return compass51.heading;
+      // Stopped in heading-up: hold the last course (the phone compass never turns the map).
       // An explicit tap on the N button may align the map with the last course.
       if (o.manualAlign) return orientationLastCourse();
       return null;
@@ -14442,7 +14444,8 @@ CastleSplash.play();
         o.moving = true;
       }
       o.courseFresh = false;
-      if (o.moving) {
+      var accOk = !(orientFinite(c.accuracy) && c.accuracy > 50);
+      if (o.moving && accOk) {
         if (orientFinite(c.heading) && c.heading >= 0) {
           o.gpsHeading = orientNorm(c.heading); o.courseFresh = true;
         } else if (orientFinite(derived)) {
@@ -14454,7 +14457,10 @@ CastleSplash.play();
         o.anchor = { lon: lon, lat: lat, time: now };
       }
       o.gpsTime = now;
-      if (o.moving && o.courseFresh) o.manualAlign = false;
+      if (o.moving && o.courseFresh) {
+        o.manualAlign = false;
+        if (orientFinite(o.gpsHeading)) o.heldCourse = o.gpsHeading;
+      }
       if (!orientationTravelFresh() && !o.manualAlign && o.mode === 'heading-up') {
         o.turning = false;
         o.camera = mapReady ? orientNorm(map.getBearing()) : o.camera;
@@ -14827,8 +14833,9 @@ CastleSplash.play();
       }
 
       navMotion.speedMps = speed;
+      var poorFix = typeof routeTrimAccuracy === 'number' && routeTrimAccuracy > 50;
       var hdg = (validFollowHeading(headingDeg) && speed >= 1.5) ? ((headingDeg + 360) % 360) : getFollowBearing();
-      var tBear = filterMotionHeading(hdg, speed, targetAlong);
+      var tBear = poorFix && motionHeading !== null ? motionHeading : filterMotionHeading(hdg, speed, targetAlong);
       if (validFollowHeading(tBear)) navMotion.headingDeg = tBear;
       if (tBear !== null) navMotion.targetBearing = tBear;
 
@@ -16458,6 +16465,10 @@ CastleSplash.play();
       }
       onGpsFixForMotion(lon, lat, pos.coords.speed, pos.coords.heading);
       updateArrowCourse(pos);
+      if (mapOrientation.moving && mapOrientation.courseFresh && orientFinite(arrowCourse.heading) &&
+          !(orientFinite(pos.coords.accuracy) && pos.coords.accuracy > 50)) {
+        mapOrientation.heldCourse = arrowCourse.heading;
+      }
       try { compass51Apply(); } catch (e) {} // v51: compass when stopped
       updateChevronRotation();
       if (wasFirstFix) {
