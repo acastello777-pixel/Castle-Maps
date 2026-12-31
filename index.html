@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v58" />
+  <meta name="castle-maps-version" content="v59" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -6920,7 +6920,7 @@ CastleSplash.play();
       </section>
               <!-- Castle Maps tour replay -->
               <button type="button" id="castleTourReplay"><span>Take the tour</span><span aria-hidden="true">›</span></button>
-              <div id="castleAppVersion">Castle Maps · v58</div>
+              <div id="castleAppVersion">Castle Maps · v59</div>
               <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
   </div>
@@ -28516,7 +28516,7 @@ CastleSplash.play();
     })();
   </script>
   <script id="castleMapFxScript">
-  /* Live weather that touches the map itself (fog/haze, lightning, wind, birds).
+  /* Live weather that touches the map itself (fog/haze, lightning, wind). v59: birds removed.
      Self-contained: reads the weather the pill already stores (castle_maps_weather_v1) and only
      changes style when the weather state changes. Exposes window.CastleMapFx. */
   (function () {
@@ -28531,7 +28531,6 @@ CastleSplash.play();
       var fw = params.get('fxWind');
       if (fw) { var parts = fw.split(',').map(Number); if (isFinite(parts[0])) forcedWind = { dir: parts[0], speed: isFinite(parts[1]) ? parts[1] : 20 }; }
     } catch (e) {}
-    var forceBirds = params.get('fxBirds') === '1';
     var media = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
     var state = { kind: 'clear', temp: null, isDay: true, windDir: null, windSpeed: null };
@@ -28543,7 +28542,7 @@ CastleSplash.play();
     var appliedPaint = {};   // id|prop -> tint we last applied
     var appliedKey = '';
     var flashLevel = 0, flashTimers = [], nextFlashAt = 0, flashCount = 0;
-    var stats = { styleApplies: 0, frames: 0, birdFlights: 0 };
+    var stats = { styleApplies: 0, frames: 0 };
 
     function night() { return document.body.classList.contains('night'); }
     function navigating() { return document.body.classList.contains('navigating'); }
@@ -28696,7 +28695,7 @@ CastleSplash.play();
       try { window[name] = w; } catch (e) {}
     }
 
-    // ---------- canvas: wind, haze shimmer, lightning glow, birds ----------
+    // ---------- canvas: haze shimmer, lightning glow ----------
     var canvas = null, ctx = null, W = 0, H = 0, dpr = 1;
     var raf = 0, timer = 0, lastT = 0, elapsed = 0;
     function ensureCanvas() {
@@ -28713,12 +28712,10 @@ CastleSplash.play();
       dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       W = window.innerWidth; H = window.innerHeight;
       var cw = Math.round(W * dpr), ch = Math.round(H * dpr);
-      if (canvas.width !== cw) { canvas.width = cw; birdBounds = null; }
-      if (canvas.height !== ch) { canvas.height = ch; birdBounds = null; }
+      if (canvas.width !== cw) { canvas.width = cw; }
+      if (canvas.height !== ch) { canvas.height = ch; }
     }
-    var birdBounds = null;
     function clearCanvas() {
-      birdBounds = null;
       if (ctx) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); }
     }
 
@@ -28741,50 +28738,6 @@ CastleSplash.play();
     };
     window.__castleFxOverlayKind = function () { return forced; };
     window.__castleFxOverlayPaused = function () { return navigating() || lowBattery; };
-
-    // Birds
-    var birds = null, nextBirdAt = 0;
-    function startBirds(now) {
-      var fromLeft = Math.random() < 0.5;
-      var n = 3 + Math.floor(Math.random() * 3);
-      var list = [];
-      for (var i = 0; i < n; i++) list.push({ dx: -i * (14 + Math.random() * 8), dy: (i % 2 ? 1 : -1) * i * (6 + Math.random() * 4), ph: Math.random() * 6.28 });
-      birds = { t0: now, fromLeft: fromLeft, y: H * (0.18 + Math.random() * 0.3), slope: (Math.random() - 0.5) * 0.25, list: list, dur: 9000 };
-      stats.birdFlights++;
-    }
-    function drawBirds(now) {
-      if (!birds) return false;
-      var p = (now - birds.t0) / birds.dur;
-      if (p >= 1) { birds = null; nextBirdAt = now + (forceBirds ? 6000 : 150000 + Math.random() * 150000); return false; }
-      var n = night();
-      var span = W + 160;
-      var x0 = birds.fromLeft ? -80 + p * span : W + 80 - p * span;
-      var dir = birds.fromLeft ? 1 : -1;
-      var y0 = birds.y + birds.slope * (x0 - W / 2);
-      var fade = Math.min(1, p * 6, (1 - p) * 6);
-      ctx.save();
-      ctx.lineCap = 'round';
-      birds.list.forEach(function (b, i) {
-        var x = x0 + b.dx * dir, y = y0 + b.dy + Math.sin(now / 1400 + b.ph) * 2;
-        var flap = Math.sin(now / 170 + b.ph);
-        var s = 9.5 - i * 0.5;
-        // soft shadow on the ground, offset down-right
-        ctx.strokeStyle = n ? 'rgba(0,0,0,' + (0.28 * fade) + ')' : 'rgba(60,50,40,' + (0.18 * fade) + ')';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(x + 10 - s, y + 16 + flap * 2); ctx.quadraticCurveTo(x + 10 - s / 2, y + 16 - 2 - flap * 2, x + 10, y + 16);
-        ctx.quadraticCurveTo(x + 10 + s / 2, y + 16 - 2 - flap * 2, x + 10 + s, y + 16 + flap * 2);
-        ctx.stroke();
-        ctx.strokeStyle = n ? 'rgba(236,212,160,' + (0.72 * fade) + ')' : 'rgba(52,45,38,' + (0.68 * fade) + ')';
-        ctx.lineWidth = 1.7;
-        ctx.beginPath();
-        ctx.moveTo(x - s, y + flap * 3.4); ctx.quadraticCurveTo(x - s / 2, y - 3.6 - flap * 3.6, x, y);
-        ctx.quadraticCurveTo(x + s / 2, y - 3.6 - flap * 3.6, x + s, y + flap * 3.4);
-        ctx.stroke();
-      });
-      ctx.restore();
-      return true;
-    }
 
     var hazePhase = 0;
     function drawHaze() {
@@ -28832,22 +28785,7 @@ CastleSplash.play();
     function animAllowed() {
       return enabled && !document.hidden && !media.matches && !lowBattery && !navigating() && !cockpit();
     }
-    function wantsCanvasAnim() {
-      return !!birds || (flags.haze && !flags.fog) || forceBirds || birdsWanted();
-    }
-    function birdsWanted() {
-      // birds on calm/clear-ish weather, daytime mostly; allowed at night too but rarer
-      return ['rain', 'storm', 'fog'].indexOf(state.kind) === -1;
-    }
     function stopLoop() { if (raf > 0) cancelAnimationFrame(raf); raf = 0; waitingFrame = false; if (timer) clearTimeout(timer); timer = 0; lastT = 0; }
-    // Between occasional flights, wait on a timer instead of redrawing an empty full-screen canvas.
-    function waitForBirds() {
-      if (!animAllowed() || birds || !birdsWanted()) return false;
-      var wait = nextBirdAt - performance.now();
-      if (wait <= 60) return false;
-      timer = setTimeout(function () { timer = 0; syncLoop(); }, Math.min(wait, 60000));
-      return true;
-    }
     function scheduleFrame(interval) {
       var remaining = lastT ? interval - (performance.now() - lastT) : 0;
       if (remaining > 18) {
@@ -28865,43 +28803,19 @@ CastleSplash.play();
     function frame(now) {
       raf = 0;
       if (!animAllowed()) { stopLoop(); paintStatic(); return; }
-      // Give the map more time during gestures; birds and other effects remain visible.
+      // Give the map more time during gestures; effects remain visible.
       if (lastT && now - lastT < (moving ? 50 : 40)) { scheduleFrame(moving ? 50 : 40); return; }
       var dt = lastT ? Math.min(100, now - lastT) : 0;
       lastT = now;
       hazePhase += dt / 1000;
-      if (!birds && birdsWanted() && now >= nextBirdAt) startBirds(now);
-      var birdsOnly = !flags.fog && !flags.haze && flashLevel <= 0;
-      if (birdsOnly && birdBounds) {
-        // Only a small part of the screen contains birds; avoid clearing the whole overlay.
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(birdBounds[0], birdBounds[1], birdBounds[2] - birdBounds[0], birdBounds[3] - birdBounds[1]);
-      } else clearCanvas();
+      clearCanvas();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (flags.fog) drawFogDepth();
       else if (flags.haze) drawHaze();
       drawFlash();
-      var flying = drawBirds(now);
-      birdBounds = null;
-      if (birdsOnly && flying && birds) {
-        var pp = (now - birds.t0) / birds.dur, spanB = W + 160;
-        var bx = birds.fromLeft ? -80 + pp * spanB : W + 80 - pp * spanB;
-        var by = birds.y + birds.slope * (bx - W / 2);
-        var left = bx, right = bx, topB = by, bottomB = by;
-        for (var bi = 0; bi < birds.list.length; bi++) {
-          var bb = birds.list[bi], bxx = bx + bb.dx * (birds.fromLeft ? 1 : -1), byy = by + bb.dy;
-          left = Math.min(left, bxx); right = Math.max(right, bxx);
-          topB = Math.min(topB, byy); bottomB = Math.max(bottomB, byy);
-        }
-        birdBounds = [Math.floor((left - 24) * dpr), Math.floor((topB - 24) * dpr),
-                      Math.ceil((right + 36) * dpr), Math.ceil((bottomB + 44) * dpr)];
-      }
       stats.frames++;
-      if (flying || flags.haze) scheduleFrame(moving ? 50 : 40);
-      else if (birdsWanted()) {
-        if (waitForBirds()) paintStatic();
-        else raf = requestAnimationFrame(frame);
-      }
+      if (flags.haze && !flags.fog) scheduleFrame(moving ? 50 : 40);
+      else { stopLoop(); paintStatic(); }
     }
     function paintStatic() {
       if (!canvas) return;
@@ -28918,11 +28832,8 @@ CastleSplash.play();
     function syncLoop() {
       if (!canvas) return;
       stopLoop();
-      if (animAllowed() && flags.haze) {
-        canvas.style.display = 'block';
-        raf = requestAnimationFrame(frame);
-      } else if (animAllowed() && (birds || birdsWanted())) {
-        if (waitForBirds()) { paintStatic(); return; }
+      // Only animated haze needs a frame loop; fog and lightning are painted statically.
+      if (animAllowed() && flags.haze && !flags.fog) {
         canvas.style.display = 'block';
         raf = requestAnimationFrame(frame);
       } else paintStatic();
@@ -28980,16 +28891,12 @@ CastleSplash.play();
         restoreAll();
         applyStyle(reason || 'state');
         scheduleFlash();
-        if (!birds && birdsWanted()) nextBirdAt = Math.min(nextBirdAt || Infinity, performance.now() + (forceBirds ? 1200 : 60000 + Math.random() * 90000));
-        if (!birdsWanted()) birds = null;
       }
       // Body class changes during a gesture must not restart or clear a running animation.
       var allowed = animAllowed();
-      if (allowed && raf && (flags.haze || birds || birdsWanted())) {
+      if (allowed && raf && flags.haze && !flags.fog) {
         if (canvas && canvas.style.display !== 'block') canvas.style.display = 'block';
-      } else if (allowed && timer && !flags.haze && !birds && birdsWanted() && !changed) {
-        // Waiting for the next flight; nothing visible changed.
-      } else if (allowed || changed || raf || timer) {
+      } else if (allowed || changed || raf) {
         syncLoop();
       }
       var fxValue = Object.keys(flags).filter(function (k) { return flags[k]; }).join(' ') || 'none';
@@ -29033,11 +28940,10 @@ CastleSplash.play();
 
     window.CastleMapFx = {
       refresh: refresh,
-      flyBirds: function () { if (media.matches || lowBattery) return; startBirds(performance.now()); syncLoop(); },
       flash: function () { if (flags.storm) doFlash(); },
       status: function () {
         return { state: state, flags: flags, forced: forced, enabled: enabled, lowBattery: lowBattery, moving: moving,
-          reduced: media.matches, animating: !!raf, birds: !!birds, flashLevel: flashLevel, flashCount: flashCount,
+          reduced: media.matches, animating: !!raf, flashLevel: flashLevel, flashCount: flashCount,
           savedProps: Object.keys(saved), stats: stats, windSlant: window.__castleFxWindSlant() };
       }
     };
@@ -29266,7 +29172,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v58';
+      var VERSION = 'castle-maps-v59';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
@@ -33930,6 +33836,16 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
       }
       var hk = home.lat.toFixed(6) + ',' + home.lon.toFixed(6);
       if (hk !== st.homeKey) { st.homeKey = hk; st.foot = null; st.footKey = ''; st.tries = 0; }
+      // v59: after every pan (moveend) and body class change this ran again and rebuilt the whole
+      // castle (querying building/road tiles) only to find nothing changed. Skip that rebuild.
+      if (st.foot && !st.foot.pending && st.foot.how !== 'default' && st.dataKey &&
+          map.getLayer(LYR) && map.getSource(SRC) && st.builtStyle === stylePref() &&
+          st.dataKey.indexOf(hk + '|' + stylePref() + '|' + st.foot.how + '|') === 0) {
+        applyColors();
+        var vis0 = map.getZoom() >= 15 && map.getPitch() > 20;
+        setPinHidden(vis0 && !!map.getLayer(LYR));
+        return;
+      }
       if (!st.foot || st.foot.pending || st.foot.how === 'default') {
         var f = findFootprint(home);
         // A default footprint found before the building tiles arrived is retried until the real house shows up.
@@ -33946,6 +33862,7 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
       if (!data) return;
       ensureLayers(data);
       var dk = hk + '|' + stylePref() + '|' + st.foot.how + '|' + data.features.length + '|' + JSON.stringify(data.features[0].geometry.coordinates[0][0]);
+      st.builtStyle = stylePref();
       if (dk !== st.dataKey) {
         st.dataKey = dk;
         map.getSource(SRC).setData(data);
