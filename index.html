@@ -11632,7 +11632,7 @@ CastleSplash.play();
           // Location only biases results. No radius or bounding box: distant US addresses remain searchable.
           var endpoint = isAddr ? 'geocode' : (opts.category ? 'categorySearch' : 'search');
           var url = 'https://api.tomtom.com/search/2/' + endpoint + '/' + encodeURIComponent(query) + '.json?key=' + encodeURIComponent(TOMTOM_KEY) +
-            '&lat=' + ref.lat.toFixed(5) + '&lon=' + ref.lon.toFixed(5) + '&limit=' + (opts.limit || (!isAddr && query.split(/\s+/).length > 1 ? 15 : 8)) +
+            '&lat=' + ref.lat.toFixed(5) + '&lon=' + ref.lon.toFixed(5) + '&limit=' + (opts.limit || 8) +
             (opts.radius ? '&radius=' + Math.round(opts.radius) : '') +
             (country ? '&countrySet=' + encodeURIComponent(country) : '') +
             '&typeahead=' + (submitted ? 'false' : 'true') + '&language=en-US' +
