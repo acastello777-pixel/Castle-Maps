@@ -3647,13 +3647,13 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     #layersChips { display: none; }
     html body #mainMenuPanel.open.theme-preview.layers-strip #layersChips {
       display: flex !important; grid-column: 1 / -1; grid-row: 4;
-      gap: 6px; justify-content: center; flex-wrap: wrap; padding: 2px 0 0;
+      gap: 8px; justify-content: center; flex-wrap: wrap; padding: 2px 0 0;
     }
     html body #mainMenuPanel.open.theme-preview.layers-strip #themePreviewBack { visibility: hidden; pointer-events: none; }
     .layers-chip {
-      flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 0 9px;
+      flex: 0 1 auto; min-width: 0; min-height: 36px; padding: 0 13px;
       border-radius: 18px; border: 1px solid rgba(46, 41, 36, 0.16); background: transparent;
-      color: inherit; font-family: var(--font-ui); font-size: 12px; font-weight: 300; letter-spacing: .01em;
+      color: inherit; font-family: var(--font-ui); font-size: 12.5px; font-weight: 300; letter-spacing: .01em;
       cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent;
       transition: background .16s ease, border-color .16s ease, color .16s ease;
     }
@@ -3662,6 +3662,10 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     body.night .layers-chip[aria-checked="true"] { background: rgba(255, 194, 74, 0.14); border-color: rgba(255, 194, 74, 0.6); color: #FFC24A; }
     html[data-color-theme]:not([data-color-theme="castle"]) .layers-chip { border-color: rgba(var(--cm-ink-rgb), 0.18); }
     html[data-color-theme]:not([data-color-theme="castle"]) .layers-chip[aria-checked="true"] { background: rgba(var(--cm-accent-rgb), 0.14); border-color: var(--cm-accent); color: var(--cm-accent); }
+    @media (max-width: 400px) {
+      html body #mainMenuPanel.open.theme-preview.layers-strip #layersChips { gap: 4px; }
+      html body #mainMenuPanel.open.theme-preview.layers-strip .layers-chip { padding: 0 5px; font-size: 11.5px; letter-spacing: 0; }
+    }
     @media (orientation: landscape) and (max-height: 540px) {
       html body #mainMenuPanel.open.theme-preview.layers-strip #layersChips { grid-column: 2 / 4; grid-row: 3; padding: 0; }
       html body #mainMenuPanel.open.theme-preview.layers-strip .layers-chip { min-height: 30px; font-size: 12px; }
@@ -6617,7 +6621,6 @@ CastleSplash.play();
       <button type="button" class="layers-chip" role="switch" aria-checked="true" data-layer="buildings">3D buildings</button>
       <button type="button" class="layers-chip" role="switch" aria-checked="false" data-layer="radar">Weather radar</button>
       <button type="button" class="layers-chip" role="switch" aria-checked="false" data-layer="satellite">Satellite</button>
-      <button type="button" class="layers-chip" role="switch" aria-checked="false" data-layer="terrain">Terrain</button>
     </div>
     <div class="main-menu-body">
       <section id="displaySection" aria-labelledby="displayHeading">
@@ -28557,10 +28560,14 @@ CastleSplash.play();
       dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       W = window.innerWidth; H = window.innerHeight;
       var cw = Math.round(W * dpr), ch = Math.round(H * dpr);
-      if (canvas.width !== cw) canvas.width = cw;
-      if (canvas.height !== ch) canvas.height = ch;
+      if (canvas.width !== cw) { canvas.width = cw; birdBounds = null; }
+      if (canvas.height !== ch) { canvas.height = ch; birdBounds = null; }
     }
-    function clearCanvas() { if (ctx) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); } }
+    var birdBounds = null;
+    function clearCanvas() {
+      birdBounds = null;
+      if (ctx) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); }
+    }
 
     // Wind: meteorological direction is where the wind blows FROM.
     function windVector() {
@@ -28580,7 +28587,7 @@ CastleSplash.play();
       return Math.max(-1.1, Math.min(1.1, v.x / fall)) + (Math.abs(v.x) < 0.5 ? -0.12 : 0);
     };
     window.__castleFxOverlayKind = function () { return forced; };
-    window.__castleFxOverlayPaused = function () { return moving || navigating() || lowBattery; };
+    window.__castleFxOverlayPaused = function () { return navigating() || lowBattery; };
 
     // Birds
     var birds = null, nextBirdAt = 0;
@@ -28670,7 +28677,7 @@ CastleSplash.play();
     }
 
     function animAllowed() {
-      return enabled && !document.hidden && !media.matches && !lowBattery && !moving && !navigating() && !cockpit();
+      return enabled && !document.hidden && !media.matches && !lowBattery && !navigating() && !cockpit();
     }
     function wantsCanvasAnim() {
       return !!birds || (flags.haze && !flags.fog) || forceBirds || birdsWanted();
@@ -28679,24 +28686,69 @@ CastleSplash.play();
       // birds on calm/clear-ish weather, daytime mostly; allowed at night too but rarer
       return ['rain', 'storm', 'fog'].indexOf(state.kind) === -1;
     }
-    function stopLoop() { if (raf) cancelAnimationFrame(raf); raf = 0; if (timer) clearTimeout(timer); timer = 0; lastT = 0; }
+    function stopLoop() { if (raf > 0) cancelAnimationFrame(raf); raf = 0; waitingFrame = false; if (timer) clearTimeout(timer); timer = 0; lastT = 0; }
+    // Between occasional flights, wait on a timer instead of redrawing an empty full-screen canvas.
+    function waitForBirds() {
+      if (!animAllowed() || birds || !birdsWanted()) return false;
+      var wait = nextBirdAt - performance.now();
+      if (wait <= 60) return false;
+      timer = setTimeout(function () { timer = 0; syncLoop(); }, Math.min(wait, 60000));
+      return true;
+    }
+    function scheduleFrame(interval) {
+      var remaining = lastT ? interval - (performance.now() - lastT) : 0;
+      if (remaining > 18) {
+        // Keep raf truthful for callers that check whether the animation loop is running.
+        timer = setTimeout(function () {
+          timer = 0;
+          waitingFrame = false;
+          raf = requestAnimationFrame(frame);
+        }, remaining - 16);
+        waitingFrame = true;
+        raf = -1;
+      } else raf = requestAnimationFrame(frame);
+    }
+    var waitingFrame = false;
     function frame(now) {
       raf = 0;
       if (!animAllowed()) { stopLoop(); paintStatic(); return; }
-      if (lastT && now - lastT < 40) { raf = requestAnimationFrame(frame); return; } // ~24 fps is plenty
+      // Give the map more time during gestures; birds and other effects remain visible.
+      if (lastT && now - lastT < (moving ? 50 : 40)) { scheduleFrame(moving ? 50 : 40); return; }
       var dt = lastT ? Math.min(100, now - lastT) : 0;
       lastT = now;
       hazePhase += dt / 1000;
       if (!birds && birdsWanted() && now >= nextBirdAt) startBirds(now);
-      clearCanvas();
+      var birdsOnly = !flags.fog && !flags.haze && flashLevel <= 0;
+      if (birdsOnly && birdBounds) {
+        // Only a small part of the screen contains birds; avoid clearing the whole overlay.
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(birdBounds[0], birdBounds[1], birdBounds[2] - birdBounds[0], birdBounds[3] - birdBounds[1]);
+      } else clearCanvas();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (flags.fog) drawFogDepth();
       else if (flags.haze) drawHaze();
       drawFlash();
       var flying = drawBirds(now);
+      birdBounds = null;
+      if (birdsOnly && flying && birds) {
+        var pp = (now - birds.t0) / birds.dur, spanB = W + 160;
+        var bx = birds.fromLeft ? -80 + pp * spanB : W + 80 - pp * spanB;
+        var by = birds.y + birds.slope * (bx - W / 2);
+        var left = bx, right = bx, topB = by, bottomB = by;
+        for (var bi = 0; bi < birds.list.length; bi++) {
+          var bb = birds.list[bi], bxx = bx + bb.dx * (birds.fromLeft ? 1 : -1), byy = by + bb.dy;
+          left = Math.min(left, bxx); right = Math.max(right, bxx);
+          topB = Math.min(topB, byy); bottomB = Math.max(bottomB, byy);
+        }
+        birdBounds = [Math.floor((left - 24) * dpr), Math.floor((topB - 24) * dpr),
+                      Math.ceil((right + 36) * dpr), Math.ceil((bottomB + 44) * dpr)];
+      }
       stats.frames++;
-      if (flying || flags.haze || birdsWanted()) raf = requestAnimationFrame(frame);
-      else { /* nothing animated */ }
+      if (flying || flags.haze) scheduleFrame(moving ? 50 : 40);
+      else if (birdsWanted()) {
+        if (waitForBirds()) paintStatic();
+        else raf = requestAnimationFrame(frame);
+      }
     }
     function paintStatic() {
       if (!canvas) return;
@@ -28713,7 +28765,11 @@ CastleSplash.play();
     function syncLoop() {
       if (!canvas) return;
       stopLoop();
-      if (animAllowed() && (flags.haze || birdsWanted() || birds)) {
+      if (animAllowed() && flags.haze) {
+        canvas.style.display = 'block';
+        raf = requestAnimationFrame(frame);
+      } else if (animAllowed() && (birds || birdsWanted())) {
+        if (waitForBirds()) { paintStatic(); return; }
         canvas.style.display = 'block';
         raf = requestAnimationFrame(frame);
       } else paintStatic();
@@ -28728,7 +28784,7 @@ CastleSplash.play();
       flashTimers.push(setTimeout(doFlash, wait));
     }
     function doFlash() {
-      if (!(enabled && flags.storm) || document.hidden || moving || navigating() || cockpit()) { nextFlashAt = Date.now() + 5000; scheduleFlash(); return; }
+      if (!(enabled && flags.storm) || document.hidden || navigating() || cockpit()) { nextFlashAt = Date.now() + 5000; scheduleFlash(); return; }
       flashCount++;
       var steps = [0.45, 1, 0.6, 0.25, 0], at = [0, 80, 240, 480, 850];
       steps.forEach(function (lv, i) {
@@ -28764,6 +28820,7 @@ CastleSplash.play();
       var f = enabled ? computeFlags(state) : { fog: false, haze: false, storm: false };
       var key = JSON.stringify([f, night(), navigating(), cockpit(), sketch(), enabled, state.kind]);
       flags = f;
+      var changed = key !== appliedKey;
       if (key !== appliedKey) {
         appliedKey = key;
         flashLevel = 0;
@@ -28773,12 +28830,22 @@ CastleSplash.play();
         if (!birds && birdsWanted()) nextBirdAt = Math.min(nextBirdAt || Infinity, performance.now() + (forceBirds ? 1200 : 60000 + Math.random() * 90000));
         if (!birdsWanted()) birds = null;
       }
-      syncLoop();
-      document.documentElement.setAttribute('data-fx', Object.keys(flags).filter(function (k) { return flags[k]; }).join(' ') || 'none');
+      // Body class changes during a gesture must not restart or clear a running animation.
+      var allowed = animAllowed();
+      if (allowed && raf && (flags.haze || birds || birdsWanted())) {
+        if (canvas && canvas.style.display !== 'block') canvas.style.display = 'block';
+      } else if (allowed && timer && !flags.haze && !birds && birdsWanted() && !changed) {
+        // Waiting for the next flight; nothing visible changed.
+      } else if (allowed || changed || raf || timer) {
+        syncLoop();
+      }
+      var fxValue = Object.keys(flags).filter(function (k) { return flags[k]; }).join(' ') || 'none';
+      if (document.documentElement.getAttribute('data-fx') !== fxValue) document.documentElement.setAttribute('data-fx', fxValue);
     }
 
-    function onMoveStart() { moving = true; if (moveTimer) clearTimeout(moveTimer); if (raf) { stopLoop(); paintStatic(); } }
-    function onMoveEnd() { if (moveTimer) clearTimeout(moveTimer); moveTimer = setTimeout(function () { moving = false; syncLoop(); }, 250); }
+    // Effects live in screen space: keep them running throughout pan, zoom and rotation.
+    function onMoveStart() { moving = true; if (moveTimer) { clearTimeout(moveTimer); moveTimer = 0; } }
+    function onMoveEnd() { if (moveTimer) clearTimeout(moveTimer); moveTimer = setTimeout(function () { moveTimer = 0; moving = false; }, 250); }
 
     function boot() {
       if (ready) return;
@@ -28796,7 +28863,7 @@ CastleSplash.play();
     window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === PREF) { try { enabled = localStorage.getItem(PREF) !== 'false'; } catch (x) {} refresh('storage'); } });
     // Same-tab writes to localStorage don't fire 'storage'; the weather pill rewrites it, so poll cheaply too.
     document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh('visible'); else stopLoop(); });
-    window.addEventListener('resize', function () { if (canvas) { resize(); if (!raf) paintStatic(); } });
+    window.addEventListener('resize', function () { if (canvas) { resize(); if (!raf) paintStatic(); else { lastT = 0; } } });
     new MutationObserver(function () { if (ready) refresh('class'); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     new MutationObserver(function () {
       var t = document.getElementById('mapWeatherToggle');
@@ -28977,7 +29044,7 @@ CastleSplash.play();
       function tick() {
         timer=0;
         if (document.hidden || !active()) { stop(); return; }
-        // COD-76: hold the overlay still while the map moves or during navigation (saves frames).
+        // Hold the overlay still during navigation or on low battery (saves frames).
         if (window.__castleFxOverlayPaused && window.__castleFxOverlayPaused()) { last=0; timer=setTimeout(tick,300); return; }
         var now=performance.now();
         if (last) elapsed += Math.min(100,now-last);
@@ -33896,22 +33963,23 @@ html[data-color-theme]:not([data-color-theme="castle"]) .hc3-chip.active { borde
     var menu = document.getElementById('mainMenuPanel');
     var chips = document.getElementById('layersChips');
     if (!btn || !menu || !chips) return;
-    var KEYS = { buildings: 'castle_maps_3d_buildings_v1', radar: 'castle_maps_radar_v1', satellite: 'castle_maps_satellite_v1', terrain: 'castle_maps_terrain_v1' };
+    var KEYS = { buildings: 'castle_maps_3d_buildings_v1', radar: 'castle_maps_radar_v1', satellite: 'castle_maps_satellite_v1' };
     function readPref(k, dflt) { try { var v = localStorage.getItem(k); return v === null ? dflt : v === '1'; } catch (e) { return dflt; } }
     function writePref(k, v) { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) {} }
-    var terrainParam = null;
-    try { terrainParam = new URLSearchParams(location.search).get('terrain'); } catch (e) {}
+    // Terrain rendering has been retired. Forget any previously saved preference.
+    try { localStorage.removeItem('castle_maps_terrain_v1'); } catch (e) {}
     var st = {
       buildings: readPref(KEYS.buildings, true),
       radar: readPref(KEYS.radar, false),
-      satellite: readPref(KEYS.satellite, false),
-      terrain: terrainParam === '1' ? true : (terrainParam === '0' ? false : readPref(KEYS.terrain, false))
+      satellite: readPref(KEYS.satellite, false)
     };
     var SAT_ID = 'castle-satellite', RADAR_ID = 'castle-radar';
     var radarPath = null, radarFetched = 0, radarBusy = false;
     var applying = false;
 
-    function ready() { try { return typeof map !== 'undefined' && map && mapReady && map.getStyle(); } catch (e) { return false; } }
+    // Called several times for every styledata event. map.getStyle() serializes the entire style,
+    // so only check that a style exists.
+    function ready() { try { return typeof map !== 'undefined' && map && mapReady && (map.style || map.getStyle()); } catch (e) { return false; } }
     function firstRoadLayer() {
       var layers = map.getStyle().layers || [];
       for (var i = 0; i < layers.length; i++) {
@@ -33994,17 +34062,10 @@ html[data-color-theme]:not([data-color-theme="castle"]) .hc3-chip.active { borde
       if (!st.buildings || st.satellite) setVis('3d-buildings', false);
       else if (!document.body.classList.contains('draw-mode')) setVis('3d-buildings', true);
     }
-    function syncTerrain() {
-      if (typeof window.CastleTerrain === 'undefined' || !window.CastleTerrain) return;
-      try {
-        window.CastleTerrain.setHillshade(st.terrain);
-        window.CastleTerrain.set3D(st.terrain);
-      } catch (e) {}
-    }
     function apply() {
       if (applying) return;
       applying = true;
-      try { syncSatellite(); syncRadar(); syncBuildings(); syncTerrain(); } catch (e) {}
+      try { syncSatellite(); syncRadar(); syncBuildings(); } catch (e) {}
       applying = false;
       syncChips();
     }
@@ -34013,7 +34074,8 @@ html[data-color-theme]:not([data-color-theme="castle"]) .hc3-chip.active { borde
       chips.querySelectorAll('.layers-chip').forEach(function (c) {
         var k = c.getAttribute('data-layer');
         var on = k === 'traffic' ? trafficOn() : !!st[k];
-        c.setAttribute('aria-checked', on ? 'true' : 'false');
+        var value = on ? 'true' : 'false';
+        if (c.getAttribute('aria-checked') !== value) c.setAttribute('aria-checked', value);
       });
     }
     chips.addEventListener('click', function (e) {
@@ -34045,7 +34107,7 @@ html[data-color-theme]:not([data-color-theme="castle"]) .hc3-chip.active { borde
       if (menu.classList.contains('layers-strip') && menu.classList.contains('open')) { closeRoutePanel(); return; }
       openStrip();
     });
-    window.cmLayers = { state: function () { return { buildings: st.buildings, radar: st.radar, satellite: st.satellite, terrain: st.terrain, traffic: trafficOn() }; }, apply: apply, open: openStrip };
+    window.cmLayers = { state: function () { return { buildings: st.buildings, radar: st.radar, satellite: st.satellite, traffic: trafficOn() }; }, apply: apply, open: openStrip };
 
     function hook() {
       if (typeof map === 'undefined' || !map) { setTimeout(hook, 200); return; }
@@ -34882,201 +34944,6 @@ window.CastleCrew={open:open,close:close,get:function(){return clone(active||DEF
 })();
 </script>
 
-<script id="castleTerrainScript">
-/* Castle Maps: real terrain. Subtle hillshade + 3D terrain when the map is tilted.
-   Elevation tiles: AWS Open Data Terrain Tiles (terrarium), free, key-less, CORS *. */
-(function () {
-  if (window.CastleTerrain) return;
-  var q = new URLSearchParams(location.search);
-  var tParam = q.get('terrain');
-  // Defaults can be flipped here. ?terrain=0 turns everything off, ?terrain=1 turns everything on.
-  var savedTerrain = false;
-  try { savedTerrain = localStorage.getItem('castle_maps_terrain_v1') === '1'; } catch (e) {}
-  var HILLSHADE_DEFAULT = savedTerrain;
-  var TERRAIN3D_DEFAULT = savedTerrain;
-  var hillshadeOn = tParam === '0' ? false : (tParam === '1' ? true : HILLSHADE_DEFAULT);
-  var terrain3dOn = tParam === '0' ? false : (tParam === '1' ? true : (q.get('terrain3d') === '1' ? true : (q.get('terrain3d') === '0' ? false : TERRAIN3D_DEFAULT)));
-  var SRC = 'castle-dem', HILL = 'castle-hillshade';
-  var EXAGGERATION = 1.3;
-  var PITCH_ON = 20, PITCH_OFF = 12;
-  var ZOOM_MIN = 6, ZOOM_MAX = 18;
-  var terrainActive = false, installed = false, timer = null;
-
-  // Per colour theme, day and night. Kept faint so the map stays clean.
-  var TONES = {
-    castle: { day: { shadow: '#6E6253', highlight: '#FFFDF8', accent: '#8A7B66', ex: 0.32 }, night: { shadow: '#000000', highlight: '#C9A36A', accent: '#3A2E22', ex: 0.30 } },
-    slate:  { day: { shadow: '#5C6775', highlight: '#FFFFFF', accent: '#7C8794', ex: 0.30 }, night: { shadow: '#000000', highlight: '#8FB4D6', accent: '#26344A', ex: 0.30 } },
-    sage:   { day: { shadow: '#5E6858', highlight: '#FFFFFF', accent: '#7C8674', ex: 0.30 }, night: { shadow: '#000000', highlight: '#9BC7A8', accent: '#26352B', ex: 0.30 } },
-    dusk:   { day: { shadow: '#75646A', highlight: '#FFFFFF', accent: '#8E7C82', ex: 0.30 }, night: { shadow: '#000000', highlight: '#D9A99C', accent: '#3A2A36', ex: 0.30 } },
-    classic:{ day: { shadow: '#6A6A6A', highlight: '#FFFFFF', accent: '#888888', ex: 0.28 }, night: { shadow: '#000000', highlight: '#C8C8C8', accent: '#333333', ex: 0.28 } },
-    ink:    { day: { shadow: '#5A5A5A', highlight: '#FFFFFF', accent: '#7A7A7A', ex: 0.28 }, night: { shadow: '#000000', highlight: '#CFC6B4', accent: '#333333', ex: 0.30 } }
-  };
-  function tone() {
-    var name = 'castle';
-    try { if (window.CastleTheme && CastleTheme.getTheme) name = CastleTheme.getTheme() || 'castle'; } catch (e) {}
-    var night = document.body.classList.contains('night');
-    var t = TONES[name] || TONES.castle;
-    // Any other theme falls back to castle tones.
-    var all = document.documentElement.getAttribute('data-color-theme');
-    if (all && TONES[all]) t = TONES[all];
-    return night ? t.night : t.day;
-  }
-  function ready() { try { return typeof map !== 'undefined' && map && map.isStyleLoaded && map.getStyle(); } catch (e) { return false; } }
-  function ensureSource() {
-    if (map.getSource(SRC)) return true;
-    try {
-      map.addSource(SRC, {
-        type: 'raster-dem',
-        tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-        encoding: 'terrarium', tileSize: 256, maxzoom: 12,
-        attribution: '<a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a>'
-      });
-      return true;
-    } catch (e) { return false; }
-  }
-  function beforeId() {
-    var layers = (map.getStyle() && map.getStyle().layers) || [];
-    var fallback = null;
-    for (var i = 0; i < layers.length; i++) {
-      var l = layers[i];
-      if (l.id === HILL) continue;
-      if (l.id === 'tunnel_motorway_casing') return l.id;
-      if (!fallback && (l.type === 'line' || l.type === 'symbol')) fallback = l.id;
-    }
-    return fallback || undefined;
-  }
-  function paint() {
-    if (!map.getLayer(HILL)) return;
-    var c = tone();
-    var set = function (k, v) { try { if (JSON.stringify(map.getPaintProperty(HILL, k)) !== JSON.stringify(v)) map.setPaintProperty(HILL, k, v); } catch (e) {} };
-    set('hillshade-shadow-color', c.shadow);
-    set('hillshade-highlight-color', c.highlight);
-    set('hillshade-accent-color', c.accent);
-    set('hillshade-exaggeration', ['interpolate', ['linear'], ['zoom'], 4, c.ex * 0.8, 9, c.ex, 13, c.ex * 0.75, 16, c.ex * 0.45]);
-    set('hillshade-illumination-direction', 315);
-  }
-  function ensureHillshade() {
-    if (!hillshadeOn) { if (map.getLayer(HILL)) map.removeLayer(HILL); return; }
-    if (!ensureSource()) return;
-    if (!map.getLayer(HILL)) {
-      try { map.addLayer({ id: HILL, type: 'hillshade', source: SRC, paint: {} }, beforeId()); } catch (e) { return; }
-    }
-    paint();
-  }
-  function wantTerrain() {
-    if (!terrain3dOn) return false;
-    var pitch = map.getPitch(), z = map.getZoom();
-    if (z < ZOOM_MIN || z > ZOOM_MAX) return false;
-    if (terrainActive) return pitch > PITCH_OFF;
-    return pitch > PITCH_ON;
-  }
-  function syncTerrain() {
-    if (!ready()) return;
-    var want = wantTerrain();
-    if (want && !terrainActive) {
-      if (!ensureSource()) return;
-      try { map.setTerrain({ source: SRC, exaggeration: EXAGGERATION }); terrainActive = true; } catch (e) {}
-    } else if (!want && terrainActive) {
-      try { map.setTerrain(null); } catch (e) {}
-      terrainActive = false;
-    }
-  }
-  function syncAll() {
-    if (!ready()) return;
-    try { ensureHillshade(); } catch (e) {}
-    syncTerrain();
-    installed = true;
-  }
-  function schedule() { clearTimeout(timer); timer = setTimeout(syncAll, 60); }
-
-  function elevationAt(lngLat) {
-    try {
-      var ll = Array.isArray(lngLat) ? { lng: Number(lngLat[0]), lat: Number(lngLat[1]) } : (lngLat.lng !== undefined ? { lng: Number(lngLat.lng), lat: Number(lngLat.lat) } : { lng: Number(lngLat.lon), lat: Number(lngLat.lat) });
-      if (!isFinite(ll.lng) || !isFinite(ll.lat)) return null;
-      if (map.terrain && typeof map.queryTerrainElevation === 'function') {
-        var v = map.queryTerrainElevation(ll);
-        if (typeof v === 'number' && isFinite(v)) return v / (map.getTerrain() ? (map.getTerrain().exaggeration || 1) : 1);
-      }
-      // Terrain off: read the DEM tiles the map already holds, if any.
-      var src = map.getSource(SRC);
-      if (src && map.terrain) { var v2 = map.queryTerrainElevation(ll); if (typeof v2 === 'number') return v2; }
-    } catch (e) {}
-    return demSample(lngLat);
-  }
-  // Async-free DEM sampling from cached tiles is not exposed; fetch and decode on demand.
-  var demCache = {};
-  function demSample() { return null; }
-  function demFetch(lngLat) {
-    var lng = Array.isArray(lngLat) ? Number(lngLat[0]) : Number(lngLat.lng !== undefined ? lngLat.lng : lngLat.lon);
-    var lat = Array.isArray(lngLat) ? Number(lngLat[1]) : Number(lngLat.lat);
-    var z = 12, n = Math.pow(2, z);
-    var xf = (lng + 180) / 360 * n, latR = lat * Math.PI / 180;
-    var yf = (1 - Math.log(Math.tan(latR) + 1 / Math.cos(latR)) / Math.PI) / 2 * n;
-    var x = Math.floor(xf), y = Math.floor(yf), k = z + '/' + x + '/' + y;
-    var load = demCache[k] || (demCache[k] = new Promise(function (resolve) {
-      var img = new Image(); img.crossOrigin = 'anonymous';
-      img.onload = function () {
-        try { var c = document.createElement('canvas'); c.width = img.width; c.height = img.height; var g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); resolve({ w: img.width, h: img.height, d: g.getImageData(0, 0, img.width, img.height).data }); }
-        catch (e) { resolve(null); }
-      };
-      img.onerror = function () { resolve(null); };
-      img.src = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/' + k + '.png';
-    }));
-    return load.then(function (t) {
-      if (!t) return null;
-      var px = Math.min(t.w - 1, Math.floor((xf - x) * t.w)), py = Math.min(t.h - 1, Math.floor((yf - y) * t.h));
-      var i = (py * t.w + px) * 4;
-      return t.d[i] * 256 + t.d[i + 1] + t.d[i + 2] / 256 - 32768;
-    });
-  }
-  // Elevation in metres, works with terrain on or off. Resolves null if unavailable.
-  function elevationAtAsync(lngLat) {
-    var v = null;
-    try { if (map.terrain) v = elevationAt(lngLat); } catch (e) {}
-    if (typeof v === 'number' && isFinite(v)) return Promise.resolve(v);
-    return demFetch(lngLat);
-  }
-  // Slope along a heading (degrees) over a distance (metres): rise/run, positive uphill.
-  function slopeAt(lngLat, headingDeg, distM) {
-    distM = distM || 30;
-    var lng = Array.isArray(lngLat) ? Number(lngLat[0]) : Number(lngLat.lng !== undefined ? lngLat.lng : lngLat.lon);
-    var lat = Array.isArray(lngLat) ? Number(lngLat[1]) : Number(lngLat.lat);
-    var h = (headingDeg || 0) * Math.PI / 180;
-    var dLat = Math.cos(h) * distM / 2 / 111320, dLng = Math.sin(h) * distM / 2 / (111320 * Math.cos(lat * Math.PI / 180));
-    return Promise.all([elevationAtAsync([lng - dLng, lat - dLat]), elevationAtAsync([lng + dLng, lat + dLat])]).then(function (r) {
-      if (r[0] === null || r[1] === null) return null;
-      return (r[1] - r[0]) / distM;
-    });
-  }
-
-  function boot() {
-    var m;
-    try { m = map; } catch (e) { return; }
-    if (!m) return;
-    m.on('style.load', schedule);
-    m.on('styledata', function () { if (installed && hillshadeOn && !m.getLayer(HILL) && m.isStyleLoaded()) schedule(); });
-    m.on('pitch', syncTerrain);
-    m.on('pitchend', syncTerrain);
-    m.on('zoomend', syncTerrain);
-    m.on('moveend', syncTerrain);
-    try { new MutationObserver(function () { if (installed && ready() && map.getLayer(HILL)) paint(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
-    try { new MutationObserver(function () { if (installed && ready() && map.getLayer(HILL)) paint(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-color-theme'] }); } catch (e) {}
-    if (m.isStyleLoaded()) syncAll(); else m.once('load', syncAll);
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
-
-  window.CastleTerrain = {
-    elevationAt: elevationAt,
-    elevationAtAsync: elevationAtAsync,
-    slopeAt: slopeAt,
-    isTerrainActive: function () { return terrainActive; },
-    setHillshade: function (on) { hillshadeOn = !!on; syncAll(); },
-    set3D: function (on) { terrain3dOn = !!on; syncTerrain(); },
-    refresh: syncAll,
-    state: function () { return { hillshade: hillshadeOn && !!map.getLayer(HILL), terrain3d: terrainActive, pitch: map.getPitch(), zoom: map.getZoom(), exaggeration: EXAGGERATION, source: !!map.getSource(SRC) }; }
-  };
-})();
-</script>
 <script id="castleElevationScript">
 /* Castle Maps: current elevation in the weather / sunrise / sunset pill. */
 (function () {
