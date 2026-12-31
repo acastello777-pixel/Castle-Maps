@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v63" />
+  <meta name="castle-maps-version" content="v64" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -6966,7 +6966,7 @@ CastleSplash.play();
       </section>
               <!-- Castle Maps tour replay -->
               <button type="button" id="castleTourReplay"><span>Take the tour</span><span aria-hidden="true">›</span></button>
-              <div id="castleAppVersion">Castle Maps · v63</div>
+              <div id="castleAppVersion">Castle Maps · v64</div>
               <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
   </div>
@@ -21391,15 +21391,34 @@ CastleSplash.play();
       return cluster;
     }
 
+    var inkContainerRect = null, inkContainerRectAt = 0;
+    function inkContainerBox() {
+      var now = performance.now();
+      if (!inkContainerRect || now - inkContainerRectAt > 1000) {
+        inkContainerRect = map.getContainer().getBoundingClientRect();
+        inkContainerRectAt = now;
+      }
+      return inkContainerRect;
+    }
+    function inkClass(el, name, on) {
+      if (el.classList.contains(name) !== !!on) el.classList.toggle(name, !!on);
+    }
     function layoutInkMarks() {
       if (!mapReady || typeof map === 'undefined' || !map) return;
+      if (!inkNotes.length) {
+        for (var ci0 = 0; ci0 < inkClusterMarkers.length; ci0++) {
+          if (inkClusterMarkers[ci0].el.style.display !== 'none') inkClusterMarkers[ci0].el.style.display = 'none';
+          inkClusterMarkers[ci0].ids = [];
+        }
+        return;
+      }
       var zoom = map.getZoom();
       var t = Math.max(0, Math.min(1, (zoom - 3) / 9));
       // v33: keep X marks large enough to read when zoomed out.
       var scale = .82 + .18 * t;
       var size = Math.round(26 * scale * 10) / 10;
       var noteScale = zoom >= 12 ? 1 : Math.max(.72, .72 + .28 * Math.max(0, (zoom - 7) / 5));
-      var container = map.getContainer().getBoundingClientRect();
+      var container = inkContainerBox();
       var isNight = document.body.classList.contains('night');
       var groups = [];
 
@@ -21459,9 +21478,9 @@ CastleSplash.play();
         g.items.forEach(function(it) {
           var e = it.entry;
           e.clustered = clustered;
-          e.el.classList.toggle('ink-hidden', !inkVisible);
-          e.el.classList.toggle('ink-clustered', clustered);
-          e.el.classList.toggle('ink-tiny', zoom < 8);
+          inkClass(e.el, 'ink-hidden', !inkVisible);
+          inkClass(e.el, 'ink-clustered', clustered);
+          inkClass(e.el, 'ink-tiny', zoom < 8);
           if (inkMarkPress && inkMarkPress.id === it.note.id && inkMarkProtected(e)) cancelInkMarkPress();
           if (clustered) return;
           var x = e.el.querySelector('.ink-x-svg');
@@ -21511,9 +21530,11 @@ CastleSplash.play();
         var span = e.el.querySelector('.ink-x-note');
         var show = false;
         if (inkVisible && zoom >= 7 && it.note.text) {
-          var w = span.offsetWidth, h = span.offsetHeight;
-          if (w && h) { e.noteW = w; e.noteH = h; }
-          w = e.noteW || w; h = e.noteH || h;
+          var w = e.noteW || 0, h = e.noteH || 0;
+          if (!w || !h || e.noteSizeText !== it.note.text) {
+            w = span.offsetWidth; h = span.offsetHeight;
+            if (w && h) { e.noteW = w; e.noteH = h; e.noteSizeText = it.note.text; }
+          }
           var sw = w * noteScale, sh = h * noteScale, gap = 3;
           var candidates = [
             { x: size + gap, y: (size - sh) / 2 },
@@ -21549,9 +21570,11 @@ CastleSplash.play();
             if (symbols.some(function(s) { return inkRectsOverlap(rect, s.rect, 2); })) continue;
             if (placed.some(function(r) { return inkRectsOverlap(rect, r, 4); })) continue;
             if (obstacles.some(function(r) { return inkRectsOverlap(rect, r, 0); })) continue;
-            wrap.style.left = pos.x.toFixed(1) + 'px';
-            wrap.style.top = pos.y.toFixed(1) + 'px';
-            wrap.style.transform = 'scale(' + noteScale.toFixed(3) + ')';
+            var leftPx = pos.x.toFixed(1) + 'px', topPx = pos.y.toFixed(1) + 'px';
+            var tf = 'scale(' + noteScale.toFixed(3) + ')';
+            if (wrap.style.left !== leftPx) wrap.style.left = leftPx;
+            if (wrap.style.top !== topPx) wrap.style.top = topPx;
+            if (wrap.style.transform !== tf) wrap.style.transform = tf;
             e.labelChoice = original.findIndex(function(c) { return Math.abs(c.x - pos.x) < .01 && Math.abs(c.y - pos.y) < .01; });
             placed.push(rect);
             show = true;
@@ -21559,7 +21582,7 @@ CastleSplash.play();
           }
         }
         e.labelVisible = show;
-        wrap.classList.toggle('ink-note-hidden', !show);
+        inkClass(wrap, 'ink-note-hidden', !show);
         wrap.setAttribute('aria-hidden', show ? 'false' : 'true');
         if (!show) e.labelChoice = 0;
       });
@@ -21573,7 +21596,7 @@ CastleSplash.play();
       });
     }
     map.on('move', layoutInkMarks);
-    map.on('resize', scheduleInkMarkLayout);
+    map.on('resize', function() { inkContainerRect = null; scheduleInkMarkLayout(); });
     map.on('idle', scheduleInkMarkLayout);
     window.addEventListener('resize', scheduleInkMarkLayout);
     (function() {
@@ -29298,7 +29321,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v63';
+      var VERSION = 'castle-maps-v64';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
