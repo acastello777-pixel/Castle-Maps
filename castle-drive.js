@@ -1149,6 +1149,24 @@
   // A short gap between segments of the road being driven still counts as road
   // when that same road continues a little farther ahead. A cross street ahead
   // does not count, so driving into a T intersection still stops at the curb.
+  function nearAlignedCenter(x, y, dx, dy) {
+    var len = Math.hypot(dx, dy);
+    if (len < 0.0001) return false;
+    var hx = dx / len, hy = dy / len;
+    for (var i = 0; i < roads.segs.length; i++) {
+      var s = roads.segs[i];
+      var sx = s.bx - s.ax, sy = s.by - s.ay, l2 = sx * sx + sy * sy;
+      if (!l2) continue;
+      var l = Math.sqrt(l2);
+      if (Math.abs((sx / l) * hx + (sy / l) * hy) < 0.7) continue;
+      var u = ((x - s.ax) * sx + (y - s.ay) * sy) / l2;
+      if (u < -0.15 || u > 1.15) continue;
+      var px = s.ax + clamp(u, 0, 1) * sx, py = s.ay + clamp(u, 0, 1) * sy;
+      if (Math.hypot(x - px, y - py) <= s.hw / 2 + 1.2) return true;
+    }
+    return false;
+  }
+
   function roadContinuesAhead(x, y, dx, dy) {
     var len = Math.hypot(dx, dy);
     if (len < 0.0001) return false;
@@ -1161,9 +1179,9 @@
 
   function constrainToRoads(x0, y0, x1, y1) {
     if (onRoadAt(x1, y1)) return [x1, y1, false];
-    if (roadContinuesAhead(x1, y1, x1 - x0, y1 - y0)) return [x1, y1, false];
+    if (roadContinuesAhead(x1, y1, x1 - x0, y1 - y0) && nearAlignedCenter(x1, y1, x1 - x0, y1 - y0)) return [x1, y1, false];
     if (!onRoadAt(x0, y0)) {
-      if (roadContinuesAhead(x1, y1, x1 - x0, y1 - y0)) return [x1, y1, false];
+      if (roadContinuesAhead(x1, y1, x1 - x0, y1 - y0) && nearAlignedCenter(x1, y1, x1 - x0, y1 - y0)) return [x1, y1, false];
       var n = nearestSeg(x0, y0, 3000);
       if (!n) return [x0, y0, false];
       var r = n.s.hw / 2;
@@ -1334,7 +1352,11 @@
           st.vy = Math.cos(st.heading) * st.speed;
         }
         var pullAmt = 1 - Math.exp(-dt * 1.8);
-        st.lanePull = [(ar.px - lp[0]) * pullAmt, (ar.py - lp[1]) * pullAmt];
+        var prx = ar.px - lp[0], pry = ar.py - lp[1];
+        var thx = Math.sin(travelHeading), thy = Math.cos(travelHeading);
+        var palong = prx * thx + pry * thy;
+        // Lateral only: never pull the car backward toward a segment end.
+        st.lanePull = [(prx - palong * thx) * pullAmt, (pry - palong * thy) * pullAmt];
       }
     }
 
@@ -1370,7 +1392,7 @@
         var mvl = Math.hypot(mvx, mvy) || 1;
         var into = 1 - keep;
         var factor = 1;
-        if (keep < 0.35) factor = 0.25 + 0.9 * keep; // head-on
+        if (keep < 0.35) factor = 0.12; // head-on into a curb stops the car
         else if (keep < 0.85 && into > 0.15) factor = 0.985; // angled push
         st.speed *= Math.pow(factor, dt / 0.05);
         st.vx = dt > 0 ? movedX / dt : 0;
@@ -1379,7 +1401,7 @@
       }
       // If a glancing curb slide wedges the car at a side-street mouth, rejoin the
       // road that runs in the direction of travel instead of stopping in the gap.
-      if (res[2] && Math.abs(st.speed) > 1.5) {
+      if (false && res[2] && Math.abs(st.speed) > 1.5) {
         var hx = Math.sin(st.heading) * (st.speed < 0 ? -1 : 1), hy = Math.cos(st.heading) * (st.speed < 0 ? -1 : 1);
         var movedNow = Math.hypot(res[0] - p0[0], res[1] - p0[1]);
         if (movedNow < Math.abs(st.speed) * dt * 0.5) {
