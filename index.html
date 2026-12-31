@@ -34542,6 +34542,17 @@ function watch(){
  var svg=document.getElementById('cm-emblem');
  if(svg)mo.observe(svg,{childList:true,subtree:true});
  var sp=document.getElementById('splashScreen');if(sp)mo.observe(sp,{attributes:true,attributeFilter:['data-pose','data-sleep-tent']});
+ // Welcome home scene is created later: style it once when it appears (never touches the splash).
+ var wo=new MutationObserver(function(muts){
+  if(applying)return;
+  for(var i=0;i<muts.length;i++){var m=muts[i];if(m.type!=='childList')continue;
+   for(var j=0;j<m.addedNodes.length;j++){var an=m.addedNodes[j];if(an.nodeType!==1)continue;
+    var wh=an.id==='welcomeHomeScene'?an:(an.querySelector&&an.querySelector('#welcomeHomeScene'));
+    if(wh&&!wh.querySelector('.crew-styled-mark,.crew-cat,#crew-wh-extra')){applying=true;try{applyWelcome(active);}catch(e){console.warn('crew wh',e);}applying=false;return;}
+   }}
+ });
+ wo.observe(document.body,{childList:true,subtree:true});
+ try{applyWelcome(active);}catch(e){}
  }
 
 
