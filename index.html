@@ -3634,6 +3634,38 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     @media (prefers-reduced-motion: reduce) {
       html body #mainMenuPanel.open.theme-preview { animation: none; }
     }
+    /* Quick layers button + layers strip (v57 branch: layers) */
+    #layersBtn { padding: 0; opacity: .62; transition: opacity .2s ease; }
+    #layersBtn svg { width: 21px; height: 21px; display: block; stroke-width: 1.6; }
+    #layersBtn:active, #layersBtn[aria-expanded="true"] { opacity: 1; }
+    #layersBtn[aria-expanded="true"] { color: #A62B22; }
+    body.night #layersBtn[aria-expanded="true"] { color: #FFC24A; }
+    html[data-color-theme]:not([data-color-theme="castle"]) #layersBtn[aria-expanded="true"] { color: var(--cm-accent); }
+    body.navigating #layersBtn,
+    body.driver-view #layersBtn,
+    body.draw-mode #layersBtn { display: none !important; }
+    #layersChips { display: none; }
+    html body #mainMenuPanel.open.theme-preview.layers-strip #layersChips {
+      display: flex !important; grid-column: 1 / -1; grid-row: 4;
+      gap: 6px; justify-content: center; flex-wrap: wrap; padding: 2px 0 0;
+    }
+    html body #mainMenuPanel.open.theme-preview.layers-strip #themePreviewBack { visibility: hidden; pointer-events: none; }
+    .layers-chip {
+      flex: 1 1 0; min-width: 0; min-height: 36px; padding: 0 8px;
+      border-radius: 18px; border: 1px solid rgba(46, 41, 36, 0.16); background: transparent;
+      color: inherit; font-family: var(--font-ui); font-size: 12.5px; font-weight: 300; letter-spacing: .01em;
+      cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent;
+      transition: background .16s ease, border-color .16s ease, color .16s ease;
+    }
+    .layers-chip[aria-checked="true"] { background: rgba(166, 43, 34, 0.10); border-color: rgba(166, 43, 34, 0.55); color: #A62B22; }
+    body.night .layers-chip { border-color: rgba(233, 166, 59, 0.22); }
+    body.night .layers-chip[aria-checked="true"] { background: rgba(255, 194, 74, 0.14); border-color: rgba(255, 194, 74, 0.6); color: #FFC24A; }
+    html[data-color-theme]:not([data-color-theme="castle"]) .layers-chip { border-color: rgba(var(--cm-ink-rgb), 0.18); }
+    html[data-color-theme]:not([data-color-theme="castle"]) .layers-chip[aria-checked="true"] { background: rgba(var(--cm-accent-rgb), 0.14); border-color: var(--cm-accent); color: var(--cm-accent); }
+    @media (orientation: landscape) and (max-height: 540px) {
+      html body #mainMenuPanel.open.theme-preview.layers-strip #layersChips { grid-column: 2 / 4; grid-row: 3; padding: 0; }
+      html body #mainMenuPanel.open.theme-preview.layers-strip .layers-chip { min-height: 30px; font-size: 12px; }
+    }
       /* Stop options float above the itinerary so its scroll area cannot clip them */
     .stop-row-menu.cm-stop-popover {
       position: fixed !important;
@@ -6575,6 +6607,12 @@ CastleSplash.play();
       <button type="button" id="themePreviewBack" aria-label="Back to menu">‹ Menu</button>
       <button type="button" id="themePreviewDone" aria-label="Done, return to map">Done</button>
     </div>
+    <div id="layersChips" class="theme-preview-row" role="group" aria-label="Map layers">
+      <button type="button" class="layers-chip" role="switch" aria-checked="false" data-layer="traffic">Traffic</button>
+      <button type="button" class="layers-chip" role="switch" aria-checked="true" data-layer="buildings">3D buildings</button>
+      <button type="button" class="layers-chip" role="switch" aria-checked="false" data-layer="radar">Weather radar</button>
+      <button type="button" class="layers-chip" role="switch" aria-checked="false" data-layer="satellite">Satellite</button>
+    </div>
     <div class="main-menu-body">
       <section id="displaySection" aria-labelledby="displayHeading">
         <h3 id="displayHeading" class="main-menu-heading">Display</h3>
@@ -6869,6 +6907,7 @@ CastleSplash.play();
     <button id="navSearchBtn" class="icon-btn" type="button" title="Search along route" aria-label="Search along route">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
     </button>
+    <button id="layersBtn" class="icon-btn" type="button" title="Map layers" aria-label="Map layers" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6 20.4 8 12 12.4 3.6 8Z"/><path d="M3.6 12 12 16.4 20.4 12"/><path d="M3.6 16 12 20.4 20.4 16"/></svg></button>
     <button id="followBtn" class="icon-btn" data-loc-state="idle" title="Your location" aria-label="Your location" onclick="locationButtonTap()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 19.6 20.2 12 16.4 4.4 20.2 Z"/></svg></button>
     <button id="gpsBtn" class="icon-btn" title="Recenter GPS" onclick="geolocate.trigger()">◎</button>
     <button id="recenterBtn" class="icon-btn" title="Recenter on route" aria-label="Recenter on route" onclick="resumeNavigation(800)"><span class="recenter-ring-wrap"><svg class="recenter-ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="recenter-ring-bg" cx="10" cy="10" r="8"/><circle id="recenterRingFg" class="recenter-ring-fg" cx="10" cy="10" r="8"/></svg><span class="recenter-arrow">➤</span></span><span>Recenter</span></button>
@@ -27530,8 +27569,9 @@ CastleSplash.play();
       function active() { return menu.classList.contains('theme-preview'); }
       function reset() {
         if (!active()) return;
-        menu.classList.remove('theme-preview');
-        document.body.classList.remove('cm-theme-preview');
+        menu.classList.remove('theme-preview', 'layers-strip');
+        document.body.classList.remove('cm-theme-preview', 'cm-layers-strip');
+        var lb = document.getElementById('layersBtn'); if (lb) lb.setAttribute('aria-expanded', 'false');
         menu.setAttribute('aria-label', 'Menu');
         body.scrollTop = savedScroll;
       }
@@ -33316,5 +33356,167 @@ html[data-color-theme]:not([data-color-theme="castle"]) .hc3-chip { border-color
 html[data-color-theme]:not([data-color-theme="castle"]) .hc3-chip svg { stroke: var(--cm-accent, #A62B22); }
 html[data-color-theme]:not([data-color-theme="castle"]) .hc3-chip.active { border-color: var(--cm-accent, #A62B22); background: rgba(var(--cm-accent-rgb, 166, 43, 34), .10); }
 </style>
+
+<script>
+  // Quick layers: faint button above the location arrow opens the compact bottom strip.
+  (function () {
+    var btn = document.getElementById('layersBtn');
+    var menu = document.getElementById('mainMenuPanel');
+    var chips = document.getElementById('layersChips');
+    if (!btn || !menu || !chips) return;
+    var KEYS = { buildings: 'castle_maps_3d_buildings_v1', radar: 'castle_maps_radar_v1', satellite: 'castle_maps_satellite_v1' };
+    function readPref(k, dflt) { try { var v = localStorage.getItem(k); return v === null ? dflt : v === '1'; } catch (e) { return dflt; } }
+    function writePref(k, v) { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) {} }
+    var st = { buildings: readPref(KEYS.buildings, true), radar: readPref(KEYS.radar, false), satellite: readPref(KEYS.satellite, false) };
+    var SAT_ID = 'castle-satellite', RADAR_ID = 'castle-radar';
+    var radarPath = null, radarFetched = 0, radarBusy = false;
+    var applying = false;
+
+    function ready() { try { return typeof map !== 'undefined' && map && mapReady && map.getStyle(); } catch (e) { return false; } }
+    function firstRoadLayer() {
+      var layers = map.getStyle().layers || [];
+      for (var i = 0; i < layers.length; i++) {
+        var l = layers[i];
+        if (l.id === SAT_ID || l.id === RADAR_ID) continue;
+        if (l.type === 'line' && (l['source-layer'] === 'transportation' || /^(tunnel_|highway_|road_|aeroway)/.test(l.id))) return l.id;
+      }
+      return trafficFirstLabelLayer();
+    }
+    function setVis(id, on) {
+      if (!map.getLayer(id)) return;
+      var want = on ? 'visible' : 'none';
+      if ((map.getLayoutProperty(id, 'visibility') || 'visible') !== want) map.setLayoutProperty(id, 'visibility', want);
+    }
+    // Base fills drawn above the imagery would hide it; fade them while satellite is on.
+    var satFaded = {};
+    function fadeBaseFills(on) {
+      (map.getStyle().layers || []).forEach(function (l) {
+        if (l.type !== 'fill') return;
+        if (on) {
+          if (satFaded[l.id] === undefined) {
+            var cur = map.getPaintProperty(l.id, 'fill-opacity');
+            satFaded[l.id] = cur === undefined ? 1 : cur;
+            map.setPaintProperty(l.id, 'fill-opacity', 0);
+          } else if (map.getPaintProperty(l.id, 'fill-opacity') !== 0) {
+            map.setPaintProperty(l.id, 'fill-opacity', 0);
+          }
+        }
+      });
+      if (!on) {
+        Object.keys(satFaded).forEach(function (id) {
+          if (map.getLayer(id)) { try { map.setPaintProperty(id, 'fill-opacity', satFaded[id]); } catch (e) {} }
+        });
+        satFaded = {};
+      }
+    }
+    function syncSatellite() {
+      if (!ready()) return;
+      if (st.satellite && !map.getSource(SAT_ID)) {
+        map.addSource(SAT_ID, { type: 'raster', tiles: ['https://api.tomtom.com/map/1/tile/sat/main/{z}/{x}/{y}.jpg?key=' + encodeURIComponent(TOMTOM_KEY)], tileSize: 256, maxzoom: 19, attribution: 'Satellite &copy; TomTom' });
+      }
+      if (st.satellite && !map.getLayer(SAT_ID)) {
+        map.addLayer({ id: SAT_ID, type: 'raster', source: SAT_ID, paint: { 'raster-fade-duration': 180 } }, firstRoadLayer());
+      }
+      setVis(SAT_ID, st.satellite);
+      fadeBaseFills(st.satellite && !!map.getLayer(SAT_ID));
+    }
+    function radarTiles() {
+      return [radarPath + '/256/{z}/{x}/{y}/2/1_1.png'];
+    }
+    function syncRadar() {
+      if (!ready()) return;
+      if (st.radar && !radarPath) { fetchRadarIndex(); return; }
+      if (st.radar && radarPath && !map.getSource(RADAR_ID)) {
+        map.addSource(RADAR_ID, { type: 'raster', tiles: radarTiles(), tileSize: 256, maxzoom: 7, attribution: '' });
+      }
+      if (st.radar && radarPath && !map.getLayer(RADAR_ID)) {
+        map.addLayer({ id: RADAR_ID, type: 'raster', source: RADAR_ID, paint: { 'raster-opacity': document.body.classList.contains('night') ? 0.62 : 0.55, 'raster-fade-duration': 180 } }, firstRoadLayer());
+      }
+      if (map.getSource(RADAR_ID) && radarPath) {
+        var src = map.getSource(RADAR_ID), want = radarTiles()[0];
+        if (src.__cmPath !== want && typeof src.setTiles === 'function') { src.setTiles(radarTiles()); }
+        src.__cmPath = want;
+      }
+      setVis(RADAR_ID, st.radar && !!radarPath);
+    }
+    function fetchRadarIndex() {
+      if (radarBusy) return;
+      if (radarPath && Date.now() - radarFetched < 5 * 60 * 1000) return;
+      radarBusy = true;
+      fetch('https://api.rainviewer.com/public/weather-maps.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        var past = d && d.radar && Array.isArray(d.radar.past) ? d.radar.past : [];
+        if (!past.length || !d.host) return;
+        radarPath = d.host.replace(/\/$/, '') + past[past.length - 1].path;
+        radarFetched = Date.now();
+      }).catch(function () {}).then(function () { radarBusy = false; apply(); });
+    }
+    function syncBuildings() {
+      if (!ready() || !map.getLayer('3d-buildings')) return;
+      if (!st.buildings || st.satellite) setVis('3d-buildings', false);
+      else if (!document.body.classList.contains('draw-mode')) setVis('3d-buildings', true);
+    }
+    function apply() {
+      if (applying) return;
+      applying = true;
+      try { syncSatellite(); syncRadar(); syncBuildings(); } catch (e) {}
+      applying = false;
+      syncChips();
+    }
+    function trafficOn() { try { return !!trafficLayerOn; } catch (e) { return false; } }
+    function syncChips() {
+      chips.querySelectorAll('.layers-chip').forEach(function (c) {
+        var k = c.getAttribute('data-layer');
+        var on = k === 'traffic' ? trafficOn() : !!st[k];
+        c.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+    }
+    chips.addEventListener('click', function (e) {
+      var c = e.target.closest && e.target.closest('.layers-chip');
+      if (!c) return;
+      var k = c.getAttribute('data-layer');
+      if (k === 'traffic') { toggleTrafficLayer(); syncChips(); return; }
+      st[k] = !st[k];
+      writePref(KEYS[k], st[k]);
+      if (k === 'radar' && st.radar) fetchRadarIndex();
+      apply();
+    });
+
+    function openStrip() {
+      if (document.body.classList.contains('navigating') || document.body.classList.contains('draw-mode')) return;
+      if (typeof closeAllStopMenus === 'function') closeAllStopMenus();
+      if (typeof closePinSheet === 'function') closePinSheet();
+      if (typeof syncThemeControl === 'function') syncThemeControl();
+      menu.classList.add('open', 'theme-preview', 'layers-strip');
+      menu.setAttribute('aria-hidden', 'false');
+      menu.setAttribute('aria-label', 'Map layers');
+      document.body.classList.add('cm-theme-preview', 'cm-layers-strip');
+      btn.setAttribute('aria-expanded', 'true');
+      syncChips();
+      if (st.radar) fetchRadarIndex();
+    }
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (menu.classList.contains('layers-strip') && menu.classList.contains('open')) { closeRoutePanel(); return; }
+      openStrip();
+    });
+    window.cmLayers = { state: function () { return { buildings: st.buildings, radar: st.radar, satellite: st.satellite, traffic: trafficOn() }; }, apply: apply, open: openStrip };
+
+    function hook() {
+      if (typeof map === 'undefined' || !map) { setTimeout(hook, 200); return; }
+      map.on('styledata', function () { if (mapReady) apply(); });
+      map.on('style.load', function () { apply(); });
+      apply();
+    }
+    hook();
+    setInterval(function () { if (st.radar && !document.hidden) { radarPath && Date.now() - radarFetched >= 5 * 60 * 1000 ? fetchRadarIndex() : null; } }, 60000);
+    if (st.radar) fetchRadarIndex();
+    // Keep the Traffic chip in sync when the menu switch changes it.
+    var tb = document.getElementById('trafficBtn');
+    if (tb) new MutationObserver(syncChips).observe(tb, { attributes: true, attributeFilter: ['aria-checked'] });
+    new MutationObserver(function () {
+      if (!menu.classList.contains('open') || !menu.classList.contains('layers-strip')) btn.setAttribute('aria-expanded', 'false');
+    }).observe(menu, { attributes: true, attributeFilter: ['class'] });
+  })();
+</script>
 </body>
 </html>
