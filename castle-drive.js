@@ -229,7 +229,7 @@
       '  background: var(--cd-gold); border-color: var(--cd-gold); color: #16120D; font-weight: 500;',
       '}'
     ].join('\n');
-    s.textContent += "\n#castleDriveOverlay .cd-garage-toggle { opacity:.72; font-size:16px; letter-spacing:1px; }\n#castleDriveOverlay .cd-garage-backdrop { position:absolute; inset:0; pointer-events:auto; background:rgba(12,10,8,.28); display:none; align-items:flex-end; justify-content:center; padding:14px; padding-bottom:max(14px,env(safe-area-inset-bottom,14px)); }\n#castleDriveOverlay.cd-garage-open .cd-garage-backdrop { display:flex; }\n#castleDriveOverlay .cd-garage { width:100%; max-width:420px; max-height:calc(100% - 60px); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; padding:18px; border-radius:22px; background:var(--cd-bg-strong); color:var(--cd-ink); border:1px solid var(--cd-border); box-shadow:var(--cd-shadow); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); font-weight:300; }\n#castleDriveOverlay .cd-garage-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }\n#castleDriveOverlay .cd-garage-title { font-size:19px; font-weight:300; }\n#castleDriveOverlay .cd-garage-done { border:0; background:transparent; color:var(--cd-ink); font:300 13px Inter,sans-serif; cursor:pointer; padding:8px 2px; }\n#castleDriveOverlay .cd-garage-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }\n#castleDriveOverlay .cd-car-option { min-width:0; display:flex; flex-direction:column; align-items:center; gap:3px; padding:9px 4px 10px; border-radius:13px; border:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); cursor:pointer; font:300 11px/1.25 Inter,sans-serif; }\n#castleDriveOverlay .cd-car-option[aria-checked=true] { border-color:var(--cd-gold); background:var(--cd-gold-soft); }\n#castleDriveOverlay .cd-car-option canvas { width:100%; height:66px; display:block; }\n#castleDriveOverlay .cd-garage-note { min-height:16px; margin:10px 0 14px; color:var(--cd-muted); font-size:11px; text-align:center; }\n#castleDriveOverlay .cd-paints { display:flex; justify-content:space-between; gap:4px; }\n#castleDriveOverlay .cd-paint { flex:0 1 36px; min-width:0; aspect-ratio:1; padding:3px; border-radius:50%; border:1px solid transparent; background:transparent; cursor:pointer; }\n#castleDriveOverlay .cd-paint span { display:block; width:100%; height:100%; border-radius:50%; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-paint[aria-checked=true] { border-color:var(--cd-gold); box-shadow:0 0 0 1px var(--cd-gold); }\n#castleDriveOverlay .cd-paint-label { margin-bottom:10px; font-size:12px; color:var(--cd-muted); }\n";
+    s.textContent += "\n#castleDriveOverlay .cd-garage-toggle { opacity:.72; font-size:16px; letter-spacing:1px; }\n#castleDriveOverlay .cd-garage-backdrop { position:absolute; inset:0; pointer-events:auto; background:rgba(12,10,8,.28); display:none; align-items:flex-end; justify-content:center; padding:14px; padding-bottom:max(14px,env(safe-area-inset-bottom,14px)); }\n#castleDriveOverlay.cd-garage-open .cd-garage-backdrop { display:flex; }\n#castleDriveOverlay .cd-garage { width:100%; max-width:420px; max-height:calc(100% - 60px); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; padding:18px; border-radius:22px; background:var(--cd-bg-strong); color:var(--cd-ink); border:1px solid var(--cd-border); box-shadow:var(--cd-shadow); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); font-weight:300; }\n#castleDriveOverlay .cd-garage-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }\n#castleDriveOverlay .cd-garage-title { font-size:19px; font-weight:300; }\n#castleDriveOverlay .cd-garage-done { border:0; background:transparent; color:var(--cd-ink); font:300 13px Inter,sans-serif; cursor:pointer; padding:8px 2px; }\n#castleDriveOverlay .cd-garage-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }\n#castleDriveOverlay .cd-car-option { min-width:0; display:flex; flex-direction:column; align-items:center; gap:3px; padding:9px 4px 10px; border-radius:13px; border:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); cursor:pointer; font:300 11px/1.25 Inter,sans-serif; }\n#castleDriveOverlay .cd-car-option[aria-checked=true] { border-color:var(--cd-gold); background:var(--cd-gold-soft); }\n#castleDriveOverlay .cd-car-option canvas { width:100%; height:66px; display:block; }\n#castleDriveOverlay .cd-garage-note { min-height:16px; margin:10px 0 14px; color:var(--cd-muted); font-size:11px; text-align:center; }\n#castleDriveOverlay .cd-paints { display:flex; justify-content:space-between; gap:4px; }\n#castleDriveOverlay .cd-paint { flex:0 1 36px; min-width:0; aspect-ratio:1; padding:3px; border-radius:50%; border:1px solid transparent; background:transparent; cursor:pointer; }\n#castleDriveOverlay .cd-paint span { display:block; width:100%; height:100%; border-radius:50%; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-paint[aria-checked=true] { border-color:var(--cd-gold); box-shadow:0 0 0 1px var(--cd-gold); }\n#castleDriveOverlay .cd-paint-label { margin-bottom:10px; font-size:12px; color:var(--cd-muted); }\n#castleDriveOverlay .cd-sound { margin-top:16px; border-top:1px solid var(--cd-border); padding-top:10px; }\n#castleDriveOverlay .cd-sound-label { font-size:12px; color:var(--cd-muted); margin-bottom:2px; }\n#castleDriveOverlay .cd-sound-row { width:100%; display:flex; justify-content:space-between; align-items:center; padding:9px 2px; border:0; background:transparent; color:var(--cd-ink); font:300 14px Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-switch { width:34px; height:20px; border-radius:10px; border:1px solid var(--cd-border); position:relative; transition:background-color .35s cubic-bezier(.22,.61,.36,1), border-color .35s cubic-bezier(.22,.61,.36,1); }\n#castleDriveOverlay .cd-switch::after { content:''; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:var(--cd-muted); transition:transform .4s cubic-bezier(.22,.61,.36,1), background-color .35s ease; }\n#castleDriveOverlay .cd-sound-row[aria-checked=true] .cd-switch { background:var(--cd-gold-soft); border-color:var(--cd-gold); }\n#castleDriveOverlay .cd-sound-row[aria-checked=true] .cd-switch::after { transform:translateX(14px); background:var(--cd-gold); }\n";
     document.head.appendChild(s);
   }
 
@@ -336,6 +336,321 @@
     }
   }
 
+
+  // ---- Game roads, weather light and calm sound (game only) ----
+  var GR_PREFIX = 'castle-drive-road-';
+  var gr = { saved: null, added: [], key: '', checkAt: 0, wet: 0, golden: 0, night: false, raining: false, phase: '' };
+
+  function grKindOf(c) {
+    if (c === 95 || c === 96 || c === 99) return 'storm';
+    if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+    return 'other';
+  }
+  function grReadWeather() {
+    var forced = null;
+    try { forced = new URLSearchParams(location.search).get('fxWeather'); } catch (e) {}
+    if (forced) return forced === 'thunder' ? 'storm' : forced;
+    try {
+      var w = JSON.parse(localStorage.getItem('castle_maps_weather_v1') || 'null');
+      if (w && typeof w.code === 'number' && !(typeof w.time === 'number' && Date.now() - w.time > 12 * 3600 * 1000)) return grKindOf(w.code);
+    } catch (e) {}
+    return 'clear';
+  }
+  function grSkyPhase() {
+    try { var s = document.getElementById('splashScreen'); return (s && s.dataset && s.dataset.sky) || ''; } catch (e) { return ''; }
+  }
+  function grMix(a, b, t) {
+    function p(h) { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
+    var x = p(a), y = p(b);
+    return '#' + x.map(function(v, i) { var n = Math.round(v + (y[i] - v) * t); return (n < 16 ? '0' : '') + n.toString(16); }).join('');
+  }
+  function grPalette() {
+    var night = gr.night, wet = gr.wet, gold = gr.golden;
+    var asphalt = night ? '#2B2824' : '#5A554E';
+    var minor = night ? '#312D28' : '#66615A';
+    var curb = night ? '#4A433A' : '#CFC6B6';
+    if (gold > 0 && !night) { asphalt = grMix(asphalt, '#5E4E3E', gold); minor = grMix(minor, '#6A5947', gold); curb = grMix(curb, '#D9C6A6', gold); }
+    if (wet > 0) { asphalt = grMix(asphalt, night ? '#1E1D1C' : '#45423E', wet); minor = grMix(minor, night ? '#232220' : '#4E4B47', wet); }
+    return {
+      asphalt: asphalt, minor: minor, curb: curb,
+      lane: night ? 'rgba(214,184,116,' + (wet > 0 ? 0.62 : 0.5) + ')' : 'rgba(244,238,226,' + (wet > 0 ? 0.8 : 0.7) + ')',
+      sheen: night ? 'rgba(232,198,118,' + (0.16 * wet).toFixed(3) + ')' : (gold > 0 ? 'rgba(255,226,180,' + (0.34 * wet).toFixed(3) + ')' : 'rgba(255,255,255,' + (0.30 * wet).toFixed(3) + ')'),
+      label: night ? '#E8DDC6' : '#F4EEE2',
+      halo: night ? 'rgba(20,18,15,0.85)' : 'rgba(58,53,47,0.8)'
+    };
+  }
+
+  var GR_ASPHALT = ['highway_minor', 'highway_major_inner', 'highway_motorway_inner', 'tunnel_motorway_inner', 'highway_motorway_bridge_inner', 'highway_major_subtle', 'highway_motorway_subtle'];
+  var GR_CURB = ['highway_major_casing', 'highway_motorway_casing', 'tunnel_motorway_casing', 'highway_motorway_bridge_casing'];
+  var GR_LABELS = ['highway-name-minor', 'highway-name-major'];
+  var GR_PROPS = { line: ['line-color', 'line-opacity'], symbol: ['text-color', 'text-halo-color', 'text-halo-width'] };
+
+  function grSave(m, id, type) {
+    if (!m.getLayer(id) || gr.saved[id]) return;
+    var o = { type: type };
+    GR_PROPS[type].forEach(function(k) { try { o[k] = m.getPaintProperty(id, k); } catch (e) {} });
+    gr.saved[id] = o;
+  }
+  function grSet(m, id, k, v) {
+    if (!m.getLayer(id)) return;
+    try { if (JSON.stringify(m.getPaintProperty(id, k)) !== JSON.stringify(v)) m.setPaintProperty(id, k, v); } catch (e) {}
+  }
+  function grWiden(wd, px) {
+    if (typeof wd === 'number') return wd + px;
+    if (Array.isArray(wd)) return ['+', wd, px];
+    return wd;
+  }
+
+  function grAddLayers(m) {
+    var src = roadSourceId(m);
+    if (!src) return;
+    var minor = m.getLayer('highway_minor');
+    var minorW = minor ? (m.getPaintProperty('highway_minor', 'line-width') || 4) : 4;
+    var lineGeom = ['match', ['geometry-type'], ['LineString', 'MultiLineString'], true, false];
+    var defs = [];
+    if (minor) {
+      defs.push({ before: 'highway_minor', layer: { id: GR_PREFIX + 'curb-minor', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 14,
+        filter: minor.filter || ['all', lineGeom, ['match', ['get', 'class'], ['minor', 'service', 'track'], true, false]],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-width': grWiden(minorW, ['interpolate', ['linear'], ['zoom'], 14, 1.2, 17, 2.6, 20, 4.5]) } } });
+    }
+    var top = null;
+    ['highway_motorway_bridge_inner', 'highway_motorway_inner', 'highway_major_inner', 'highway_minor'].some(function(id) { if (m.getLayer(id)) { top = id; return true; } return false; });
+    var order = (m.style && m.style._order) || [];
+    var after = top ? order[order.indexOf(top) + 1] : undefined;
+    var majorF = ['all', lineGeom, ['match', ['get', 'class'], ['primary', 'secondary', 'tertiary', 'trunk'], true, false]];
+    var motoF = ['all', lineGeom, ['==', ['get', 'class'], 'motorway']];
+    var laneW = ['interpolate', ['linear'], ['zoom'], 15, 0.5, 17, 0.9, 19, 1.5, 20, 2];
+    var sheenW = ['interpolate', ['linear'], ['zoom'], 15, 1.2, 17, 2.6, 19, 4.5, 20, 6];
+    defs.push({ before: after, layer: { id: GR_PREFIX + 'sheen-major', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15, filter: majorF,
+      layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': sheenW, 'line-blur': 3, 'line-offset': ['interpolate', ['linear'], ['zoom'], 15, 1, 19, 4] } } });
+    defs.push({ before: after, layer: { id: GR_PREFIX + 'sheen-motorway', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15, filter: motoF,
+      layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': sheenW, 'line-blur': 3, 'line-offset': ['interpolate', ['linear'], ['zoom'], 15, 1.5, 19, 6] } } });
+    defs.push({ before: after, layer: { id: GR_PREFIX + 'lane-major', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15.5, filter: majorF,
+      layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-width': laneW, 'line-dasharray': [3, 4] } } });
+    defs.push({ before: after, layer: { id: GR_PREFIX + 'lane-motorway', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15.5, filter: motoF,
+      layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-width': laneW, 'line-dasharray': [3, 4] } } });
+    defs.forEach(function(d) {
+      try {
+        if (m.getLayer(d.layer.id)) return;
+        if (d.before && !m.getLayer(d.before)) d.before = undefined;
+        m.addLayer(d.layer, d.before);
+        gr.added.push(d.layer.id);
+      } catch (e) {}
+    });
+  }
+
+  function grApply(m) {
+    var p = grPalette();
+    GR_ASPHALT.forEach(function(id) {
+      grSave(m, id, 'line');
+      grSet(m, id, 'line-color', id === 'highway_minor' ? p.minor : p.asphalt);
+      grSet(m, id, 'line-opacity', 1);
+    });
+    GR_CURB.forEach(function(id) { grSave(m, id, 'line'); grSet(m, id, 'line-color', p.curb); grSet(m, id, 'line-opacity', 1); });
+    grSet(m, GR_PREFIX + 'curb-minor', 'line-color', p.curb);
+    grSet(m, GR_PREFIX + 'lane-major', 'line-color', p.lane);
+    grSet(m, GR_PREFIX + 'lane-motorway', 'line-color', p.lane);
+    grSet(m, GR_PREFIX + 'sheen-major', 'line-color', p.sheen);
+    grSet(m, GR_PREFIX + 'sheen-motorway', 'line-color', p.sheen);
+    GR_LABELS.forEach(function(id) {
+      grSave(m, id, 'symbol');
+      grSet(m, id, 'text-color', p.label);
+      grSet(m, id, 'text-halo-color', p.halo);
+      grSet(m, id, 'text-halo-width', 1);
+    });
+  }
+
+  function updateGameRoads(m, now, force) {
+    if (!force && now - gr.checkAt < 900) return;
+    gr.checkAt = now;
+    try {
+      if (!gr.saved) { gr.saved = {}; gr.added = []; grAddLayers(m); }
+      else if (!m.getLayer(GR_PREFIX + 'lane-major')) grAddLayers(m);
+      var night = isNightMode();
+      var kind = grReadWeather();
+      var raining = kind === 'rain' || kind === 'storm';
+      var phase = grSkyPhase();
+      var golden = !night && (phase === 'golden' || phase === 'sunrise' || phase === 'sunset');
+      // Ease wet/golden amounts so weather changes fade rather than snap.
+      var wetT = raining ? 1 : 0, goldT = golden ? 1 : 0;
+      if (force) { gr.wet = wetT; gr.golden = goldT; }
+      else { gr.wet += (wetT - gr.wet) * 0.5; gr.golden += (goldT - gr.golden) * 0.5; if (Math.abs(wetT - gr.wet) < 0.02) gr.wet = wetT; if (Math.abs(goldT - gr.golden) < 0.02) gr.golden = goldT; }
+      gr.night = night; gr.raining = raining; gr.phase = phase;
+      var key = [night, gr.wet.toFixed(2), gr.golden.toFixed(2)].join('|');
+      if (key !== gr.key || force) { gr.key = key; grApply(m); }
+      else {
+        // Theme code may repaint roads; put the asphalt back if it did.
+        var c = m.getLayer('highway_minor') ? m.getPaintProperty('highway_minor', 'line-color') : null;
+        if (c !== grPalette().minor) grApply(m);
+      }
+      soundWeather(raining);
+    } catch (e) {}
+  }
+
+  function restoreGameRoads(m) {
+    var saved = gr.saved;
+    gr.saved = null; gr.key = '';
+    if (!saved || !m) return;
+    gr.added.forEach(function(id) { try { if (m.getLayer(id)) m.removeLayer(id); } catch (e) {} });
+    gr.added = [];
+    Object.keys(saved).forEach(function(id) {
+      if (!m.getLayer(id)) return;
+      var o = saved[id];
+      GR_PROPS[o.type].forEach(function(k) { try { if (o[k] !== undefined) m.setPaintProperty(id, k, o[k]); } catch (e) {} });
+    });
+    try { if (typeof window.applyMapTheme === 'function') window.applyMapTheme(); } catch (e) {}
+  }
+
+  // ---- Calm sound: all off by default ----
+  var SOUND_KEY = 'castle_maps_game_sound_v1';
+  var snd = { engine: false, rain: false, radio: false, ctx: null, master: null, eng: null, rainN: null, radioN: null, noise: null, raining: false, lastVol: -1 };
+
+  function loadSoundPrefs() {
+    try {
+      var s = JSON.parse(localStorage.getItem(SOUND_KEY) || 'null');
+      if (s && typeof s === 'object') { snd.engine = s.engine === true; snd.rain = s.rain === true; snd.radio = s.radio === true; }
+    } catch (e) {}
+  }
+  function saveSoundPrefs() {
+    try { localStorage.setItem(SOUND_KEY, JSON.stringify({ engine: snd.engine, rain: snd.rain, radio: snd.radio })); } catch (e) {}
+  }
+  function soundAny() { return snd.engine || snd.rain || snd.radio; }
+
+  function noiseBuffer(ctx) {
+    if (snd.noise) return snd.noise;
+    var len = ctx.sampleRate * 3, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0), last = 0;
+    for (var i = 0; i < len; i++) { var w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = w * 0.6 + last * 2.2; }
+    snd.noise = buf;
+    return buf;
+  }
+  function noiseSource(ctx) { var s = ctx.createBufferSource(); s.buffer = noiseBuffer(ctx); s.loop = true; s.start(); return s; }
+
+  function ensureAudio() {
+    if (snd.ctx) { if (snd.ctx.state === 'suspended') { try { snd.ctx.resume(); } catch (e) {} } return snd.ctx; }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try {
+      var ctx = new AC();
+      snd.ctx = ctx;
+      var master = ctx.createGain(); master.gain.value = 0.9;
+      var soft = ctx.createDynamicsCompressor();
+      master.connect(soft); soft.connect(ctx.destination);
+      snd.master = master;
+
+      // Engine: two soft low tones through a low-pass, pitch and level follow speed.
+      var eg = ctx.createGain(); eg.gain.value = 0;
+      var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 220; lp.Q.value = 0.7;
+      var o1 = ctx.createOscillator(); o1.type = 'triangle'; o1.frequency.value = 42;
+      var o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = 84;
+      var o2g = ctx.createGain(); o2g.gain.value = 0.35;
+      o1.connect(lp); o2.connect(o2g); o2g.connect(lp); lp.connect(eg); eg.connect(master);
+      o1.start(); o2.start();
+      snd.eng = { gain: eg, o1: o1, o2: o2, lp: lp };
+
+      // Rain: filtered noise, very gentle.
+      var rg = ctx.createGain(); rg.gain.value = 0;
+      var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 0.45;
+      var hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 500;
+      var rn = noiseSource(ctx); rn.connect(hp); hp.connect(bp); bp.connect(rg); rg.connect(master);
+      snd.rainN = { gain: rg };
+
+      // Lo-fi radio: slow warm chords, low-passed, with a faint vinyl hush.
+      var out = ctx.createGain(); out.gain.value = 0;
+      var rlp = ctx.createBiquadFilter(); rlp.type = 'lowpass'; rlp.frequency.value = 1400; rlp.Q.value = 0.5;
+      var trem = ctx.createGain(); trem.gain.value = 0.85;
+      var lfo = ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 0.18;
+      var lfoG = ctx.createGain(); lfoG.gain.value = 0.12;
+      lfo.connect(lfoG); lfoG.connect(trem.gain); lfo.start();
+      rlp.connect(trem); trem.connect(out); out.connect(master);
+      var voices = [];
+      for (var v = 0; v < 4; v++) {
+        var osc = ctx.createOscillator(); osc.type = v === 3 ? 'sine' : 'triangle';
+        var vg = ctx.createGain(); vg.gain.value = v === 3 ? 0.5 : 0.22;
+        osc.connect(vg); vg.connect(rlp); osc.start();
+        voices.push(osc);
+      }
+      var hush = noiseSource(ctx), hg = ctx.createGain(); hg.gain.value = 0.035;
+      var hbp = ctx.createBiquadFilter(); hbp.type = 'bandpass'; hbp.frequency.value = 3200; hbp.Q.value = 0.8;
+      hush.connect(hbp); hbp.connect(hg); hg.connect(out);
+      snd.radioN = { gain: out, voices: voices, chord: -1, nextAt: 0 };
+      return ctx;
+    } catch (e) { return null; }
+  }
+
+  function ramp(param, value, t) {
+    if (!snd.ctx) return;
+    try { param.setTargetAtTime(value, snd.ctx.currentTime, t || 0.25); } catch (e) {}
+  }
+
+  // Called from the frame loop; cheap, only touches audio params.
+  function updateSound(now) {
+    if (!snd.ctx) return;
+    var ctx = snd.ctx, active = st.open && !document.hidden;
+    if (snd.eng) {
+      var mph = Math.abs(st.speed) * 2.23694;
+      var lvl = (active && snd.engine && st.phase !== 'pick') ? 0.035 + 0.075 * clamp(mph / 160, 0, 1) : 0;
+      ramp(snd.eng.gain.gain, lvl, 0.12);
+      if (lvl > 0) {
+        var f = 38 + mph * 0.42;
+        try { snd.eng.o1.frequency.setTargetAtTime(f, ctx.currentTime, 0.15); snd.eng.o2.frequency.setTargetAtTime(f * 2.01, ctx.currentTime, 0.15); snd.eng.lp.frequency.setTargetAtTime(180 + mph * 2.2, ctx.currentTime, 0.2); } catch (e) {}
+      }
+    }
+    if (snd.rainN) ramp(snd.rainN.gain.gain, (active && snd.rain && snd.raining) ? 0.07 : 0, 0.6);
+    if (snd.radioN) {
+      var on = active && snd.radio;
+      ramp(snd.radioN.gain.gain, on ? 0.05 : 0, 0.5);
+      if (on && ctx.currentTime >= snd.radioN.nextAt) {
+        // Fmaj7, Dm7, Bbmaj7, C6 — slow, four bars-ish each.
+        var chords = [[174.61, 220.00, 261.63, 329.63], [146.83, 174.61, 220.00, 261.63], [116.54, 146.83, 174.61, 220.00], [130.81, 164.81, 196.00, 220.00]];
+        snd.radioN.chord = (snd.radioN.chord + 1) % chords.length;
+        var ch = chords[snd.radioN.chord];
+        snd.radioN.voices.forEach(function(osc, i) { try { osc.frequency.setTargetAtTime(ch[i], ctx.currentTime, 0.08); } catch (e) {} });
+        snd.radioN.nextAt = ctx.currentTime + 6.4;
+      }
+    }
+  }
+  function soundWeather(raining) { snd.raining = !!raining; }
+
+  function stopSound() {
+    if (!snd.ctx) return;
+    if (snd.eng) ramp(snd.eng.gain.gain, 0, 0.08);
+    if (snd.rainN) ramp(snd.rainN.gain.gain, 0, 0.08);
+    if (snd.radioN) ramp(snd.radioN.gain.gain, 0, 0.08);
+    var ctx = snd.ctx;
+    setTimeout(function() { if (!st.open && ctx.state === 'running') { try { ctx.suspend(); } catch (e) {} } }, 400);
+  }
+
+  function setSound(which, on) {
+    if (['engine', 'rain', 'radio'].indexOf(which) === -1) return;
+    snd[which] = !!on;
+    saveSoundPrefs();
+    if (snd[which]) ensureAudio();
+    updateSound(performance.now());
+    refreshSoundToggles();
+  }
+  function refreshSoundToggles() {
+    if (!st.garageEl) return;
+    st.garageEl.querySelectorAll('[data-sound]').forEach(function(b) {
+      b.setAttribute('aria-checked', String(!!snd[b.getAttribute('data-sound')]));
+    });
+  }
+  function buildSoundToggles(panel) {
+    var wrap = document.createElement('div');
+    wrap.className = 'cd-sound';
+    wrap.innerHTML = '<div class="cd-sound-label">Sound</div>';
+    [['engine', 'Engine'], ['rain', 'Rain'], ['radio', 'Lo-fi radio']].forEach(function(item) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'cd-sound-row'; b.setAttribute('role', 'switch');
+      b.setAttribute('data-sound', item[0]); b.setAttribute('aria-checked', 'false');
+      b.innerHTML = '<span>' + item[1] + '</span><span class="cd-switch" aria-hidden="true"></span>';
+      b.addEventListener('click', function() { setSound(item[0], !snd[item[0]]); });
+      wrap.appendChild(b);
+    });
+    panel.appendChild(wrap);
+    refreshSoundToggles();
+  }
+
   var GAME_BUILDINGS = 'castle-drive-buildings';
   function ensureGameBuildings(m, now, force) {
     if (!force && now - st.buildingCheckAt < 700) return;
@@ -412,6 +727,8 @@
 
   function restoreMapState(m) {
     restoreGameBuildings(m);
+    restoreGameRoads(m);
+    stopSound();
     try { m.stop(); } catch (e) {}
     if (st.savedHandlers) {
       for (var i = 0; i < HANDLERS.length; i++) {
@@ -676,6 +993,7 @@
       b.addEventListener('click',function(){setGarage(null,p.id);});
       paints.appendChild(b);
     });
+    buildSoundToggles(panel);
     root.appendChild(panel);
     root.addEventListener('click',function(e){if(e.target===root)setGarageOpen(false);});
     st.overlay.appendChild(root);
@@ -2182,6 +2500,8 @@
     var dt = Math.min(rawDt, 0.1);
     st.cameraDt = Math.min(rawDt, 0.25);
     ensureGameBuildings(m, now, false);
+    updateGameRoads(m, now, false);
+    if (snd.ctx) updateSound(now);
     if(st.alignStart){
       var input=st.pedal.gas||st.pedal.brake||st.stick.active||Object.keys(st.keys).some(function(k){return st.keys[k];})||st.extInput;
       if(st.phase==='pick'||(st.phase==='drive'&&input)||Math.abs(st.speed)>.1)st.alignStart=false;
@@ -2254,6 +2574,7 @@
     if (st.open) return true;
 
     injectStyles();
+    loadSoundPrefs();
     try { if (typeof window.closeRoutePanel === 'function') window.closeRoutePanel(); } catch (e) {}
     try { if (typeof window.dismissSplash === 'function') window.dismissSplash(true); } catch (e) {}
 
@@ -2313,6 +2634,8 @@
     document.body.classList.add('castle-drive-active');
     st.savedBuildings = null;
     ensureGameBuildings(m, performance.now(), true);
+    updateGameRoads(m, performance.now(), true);
+    if (soundAny()) { ensureAudio(); updateSound(performance.now()); }
     buildDom();
     chooseCamera(st.cameraMode);
     
