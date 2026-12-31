@@ -342,55 +342,49 @@
     st.buildingCheckAt = now;
     try {
       var night = isNightMode();
-      var id = '3d-buildings';
-      if (!m.getLayer(id)) {
-        id = GAME_BUILDINGS;
-        if (!m.getLayer(id)) {
-          var style = m.getStyle();
-          var src = style && style.sources ? Object.keys(style.sources).find(function(k) { return style.sources[k].type === 'vector'; }) : null;
-          if (!src) return;
-          m.addLayer({ id: id, type: 'fill-extrusion', source: src, 'source-layer': 'building', minzoom: 14,
-            paint: { 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], ['get', 'height'], 10] } });
-        }
-      }
-      if (!st.savedBuildings || st.savedBuildings.id !== id) {
+      if (!st.savedBuildings) {
         st.savedBuildings = {
-          id: id, added: id === GAME_BUILDINGS,
-          visibility: m.getLayoutProperty(id, 'visibility'),
-          color: m.getPaintProperty(id, 'fill-extrusion-color'),
-          opacity: m.getPaintProperty(id, 'fill-extrusion-opacity'),
-          night: night, theme: document.documentElement.getAttribute('data-color-theme')
+          originalVisibility: m.getLayer('3d-buildings') ? (m.getLayoutProperty('3d-buildings','visibility') || 'visible') : undefined
         };
       }
-      var theme = document.documentElement.getAttribute('data-color-theme');
-      if (st.savedBuildings.night !== night || st.savedBuildings.theme !== theme) {
-        var current = m.getPaintProperty(id, 'fill-extrusion-color');
-        if (current !== st.savedBuildings.appliedColor) st.savedBuildings.color = current;
-        var currentOpacity = m.getPaintProperty(id, 'fill-extrusion-opacity');
-        if (currentOpacity !== st.savedBuildings.appliedOpacity) st.savedBuildings.opacity = currentOpacity;
-        st.savedBuildings.night = night;
-        st.savedBuildings.theme = theme;
+      if (!m.getLayer(GAME_BUILDINGS)) {
+        var original = m.getLayer('3d-buildings');
+        var src = original && original.source;
+        if (!src) {
+          var full = m.getStyle();
+          src = full && full.sources ? Object.keys(full.sources).find(function(k) { return full.sources[k].type === 'vector'; }) : null;
+        }
+        if (!src) return;
+        var layers = (m.style && m.style._order) || [];
+        var label = layers.find(function(id) { var l=m.getLayer(id); return l && l.type==='symbol'; });
+        m.addLayer({
+          id: GAME_BUILDINGS, type:'fill-extrusion', source:src, 'source-layer': original ? (original.sourceLayer || 'building') : 'building',
+          minzoom:14, filter: original && original.filter ? original.filter : undefined,
+          paint:{
+            'fill-extrusion-color':night?'#51402D':'#D8CEBC',
+            'fill-extrusion-height': original ? (m.getPaintProperty('3d-buildings','fill-extrusion-height') || 10) : ['coalesce',['get','render_height'],['get','height'],10],
+            'fill-extrusion-opacity':.95
+          }
+        },label);
       }
-      if (m.getLayoutProperty(id, 'visibility') === 'none') m.setLayoutProperty(id, 'visibility', 'visible');
-      var color = night ? '#51402D' : '#D8CEBC';
-      var opacity = 0.94;
-      if (m.getPaintProperty(id, 'fill-extrusion-color') !== color) m.setPaintProperty(id, 'fill-extrusion-color', color);
-      if (m.getPaintProperty(id, 'fill-extrusion-opacity') !== opacity) m.setPaintProperty(id, 'fill-extrusion-opacity', opacity);
-      st.savedBuildings.appliedColor = color;
-      st.savedBuildings.appliedOpacity = opacity;
-    } catch (e) {}
+      var color=night?'#51402D':'#D8CEBC';
+      if(m.getPaintProperty(GAME_BUILDINGS,'fill-extrusion-color')!==color)m.setPaintProperty(GAME_BUILDINGS,'fill-extrusion-color',color);
+      if(m.getLayoutProperty(GAME_BUILDINGS,'visibility')==='none')m.setLayoutProperty(GAME_BUILDINGS,'visibility','visible');
+      if(m.getLayer('3d-buildings') && m.getLayoutProperty('3d-buildings','visibility')!=='none') {
+        st.savedBuildings.originalVisibility='visible';
+        m.setLayoutProperty('3d-buildings','visibility','none');
+      }
+    } catch(e) {}
   }
   function restoreGameBuildings(m) {
-    var b = st.savedBuildings;
-    st.savedBuildings = null;
-    if (!b) return;
+    var b=st.savedBuildings;
+    st.savedBuildings=null;
+    if(!b)return;
     try {
-      if (!m.getLayer(b.id)) return;
-      if (b.added) { m.removeLayer(b.id); return; }
-      m.setLayoutProperty(b.id, 'visibility', b.visibility === undefined ? null : b.visibility);
-      if (m.getPaintProperty(b.id, 'fill-extrusion-color') === b.appliedColor) m.setPaintProperty(b.id, 'fill-extrusion-color', b.color === undefined ? null : b.color);
-      if (m.getPaintProperty(b.id, 'fill-extrusion-opacity') === b.appliedOpacity) m.setPaintProperty(b.id, 'fill-extrusion-opacity', b.opacity === undefined ? null : b.opacity);
-    } catch (e) {}
+      if(m.getLayer(GAME_BUILDINGS))m.removeLayer(GAME_BUILDINGS);
+      if(m.getLayer('3d-buildings') && b.originalVisibility!==undefined)
+        m.setLayoutProperty('3d-buildings','visibility',b.originalVisibility);
+    }catch(e){}
   }
 
   function chooseCamera(mode) {
@@ -639,7 +633,7 @@
       var c=btn.querySelector('canvas');
       c.width=180;c.height=132;
       var ctx=c.getContext('2d');
-      drawModel(ctx,90,86,kind,paintColor(),57,1.65,0,0,true);
+      drawModel(ctx,90,78,kind,paintColor(),57,2.15,0,0,true);
     });
     root.querySelectorAll('[data-paint]').forEach(function(btn) {
       btn.setAttribute('aria-checked',String(btn.getAttribute('data-paint')===garage.paint));
@@ -1460,7 +1454,9 @@
     var v=vehicle();
     var night=isNightMode();
     var scale=1+(.7*t);
-    if(st.phase==='intro') scale=1.55-(.85*t)+(.7*t);
+    if(st.cameraMode==='car') scale=1.55+(.15*t);
+    else if(t>0) scale=1+(.7*t);
+    if(st.cameraMode==='north' && t===0 && st.phase==='intro') scale=1.25;
     // Chase sprite stays aligned with the screen while the camera follows.
     var angle=chase?(1-t)*angleRad:angleRad;
 
@@ -1624,6 +1620,44 @@
     ctx.restore();
   }
 
+  function alignToNearbyRoad(m) {
+    if(!st.alignStart)return;
+    try {
+      var best=null;
+      var cosLat=Math.max(.15,Math.cos(st.lat*Math.PI/180));
+      var original=m.getLayer('3d-buildings')||m.getLayer(GAME_BUILDINGS);
+      var styleSources=[];
+      if(original&&original.source)styleSources.push(original.source);
+      if(!styleSources.length)return;
+      var features=m.querySourceFeatures(styleSources[0],{sourceLayer:'transportation'});
+      var allowed=/^(motorway|trunk|primary|secondary|tertiary|minor|residential|unclassified|service)$/;
+      for(var i=0;i<features.length;i++){
+        var ft=features[i],g=ft.geometry;
+        if(!g||!ft.properties||!allowed.test(ft.properties['class']||''))continue;
+        var lines=g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:[];
+        for(var j=0;j<lines.length;j++)for(var k=0;k<lines[j].length-1;k++){
+          var p=lines[j][k],q=lines[j][k+1];
+          var ax=(p[0]-st.lng)*111320*cosLat,ay=(p[1]-st.lat)*111320;
+          var dx=(q[0]-p[0])*111320*cosLat,dy=(q[1]-p[1])*111320;
+          var l2=dx*dx+dy*dy;
+          if(l2<1)continue;
+          var u=clamp(-(ax*dx+ay*dy)/l2,0,1);
+          var x=ax+u*dx,y=ay+u*dy,d=Math.hypot(x,y);
+          if(d<100&&(!best||d<best.d))best={d:d,x:x,y:y,h:Math.atan2(dx,dy)};
+        }
+      }
+      if(best){
+        st.lng=wrapLng(st.lng+best.x/(111320*cosLat));
+        st.lat+=best.y/111320;
+        st.heading=best.h;
+        st.camBearing=st.cameraMode==='car'?best.h*180/Math.PI:0;
+        st.bearingVelocity=0;
+        st.alignStart=false;
+        syncCamera(m);
+      }
+    }catch(e){}
+  }
+
   function loop(now) {
     st.raf = 0;
     if (!st.open) return;
@@ -1634,6 +1668,11 @@
     var dt = Math.min(rawDt, 0.1);
     st.cameraDt = Math.min(rawDt, 0.25);
     ensureGameBuildings(m, now, false);
+    if(st.alignStart){
+      var input=st.pedal.gas||st.pedal.brake||st.stick.active||Object.keys(st.keys).some(function(k){return st.keys[k];})||st.extInput;
+      if(st.phase==='pick'||(st.phase==='drive'&&input)||Math.abs(st.speed)>.1)st.alignStart=false;
+      else if(now-st.alignCheckAt>350){st.alignCheckAt=now;alignToNearbyRoad(m);}
+    }
     st.lastTs = now;
 
     // FPS tracking
@@ -1709,6 +1748,8 @@
     st.lng = wrapLng(startLng);
     st.lat = clamp(startLat, -82, 82);
     st.heading = typeof opts.heading === 'number' ? opts.heading : 0;
+    st.alignStart = typeof opts.heading !== 'number';
+    st.alignCheckAt = 0;
     st.speed = 0; st.vx = 0; st.vy = 0; st.steerVisual = 0; st.braking = false;
     st.onRoad = true; st.grade = 0; st.hasTerrain = false; st.envCheckAt = 0;
     st.safetyCheckAt = 0; st.pausedForSafety = false;
