@@ -1108,9 +1108,43 @@
     return true;
   }
 
+  // Nearest road segment whose direction is close to the heading.
+  function alignedRoad(x, y, heading, maxDist) {
+    var hx = Math.sin(heading), hy = Math.cos(heading);
+    var best = null;
+    for (var i = 0; i < roads.segs.length; i++) {
+      var s = roads.segs[i];
+      var dx = s.bx - s.ax, dy = s.by - s.ay, l2 = dx * dx + dy * dy;
+      if (!l2) continue;
+      var l = Math.sqrt(l2);
+      var align = (dx / l) * hx + (dy / l) * hy;
+      if (Math.abs(align) < 0.75) continue;
+      var u = clamp(((x - s.ax) * dx + (y - s.ay) * dy) / l2, 0, 1);
+      var px = s.ax + u * dx, py = s.ay + u * dy;
+      var d = Math.hypot(x - px, y - py);
+      if (d > (maxDist || 16)) continue;
+      if (!best || d < best.d) best = { d: d, px: px, py: py, s: s, dir: align >= 0 ? Math.atan2(dx, dy) : Math.atan2(-dx, -dy) };
+    }
+    return best;
+  }
+
+  // A short gap between road segments (or a side-street mouth) still counts as road
+  // when the road continues a little farther along the direction of travel.
+  function roadContinuesAhead(x, y, dx, dy) {
+    var len = Math.hypot(dx, dy);
+    if (len < 0.0001) return false;
+    var ux = dx / len, uy = dy / len;
+    for (var d = 1.5; d <= 12; d += 1.5) {
+      if (onRoadAt(x + ux * d, y + uy * d)) return true;
+    }
+    return false;
+  }
+
   function constrainToRoads(x0, y0, x1, y1) {
     if (onRoadAt(x1, y1)) return [x1, y1, false];
+    if (roadContinuesAhead(x1, y1, x1 - x0, y1 - y0)) return [x1, y1, false];
     if (!onRoadAt(x0, y0)) {
+      if (roadContinuesAhead(x1, y1, x1 - x0, y1 - y0)) return [x1, y1, false];
       var n = nearestSeg(x0, y0, 3000);
       if (!n) return [x0, y0, false];
       var r = n.s.hw / 2;
@@ -1266,6 +1300,25 @@
       if (st.skids[s].alpha <= 0) st.skids.splice(s, 1);
     }
 
+    // Gentle lane-keeping: with no steering, follow the road direction and ease toward its center.
+    st.lanePull = null;
+    if (roads.ready && Math.abs(steer) < 0.04 && Math.abs(st.speed) > 1.5 && !handbrake) {
+      var lp = toLocal(st.lng, st.lat);
+      var travelHeading = st.speed >= 0 ? st.heading : normAngle(st.heading + Math.PI);
+      var ar = alignedRoad(lp[0], lp[1], travelHeading, 14);
+      if (ar && ar.d < ar.s.hw / 2 + 1.5) {
+        var hdiff = normAngle(ar.dir - travelHeading);
+        if (Math.abs(hdiff) < 0.6) {
+          var hEase = (1 - Math.exp(-dt * 2.4)) * hdiff;
+          st.heading = normAngle(st.heading + hEase);
+          st.vx = Math.sin(st.heading) * st.speed;
+          st.vy = Math.cos(st.heading) * st.speed;
+        }
+        var pullAmt = 1 - Math.exp(-dt * 1.8);
+        st.lanePull = [(ar.px - lp[0]) * pullAmt, (ar.py - lp[1]) * pullAmt];
+      }
+    }
+
     // Move car in world coordinates: 1 deg lat = 111,320 m; 1 deg lng = 111,320 m * cos(lat).
     var cosLat = Math.max(0.15, Math.cos(st.lat * Math.PI / 180));
     var nextLng = wrapLng(st.lng + (st.vx * dt) / (111320 * cosLat));
@@ -1279,6 +1332,10 @@
     } else {
       if (st.pendingSnap) snapCarToRoad(m, st.pendingSnapHeading);
       var p0 = toLocal(st.lng, st.lat), p1 = toLocal(nextLng, nextLat);
+      if (st.lanePull) {
+        var lx = p1[0] + st.lanePull[0], ly = p1[1] + st.lanePull[1];
+        if (onRoadAt(lx, ly)) p1 = [lx, ly];
+      }
       var res = constrainToRoads(p0[0], p0[1], p1[0], p1[1]);
       if (res[2]) {
         st.curbHit = true;
@@ -1289,7 +1346,13 @@
         var gotLen = Math.hypot(movedX, movedY);
         var keep = wantLen > 0.0001 ? clamp(gotLen / wantLen, 0, 1) : 0;
         // Glancing along the curb barely slows; hitting it head-on stops the car.
-        var factor = keep > 0.6 ? 1 - (1 - 0.93) * (1 - keep) / 0.4 * 0.3 : 0.25 + 0.9 * keep;
+        // Only scrub speed when the car is pushing into the curb at an angle.
+        var mvx = p1[0] - p0[0], mvy = p1[1] - p0[1];
+        var mvl = Math.hypot(mvx, mvy) || 1;
+        var into = 1 - keep;
+        var factor = 1;
+        if (keep < 0.35) factor = 0.25 + 0.9 * keep; // head-on
+        else if (keep < 0.85 && into > 0.15) factor = 0.985; // angled push
         st.speed *= Math.pow(factor, dt / 0.05);
         st.vx = dt > 0 ? movedX / dt : 0;
         st.vy = dt > 0 ? movedY / dt : 0;
@@ -1333,7 +1396,6 @@
             }
             if (aheadOnAligned && onRoadAt(nx, ny)) {
               res[0] = nx; res[1] = ny;
-              st.speed *= Math.pow(0.985, dt / 0.05);
             }
           }
         }
