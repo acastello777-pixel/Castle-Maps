@@ -34751,8 +34751,8 @@ html[data-search-pos="bottom"] body:not(.map-search-active):not(.draw-mode) #bot
 html[data-search-pos="bottom"] body:not(.map-search-active):not(.draw-mode) #bottomHud #bottomRight { transition: opacity .38s cubic-bezier(.22,1,.36,1), visibility .38s ease; }
 html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud { padding-bottom: calc(var(--bs-bottom) + var(--bs-bar) + 10px); grid-template-columns: minmax(0, 1fr) auto; }
 html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomLeft { display: block; }
-html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomRight { position: fixed; top: calc(59% - 81px); left: auto; right: var(--hud-right); bottom: auto; width: 42px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; z-index: 2; }
-html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomRight .controls { display: none; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomRight { position: fixed; top: calc(59% - 81px); left: auto; right: var(--hud-right); bottom: auto; width: max-content; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; z-index: 2; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomRight .controls { display: contents; }
 html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule { position: relative; box-sizing: border-box; width: 42px; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; border-radius: 21px; background: rgba(251,245,232,.76); color: #2E2924; border: 1px solid rgba(46,41,36,.12); box-shadow: 0 3px 16px rgba(46,41,36,.10); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); pointer-events: auto; transition: opacity .5s cubic-bezier(.22,1,.36,1), visibility .5s ease; }
 html[data-search-pos="bottom"] body.night:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule { background: rgba(22,17,13,.76); color: #EDE4D3; border-color: rgba(233,166,59,.20); box-shadow: 0 3px 16px rgba(0,0,0,.30); }
 html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > button { position: relative; box-sizing: border-box; flex: 0 0 40px; width: 100%; height: 40px; min-width: 0; margin: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 0; box-shadow: none; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: auto; }
@@ -34770,10 +34770,7 @@ html[data-search-pos="bottom"] body.night:not(.navigating):not(.driver-view) #bo
 html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > #northBtn.visible + #layersBtn::before { content: ""; }
 html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > #layersBtn::before { display: none; }
 html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > #northBtn.visible + #layersBtn::before { display: block; }
-html[data-search-pos="bottom"] body.nav-idle:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > button:not(.hidden) { opacity: 0; visibility: hidden; pointer-events: none; }
-html[data-search-pos="bottom"] body.nav-idle:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule { opacity: 0; visibility: hidden; pointer-events: none; }
 html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > #layersBtn { opacity: .85; }
-html[data-search-pos="bottom"] body.nav-idle:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > #layersBtn { opacity: 0; }
 html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > button:active { background: rgba(46,41,36,.09); }
 html[data-search-pos="bottom"] body.night:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > button:active { background: rgba(237,228,211,.10); }
 html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > button:focus-visible { outline: 1px solid currentColor; outline-offset: -4px; }
@@ -34820,6 +34817,7 @@ html[data-search-pos="bottom"][data-color-theme]:not([data-color-theme="castle"]
 html[data-search-pos="bottom"][data-color-theme]:not([data-color-theme="castle"]) body:not(.driver-view) #bottomHud #speedBox {
  background: rgba(var(--cm-surface-rgb), .82); color: var(--cm-ink);
 }
+html[data-search-pos="bottom"] body.nav-idle:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > button { opacity: 1; visibility: visible; pointer-events: auto; }
 #searchPositionSeg { grid-template-columns: repeat(2, minmax(54px, 1fr)); flex: none; }
 
 /* Map credits: quiet until opened, in both search positions. */
@@ -35056,6 +35054,6 @@ html[data-search-pos="bottom"] body.map-search-active #bottomHud #hudAttribution
  new MutationObserver(sync).observe(root,{attributes:true,attributeFilter:['data-search-pos']});
  sync();
 })();
-<\/script>
+</script>
 </body>
 </html>
