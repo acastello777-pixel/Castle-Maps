@@ -28110,7 +28110,7 @@ CastleSplash.play();
         if (navigator.onLine === false) return Promise.reject(new Error('offline'));
         var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(p.lat.toFixed(4)) +
           '&longitude=' + encodeURIComponent(p.lon.toFixed(4)) +
-          '&current=temperature_2m,weather_code,is_day,precipitation,rain,showers,wind_speed_10m,wind_direction_10m&hourly=snowfall&past_hours=6&forecast_hours=1&minutely_15=precipitation&forecast_minutely_15=2&temperature_unit=fahrenheit';
+          '&current=temperature_2m,weather_code,is_day,precipitation,rain,showers,wind_speed_10m,wind_direction_10m&minutely_15=precipitation&forecast_minutely_15=2&temperature_unit=fahrenheit';
         var timer = setTimeout(function () { controller.abort(); }, 10000);
         var omP = fetch(url, { signal: controller.signal, cache: 'no-store' }).then(function (r) {
           return r.json().catch(function () { return null; }).then(function (data) {
@@ -28121,12 +28121,10 @@ CastleSplash.play();
         }).then(function (data) {
           var c = data && data.current;
           var w = c && { temperature: c.temperature_2m, code: c.weather_code, isDay: c.is_day, lat: p.lat, lon: p.lon, time: Date.now() };
-          // COD-76: keep wind (and recent snowfall) for the map weather effects.
+          // Keep wind direction and speed for the map weather effects.
           try {
             if (w && typeof c.wind_direction_10m === 'number') w.windDir = c.wind_direction_10m;
             if (w && typeof c.wind_speed_10m === 'number') w.windSpeed = c.wind_speed_10m;
-            var sf = data.hourly && Array.isArray(data.hourly.snowfall) ? data.hourly.snowfall : [];
-            if (w && sf.length) w.snowRecent = sf.reduce(function (a, v) { return a + (typeof v === 'number' ? v : 0); }, 0);
           } catch (e) {}
           if (!validWeather(w)) throw new Error('invalid weather');
           // v47: Open-Meteo can say "overcast" while it is raining; trust measured precipitation.
@@ -28361,7 +28359,7 @@ CastleSplash.play();
     })();
   </script>
   <script id="castleMapFxScript">
-  /* COD-76: live weather that touches the map itself (wet streets, snow, fog/haze, lightning, wind, birds).
+  /* Live weather that touches the map itself (fog/haze, lightning, wind, birds).
      Self-contained: reads the weather the pill already stores (castle_maps_weather_v1) and only
      changes style when the weather state changes. Exposes window.CastleMapFx. */
   (function () {
@@ -28380,7 +28378,7 @@ CastleSplash.play();
     var media = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
     var state = { kind: 'clear', temp: null, isDay: true, windDir: null, windSpeed: null };
-    var flags = { wet: false, snow: false, fog: false, haze: false, storm: false };
+    var flags = { fog: false, haze: false, storm: false };
     var enabled = true;
     try { enabled = localStorage.getItem(PREF) !== 'false'; } catch (e) {}
     var lowBattery = false, moving = false, moveTimer = 0, ready = false;
@@ -28405,7 +28403,7 @@ CastleSplash.play();
       return 'clear';
     }
     function readState() {
-      var s = { kind: 'clear', temp: null, isDay: !night(), windDir: null, windSpeed: null, snowRecent: false };
+      var s = { kind: 'clear', temp: null, isDay: !night(), windDir: null, windSpeed: null };
       try {
         var w = JSON.parse(localStorage.getItem(KEY) || 'null');
         if (w && typeof w.code === 'number' && isFinite(w.code) && !(typeof w.time === 'number' && Date.now() - w.time > 12 * 3600 * 1000)) {
@@ -28414,7 +28412,6 @@ CastleSplash.play();
           if (w.isDay === 0 || w.isDay === 1) s.isDay = w.isDay === 1;
           if (typeof w.windDir === 'number') s.windDir = w.windDir;
           if (typeof w.windSpeed === 'number') s.windSpeed = w.windSpeed;
-          if (typeof w.snowRecent === 'number' && w.snowRecent > 0) s.snowRecent = true;
         }
       } catch (e) {}
       if (forced) { s.kind = forced; if (forced === 'haze' && s.temp === null) s.temp = 92; }
@@ -28425,8 +28422,6 @@ CastleSplash.play();
       var hour = new Date().getHours();
       var hot = s.temp !== null && s.temp >= 86 && s.isDay && hour >= 11 && hour < 18;
       return {
-        wet: s.kind === 'rain' || s.kind === 'storm',
-        snow: s.kind === 'snow' || (!!s.snowRecent && s.kind !== 'rain' && s.kind !== 'storm'),
         fog: s.kind === 'fog',
         haze: s.kind === 'haze' || (hot && (s.kind === 'clear' || s.kind === 'cloudy')),
         storm: s.kind === 'storm'
@@ -28487,132 +28482,24 @@ CastleSplash.play();
       saved = {}; appliedPaint = {};
     }
 
-    var ROAD_RE = /^highway_(minor|major_inner|major_subtle|motorway_inner|motorway_subtle|motorway_bridge_inner|major_casing|motorway_casing|motorway_bridge_casing)$/;
     function layers() { try { return map.getStyle().layers || []; } catch (e) { return []; } }
-    function firstSymbol() {
-      var ls = layers();
-      for (var i = 0; i < ls.length; i++) if (ls[i].type === 'symbol') return ls[i].id;
-      return undefined;
-    }
-    var WET_IDS = [];
-    function ensureWetLayers() {
-      var ls = layers(), before = firstSymbol();
-      ls.forEach(function (l) {
-        if (l.type !== 'line' || l['source-layer'] !== 'transportation' || !ROAD_RE.test(l.id)) return;
-        if (/casing/.test(l.id)) return;
-        var id = 'castle-fx-wet-' + l.id;
-        if (map.getLayer(id)) return;
-        var w = null;
-        try { w = map.getPaintProperty(l.id, 'line-width'); } catch (e) {}
-        if (w === undefined || w === null) w = 2;
-        try {
-          map.addLayer({
-            id: id, type: 'line', source: l.source, 'source-layer': 'transportation', filter: l.filter,
-            layout: { 'line-cap': 'round', 'line-join': 'round', visibility: 'none' },
-            paint: { 'line-color': '#FFFFFF', 'line-width': ['interpolate', ['exponential', 1.4], ['zoom'], 12, 0.7, 16, 2.4, 20, 7], 'line-blur': ['interpolate', ['linear'], ['zoom'], 12, 0.4, 16, 1.3, 20, 3.5], 'line-opacity': 0.3 }
-          }, before);
-          if (typeof l.minzoom === 'number') map.setLayerZoomRange(id, l.minzoom, typeof l.maxzoom === 'number' ? l.maxzoom : 24);
-          WET_IDS.push(id);
-        } catch (e) {}
-      });
-    }
-    function wetColors() {
-      var n = night();
-      return { sheen: n ? '#FFE2A8' : '#FFFFFF', sheenOp: n ? 0.34 : 0.85, dark: n ? '#050403' : '#3E3830', darkT: n ? 0.40 : 0.30 };
-    }
 
     function applyStyle(reason) {
       if (!mapOk()) return;
       stats.styleApplies++;
       try {
         var on = enabled && !cockpit() && !sketch();
-        var n = night();
-        // Wet streets: roads darken slightly (wet asphalt) + a thin glossy highlight down the middle.
-        if (on && flags.wet) {
-          ensureWetLayers();
-          var wc = wetColors();
-          layers().forEach(function (l) {
-            if (l.type === 'line' && l['source-layer'] === 'transportation' && ROAD_RE.test(l.id)) {
-              var base = baseOf(l.id, 'line-color');
-              if (typeof base === 'string') setP(l.id, 'line-color', mix(base, wc.dark, wc.darkT));
-            }
-          });
-          WET_IDS.forEach(function (id) {
-            if (!map.getLayer(id)) return;
-            map.setLayoutProperty(id, 'visibility', 'visible');
-            map.setPaintProperty(id, 'line-color', wc.sheen);
-            map.setPaintProperty(id, 'line-opacity', wc.sheenOp);
-          });
-          // Traffic glow reflects on the wet road: a touch wider and brighter.
-          if (map.getLayer('castle-traffic-glow')) {
-            var gb = baseOf('castle-traffic-glow', 'line-width'), go = baseOf('castle-traffic-glow', 'line-opacity');
-            setP('castle-traffic-glow', 'line-width', scaleExpr(gb, 1.35));
-            if (typeof go === 'number') setP('castle-traffic-glow', 'line-opacity', Math.min(1, go * 1.3));
-          }
-        } else {
-          WET_IDS.forEach(function (id) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); });
-        }
-
-        // Snow: rooftops (3D buildings and flat building fills) whiten, parks/grass turn pale.
-        if (on && flags.snow) {
-          layers().forEach(function (l) {
-            var src = l['source-layer'];
-            if (l.type === 'fill-extrusion') {
-              var bc = baseOf(l.id, 'fill-extrusion-color');
-              // colour comes from the theme hook (__castleFxTintBuilding)
-            } else if (l.type === 'fill' && src === 'building') {
-              var fc = baseOf(l.id, 'fill-color');
-              if (typeof fc === 'string') setP(l.id, 'fill-color', mix(fc, n ? '#D9D2C2' : '#FBFAF6', n ? 0.35 : 0.55));
-            } else if (l.type === 'fill' && (src === 'park' || src === 'landcover' || src === 'landuse') && l.id !== 'cm-pitch') {
-              var pc = baseOf(l.id, 'fill-color');
-              if (typeof pc === 'string') setP(l.id, 'fill-color', mix(pc, n ? '#A9A69C' : '#F7F6F1', n ? 0.30 : 0.62));
-            }
-          });
-        }
-
         // Fog: buildings lose contrast; the canvas adds the distance haze.
         if (on && flags.fog) {
           layers().forEach(function (l) {
             if (l.type === 'fill-extrusion') {
-              var bc2 = baseOf(l.id, 'fill-extrusion-color');
               // colour comes from the theme hook (__castleFxTintBuilding)
               var bo = baseOf(l.id, 'fill-extrusion-opacity');
               setP(l.id, 'fill-extrusion-opacity', scaleExpr(bo, 0.78));
             }
           });
-        }
-
-        // Lightning: brief brighten of the 3D buildings.
-        if (false) {
-          layers().forEach(function (l) {
-            if (l.type === 'fill-extrusion') {
-              var cur = map.getPaintProperty(l.id, 'fill-extrusion-color');
-              if (typeof cur === 'string') {
-                var k = l.id + '|fill-extrusion-color';
-                if (!(k in saved)) saved[k] = cur;
-                map.setPaintProperty(l.id, 'fill-extrusion-color', mix(cur, n ? '#FFE7B8' : '#FFFFFF', (n ? 0.55 : 0.7) * flashLevel));
-              }
-            }
-          });
-        }
-
-        if (!(on && (flags.snow || flags.fog || flashLevel > 0))) {
-          // snow/fog ended: give building and park colors back (roads handled below)
-          Object.keys(saved).forEach(function (k) {
-            if (/^(highway_|castle-traffic)/.test(k)) return;
-            var i = k.lastIndexOf('|');
-            try { if (map.getLayer(k.slice(0, i))) map.setPaintProperty(k.slice(0, i), k.slice(i + 1), saved[k] === null ? undefined : saved[k]); } catch (e) {}
-            delete saved[k];
-          });
-        }
-        if (!(on && flags.wet)) {
-          WET_IDS.forEach(function (id) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); });
-          Object.keys(saved).forEach(function (k) {
-            if (!/^(highway_|castle-traffic)/.test(k)) return;
-            var i = k.lastIndexOf('|');
-            try { if (map.getLayer(k.slice(0, i))) map.setPaintProperty(k.slice(0, i), k.slice(i + 1), saved[k] === null ? undefined : saved[k]); } catch (e) {}
-            delete saved[k];
-          });
+        } else {
+          restoreAll();
         }
         repaintBuildings();
       } catch (e) { console.warn('CastleMapFx style', e); }
@@ -28621,7 +28508,7 @@ CastleSplash.play();
     // Re-apply after the app repaints its theme (it resets road / building / park colors).
     var reTimer = 0;
     function scheduleReapply() {
-      if (reTimer || !(flags.wet || flags.snow || flags.fog || flashLevel > 0)) return;
+      if (reTimer || !(flags.fog || flashLevel > 0)) return;
       reTimer = setTimeout(function () {
         reTimer = 0;
         if (!mapOk()) return;
@@ -28854,14 +28741,13 @@ CastleSplash.play();
       });
     }
 
-    // The app's theme code asks for the building colour through this hook, so snow / fog / lightning
+    // The app's theme code asks for the building colour through this hook, so fog / lightning
     // tints are part of the theme result instead of fighting its repaints.
     window.__castleFxTintBuilding = function (base) {
       try {
         if (!enabled || cockpit() || sketch() || typeof base !== 'string') return base;
         var n = night(), c = base;
-        if (flags.snow) c = mix(c, n ? '#D9D2C2' : '#FBFAF6', n ? 0.42 : 0.62);
-        else if (flags.fog) c = mix(c, n ? '#6E665A' : '#E9E5DC', n ? 0.35 : 0.45);
+        if (flags.fog) c = mix(c, n ? '#6E665A' : '#E9E5DC', n ? 0.35 : 0.45);
         if (flashLevel > 0) c = mix(c, n ? '#FFE7B8' : '#FFFFFF', (n ? 0.55 : 0.7) * flashLevel);
         return c;
       } catch (e) { return base; }
@@ -28874,7 +28760,7 @@ CastleSplash.play();
     // ---------- state sync ----------
     function refresh(reason) {
       state = readState();
-      var f = enabled ? computeFlags(state) : { wet: false, snow: false, fog: false, haze: false, storm: false };
+      var f = enabled ? computeFlags(state) : { fog: false, haze: false, storm: false };
       var key = JSON.stringify([f, night(), navigating(), cockpit(), sketch(), enabled, state.kind]);
       flags = f;
       if (key !== appliedKey) {
@@ -28898,11 +28784,10 @@ CastleSplash.play();
       if (!mapOk()) { setTimeout(boot, 300); return; }
       ready = true;
       ensureCanvas(); resize();
-      ['applyMapTheme', 'applyBaseFeatureTheme', 'apply3DBuildingTheme', 'applyTrafficLayerTheme'].forEach(wrapTheme);
+      ['applyMapTheme', 'applyBaseFeatureTheme', 'apply3DBuildingTheme'].forEach(wrapTheme);
       map.on('movestart', onMoveStart); map.on('zoomstart', onMoveStart);
       map.on('moveend', onMoveEnd); map.on('zoomend', onMoveEnd);
       map.on('rotateend', function () { /* wind slant follows bearing on next overlay frame */ });
-      map.on('styledata', function () { if (flags.wet && WET_IDS.length === 0) scheduleReapply(); });
       appliedKey = '';
       refresh('boot');
       setInterval(function () { refresh('poll'); }, 15000);
@@ -28932,7 +28817,6 @@ CastleSplash.play();
       status: function () {
         return { state: state, flags: flags, forced: forced, enabled: enabled, lowBattery: lowBattery, moving: moving,
           reduced: media.matches, animating: !!raf, birds: !!birds, flashLevel: flashLevel, flashCount: flashCount,
-          wetLayers: WET_IDS.filter(function (id) { try { return map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none'; } catch (e) { return false; } }),
           savedProps: Object.keys(saved), stats: stats, windSlant: window.__castleFxWindSlant() };
       }
     };
