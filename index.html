@@ -7477,7 +7477,7 @@ CastleSplash.play();
           if (layer.type === 'fill-extrusion') {
             if (layer.id === '3d-buildings' && document.body.classList.contains('driver-view')) return;
             var bc = d === 'city' ? cmMix(p.bldg3d, p.ink, night ? 0.16 : 0.14) : p.bldg3d;
-            map.setPaintProperty(layer.id, 'fill-extrusion-color', bc);
+            map.setPaintProperty(layer.id, 'fill-extrusion-color', window.__castleFxTintBuilding ? window.__castleFxTintBuilding(bc) : bc); // COD-76 snow/fog/lightning tint
             if (d === 'nature') {
               map.setPaintProperty(layer.id, 'fill-extrusion-opacity', 0.06);
             } else if (d === 'city') {
@@ -8575,6 +8575,7 @@ CastleSplash.play();
               ? ['interpolate', ['linear'], ['zoom'], 14, 0, 15.2, isNav ? (isNight ? 0.32 : 0.40) : (isNight ? 0.55 : 0.92)]
               : ['interpolate', ['linear'], ['zoom'], 14, 0, 15.2, isNav ? (isNight ? 0.22 : 0.26) : (isNight ? 0.30 : 0.85)]);
             var bp = layer.paint || {};
+            if (window.__castleFxTintBuilding) buildingColor = window.__castleFxTintBuilding(buildingColor); // COD-76
             if (bp['fill-extrusion-color'] !== buildingColor) map.setPaintProperty(layer.id, 'fill-extrusion-color', buildingColor);
             if (JSON.stringify(bp['fill-extrusion-opacity']) !== JSON.stringify(buildingOpacity)) map.setPaintProperty(layer.id, 'fill-extrusion-opacity', buildingOpacity);
             return;
@@ -8609,7 +8610,8 @@ CastleSplash.play();
       if (!map.getLayer('3d-buildings')) return;
       var isNight = document.body.classList.contains('night');
       var isNav = document.body.classList.contains('navigating');
-      map.setPaintProperty('3d-buildings', 'fill-extrusion-color', isNight ? '#211C18' : '#DFD8CC');
+      var fxBase3d = isNight ? '#211C18' : '#DFD8CC';
+      map.setPaintProperty('3d-buildings', 'fill-extrusion-color', window.__castleFxTintBuilding ? window.__castleFxTintBuilding(fxBase3d) : fxBase3d); // COD-76
       map.setPaintProperty('3d-buildings', 'fill-extrusion-opacity', ['interpolate', ['linear'], ['zoom'], 14, 0, 15.2, isNav ? (isNight ? 0.22 : 0.26) : (isNight ? 0.30 : 0.85)]);
     }
     // ---- v45: traffic colors and one delay pill along the active route ----
@@ -28002,6 +28004,7 @@ CastleSplash.play();
     try { enabled = localStorage.getItem(PREF) !== 'false'; } catch (e) {}
     var lowBattery = false, moving = false, moveTimer = 0, ready = false;
     var saved = {};          // id|prop -> original paint (only while we override it)
+    var appliedPaint = {};   // id|prop -> tint we last applied
     var appliedKey = '';
     var flashLevel = 0, flashTimers = [], nextFlashAt = 0, flashCount = 0;
     var stats = { styleApplies: 0, frames: 0, birdFlights: 0 };
@@ -28087,6 +28090,7 @@ CastleSplash.play();
       try {
         if (!(k in saved)) { var cur = map.getPaintProperty(id, prop); saved[k] = cur === undefined ? null : cur; }
         if (JSON.stringify(map.getPaintProperty(id, prop)) !== JSON.stringify(value)) map.setPaintProperty(id, prop, value);
+        appliedPaint[k] = value;
       } catch (e) {}
     }
     function baseOf(id, prop) {
@@ -28099,7 +28103,7 @@ CastleSplash.play();
         var i = k.lastIndexOf('|'), id = k.slice(0, i), prop = k.slice(i + 1);
         try { if (map.getLayer(id)) map.setPaintProperty(id, prop, saved[k] === null ? undefined : saved[k]); } catch (e) {}
       });
-      saved = {};
+      saved = {}; appliedPaint = {};
     }
 
     var ROAD_RE = /^highway_(minor|major_inner|major_subtle|motorway_inner|motorway_subtle|motorway_bridge_inner|major_casing|motorway_casing|motorway_bridge_casing)$/;
@@ -28174,7 +28178,7 @@ CastleSplash.play();
             var src = l['source-layer'];
             if (l.type === 'fill-extrusion') {
               var bc = baseOf(l.id, 'fill-extrusion-color');
-              if (typeof bc === 'string') setP(l.id, 'fill-extrusion-color', mix(bc, n ? '#D9D2C2' : '#FBFAF6', n ? 0.42 : 0.62));
+              // colour comes from the theme hook (__castleFxTintBuilding)
             } else if (l.type === 'fill' && src === 'building') {
               var fc = baseOf(l.id, 'fill-color');
               if (typeof fc === 'string') setP(l.id, 'fill-color', mix(fc, n ? '#D9D2C2' : '#FBFAF6', n ? 0.35 : 0.55));
@@ -28190,7 +28194,7 @@ CastleSplash.play();
           layers().forEach(function (l) {
             if (l.type === 'fill-extrusion') {
               var bc2 = baseOf(l.id, 'fill-extrusion-color');
-              if (typeof bc2 === 'string') setP(l.id, 'fill-extrusion-color', mix(bc2, n ? '#6E665A' : '#E9E5DC', n ? 0.35 : 0.45));
+              // colour comes from the theme hook (__castleFxTintBuilding)
               var bo = baseOf(l.id, 'fill-extrusion-opacity');
               setP(l.id, 'fill-extrusion-opacity', scaleExpr(bo, 0.78));
             }
@@ -28198,7 +28202,7 @@ CastleSplash.play();
         }
 
         // Lightning: brief brighten of the 3D buildings.
-        if (on && flashLevel > 0) {
+        if (false) {
           layers().forEach(function (l) {
             if (l.type === 'fill-extrusion') {
               var cur = map.getPaintProperty(l.id, 'fill-extrusion-color');
@@ -28229,6 +28233,7 @@ CastleSplash.play();
             delete saved[k];
           });
         }
+        repaintBuildings();
       } catch (e) { console.warn('CastleMapFx style', e); }
     }
 
@@ -28239,10 +28244,21 @@ CastleSplash.play();
       reTimer = setTimeout(function () {
         reTimer = 0;
         if (!mapOk()) return;
-        // The theme just wrote fresh base colors: forget old bases, then lay our tint on top.
+        // Base colour per property: still our tint or back to the saved base -> keep the saved base;
+        // anything else -> the theme changed the base, use the new colour.
+        // Never restore here: restoring and re-tinting on every styledata made the colours flicker.
+        Object.keys(saved).forEach(function (k) {
+          var i = k.lastIndexOf('|'), id = k.slice(0, i), prop = k.slice(i + 1);
+          try {
+            if (!map.getLayer(id)) { delete saved[k]; delete appliedPaint[k]; return; }
+            var cur = map.getPaintProperty(id, prop);
+            var cj = JSON.stringify(cur === undefined ? null : cur);
+            if (cj === JSON.stringify(appliedPaint[k] === undefined ? null : appliedPaint[k])) return;
+            if (cj === JSON.stringify(saved[k])) return;
+            saved[k] = cur === undefined ? null : cur;
+          } catch (e) {}
+        });
         var keepFlash = flashLevel;
-        if (keepFlash > 0) flashLevel = 0;
-        restoreAll();
         flashLevel = keepFlash;
         applyStyle('theme');
       }, 60);
@@ -28455,6 +28471,23 @@ CastleSplash.play();
           if (lv === 0) { nextFlashAt = Date.now() + 16000 + Math.random() * 18000; scheduleFlash(); }
         }, at[i]));
       });
+    }
+
+    // The app's theme code asks for the building colour through this hook, so snow / fog / lightning
+    // tints are part of the theme result instead of fighting its repaints.
+    window.__castleFxTintBuilding = function (base) {
+      try {
+        if (!enabled || cockpit() || sketch() || typeof base !== 'string') return base;
+        var n = night(), c = base;
+        if (flags.snow) c = mix(c, n ? '#D9D2C2' : '#FBFAF6', n ? 0.42 : 0.62);
+        else if (flags.fog) c = mix(c, n ? '#6E665A' : '#E9E5DC', n ? 0.35 : 0.45);
+        if (flashLevel > 0) c = mix(c, n ? '#FFE7B8' : '#FFFFFF', (n ? 0.55 : 0.7) * flashLevel);
+        return c;
+      } catch (e) { return base; }
+    };
+    function repaintBuildings() {
+      try { if (typeof applyBaseFeatureTheme === 'function') applyBaseFeatureTheme(); } catch (e) {}
+      try { if (map.getLayer('3d-buildings') && typeof apply3DBuildingTheme === 'function') apply3DBuildingTheme(); } catch (e) {}
     }
 
     // ---------- state sync ----------
