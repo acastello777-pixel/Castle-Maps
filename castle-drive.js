@@ -2077,44 +2077,55 @@
     return b;
   }
 
-  function drawProjectedHeadlights(ctx, m, blinkPower) {
-    var visualHeading=st.heading;
-    if(st.cameraMode==='car'){
-      var cameraHeading=st.camBearing*Math.PI/180;
-      visualHeading=st.heading+normAngle(cameraHeading-st.heading)*clamp(st.camPitch/57,0,1);
-    }
-    function beamPoint(forward,right){
-      var cosLat=Math.max(.15,Math.cos(st.lat*Math.PI/180));
-      var east=Math.sin(visualHeading)*forward+Math.cos(visualHeading)*right;
-      var north=Math.cos(visualHeading)*forward-Math.sin(visualHeading)*right;
-      return [wrapLng(st.lng+east/(111320*cosLat)),clamp(st.lat+north/111320,-82,82)];
-    }
+  // Beams start at the front lamps of the drawn car and follow its actual heading.
+  function drawProjectedHeadlights(ctx, m, blinkPower, cx, cy, angle, scale) {
     var strength = beamStrength(blinkPower);
     var v = vehicle();
     var night = isNightMode();
     var len = night ? 78 : 34;
+    var t = clamp(st.camPitch / 57, 0, 1);
+    var flat = 1 - .43 * t, lift = .88 * t;
+    var c = Math.cos(angle), sn = Math.sin(angle);
+    function spritePoint(x, y, z) {
+      var perspective = 1 + (y / v.h) * .23 * t;
+      var px = x * perspective * scale;
+      var py = (y * flat - (z || 0) * lift) * scale;
+      return { x: cx + px * c - py * sn, y: cy + px * sn + py * c };
+    }
     for (var side = -1; side <= 1; side += 2) {
-      var a = m.project(beamPoint(4, side * v.w * .12));
-      var end = m.project(beamPoint(len, side * 5));
-      var points = [
-        m.project(beamPoint(4, side * v.w * .12 - .8)),
-        m.project(beamPoint(len * .55, side * 4 - 5)),
-        m.project(beamPoint(len, side * 5 - 10)),
-        m.project(beamPoint(len + 3, side * 5)),
-        m.project(beamPoint(len, side * 5 + 10)),
-        m.project(beamPoint(len * .55, side * 4 + 5)),
-        m.project(beamPoint(4, side * v.w * .12 + .8))
-      ];
-      if (points.some(function(p) { return !isFinite(p.x) || !isFinite(p.y); })) continue;
-      var g = ctx.createLinearGradient(a.x, a.y, end.x, end.y);
-      g.addColorStop(0, 'rgba(255,240,200,' + Math.min(1,.62*strength).toFixed(3) + ')');
-      g.addColorStop(.35, 'rgba(255,232,175,' + Math.min(1,.20*strength).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(255,232,175,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      points.forEach(function(p,i) { if (i) ctx.lineTo(p.x,p.y); else ctx.moveTo(p.x,p.y); });
-      ctx.closePath();
-      ctx.fill();
+      // Tuck the narrow base just under the front lamps; the car is drawn on top.
+      var lampX = side * (v.w / 2 - 4.5);
+      var inner = spritePoint(lampX - side * 2.4, -v.h / 2 + 1.2, v.z + .1);
+      var outer = spritePoint(side * (v.w / 2 - 1), -v.h / 2 + 1.2, v.z + .1);
+      var a = { x: (inner.x + outer.x) / 2, y: (inner.y + outer.y) / 2 };
+      var end = m.project(groundPoint(len, side * 5));
+      if ([inner, outer, end].some(function(p) { return !isFinite(p.x) || !isFinite(p.y); })) continue;
+
+      // Three nested beams soften the outer edges without changing the attachment.
+      for (var layer = 0; layer < 3; layer++) {
+        var spread = layer === 0 ? 1 : (layer === 1 ? .78 : .5);
+        var midIn = m.project(groundPoint(v.len * .5 + (len - v.len * .5) * .5, side * 3.2 - side * 4.5 * spread));
+        var midOut = m.project(groundPoint(v.len * .5 + (len - v.len * .5) * .5, side * 3.2 + side * 4.5 * spread));
+        var farIn = m.project(groundPoint(len, side * 5 - side * 9 * spread));
+        var farOut = m.project(groundPoint(len, side * 5 + side * 9 * spread));
+        if ([midIn, midOut, farIn, farOut].some(function(p) { return !isFinite(p.x) || !isFinite(p.y); })) continue;
+        var alpha = Math.min(1, .30 * strength);
+        var g = ctx.createLinearGradient(a.x, a.y, end.x, end.y);
+        g.addColorStop(0, 'rgba(255,240,200,' + alpha.toFixed(3) + ')');
+        g.addColorStop(.35, 'rgba(255,232,175,' + (alpha * .45).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(255,232,175,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(inner.x, inner.y);
+        ctx.lineTo(midIn.x, midIn.y);
+        ctx.lineTo(farIn.x, farIn.y);
+        ctx.lineTo(end.x * .5 + farIn.x * .25 + farOut.x * .25, end.y * .5 + farIn.y * .25 + farOut.y * .25);
+        ctx.lineTo(farOut.x, farOut.y);
+        ctx.lineTo(midOut.x, midOut.y);
+        ctx.lineTo(outer.x, outer.y);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
   }
 
@@ -2289,21 +2300,23 @@
         kind==='convertible'||kind==='pickup'?'#BDB5A5':shade(color,-.6));
       if(t>.4) poly([[-3,h/2+.2,3.5],[3,h/2+.2,3.5],[3,h/2+.2,5.2],[-3,h/2+.2,5.2]],'#DCD3BE');
     }
-    var tail=braking?'#FF3B30':(night?'#E04436':'#8F3028');
+    // Rear lamps: dim red at night, brighter red while braking; headlights stay warm white.
+    var tail=braking?(night?'#FF2020':'#F02D24'):(night?'#B51616':'#85201C');
     for(var ts=-1;ts<=1;ts+=2) {
       var tx=ts*(w/2-4);
-      poly(outline(tx-2.7,tx+2.7,h/2-2.2,h/2-.5,v.z+.1,.5),tail);
+      poly(outline(tx-3,tx+3,h/2-3,h/2,v.z+.15,.5),tail);
       if(t>.01) {
         var tall=kind==='suv'||kind==='pickup';
-        poly([[tx-2.7,h/2+.25,v.z-(tall?4:2.3)],[tx+2.7,h/2+.25,v.z-(tall?4:2.3)],
-          [tx+2.7,h/2+.25,v.z-.5],[tx-2.7,h/2+.25,v.z-.5]],tall||kind==='convertible'?tail:tail);
+        var low=v.z-(tall?3.6:2.8);
+        poly([[-3+tx,h/2+.3,low],[tx+3,h/2+.3,low],[tx+3,h/2+.3,v.z],[tx-3,h/2+.3,v.z]],tail);
       }
       if(braking||night) {
-        var tp=P(tx,h/2,v.z-1);
-        var glow=ctx.createRadialGradient(tp[0],tp[1],0,tp[0],tp[1],braking?8:4);
-        glow.addColorStop(0,braking?'rgba(255,59,48,.48)':'rgba(255,70,45,.20)');
-        glow.addColorStop(1,'rgba(255,59,48,0)');
-        ctx.fillStyle=glow;ctx.beginPath();ctx.arc(tp[0],tp[1],braking?8:4,0,Math.PI*2);ctx.fill();
+        var tp=P(tx,h/2,t>.01?v.z-1:v.z);
+        var radius=braking?(night?9:5):5.5;
+        var glow=ctx.createRadialGradient(tp[0],tp[1],0,tp[0],tp[1],radius);
+        glow.addColorStop(0,braking?(night?'rgba(255,25,20,.65)':'rgba(255,30,20,.25)'):'rgba(210,20,15,.28)');
+        glow.addColorStop(1,'rgba(255,20,15,0)');
+        ctx.fillStyle=glow;ctx.beginPath();ctx.arc(tp[0],tp[1],radius,0,Math.PI*2);ctx.fill();
       }
     }
     ctx.restore();
@@ -2342,24 +2355,7 @@
     // Chase sprite stays aligned with the screen while the camera follows.
     var angle=chase?(1-t)*angleRad:angleRad;
 
-    if(pitch>2 && m) {
-      drawProjectedHeadlights(ctx,m,blinkPower);
-    } else {
-      var strength=beamStrength(blinkPower);
-      ctx.save();ctx.translate(cx,cy);ctx.rotate(angle);
-      for(var side=-1;side<=1;side+=2) {
-        var hx=side*v.w*.3,hy=-v.h/2*scale+1;
-        var len=night?135:68,spread=night?34:20;
-        var g=ctx.createLinearGradient(hx,hy,hx,hy-len);
-        g.addColorStop(0,'rgba(255,240,200,'+Math.min(1,.48*strength).toFixed(3)+')');
-        g.addColorStop(.35,'rgba(255,232,175,'+Math.min(1,.18*strength).toFixed(3)+')');
-        g.addColorStop(1,'rgba(255,232,175,0)');
-        ctx.fillStyle=g;ctx.beginPath();
-        ctx.moveTo(hx-2.5,hy);ctx.lineTo(hx-spread,hy-len);ctx.lineTo(hx+spread,hy-len);ctx.lineTo(hx+2.5,hy);
-        ctx.closePath();ctx.fill();
-      }
-      ctx.restore();
-    }
+    if(m) drawProjectedHeadlights(ctx,m,blinkPower,cx,cy,angle,scale);
     ctx.save();ctx.translate(cx,cy);ctx.rotate(angle);
     drawModel(ctx,0,0,garage.car,paintColor(),pitch,scale,doorOpenAmt,blinkPower,false);
     ctx.restore();
