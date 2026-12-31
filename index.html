@@ -3789,6 +3789,9 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
 </script>
 <!-- CastleCrew: prevent a flash of the default crew before the custom crew loads -->
 <script>(function(){try{var q=new URLSearchParams(location.search).get('crew'),on=false;if(['custom','solo','four','cats'].indexOf(q)>=0)on=true;else if(q!=='default'){var s=JSON.parse(localStorage.getItem('castle_maps_crew_v1')||'null');on=!!(s&&Array.isArray(s.people)&&!s.stock);}if(on){var st=document.createElement('style');st.id='crewPendingCss';st.textContent='#splashScreen :is(#cm-cowboy,#cm-wife,#cm-dog-left,#cm-dog-right,#camp-cuddle,#camp-backstage,#camp-sleep-family,#camp-tug,#camp-intro-chase),#splashScreen :is(#cm-cowboy,#cm-wife,#cm-dog-left,#cm-dog-right,#camp-cuddle,#camp-backstage,#camp-sleep-family,#camp-tug,#camp-intro-chase) *{visibility:hidden!important}';document.head.appendChild(st);setTimeout(function(){var x=document.getElementById('crewPendingCss');if(x)x.remove();},3000);}}catch(e){}})();</script>
+<style id="castleMarkerHorizonStyle">
+[data-castle-offview], [data-castle-offview] * { visibility: hidden !important; pointer-events: none !important; }
+</style>
 </head>
 <body>
   <div id="splashScreen" onclick="dismissSplash(true)">
@@ -13670,6 +13673,70 @@ CastleSplash.play();
     var initialCenter = getLastCoords();
     updateSunBox(initialCenter.lon, initialCenter.lat);
     setInterval(checkAutoNight, 60000);
+
+    // Hide DOM markers whose location is behind the camera or beyond the visible horizon.
+    // Ride on each object's existing MapLibre update: no extra per-frame listeners.
+    (function () {
+      if (typeof maplibregl === 'undefined' || !maplibregl.Marker) return;
+      var ATTR = 'data-castle-offview';
+
+      function isOffView(mp, obj) {
+        var tr = mp && mp.transform, ll = obj._lngLat;
+        if (!tr || !ll || !tr.pixelMatrix || tr._pitch <= 0) return false;
+        if (obj._cvLng !== ll.lng || obj._cvLat !== ll.lat) {
+          var lat = Math.max(-85.051129, Math.min(85.051129, ll.lat));
+          obj._cvLng = ll.lng; obj._cvLat = ll.lat;
+          obj._cvX = (ll.lng + 180) / 360;
+          obj._cvY = (1 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / Math.PI) / 2;
+        }
+        var x = obj._cvX * tr.worldSize, y = obj._cvY * tr.worldSize;
+        var a = tr.pixelMatrix;
+        var w = a[3] * x + a[7] * y + a[15];
+        // w is the distance in front of the camera. Negative w mirrors the point into the sky.
+        if (!(w >= (tr.nearZ || 0.0001))) return true;
+        var sy = (a[1] * x + a[5] * y + a[13]) / w;
+        var horizon = tr.height / 2 - tr.getHorizon();
+        if (!(sy >= horizon)) return true;
+        var m = tr.modelViewProjectionMatrix;
+        if (m) {
+          var depth = (m[2] * x + m[6] * y + m[14]) / w;
+          if (depth > 1) return true;
+        }
+        return false;
+      }
+
+      function apply(el, hide) {
+        if (!el) return;
+        if (hide !== el.hasAttribute(ATTR)) {
+          if (hide) el.setAttribute(ATTR, '');
+          else el.removeAttribute(ATTR);
+        }
+      }
+
+      function patch(proto, popup) {
+        if (!proto || proto._castleHorizonPatched) return;
+        proto._castleHorizonPatched = true;
+        var add = proto.addTo;
+        proto.addTo = function (mp) {
+          var obj = this;
+          if (!obj._castleHorizonWrapped) {
+            obj._castleHorizonWrapped = true;
+            var update = obj._update;
+            obj._update = function (e) {
+              var result = update.call(obj, e);
+              if (obj._map) {
+                var hide = !(popup && obj._trackPointer) && isOffView(obj._map, obj);
+                apply(popup ? obj._container : obj._element, hide);
+              }
+              return result;
+            };
+          }
+          return add.call(this, mp);
+        };
+      }
+      patch(maplibregl.Marker.prototype, false);
+      if (maplibregl.Popup) patch(maplibregl.Popup.prototype, true);
+    })();
 
     var map = new maplibregl.Map({
       container: 'map', style: 'https://tiles.openfreemap.org/styles/positron',
