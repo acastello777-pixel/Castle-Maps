@@ -34893,9 +34893,9 @@ var center=map.getCenter(), tr=map.transform;
     function build(){
       if(built)return;built=true;
       var defs=[
-        {x:.015,y:.125,size:1,delay:0,period:84,speed:1.8},
-        {x:.47,y:.465,size:.86,delay:.25,period:96,speed:1.4},
-        {x:.08,y:.735,size:.64,delay:.5,period:76,speed:1.6}
+        {x:.16,y:.125,size:1,delay:0,period:84,speed:1.8},
+        {x:.72,y:.465,size:.86,delay:.25,period:96,speed:1.0},
+        {x:.18,y:.755,size:.64,delay:.5,period:76,speed:1.6}
       ];
       defs.forEach(function(d,i){
         var el=div('sky-cloud',sky);
@@ -34941,7 +34941,7 @@ var center=map.getCenter(), tr=map.transform;
         var t=Math.max(0,age)%c.period;
         var alpha=media.matches?1:easeCloud(age/2.4)*easeCloud((c.period-t)/3.2);
         var travel=media.matches?0:t*c.speed;
-        var x=Math.max(0,Math.min(W-c.w,c.x*W+travel-(media.matches?0:c.period*c.speed*.35)));
+        var x=Math.max(8,Math.min(Math.max(8,W-c.w-8),c.x*(W-c.w)+travel));
         var y=c.y*H;
         c.el.style.transform='translate3d('+x.toFixed(2)+'px,'+y.toFixed(2)+'px,0)';
         alpha=Math.round(alpha*1000)/1000;
