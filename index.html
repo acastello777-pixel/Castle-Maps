@@ -7537,6 +7537,7 @@ CastleSplash.play();
             return;
           }
           if (layer.type === 'fill-extrusion') {
+            if (layer.id === 'castle-home-3d') return;
             if (layer.id === '3d-buildings' && document.body.classList.contains('driver-view')) return;
             var bc = d === 'city' ? cmMix(p.bldg3d, p.ink, night ? 0.16 : 0.14) : p.bldg3d;
             map.setPaintProperty(layer.id, 'fill-extrusion-color', bc);
@@ -8411,6 +8412,7 @@ CastleSplash.play();
           if (id === 'route-line' || id === 'route-line-casing' || id === 'route-line-glow' || id.indexOf('castle-ink-') === 0) return;
           if (id.indexOf('castle-state-') === 0 || id.indexOf('castle-province-') === 0) return;
 
+          if (layer.id === 'castle-home-3d') return;
           if (layer.id === '3d-buildings' || layer.type === 'fill-extrusion') {
             try { map.setLayoutProperty(layer.id, 'visibility', isSketch ? 'none' : 'visible'); } catch (e0) {}
             return;
@@ -8624,6 +8626,7 @@ CastleSplash.play();
           var type = layer.type, src = layer['source-layer'];
           var isAirport = (type === 'fill' || type === 'line') && src === 'aeroway';
           var isPier = type === 'fill' && (src === 'transportation' || (layer.id || '').toLowerCase().indexOf('pier') !== -1);
+          if (layer.id === 'castle-home-3d') return;
           var isExtrusion = type === 'fill-extrusion';
           if (!isAirport && !isPier && !isExtrusion) return;
           if (layer.id === '3d-buildings') {
@@ -32853,11 +32856,12 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
       gate = mix(stone, '#3A2A1E', 0.62);
       pole = mix(stone, '#3A2A1E', 0.45);
     } else {
-      stone = mix(bldg, '#6B5640', 0.30);
-      tower = mix(stone, '#E8D3AE', 0.10);
-      keep = mix(stone, '#E8D3AE', 0.16);
-      court = mix(stone, '#000000', 0.22);
-      merlon = mix(stone, '#E8D3AE', 0.22);
+      // Night buildings are drawn at ~30% opacity, so the opaque castle uses a lit warm stone to stay readable.
+      stone = mix(bldg, '#B39A78', 0.62);
+      tower = mix(stone, '#F1DFC0', 0.12);
+      keep = mix(stone, '#F1DFC0', 0.20);
+      court = mix(stone, '#000000', 0.28);
+      merlon = mix(stone, '#F1DFC0', 0.28);
       gate = mix(stone, '#000000', 0.55);
       pole = mix(stone, '#E8D3AE', 0.35);
     }
@@ -33010,7 +33014,7 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
 })();
 </script>
 <style id="homeCastle3DStyle">
-body.castle3d-visible #map .maplibregl-marker.hcm-home { opacity: 0 !important; pointer-events: none !important; transition: opacity 180ms ease; }
+body.castle3d-visible #map .maplibregl-marker.hcm-home { opacity: 0 !important; pointer-events: none !important; }
 </style>
 
 </body>
