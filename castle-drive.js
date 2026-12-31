@@ -1320,7 +1320,18 @@
             var ny = res[1] + (bestA.py - res[1]) / bestA.d * pull;
             var step = Math.min(Math.abs(st.speed) * dt, 3);
             nx += hx * step; ny += hy * step;
-            if (onRoadAt(nx, ny)) {
+            var aheadOnAligned = false;
+            for (var bi = 0; bi < roads.segs.length && !aheadOnAligned; bi++) {
+              var bg = roads.segs[bi];
+              var bdx = bg.bx - bg.ax, bdy = bg.by - bg.ay, bl2 = bdx * bdx + bdy * bdy;
+              if (!bl2) continue;
+              var bl = Math.sqrt(bl2);
+              if (Math.abs((bdx / bl) * hx + (bdy / bl) * hy) < 0.8) continue;
+              var bu = clamp(((nx - bg.ax) * bdx + (ny - bg.ay) * bdy) / bl2, 0, 1);
+              var bd = Math.hypot(nx - (bg.ax + bu * bdx), ny - (bg.ay + bu * bdy));
+              if (bd <= bg.hw / 2 + 0.15) aheadOnAligned = true;
+            }
+            if (aheadOnAligned && onRoadAt(nx, ny)) {
               res[0] = nx; res[1] = ny;
               st.speed *= Math.pow(0.985, dt / 0.05);
             }
