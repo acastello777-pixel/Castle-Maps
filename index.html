@@ -11443,6 +11443,113 @@ CastleSplash.play();
     function castleDeviceOffline() {
       return typeof navigator !== 'undefined' && navigator.onLine === false;
     }
+    function ttRankNorm(value) {
+      return normalizeSearchText(String(value || '').replace(/['’\x60]/g, ''))
+        .replace(/\bcentres\b/g, 'centers').replace(/\bcentre\b/g, 'center')
+        .replace(/\btheatres\b/g, 'theaters').replace(/\btheatre\b/g, 'theater')
+        .replace(/\bmalls\b/g, 'mall').replace(/^the\s+/, '').trim();
+    }
+    var TT_LANDMARK_RE = /shopping cent|shopping mall|\bmall\b|stadium|arena|sports complex|airport|park recreation|\bpark\b|tourist attraction|museum|\bzoo\b|amusement|university|college|railway station|convention cent|theat[er]|monument|landmark|historic/;
+    var TT_VENUE_RE = /\b(center|mall|plaza|airport|stadium|park|square|station|arena|outlets|village|terminal|zoo|museum|campus|university|hospital|beach|pier|complex|marketplace)\b/;
+
+    // Rank name searches. Addresses and category searches keep their existing order.
+    function ttRankNames(list, query) {
+      var q = ttRankNorm(query);
+      if (!q || !list || !list.length) return list;
+      var qw = q.split(' ');
+      var venueQuery = qw.length >= 2 && TT_VENUE_RE.test(qw[qw.length - 1]);
+      var items = list.slice();
+      function nameOf(p) { return ttRankNorm(p._rawName || p.name || ''); }
+      function cats(p) { return (p._ttCats || []).join(' ').toLowerCase() + ' ' + (p.kind || ''); }
+      function dist(a, b) { return haversineMeters(Number(a.lon), Number(a.lat), Number(b.lon), Number(b.lat)); }
+      function tenant(p) {
+        if (!venueQuery || !p._ttPoi || p._ttVenue) return false;
+        var n = nameOf(p);
+        return n !== q && (n.slice(-(q.length + 1)) === ' ' + q || n.indexOf(q + ' ') === 0);
+      }
+      var cluster = null;
+      if (venueQuery) {
+        // Suffix tenants ("CMX Brickell City Centre") identify the venue they sit in.
+        var tenants = items.filter(function(p) {
+          var n = nameOf(p);
+          return p._ttPoi && !p._ttVenue && n !== q && n.slice(-(q.length + 1)) === ' ' + q;
+        });
+        var best = [];
+        tenants.forEach(function(t) {
+          var group = tenants.filter(function(o) { return dist(t, o) <= 350; });
+          if (group.length > best.length) best = group;
+        });
+        var distinct = {};
+        best.forEach(function(t) { distinct[nameOf(t)] = true; });
+        if (Object.keys(distinct).length >= 3) {
+          var counts = {};
+          best.forEach(function(t) {
+            var k = ttRankNorm([t._house, t._street].filter(Boolean).join(' ')).replace(/\bsouth\b/g, 's').replace(/\bnorth\b/g, 'n')
+              .replace(/\beast\b/g, 'e').replace(/\bwest\b/g, 'w').replace(/\bavenue\b/g, 'ave').replace(/\bstreet\b/g, 'st');
+            counts[k] = (counts[k] || 0) + (t._house ? 1 : 0);
+          });
+          var anchor = best.slice().sort(function(a, b) {
+            function score(t) {
+              var k = ttRankNorm([t._house, t._street].filter(Boolean).join(' ')).replace(/\bsouth\b/g, 's').replace(/\bnorth\b/g, 'n')
+                .replace(/\beast\b/g, 'e').replace(/\bwest\b/g, 'w').replace(/\bavenue\b/g, 'ave').replace(/\bstreet\b/g, 'st');
+              return counts[k] || 0;
+            }
+            return score(b) - score(a);
+          })[0];
+          cluster = anchor;
+          var existing = items.some(function(p) {
+            return p._ttPoi && nameOf(p) === q && dist(p, anchor) <= 600 &&
+              (p._ttVenue || TT_LANDMARK_RE.test(cats(p)));
+          });
+          if (!existing) {
+            // TomTom sometimes lists only a venue's tenants. Use the location those tenants share.
+            var words = String(anchor._rawName || anchor.name).trim().split(/\s+/);
+            var tail = words.slice(-qw.length).join(' ');
+            var label = ttRankNorm(tail) === q ? tail : String(query).trim().replace(/\b\w/g, function(c) { return c.toUpperCase(); });
+            var end = qw[qw.length - 1];
+            var kind = /^(center|mall|plaza|square|village)$/.test(end) ? 'shopping center' :
+              end === 'airport' ? 'airport' : /^(stadium|arena)$/.test(end) ? 'stadium' : end === 'park' ? 'park' : '';
+            var street = [anchor._house, anchor._street].filter(Boolean).join(' ');
+            var venue = Object.assign({}, anchor, {
+              name: label, _rawName: label,
+              full: geoUnique([label, street, anchor._city || '', [anchor._state, anchor._postcode].filter(Boolean).join(' ')]).join(', '),
+              kind: kind, _ttCats: kind ? [kind] : [], _ttId: '', phone: '', website: '', _ttHours: null,
+              _ttPoi: true, _ttVenue: true, source: 'tomtom', _tomtom: true
+            });
+            items.unshift(venue);
+          }
+        }
+      }
+      var scored = items.map(function(p, i) {
+        var n = nameOf(p), c = cats(p), score;
+        var poi = !!p._ttPoi;
+        var landmark = poi && TT_LANDMARK_RE.test(c);
+        var nw = n.split(' ');
+        var allWords = qw.every(function(w, wi) {
+          return nw.some(function(x) { return x === w || (wi === qw.length - 1 && w.length >= 3 && x.indexOf(w) === 0); });
+        });
+        if (n === q) score = poi ? 100 : (p._type === 'city' || p._type === 'postcode') ? 98 : 65;
+        else if (tenant(p)) score = 36;
+        else if (n.indexOf(q + ' ') === 0) score = poi ? 74 : 55;
+        else if (n.indexOf(q) === 0) score = poi ? 72 : 50;
+        else if (allWords) score = poi ? 58 : 40;
+        else {
+          var common = qw.filter(function(w) { return nw.indexOf(w) !== -1; }).length;
+          score = (poi ? 22 : p._type === 'city' ? 20 : 12) + Math.round(12 * common / qw.length);
+        }
+        if (landmark && score >= 50) score += 8;
+        if (poi && venueQuery && /residential|apartment|flats|real estate/.test(c) && score >= 50) score -= 8;
+        if (cluster) {
+          if (poi && n === q && dist(p, cluster) <= 600 && (landmark || p._ttVenue)) score += 20;
+          else if (poi && n === q && dist(p, cluster) > 600 && !tenant(p)) score -= 45;
+          else if (tenant(p) && dist(p, cluster) > 2000) score -= 6;
+        }
+        return { p: p, i: i, score: score };
+      });
+      scored.sort(function(a, b) { return (b.score - a.score) || (a.i - b.i); });
+      return scored.map(function(x) { return x.p; });
+    }
+
     async function ttSearch(query, submitted, opts) {
       opts = opts || {};
       query = String(query || '').trim();
@@ -11455,7 +11562,11 @@ CastleSplash.play();
         (biasRef && !opts.radius ? '|@' + biasRef.lat.toFixed(2) + ',' + biasRef.lon.toFixed(2) : '') +
         (opts.limit && opts.limit !== 8 ? '|n' + opts.limit : '') + (opts.category ? '|cat' : '');
       function withDist(list) {
-        var copy = ttSearchCopy(list);
+        var ranked = list;
+        if (!isAddr && !opts.category) {
+          try { ranked = ttRankNames(list, query); } catch (e) { ranked = list; }
+        }
+        var copy = ttSearchCopy(ranked);
         if (biasRef) copy.forEach(function(p) { p.distance = haversineMeters(biasRef.lon, biasRef.lat, p.lon, p.lat); });
         return copy;
       }
@@ -11488,7 +11599,7 @@ CastleSplash.play();
           // Location only biases results. No radius or bounding box: distant US addresses remain searchable.
           var endpoint = isAddr ? 'geocode' : (opts.category ? 'categorySearch' : 'search');
           var url = 'https://api.tomtom.com/search/2/' + endpoint + '/' + encodeURIComponent(query) + '.json?key=' + encodeURIComponent(TOMTOM_KEY) +
-            '&lat=' + ref.lat.toFixed(5) + '&lon=' + ref.lon.toFixed(5) + '&limit=' + (opts.limit || 8) +
+            '&lat=' + ref.lat.toFixed(5) + '&lon=' + ref.lon.toFixed(5) + '&limit=' + (opts.limit || (!isAddr && query.split(/\s+/).length > 1 ? 15 : 8)) +
             (opts.radius ? '&radius=' + Math.round(opts.radius) : '') +
             (country ? '&countrySet=' + encodeURIComponent(country) : '') +
             '&typeahead=' + (submitted ? 'false' : 'true') + '&language=en-US' +
