@@ -3796,7 +3796,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
 </style>
 <script id="castleSearchPositionInit">
 (function(){var v='bottom';try{if(localStorage.getItem('castle_maps_search_pos_v1')==='top')v='top';}catch(e){}document.documentElement.setAttribute('data-search-pos',v);})();
-<\/script>
+</script>
 </head>
 <body>
   <div id="splashScreen" onclick="dismissSplash(true)">
@@ -34905,6 +34905,6 @@ html[data-search-pos="bottom"] body.map-search-active #bottomHud #hudAttribution
  if(dd)new MutationObserver(function(){if(isBottom()&&dd.classList.contains('show'))schedule();}).observe(dd,{attributes:true,attributeFilter:['class']});
  sync();schedule();
 })();
-<\/script>
+</script>
 </body>
 </html>
