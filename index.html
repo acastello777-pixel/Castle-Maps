@@ -32234,5 +32234,177 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
 })();
 </script>
 
+<script id="castleElevationScript">
+/* Castle Maps: current elevation in the weather / sunrise / sunset pill. */
+(function () {
+  var pill = document.getElementById('sunBox');
+  if (!pill || window.CastleElevation) return;
+  var MOVE_M = 200, CACHE_KEY = 'castle_maps_elevation_v1', CHECK_MS = 4000;
+  var cache = {};
+  try { cache = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {}; } catch (e) { cache = {}; }
+  var shown = null, shownAt = null, pending = null, seq = 0, observer = null;
+
+  function valid(p) {
+    return !!p && p.lat !== null && p.lon !== null && p.lat !== '' && p.lon !== '' &&
+      isFinite(Number(p.lat)) && isFinite(Number(p.lon)) && Math.abs(Number(p.lat)) <= 90 && Math.abs(Number(p.lon)) <= 180;
+  }
+  function location() {
+    try { if (typeof userCoords !== 'undefined' && valid(userCoords)) return { lat: Number(userCoords.lat), lon: Number(userCoords.lon) }; } catch (e) {}
+    try { var c = map.getCenter(); if (c && isFinite(c.lat) && isFinite(c.lng)) return { lat: c.lat, lon: c.lng }; } catch (e) {}
+    try { var last = JSON.parse(localStorage.getItem('eink_last_coords_v1') || 'null'); if (valid(last)) return { lat: Number(last.lat), lon: Number(last.lon) }; } catch (e) {}
+    return null;
+  }
+  function dist(a, b) {
+    if (typeof haversineMeters === 'function') return haversineMeters(a.lon, a.lat, b.lon, b.lat);
+    var R = 6371000, r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r;
+    var x = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) * Math.sin(dn / 2);
+    return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+  }
+  function key(p) { return p.lat.toFixed(3) + ',' + p.lon.toFixed(3); } // ~100 m cells
+  function saveCache() {
+    try {
+      var keys = Object.keys(cache);
+      if (keys.length > 300) keys.slice(0, keys.length - 300).forEach(function (k) { delete cache[k]; });
+      localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
+    } catch (e) {}
+  }
+  // The app shows °F, mph and miles, so elevation is in feet.
+  function format(m) {
+    var ft = Math.round(m * 3.28084);
+    return (ft < 0 ? '\u2193 ' : '\u2191 ') + Math.abs(ft).toLocaleString('en-US') + ' ft';
+  }
+  function attach() {
+    var text = shown === null ? '' : format(shown);
+    var el = pill.querySelector('.weather-elev');
+    if (!text) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('span');
+      el.className = 'weather-elev';
+      el.title = 'Elevation';
+    }
+    if (el.textContent !== text) el.textContent = text;
+    var dest = pill.querySelector('.weather-destination');
+    if (dest) {
+      // Destination weather view: keep elevation at the end.
+      if (el.previousSibling !== pill.lastChild || el.parentNode !== pill) {
+        var s = document.createElement('span'); s.className = 'weather-separator'; s.textContent = ' \u00b7 ';
+        pill.appendChild(s); pill.appendChild(el);
+      }
+      return;
+    }
+    var anchor = pill.querySelector('.weather-current:not(.weather-destination)');
+    if (anchor) {
+      if (anchor.nextSibling !== el) {
+        var sep = document.createElement('span');
+        sep.className = 'weather-separator weather-elev-sep';
+        sep.textContent = ' \u00b7 ';
+        anchor.parentNode.insertBefore(sep, anchor.nextSibling);
+        sep.parentNode.insertBefore(el, sep.nextSibling);
+      }
+    } else if (pill.firstChild !== el) {
+      pill.insertBefore(el, pill.firstChild);
+      var sep2 = document.createElement('span');
+      sep2.className = 'weather-separator weather-elev-sep';
+      sep2.textContent = ' \u00b7 ';
+      pill.insertBefore(sep2, el.nextSibling);
+    }
+    pill.querySelectorAll('.weather-elev-sep').forEach(function (s, i) { if (i > 0) s.remove(); });
+    if (pill.getAttribute('aria-label') !== null) pill.setAttribute('aria-label', pill.textContent);
+    if (typeof layoutHud === 'function') { try { layoutHud(); } catch (e) {} }
+  }
+  function setShown(m, p) {
+    shown = m; shownAt = p;
+    if (observer) observer.disconnect();
+    attach();
+    if (observer) observer.observe(pill, { childList: true });
+  }
+  function check(force) {
+    var p = location();
+    if (!p) return;
+    if (!force && shownAt && dist(p, shownAt) < MOVE_M) return;
+    if (pending && dist(p, pending) < MOVE_M) return;
+    var k = key(p);
+    if (typeof cache[k] === 'number') { setShown(cache[k], p); return; }
+    // Nearest cached cell within 200 m.
+    var best = null;
+    Object.keys(cache).forEach(function (kk) {
+      var a = kk.split(','); var q = { lat: Number(a[0]), lon: Number(a[1]) };
+      var d = dist(p, q); if (d < MOVE_M && (best === null || d < best.d)) best = { d: d, v: cache[kk] };
+    });
+    if (best) { setShown(best.v, p); return; }
+    if (Date.now() < retryAt) return;
+    pending = p;
+    var my = ++seq;
+    fetch('https://api.open-meteo.com/v1/elevation?latitude=' + p.lat.toFixed(5) + '&longitude=' + p.lon.toFixed(5))
+      .then(function (r) { if (!r.ok) throw new Error('elevation'); return r.json(); })
+      .then(function (d) {
+        var v = d && Array.isArray(d.elevation) ? Number(d.elevation[0]) : NaN;
+        if (my !== seq) return;
+        pending = null;
+        if (isFinite(v)) { cache[k] = v; saveCache(); setShown(v, p); return; }
+        demElevation(p).then(function (dv) {
+          if (my !== seq) return;
+          if (isFinite(dv)) { cache[k] = dv; saveCache(); setShown(dv, p); } else retryAt = Date.now() + 60000;
+        });
+      })
+      .catch(function () {
+        if (my !== seq) return;
+        pending = null;
+        demElevation(p).then(function (dv) {
+          if (my !== seq) return;
+          if (isFinite(dv)) { cache[k] = dv; saveCache(); setShown(dv, p); } else retryAt = Date.now() + 60000;
+        });
+      });
+  }
+  var retryAt = 0;
+  // Fallback: read the elevation from the free AWS terrain tile (terrarium encoding).
+  function demElevation(p) {
+    return new Promise(function (resolve) {
+      try {
+        var z = 12, n = Math.pow(2, z);
+        var xf = (p.lon + 180) / 360 * n, latR = p.lat * Math.PI / 180;
+        var yf = (1 - Math.log(Math.tan(latR) + 1 / Math.cos(latR)) / Math.PI) / 2 * n;
+        var x = Math.floor(xf), y = Math.floor(yf);
+        var img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = function () {
+          try {
+            var c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+            var g = c.getContext('2d'); g.drawImage(img, 0, 0);
+            var px = Math.min(img.width - 1, Math.floor((xf - x) * img.width)), py = Math.min(img.height - 1, Math.floor((yf - y) * img.height));
+            var d = g.getImageData(px, py, 1, 1).data;
+            resolve(d[0] * 256 + d[1] + d[2] / 256 - 32768);
+          } catch (e) { resolve(NaN); }
+        };
+        img.onerror = function () { resolve(NaN); };
+        img.src = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/' + z + '/' + x + '/' + y + '.png';
+      } catch (e) { resolve(NaN); }
+    });
+  }
+  observer = new MutationObserver(function () {
+    if (shown === null) return;
+    if (!pill.querySelector('.weather-elev') || pill.querySelector('.weather-elev').textContent !== format(shown)) {
+      observer.disconnect(); attach(); observer.observe(pill, { childList: true });
+    }
+  });
+  observer.observe(pill, { childList: true });
+  var style = document.createElement('style');
+  style.textContent = '#sunBox .weather-elev{white-space:pre;font-weight:300}';
+  document.head.appendChild(style);
+  function start() {
+    check(true);
+    setInterval(function () { if (!document.hidden) check(false); }, CHECK_MS);
+    try { map.on('moveend', function () { check(false); }); } catch (e) {}
+  }
+  if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
+  window.CastleElevation = {
+    check: check,
+    meters: function () { return shown; },
+    text: function () { return shown === null ? '' : format(shown); },
+    format: format
+  };
+})();
+</script>
+
 </body>
 </html>
