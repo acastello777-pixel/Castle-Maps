@@ -35059,6 +35059,7 @@ function decorate(){
   secs.forEach(function(n){ if(n.classList.contains('scene-body'))return; if(n.classList.contains('crew-sec'))which=n.textContent.trim().toLowerCase()==='pets'?'pets':'people'; n.style.display=(which===main)?'':'none'; });
  }
  previewDraft();
+ if(main==='scene'){var pv=sheet.querySelector('.crew-preview svg');if(pv)pv.setAttribute('viewBox','0 40 360 586');pv.style.maxHeight='34vh';pv.style.objectFit='contain';}
 }
 function hookSheet(){
  var sheet=document.getElementById('crewSheet');if(!sheet||sheet.dataset.sceneHook)return;
