@@ -32234,5 +32234,56 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
 })();
 </script>
 
+<script>
+(function() {
+  var taps = 0, lastTap = 0, loading = false;
+  function launchDriveGame(opts) {
+    if (window.CastleDrive && typeof window.CastleDrive.open === 'function') {
+      window.CastleDrive.open(opts);
+      return;
+    }
+    if (loading) return;
+    loading = true;
+    var s = document.createElement('script');
+    s.src = './castle-drive.js';
+    s.async = true;
+    s.onload = function() {
+      loading = false;
+      if (window.CastleDrive && typeof window.CastleDrive.open === 'function') window.CastleDrive.open(opts);
+    };
+    s.onerror = function() { loading = false; };
+    document.body.appendChild(s);
+  }
+  window.CastleDriveBoot = { open: launchDriveGame };
+  var ver = document.getElementById('castleAppVersion');
+  if (ver) {
+    ver.style.userSelect = 'none';
+    ver.style.webkitUserSelect = 'none';
+    ver.addEventListener('click', function() {
+      var now = Date.now();
+      taps = (now - lastTap <= 1000) ? taps + 1 : 1;
+      lastTap = now;
+      if (taps >= 5) {
+        taps = 0;
+        launchDriveGame();
+      }
+    });
+  }
+  try {
+    if (new URLSearchParams(location.search).get('game') === 'drive') {
+      var waitReady = function() {
+        if (typeof mapReady !== 'undefined' && mapReady) {
+          setTimeout(function() { launchDriveGame(); }, 250);
+        } else {
+          setTimeout(waitReady, 200);
+        }
+      };
+      if (document.readyState === 'complete') waitReady();
+      else window.addEventListener('load', waitReady);
+    }
+  } catch (e) {}
+})();
+</script>
+
 </body>
 </html>

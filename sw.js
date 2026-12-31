@@ -300,7 +300,7 @@ self.addEventListener('fetch', function(event) {
 
   if (request.mode === 'navigate' && !isIndex) return;
 
-  if (isIndex || cleanUrl === appUrl('./manifest.json') || cleanUrl === appUrl('./sw.js')) {
+  if (isIndex || cleanUrl === appUrl('./manifest.json') || cleanUrl === appUrl('./sw.js') || cleanUrl === appUrl('./castle-drive.js')) {
     networkFirst(event, isIndex ? appUrl('./index.html') : cleanUrl, isIndex);
     return;
   }
