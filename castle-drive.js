@@ -926,8 +926,10 @@
   }
 
   /* ---- Streets only: local road corridors from the vector tiles ---- */
-  var ROAD_WIDTH = { motorway: 14, trunk: 12, primary: 10, secondary: 9, tertiary: 8, minor: 7, residential: 7,
-    unclassified: 7, living_street: 6.5, service: 5.5, road: 7, busway: 7 };
+  // Corridor widths (m), a little wider than the pavement so intersections and
+  // divided-road gaps stay connected while houses and grass stay out of reach.
+  var ROAD_WIDTH = { motorway: 18, trunk: 16, primary: 14, secondary: 12.5, tertiary: 11.5, minor: 10, residential: 10,
+    unclassified: 10, living_street: 9, service: 7, road: 10, busway: 9 };
   var roads = { segs: [], refLng: null, refLat: null, kx: 1, at: 0, ready: false, count: 0, curbHits: 0, bumpAt: 0 };
 
   function roadSourceId(m) {
