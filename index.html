@@ -32236,8 +32236,63 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
 
 <script>
 (function() {
-  var taps = 0, lastTap = 0, loading = false;
-  function launchDriveGame(opts) {
+  var taps = 0, lastTap = 0, loading = false, passengerConfirmed = false, simSpeedMph = null, safetyOpen = false;
+  try {
+    var sp = new URLSearchParams(location.search);
+    var rawSpd = sp.get('gameSpeed') || sp.get('fxSpeed');
+    if (rawSpd !== null && rawSpd !== '' && isFinite(Number(rawSpd))) simSpeedMph = Number(rawSpd);
+  } catch (e) {}
+
+  function realSpeedMph() {
+    if (simSpeedMph !== null) return simSpeedMph;
+    if (typeof currentMph === 'number' && isFinite(currentMph)) return currentMph;
+    return 0;
+  }
+  function isMoving() {
+    if (realSpeedMph() > 3) return true;
+    if (document.body && document.body.classList.contains('navigating')) return true;
+    if (typeof hudNavigating !== 'undefined' && hudNavigating) return true;
+    return false;
+  }
+
+  function showSafetyPrompt(onAllow, onCancel) {
+    if (safetyOpen) return;
+    safetyOpen = true;
+    var existing = document.getElementById('castleDriveSafety');
+    if (existing) existing.remove();
+    var night = document.body.classList.contains('night');
+    var wrap = document.createElement('div');
+    wrap.id = 'castleDriveSafety';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:220;display:flex;align-items:center;justify-content:center;padding:20px;background:' + (night ? 'rgba(8,6,4,0.68)' : 'rgba(20,16,12,0.42)') + ';backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-family:"Inter",-apple-system,sans-serif;';
+    var card = document.createElement('div');
+    card.style.cssText = 'width:100%;max-width:340px;padding:20px 18px 16px;border-radius:18px;background:' + (night ? 'rgba(22,18,14,0.96)' : 'rgba(248,244,236,0.97)') + ';color:' + (night ? '#F2E7CF' : '#241F1A') + ';border:1px solid ' + (night ? 'rgba(217,179,98,0.28)' : 'rgba(36,31,26,0.14)') + ';box-shadow:0 16px 40px rgba(0,0,0,0.32);text-align:center;';
+    var msg = document.createElement('div');
+    msg.textContent = "Looks like you're moving. Only play if you're a passenger.";
+    msg.style.cssText = 'font-size:14px;font-weight:300;line-height:1.45;margin-bottom:16px;';
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:8px;';
+    var btnNo = document.createElement('button');
+    btnNo.id = 'cdSafetyCancel';
+    btnNo.type = 'button';
+    btnNo.textContent = 'Not now';
+    btnNo.style.cssText = 'flex:1;padding:10px 12px;border-radius:11px;border:1px solid ' + (night ? 'rgba(217,179,98,0.24)' : 'rgba(36,31,26,0.16)') + ';background:transparent;color:inherit;font:400 13px/1 inherit;cursor:pointer;';
+    var btnYes = document.createElement('button');
+    btnYes.id = 'cdSafetyPassenger';
+    btnYes.type = 'button';
+    btnYes.textContent = "I'm a passenger";
+    btnYes.style.cssText = 'flex:1.25;padding:10px 12px;border-radius:11px;border:1px solid ' + (night ? '#D9B362' : '#B88A3B') + ';background:' + (night ? '#D9B362' : '#B88A3B') + ';color:#16120D;font:500 13px/1 inherit;cursor:pointer;';
+    function cleanup() { safetyOpen = false; if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+    btnNo.addEventListener('click', function() { cleanup(); if (onCancel) onCancel(); });
+    btnYes.addEventListener('click', function() { passengerConfirmed = true; cleanup(); if (onAllow) onAllow(); });
+    row.appendChild(btnNo); row.appendChild(btnYes);
+    card.appendChild(msg); card.appendChild(row);
+    wrap.appendChild(card);
+    document.body.appendChild(wrap);
+  }
+
+  function loadAndOpen(opts) {
     if (window.CastleDrive && typeof window.CastleDrive.open === 'function') {
       window.CastleDrive.open(opts);
       return;
@@ -32254,7 +32309,23 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
     s.onerror = function() { loading = false; };
     document.body.appendChild(s);
   }
-  window.CastleDriveBoot = { open: launchDriveGame };
+
+  function launchDriveGame(opts) {
+    if (!passengerConfirmed && isMoving()) {
+      showSafetyPrompt(function() { loadAndOpen(opts); });
+      return;
+    }
+    loadAndOpen(opts);
+  }
+
+  window.CastleDriveBoot = {
+    open: launchDriveGame,
+    isMoving: isMoving,
+    isPassengerConfirmed: function() { return passengerConfirmed; },
+    showSafetyPrompt: showSafetyPrompt,
+    setSimSpeed: function(v) { simSpeedMph = (v === null || v === undefined) ? null : Number(v); }
+  };
+
   var ver = document.getElementById('castleAppVersion');
   if (ver) {
     ver.style.userSelect = 'none';

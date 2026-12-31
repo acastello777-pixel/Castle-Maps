@@ -269,6 +269,8 @@
     grade: 0,
     hasTerrain: false,
     envCheckAt: 0,
+    safetyCheckAt: 0,
+    pausedForSafety: false,
     // Camera
     cameraMode: 'north', // 'north' | 'car'
     camBearing: 0,
@@ -1283,7 +1285,18 @@
         finishIntro();
       }
     } else if (st.phase === 'drive') {
-      stepPhysics(dt, m, now);
+      if (!st.pausedForSafety && now - st.safetyCheckAt >= 400) {
+        st.safetyCheckAt = now;
+        if (window.CastleDriveBoot && !window.CastleDriveBoot.isPassengerConfirmed() && window.CastleDriveBoot.isMoving()) {
+          st.pausedForSafety = true;
+          st.speed = 0; st.vx = 0; st.vy = 0;
+          window.CastleDriveBoot.showSafetyPrompt(
+            function() { st.pausedForSafety = false; },
+            function() { st.pausedForSafety = false; close(false); }
+          );
+        }
+      }
+      if (!st.pausedForSafety) stepPhysics(dt, m, now);
     }
 
     render(m, now);
@@ -1319,6 +1332,7 @@
     st.heading = typeof opts.heading === 'number' ? opts.heading : 0;
     st.speed = 0; st.vx = 0; st.vy = 0; st.steerVisual = 0; st.braking = false;
     st.onRoad = true; st.grade = 0; st.hasTerrain = false; st.envCheckAt = 0;
+    st.safetyCheckAt = 0; st.pausedForSafety = false;
     st.cameraMode = opts.cameraMode === 'car' ? 'car' : 'north';
     st.camBearing = st.cameraMode === 'car' ? (st.heading * 180 / Math.PI) : 0;
     st.camPitch = 0;
@@ -1433,6 +1447,7 @@
         score: st.score,
         coinsCount: st.coins.length,
         cameraMode: st.cameraMode,
+        pausedForSafety: st.pausedForSafety,
         rafActive: st.raf !== 0,
         fps: st.fps,
         introT: st.introT
