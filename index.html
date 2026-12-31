@@ -34271,10 +34271,19 @@ function naturalEars(t,slot){
  if(t.shape==='small')return 'upright';
  return slot==='b'?'floppy':'upright';
 }
-function earsArt(t,want,headLocal){
- var c=COATS[t.coat],dk=shade(c,-.2),o='stroke="'+shade(c,-.45)+'" stroke-width="1" stroke-linejoin="round"';
- if(want==='floppy')return '<g class="crew-ears" data-ears="floppy"><path d="M-8 -7 Q-16 -6 -15 6 Q-14 13 -9 10 L-4 -4 Z" fill="'+dk+'" '+o+'/><path d="M7 -8 Q15 -6 14 7 Q13 13 8 9 L4 -5 Z" fill="'+dk+'" '+o+'/></g>';
- return '<g class="crew-ears" data-ears="upright"><path d="M-9 -5 L-11 -21 L-1 -12 L5 -13 L10 -22 L12 -7 Z" fill="'+c+'" '+o+'/></g>';
+function earsArt(t,want,headLocal,slot){
+ var c=COATS[t.coat],cd=shade(c,-.45),o='stroke="'+cd+'" stroke-width="1" stroke-linejoin="round"';
+ var stock=t.shape==='pitbull';
+ if(want==='floppy'){
+  // cover the upright ears that are part of the head outline, then hang floppy ears
+  var cover=stock?'<path d="M-12 -4 L-14.2 -24.5 L-0.6 -12.4 Z M3 -12.2 L11 -25.6 L14.4 -5 Z" fill="'+c+'" stroke="none"/><path d="M-12 -4 L-14.2 -24.5 L-0.6 -12.4 M3 -12.2 L11 -25.6 L14.4 -5" fill="none" stroke="'+c+'" stroke-width="3" stroke-linejoin="round"/>':'';
+  var dk=stock&&slot!=='b'?shade(c,.22):shade(c,-.2);
+  return '<g class="crew-ears" data-ears="floppy">'+cover+'<path d="M-8 -7 Q-17 -6 -16 6 Q-15 14 -9 11 L-4 -4 Z" fill="'+dk+'" '+o+'/><path d="M7 -8 Q16 -6 15 7 Q14 14 8 10 L4 -5 Z" fill="'+dk+'" '+o+'/></g>';
+ }
+ // cover floppy ears with the head colour, then raise upright ears
+ var hc=stock&&slot==='b'?'#F2EEE6':c;
+ var cov=stock&&slot==='b'?'<path d="M-5 -12 Q-13 -17 -15 -10 L-12 1 Q-7 2 -4 -5 Z M6 -13 Q12 -18 15 -11 L15 -3 Q10 -3 6 -8 Z" fill="'+hc+'" stroke="none"/><path d="M-5 -12 Q-13 -17 -15 -10 L-12 1 Q-7 2 -4 -5 Z M6 -13 Q12 -18 15 -11 L15 -3 Q10 -3 6 -8 Z" fill="none" stroke="'+hc+'" stroke-width="4.5" stroke-linejoin="round"/>':'';
+ return '<g class="crew-ears" data-ears="upright">'+cov+'<path d="M-9 -5 L-11 -21 L-1 -12 L5 -13 L10 -22 L12 -7 Z" fill="'+hc+'" '+o+'/></g>';
 }
 function plusPetArt(root,t,slot){
  if(!root)return;
@@ -34299,22 +34308,28 @@ function plusPetArt(root,t,slot){
  }
  // ears (dogs only)
  if(t.kind!=='cat'&&t.ears&&t.ears!==naturalEars(t,slot)){
-  var head=host.querySelector('.crew-pet-head')||root.querySelector('[id$="-head"]');
+  var heads=Array.from(host.querySelectorAll('.crew-pet-head,[id$="-head"]')).filter(function(h){for(var n=h;n&&n!==root.parentNode;n=n.parentNode){if(n.nodeType===1&&/camp-(rig|chase)|backstage/.test(n.id||''))return false;}return true;});
+  if(!heads.length&&!shape){
+   var vis=Array.from(root.querySelectorAll('g[transform]')).filter(function(h){if(!/^translate\((20 -29|4 -46|21 -34)\)/.test(h.getAttribute('transform')||''))return false;for(var n=h;n&&n!==root.parentNode;n=n.parentNode){if(n.nodeType===1&&/camp-(rig|chase)|backstage/.test(n.id||''))return false;}return true;});
+   heads=vis;
+  }
+  heads.forEach(function(head){
   var eg=document.createElementNS(NS,'g');eg.setAttribute('class','crew-plus-pet');
   if(head){
    // hide the drawn ears that are separate paths inside the head
    if(t.ears==='upright')head.querySelectorAll('path').forEach(function(e){var d=e.getAttribute('d')||'';if(/^M-5 -12|^M-9 -8|^M-8 -6/.test(d)){e.setAttribute('data-crew-ear-hide',e.style.display||'');e.style.display='none';}});
-   eg.innerHTML=earsArt(t,t.ears);
+   eg.innerHTML=earsArt(t,t.ears,0,slot);
    var inner=head.querySelector(':scope > g[transform]')||head;
-   inner.insertBefore(eg,inner.firstChild);
-   if(inner===head&&head.getAttribute('transform')){eg.setAttribute('transform',head.getAttribute('transform'));head.appendChild(eg);}
+   // In front of the head so the new ears read clearly; never copy the head transform (that doubled it).
+   inner.appendChild(eg);
   } else {
    // stock pitbull: head sits at translate(20 -29) in the day pose, (4 -46) for the seated right dog
    var seated=slot==='b'&&!root.closest('#welcomeHomeScene')&&root.id==='cm-dog-right';
-   eg.innerHTML='<g transform="translate('+(seated?'4 -46':'20 -29')+')">'+earsArt(t,t.ears)+'</g>';
+   eg.innerHTML='<g transform="translate('+(seated?'4 -46':'20 -29')+')">'+earsArt(t,t.ears,0,slot)+'</g>';
    if(t.ears==='upright')root.querySelectorAll('path').forEach(function(e){var d=e.getAttribute('d')||'';if(d.indexOf('M-5 -12 Q-13 -17')===0){e.setAttribute('data-crew-ear-hide',e.style.display||'');e.style.display='none';}});
    root.appendChild(eg);
   }
+  });
  }
 }
 function applyWelcomePlus(crew){
@@ -34331,7 +34346,8 @@ function applyWelcomePlus(crew){
    var par=el.parentNode,tf=par&&par.getAttribute('transform')||'';
    var m=tf.match(/translate\(([-\d.]+)[ ,]+([-\d.]+)/);
    var x=m?+m[1]:(i?248:112),y=m?+m[2]:604;
-   var tx=document.createElementNS(NS,'text');tx.setAttribute('class','crew-pname');tx.setAttribute('x',x);tx.setAttribute('y',y-(t.shape==='small'?40:50));tx.setAttribute('text-anchor','middle');
+   try{var bb=el.getBBox(),m2=el.getCTM(),ms=svg.getCTM();if(m2&&ms){var mm=ms.inverse().multiply(m2);var pt=svg.createSVGPoint();pt.x=bb.x+bb.width/2;pt.y=bb.y;var q2=pt.matrixTransform(mm);x=m?+m[1]:x;y=(m?+m[2]:y)-(t.shape==='small'?36:44);}}catch(e){}
+   var tx=document.createElementNS(NS,'text');tx.setAttribute('class','crew-pname');tx.setAttribute('x',x.toFixed(1));tx.setAttribute('y',(y-4).toFixed(1));tx.setAttribute('text-anchor','middle');
    tx.setAttribute('fill',document.body.classList.contains('night')?'#E8DEC8':'#3A3028');
    tx.style.animationDelay=(i*.35)+'s';
    tx.textContent=t.name;svg.appendChild(tx);
