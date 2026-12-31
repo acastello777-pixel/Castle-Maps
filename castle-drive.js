@@ -1088,6 +1088,7 @@
   }
 
   function syncCamera(m) {
+    if(st.deferCamera)return;
     try {
       var height = m.getContainer ? m.getContainer().clientHeight : window.innerHeight;
       m.jumpTo({
@@ -1718,7 +1719,12 @@
         if(remaining<=.05)stepPhysics(remaining,m,now);
         else {
           var steps=Math.ceil(remaining/.05);
-          for(var step=0;step<steps;step++)stepPhysics(remaining/steps,m,now);
+          try {
+            for(var step=0;step<steps;step++){
+              st.deferCamera=step<steps-1;
+              stepPhysics(remaining/steps,m,now);
+            }
+          } finally { st.deferCamera=false; }
         }
       }
       else if (!st.pausedForSafety) updateCamera(st.cameraDt || dt, m, now);
