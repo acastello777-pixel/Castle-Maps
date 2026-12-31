@@ -32,7 +32,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v64" />
+  <meta name="castle-maps-version" content="v65" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -6972,14 +6972,6 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
         <h3 id="preferencesHeading" class="main-menu-heading">Preferences</h3>
               <div class="sheet-toggle-row">
                 <div class="sheet-toggle-copy">
-                  <span class="sheet-toggle-title">Auto-recenter</span>
-                  <span class="sheet-toggle-sub">Snap back after 8s when panning</span>
-                </div>
-                <button id="autoRecenterToggle" type="button" class="sheet-switch" role="switch" aria-checked="true" aria-label="Auto-recenter" onclick="toggleAutoRecenter()"></button>
-              </div>
-
-              <div class="sheet-toggle-row">
-                <div class="sheet-toggle-copy">
                   <span class="sheet-toggle-title">Weather effects</span>
                   <span class="sheet-toggle-sub">Subtle rain, snow and fog on the map</span>
                 </div>
@@ -7022,7 +7014,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       </section>
               <!-- Castle Maps tour replay -->
               <button type="button" id="castleTourReplay"><span>Take the tour</span><span aria-hidden="true">›</span></button>
-              <div id="castleAppVersion">Castle Maps · v64</div>
+              <div id="castleAppVersion">Castle Maps · v65</div>
               <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
   </div>
@@ -30348,7 +30340,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v64';
+      var VERSION = 'castle-maps-v65';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
@@ -36289,15 +36281,25 @@ window.CastleScene={key:KEY,defaults:clone(DEF),get:function(){return clone(save
       localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
     } catch (e) {}
   }
-  // The app shows °F, mph and miles, so elevation is in feet.
+  // The app shows °F, mph and miles, so elevation is in feet. Only show >= 300 ft.
+  var MIN_ELEV_FT = 300;
+  function shouldShow(m) {
+    return m !== null && isFinite(m) && Math.round(m * 3.28084) >= MIN_ELEV_FT;
+  }
   function format(m) {
     var ft = Math.round(m * 3.28084);
     return (ft < 0 ? '\u2193 ' : '\u2191 ') + Math.abs(ft).toLocaleString('en-US') + ' ft';
   }
   function attach() {
-    var text = shown === null ? '' : format(shown);
+    var text = shouldShow(shown) ? format(shown) : '';
     var el = pill.querySelector('.weather-elev');
-    if (!text) { if (el) el.remove(); return; }
+    if (!text) {
+      if (el) el.remove();
+      pill.querySelectorAll('.weather-elev-sep').forEach(function (s) { s.remove(); });
+      if (pill.getAttribute('aria-label') !== null) pill.setAttribute('aria-label', pill.textContent);
+      if (typeof layoutHud === 'function') { try { layoutHud(); } catch (e) {} }
+      return;
+    }
     if (!el) {
       el = document.createElement('span');
       el.className = 'weather-elev';
@@ -36308,7 +36310,7 @@ window.CastleScene={key:KEY,defaults:clone(DEF),get:function(){return clone(save
     if (dest) {
       // Destination weather view: keep elevation at the end.
       if (el.previousSibling !== pill.lastChild || el.parentNode !== pill) {
-        var s = document.createElement('span'); s.className = 'weather-separator'; s.textContent = ' \u00b7 ';
+        var s = document.createElement('span'); s.className = 'weather-separator weather-elev-sep'; s.textContent = ' \u00b7 ';
         pill.appendChild(s); pill.appendChild(el);
       }
       return;
@@ -36403,7 +36405,12 @@ window.CastleScene={key:KEY,defaults:clone(DEF),get:function(){return clone(save
     });
   }
   observer = new MutationObserver(function () {
-    if (shown === null) return;
+    if (!shouldShow(shown)) {
+      if (pill.querySelector('.weather-elev') || pill.querySelector('.weather-elev-sep')) {
+        observer.disconnect(); attach(); observer.observe(pill, { childList: true });
+      }
+      return;
+    }
     if (!pill.querySelector('.weather-elev') || pill.querySelector('.weather-elev').textContent !== format(shown)) {
       observer.disconnect(); attach(); observer.observe(pill, { childList: true });
     }
@@ -36421,7 +36428,7 @@ window.CastleScene={key:KEY,defaults:clone(DEF),get:function(){return clone(save
   window.CastleElevation = {
     check: check,
     meters: function () { return shown; },
-    text: function () { return shown === null ? '' : format(shown); },
+    text: function () { return shouldShow(shown) ? format(shown) : ''; },
     format: format
   };
 })();
