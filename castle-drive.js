@@ -1384,8 +1384,11 @@
     var orig = m.jumpTo;
     m.__cdJumpOrig = orig;
     m.jumpTo = function() {
-      if (st.open && !st.gameJump) return m;
-      return orig.apply(m, arguments);
+      // Allow only the game's own camera update, and not a nested jump from a move handler.
+      if (st.open && (!st.gameJump || st.jumpDepth > 0)) return m;
+      st.jumpDepth = (st.jumpDepth || 0) + 1;
+      try { return orig.apply(m, arguments); }
+      finally { st.jumpDepth--; }
     };
     m.__cdJumpGuard = true;
   }
@@ -1401,6 +1404,7 @@
     try {
       var height = st.containerH || (m.getContainer ? m.getContainer().clientHeight : window.innerHeight);
       st.gameJump = true;
+      st.inGameJump = true;
       m.jumpTo({
         center: [st.lng, st.lat],
         zoom: st.camZoom,
@@ -1410,6 +1414,7 @@
       });
     } catch (e) {}
     st.gameJump = false;
+    st.inGameJump = false;
   }
 
   /* ---- Garage: five lightweight vehicles drawn by the same renderer ---- */
