@@ -8843,12 +8843,232 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       if (!isSketch) apply3DBuildingTheme();
       applyBaseFeatureTheme();
       ensureStateMapLayers();
+      applyQuietRoads(map);
       applyInkRoadDim();
     }
 
     // v33: at low zoom, fade the base road network while ink is visible so drawn
     // routes stand out from the roads. Theme code resets road paint first, so this
     // runs at the end of applyMapTheme and stores the undimmed opacity once.
+    // Keep residential and larger streets unchanged; service ways share highway_minor
+    // with residential streets, so distinguish them by feature data, using paint only.
+    var cmQuietRoadState = Object.create(null);
+    function cmQuietRoadCurve(stops, v) {
+      // Linear sampling curve; used only to calculate values for the final zoom expression.
+      if (v <= stops[0][0]) return stops[0][1];
+      for (var i = 1; i < stops.length; i++) {
+        if (v <= stops[i][0]) {
+          var a = stops[i - 1], b = stops[i];
+          return a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]);
+        }
+      }
+      return stops[stops.length - 1][1];
+    }
+    function cmQuietRoadEval(v, z) {
+      if (typeof v === 'number') return v;
+      var base = v[1][0] === 'exponential' ? v[1][1] : 1;
+      var z0 = v[3];
+      if (z <= z0) return v[4];
+      for (var i = 3; i + 2 < v.length; i += 2) {
+        var z1 = v[i + 2];
+        if (z <= z1) {
+          var start = v[i], dz = z1 - start;
+          var t = base === 1 ? (z - start) / dz : (Math.pow(base, z - start) - 1) / (Math.pow(base, dz) - 1);
+          return v[i + 1] + (v[i + 3] - v[i + 1]) * t;
+        }
+      }
+      return v[v.length - 1];
+    }
+    function cmQuietRoadSupportedWidth(v) {
+      if (typeof v === 'number') return true;
+      if (!Array.isArray(v) || v[0] !== 'interpolate' || !Array.isArray(v[1]) ||
+          (v[1][0] !== 'linear' && v[1][0] !== 'exponential') ||
+          JSON.stringify(v[2]) !== '["zoom"]' || v.length < 5) return false;
+      for (var i = 4; i < v.length; i += 2) if (typeof v[i] !== 'number') return false;
+      return true;
+    }
+    function cmQuietRoadInk(id, hasInk) {
+      var st = cmQuietRoadState[id];
+      if (!st || !st['line-opacity'] || !map.getLayer(id)) return false;
+      var op = st['line-opacity'];
+      var current = JSON.stringify(map.getPaintProperty(id, 'line-opacity'));
+      if (current !== op.applied && current !== op.dimmed) return false;
+      var next = hasInk ? op.dimExpression : op.expression;
+      var text = JSON.stringify(next);
+      if (current !== text) map.setPaintProperty(id, 'line-opacity', next);
+      return true;
+    }
+    function cmHasDimInk() {
+      return !!(typeof inkVisible !== 'undefined' && inkVisible &&
+        ((typeof strokes !== 'undefined' && strokes && strokes.length > 0) ||
+         (typeof inkNotes !== 'undefined' && inkNotes && inkNotes.length > 0)));
+    }
+    function applyQuietRoads(m) {
+      m = m || map;
+      if (!m || m !== map || !mapReady) return;
+      var night = document.body.classList.contains('night');
+      var sketch = typeof isDrawMode !== 'undefined' && isDrawMode;
+      var cls = ['to-string', ['coalesce', ['get', 'class'], '']];
+      var service = ['to-string', ['coalesce', ['get', 'service'], '']];
+      var subclass = ['to-string', ['coalesce', ['get', 'subclass'], '']];
+      var kinds = ['parking_aisle', 'driveway'];
+      var isPath = ['match', cls, ['path', 'pedestrian'], true, false];
+      var isDetail = ['all', ['==', cls, 'service'],
+        ['any', ['match', service, kinds, true, false], ['match', subclass, kinds, true, false]]];
+      var isService = ['match', cls, ['service', 'track'], true, false];
+      function select(path, detail, general, street) {
+        return ['case', isPath, path, isDetail, detail, isService, general, street];
+      }
+      function fade(z, start, end) {
+        var t = Math.max(0, Math.min(1, (z - start) / (end - start)));
+        return t * t * (3 - 2 * t);
+      }
+      var builder = window.CastleBuilder && window.CastleBuilder.isActive && window.CastleBuilder.isActive() && !sketch
+        ? window.CastleBuilder : null;
+      var custom = builder && builder.getActiveState ? builder.getActiveState() : null;
+      var scale = custom && typeof custom.roadScale === 'number' ? custom.roadScale : 1;
+
+      ['highway_minor', 'highway_path'].forEach(function(id) {
+        try {
+          var layer = m.getLayer(id);
+          if (!layer) return;
+          if (layer.type !== 'line' || layer.sourceLayer !== 'transportation') return;
+          var st = cmQuietRoadState[id] || (cmQuietRoadState[id] = {});
+          function baseOf(prop, fallback) {
+            var cur = m.getPaintProperty(id, prop);
+            if (cur === undefined) cur = fallback;
+            var key = JSON.stringify(cur), prev = st[prop];
+            if (prev && prev.history[key] !== undefined) return JSON.parse(prev.history[key]);
+            return cur;
+          }
+          function write(prop, base, expr, dim) {
+            var prev = st[prop] || { history: Object.create(null) };
+            var out = JSON.stringify(expr);
+            prev.history[out] = JSON.stringify(base);
+            prev.applied = out;
+            prev.expression = expr;
+            if (dim) {
+              prev.dimExpression = dim;
+              prev.dimmed = JSON.stringify(dim);
+              prev.history[prev.dimmed] = JSON.stringify(base);
+            }
+            st[prop] = prev;
+            var desired = dim && cmHasDimInk() ? dim : expr;
+            if (JSON.stringify(m.getPaintProperty(id, prop)) !== JSON.stringify(desired))
+              m.setPaintProperty(id, prop, desired);
+          }
+
+          var palette = getActivePalette();
+          var land = m.getLayer('background') ? m.getPaintProperty('background', 'background-color') : palette.land;
+          if (typeof land !== 'string' || !/^#[0-9a-f]{6}$/i.test(land)) land = palette.land;
+          var color = baseOf('line-color', '#000000');
+          var opacity = baseOf('line-opacity', 1);
+          var width = baseOf('line-width', 1);
+
+          if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) {
+            var generalColor = cmMix(color, land, night ? 0.20 : 0.35);
+            var detailColor = cmMix(color, land, night ? 0.25 : 0.40);
+            write('line-color', color, id === 'highway_path' ? detailColor :
+              select(detailColor, detailColor, generalColor, color));
+          }
+
+          if (typeof opacity === 'number') {
+            var generalOpacity = Math.min(opacity, night ? 0.72 : 0.65);
+            var detailOpacity = Math.min(opacity, night ? 0.68 : 0.58);
+            var stops = [15.5, 15.75, 16, 16.25, 16.5, 16.75, 17, 17.25, 17.5];
+            if (id === 'highway_path') stops = [16.5, 16.75, 17, 17.25, 17.5];
+            function opacityAt(z, ink) {
+              var g = generalOpacity * fade(z, 15.5, 16.5);
+              var d = detailOpacity * fade(z, 16.5, 17.5);
+              var street = opacity;
+              if (ink) {
+                var k = cmQuietRoadCurve([[3, 0.30], [6, 0.36], [8.5, 0.62], [10.5, 1]], z);
+                street *= k; g *= k; d *= k;
+              }
+              return id === 'highway_path' ? d : select(d, d, g, street);
+            }
+            var expr = ['interpolate', ['linear'], ['zoom']];
+            var dimExpr = ['interpolate', ['linear'], ['zoom']];
+            stops.forEach(function(z) { expr.push(z, opacityAt(z, false)); });
+            [3, 6, 8.5, 10.5].concat(stops).forEach(function(z) { dimExpr.push(z, opacityAt(z, true)); });
+                  write('line-opacity', opacity, expr, dimExpr);
+            delete inkRoadDimApplied[id];
+          }
+
+          if (cmQuietRoadSupportedWidth(width)) {
+            var interp = Array.isArray(width) ? width[1] : ['exponential', 1.55];
+            var zs = [13, 15.5, 16.5, 17, 18, 19, 20, 21, 22];
+            if (Array.isArray(width)) for (var i = 3; i < width.length; i += 2) {
+              if (zs.indexOf(width[i]) === -1) zs.push(width[i]);
+            }
+            zs.sort(function(a, b) { return a - b; });
+            var cockpit = document.body.classList.contains('driver-view') && !sketch;
+            if (st.initialWidth === undefined && !sketch && !cockpit) st.initialWidth = width;
+            // The builder cannot rescale per-feature case expressions, so apply its road
+            // scale here to keep residential streets following the user's width setting.
+            var streetWidth = width;
+            if (builder && !cockpit && Math.abs(scale - 1) >= 0.01 &&
+                st.initialWidth !== undefined && JSON.stringify(width) === JSON.stringify(st.initialWidth)) {
+              var clampWidth = function(n) { return Math.max(0.25, Math.round(n * scale * 100) / 100); };
+              if (typeof width === 'number') streetWidth = clampWidth(width);
+              else {
+                streetWidth = width.slice();
+                for (var wi = 4; wi < streetWidth.length; wi += 2) streetWidth[wi] = clampWidth(streetWidth[wi]);
+              }
+            }
+            var wexpr = ['interpolate', interp, ['zoom']];
+            zs.forEach(function(z) {
+              var original = cmQuietRoadEval(streetWidth, z);
+              var g, d, f;
+              if (sketch) {
+                g = original * 0.7; d = original * 0.55; f = original * 0.5;
+              } else if (cockpit) {
+                g = original * 0.20; d = original * 0.12; f = original * 0.10;
+              } else {
+                g = cmQuietRoadCurve([[13, 0.6], [16.5, 1.4], [18, 2.3], [20, 3.6], [22, 5]], z) * scale;
+                d = cmQuietRoadCurve([[13, 0.4], [16.5, 0.9], [18, 1.5], [20, 2.4], [22, 3.2]], z) * scale;
+                f = cmQuietRoadCurve([[13, 0.35], [16.5, 0.7], [18, 1.1], [20, 1.7], [22, 2.2]], z) * scale;
+              }
+              g = Math.min(original, g); d = Math.min(original, d); f = Math.min(original, f);
+              wexpr.push(z, id === 'highway_path' ? f : select(f, d, g, original));
+            });
+            write('line-width', width, wexpr);
+          }
+        } catch (e) {
+          console.warn('Unable to style minor roads', id, e);
+        }
+      });
+    }
+
+    // Map builder (when installed) can update its own styles without reapplying the main theme.
+    function hookQuietRoadsBuilder() {
+      var builder = window.CastleBuilder;
+      if (!builder || typeof builder.applyMap !== 'function' || builder.applyMap.__cmQuietRoads) return;
+      var original = builder.applyMap;
+      var wrapped = function(m) {
+        var result = original.apply(this, arguments);
+        if (!m || m === map) applyQuietRoads(map);
+        return result;
+      };
+      wrapped.__cmQuietRoads = true;
+      builder.applyMap = wrapped;
+    }
+    (function() {
+      var descriptor = Object.getOwnPropertyDescriptor(window, 'CastleBuilder');
+      if (descriptor && (!descriptor.configurable || !('value' in descriptor))) {
+        hookQuietRoadsBuilder();
+        return;
+      }
+      var value = window.CastleBuilder;
+      Object.defineProperty(window, 'CastleBuilder', {
+        configurable: true,
+        enumerable: descriptor ? descriptor.enumerable : true,
+        get: function() { return value; },
+        set: function(v) { value = v; hookQuietRoadsBuilder(); }
+      });
+      hookQuietRoadsBuilder();
+    })();
+
     var inkRoadDimBase = Object.create(null);
     var inkRoadDimApplied = Object.create(null);
     function inkRoadLayerIsBase(layer) {
@@ -8870,6 +9090,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
         style.layers.forEach(function(layer) {
           if (!inkRoadLayerIsBase(layer)) return;
           var id = layer.id;
+          try { if (cmQuietRoadInk(id, !!hasInk)) return; } catch (eq) {}
           var current;
           try { current = map.getPaintProperty(id, 'line-opacity'); } catch (e0) { return; }
           if (current === undefined) current = 1;
@@ -31245,6 +31466,7 @@ var driverView = (function() {
           }
         }
       });
+      applyQuietRoads(map);
       styleBuildings(); styleRoute(); dvApplyLabels();
     } catch (e) {}
   }
