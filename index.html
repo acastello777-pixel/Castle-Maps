@@ -5526,12 +5526,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
           const sc=((time+n*4.3+3)/10.5)%1;
           const stretch=!reduced&&sc<.14?Math.sin(Math.PI*sc/.14):0;
           let base=pose.dataset.detailBase;
-          if(awake){
-            base=pose.getAttribute('transform')||'';
-          }else{
-            const rain=shakeTransforms.get(pose);
-            if(rain&&rain.full===pose.getAttribute('transform'))base=rain.base;
-          }
+          if(awake)base=pose.getAttribute('transform')||'';
           let extra=stretch?' translate('+fmt(stretch*(awake?1:-1.5))+' '+fmt(-stretch*(awake?.6:2.2))+') scale('+fmt(1+stretch*(awake?.01:.035))+' '+fmt(1+(awake?.01:.05)*stretch)+')':'';
           if(awake&&dayHead){
             // Small braced steps as one dog wins a pull and the other pulls back.
@@ -6400,7 +6395,8 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
         const pose=$('camp-pose-'+k);
         if(!pose)return;
         if(chase){pose.removeAttribute('data-wx');return;}
-        const sq=reduced?0:seg(t,shakeT0+n*.18,shakeT0+n*.18+.85);
+        // Use the continuous clock so a daytime shake finishes after the 4 s build-up.
+          const sq=reduced?0:seg(a,shakeT0+n*.18,shakeT0+n*.18+.85);
         let wig=0,bob=0,sqw=1;
         if(sq>0&&sq<1){const env=Math.sin(Math.PI*sq);wig=Math.sin(sq*Math.PI*10)*13*env;bob=-Math.abs(Math.sin(sq*Math.PI*10))*2.5*env;sqw=1+.07*Math.sin(sq*Math.PI*20)*env;}
         const current=pose.getAttribute('transform')||'';
