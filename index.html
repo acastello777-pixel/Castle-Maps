@@ -33670,6 +33670,44 @@ body.night #crewSheet .crew-foot .crew-save{color:#1B1713}
 #crewMenuRow{cursor:pointer}
 #crewMenuRow .crew-menu-go{color:inherit;opacity:.5;font-size:18px}
 /* Custom crew: extras and cats */
+/* crewplus: extra crew options */
+#crewSheet .crew-shuffle{border:1px solid var(--crew-line);background:none;color:var(--crew-ink);font:inherit;font-size:12.5px;letter-spacing:.06em;border-radius:999px;padding:4px 12px;margin-left:auto;margin-right:6px;cursor:pointer}
+#crewSheet .crew-name{width:118px;border:1px solid var(--crew-line);border-radius:999px;background:none;color:var(--crew-ink);font:inherit;font-size:13px;padding:4px 11px;outline:none}
+#crewSheet .crew-name:focus{border-color:var(--crew-accent)}
+#crewSheet .crew-sw.none{background:linear-gradient(135deg,transparent 44%,var(--crew-muted) 46%,var(--crew-muted) 54%,transparent 56%)}
+#crewSheet .crew-row.stack{flex-direction:column;align-items:stretch;gap:6px}
+#crewSheet .crew-row.stack .crew-opts{justify-content:flex-start}
+.crew-habit{pointer-events:none}
+.crew-strum{transform-box:fill-box;transform-origin:80% 60%;animation:crewStrum 1.6s ease-in-out infinite}
+@keyframes crewStrum{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(6deg)}}
+.crew-mstick{transform-box:fill-box;transform-origin:0% 100%;animation:crewRoast 4.2s ease-in-out infinite}
+@keyframes crewRoast{0%,100%{transform:rotate(0)}50%{transform:rotate(-7deg)}}
+.crew-page{animation:crewPage 5s ease-in-out infinite}
+@keyframes crewPage{0%,82%,100%{opacity:0}88%{opacity:.9}94%{opacity:0}}
+.crew-poke{transform-box:fill-box;transform-origin:0% 100%;animation:crewPoke 2.8s ease-in-out infinite}
+@keyframes crewPoke{0%,100%{transform:rotate(0) translate(0,0)}45%{transform:rotate(3deg) translate(1.5px,1px)}60%{transform:rotate(-1deg)}}
+.crew-read{transform-box:fill-box;transform-origin:50% 100%;animation:crewRead 6s ease-in-out infinite}
+@keyframes crewRead{0%,100%{transform:rotate(0)}50%{transform:rotate(-1.6deg)}}
+@media (prefers-reduced-motion:reduce){.crew-strum,.crew-mstick,.crew-page,.crew-poke,.crew-read{animation:none}}
+/* Welcome home: pet personalities and names */
+#welcomeHomeScene .crew-pname{opacity:0;font-family:var(--font-ui,"Inter",system-ui,sans-serif);font-weight:300;letter-spacing:.14em;font-size:11px;pointer-events:none}
+#welcomeHomeScene.wh-anim .crew-pname{animation:crewNameIn 4.2s ease both}
+@keyframes crewNameIn{0%,52%{opacity:0;transform:translateY(3px)}66%,88%{opacity:.78;transform:none}100%{opacity:0;transform:translateY(-2px)}}
+#welcomeHomeScene.wh-anim .wh-dog-l[data-pers="lazy"],#welcomeHomeScene.wh-anim .wh-dog-r[data-pers="lazy"]{animation:crewLazy 4.6s linear both}
+@keyframes crewLazy{0%,8%{transform:translate(var(--crew-off,-250px),0);animation-timing-function:cubic-bezier(.3,.2,.4,1)}62%{transform:translate(0,0)}100%{transform:translate(0,0)}}
+#welcomeHomeScene.wh-anim [data-pers="lazy"] .wh-hop{animation:crewLazyFlop 4.6s ease-in-out both}
+@keyframes crewLazyFlop{0%,58%{transform:translateY(0) scaleY(1)}66%{transform:translateY(1px) scaleY(.8) rotate(var(--crew-flop,-3deg))}80%,100%{transform:translateY(1px) scaleY(.84) rotate(var(--crew-flop,-3deg))}}
+#welcomeHomeScene.wh-anim [data-pers="lazy"] .wh-tail{animation-duration:.9s!important}
+#welcomeHomeScene.wh-anim .wh-dog-l[data-pers="playful"],#welcomeHomeScene.wh-anim .wh-dog-r[data-pers="playful"]{animation:crewPlayful 4.6s linear both}
+@keyframes crewPlayful{0%,6%{transform:translate(var(--crew-off,-250px),0)}22%{transform:translate(calc(var(--crew-off,-250px)*.45),-4px)}30%{transform:translate(calc(var(--crew-off,-250px)*.62),0)}44%{transform:translate(calc(var(--crew-off,-250px)*.2),-5px)}52%{transform:translate(14px,0)}60%{transform:translate(-12px,-4px)}68%{transform:translate(-4px,0)}76%{transform:translate(6px,-3px)}84%,100%{transform:translate(0,0)}}
+#welcomeHomeScene.wh-anim [data-pers="playful"] .wh-hop{animation:crewPlayHop 4.6s ease-in-out both}
+@keyframes crewPlayHop{0%{transform:translateY(0)}8%{transform:translateY(-9px)}14%{transform:translateY(0)}20%{transform:translateY(-10px)}26%{transform:translateY(0)}32%{transform:translateY(-9px)}38%{transform:translateY(0)}44%{transform:translateY(-12px)}50%{transform:translateY(0)}56%{transform:translateY(-14px)}62%{transform:translateY(0)}68%{transform:translateY(-8px)}74%{transform:translateY(0)}80%{transform:translateY(-5px)}86%,100%{transform:translateY(0)}}
+#welcomeHomeScene.wh-anim [data-pers="playful"] .wh-tail{animation-duration:.12s!important}
+#welcomeHomeScene.wh-anim .wh-dog-l[data-pers="loyal"],#welcomeHomeScene.wh-anim .wh-dog-r[data-pers="loyal"]{animation:crewLoyal 4.6s linear both}
+@keyframes crewLoyal{0%,6%{transform:translate(var(--crew-off,-250px),0);animation-timing-function:cubic-bezier(.2,.7,.3,1)}34%{transform:translate(var(--crew-in,10px),0)}44%{transform:translate(var(--crew-in,10px),0)}50%{transform:translate(calc(var(--crew-in,10px) + var(--crew-nuz,4px)),1px)}56%{transform:translate(var(--crew-in,10px),0)}62%{transform:translate(calc(var(--crew-in,10px) + var(--crew-nuz,4px)),1px)}72%,100%{transform:translate(calc(var(--crew-in,10px)*.7),0)}}
+#welcomeHomeScene.wh-anim [data-pers="loyal"] .wh-hop{animation:crewLoyalHop 4.6s ease-in-out both}
+@keyframes crewLoyalHop{0%,34%{transform:translateY(0)}40%{transform:translateY(-7px)}46%,100%{transform:translateY(0) rotate(var(--crew-lean,0deg))}}
+@media (prefers-reduced-motion:reduce){#welcomeHomeScene .crew-pname{animation:none;opacity:.7}}
 .crew-cat-tail{transform-box:fill-box;transform-origin:90% 90%;animation:crewTail 2.6s ease-in-out infinite}@keyframes crewTail{0%,100%{transform:rotate(0)}50%{transform:rotate(18deg)}}
 </style>
 <script id="castleCrewJs">
@@ -33683,8 +33721,8 @@ var COATS=['#2A2A2E','#F2EEE6','#7A4E33','#C9A675','#8C8F96','#D9A441','#4A4A50'
 var STYLES=['short','buzz','long','curly','bun','ponytail','bald'];
 var SHAPES=['pitbull','lab','small','fluffy','cat'];
 var MARKS=['solid','patches','chest','tabby'];
-function P(o){return Object.assign({skin:2,hair:'short',hairColor:1,beard:'none',glasses:false,outfit:0},o||{});}
-function T(o){return Object.assign({kind:'dog',shape:'pitbull',coat:0,markings:'patches'},o||{});}
+function P(o){return Object.assign({skin:2,hair:'short',hairColor:1,beard:'none',glasses:false,outfit:0,wear:'',hat:'none',height:'average',habit:''},o||{});}
+function T(o){return Object.assign({kind:'dog',shape:'pitbull',coat:0,markings:'patches',name:'',collar:-1,ears:'',personality:''},o||{});}
 var DEFAULT={v:1,people:[P({skin:2,hair:'short',hairColor:1,beard:'full',outfit:0}),P({skin:2,hair:'long',hairColor:0,beard:'none',outfit:3})],pets:[T({coat:0,markings:'patches'}),T({coat:1,markings:'patches'})],stock:true};
 var PRESETS={
  custom:{people:[P({skin:5,hair:'curly',hairColor:0,beard:'stubble',outfit:2}),P({skin:1,hair:'bun',hairColor:4,glasses:true,outfit:1}),P({skin:3,hair:'ponytail',hairColor:6,outfit:6})],pets:[T({kind:'cat',shape:'cat',coat:7,markings:'tabby'}),T({shape:'lab',coat:5,markings:'solid'})]},
@@ -33694,9 +33732,9 @@ var PRESETS={
 };
 function clampCrew(c){
  if(!c||!Array.isArray(c.people))return null;
- var people=c.people.slice(0,4).map(function(p){p=P(p);p.skin=Math.max(0,Math.min(SKINS.length-1,+p.skin||0));p.hairColor=Math.max(0,Math.min(HAIRS.length-1,+p.hairColor||0));p.outfit=Math.max(0,Math.min(OUTFITS.length-1,+p.outfit||0));if(STYLES.indexOf(p.hair)<0)p.hair='short';if(['none','stubble','full'].indexOf(p.beard)<0)p.beard='none';p.glasses=!!p.glasses;return p;});
+ var people=c.people.slice(0,4).map(function(p){p=P(p);p.skin=Math.max(0,Math.min(SKINS.length-1,+p.skin||0));p.hairColor=Math.max(0,Math.min(HAIRS.length-1,+p.hairColor||0));p.outfit=Math.max(0,Math.min(OUTFITS.length-1,+p.outfit||0));if(STYLES.indexOf(p.hair)<0)p.hair='short';if(['none','stubble','full'].indexOf(p.beard)<0)p.beard='none';p.glasses=!!p.glasses;return plusPerson(p);});
  if(!people.length)people=[P()];
- var pets=(Array.isArray(c.pets)?c.pets:[]).slice(0,2).map(function(t){t=T(t);t.kind=t.kind==='cat'?'cat':'dog';if(SHAPES.indexOf(t.shape)<0)t.shape=t.kind==='cat'?'cat':'pitbull';if(t.kind==='cat')t.shape='cat';if(t.kind==='dog'&&t.shape==='cat')t.shape='pitbull';t.coat=Math.max(0,Math.min(COATS.length-1,+t.coat||0));if(MARKS.indexOf(t.markings)<0)t.markings='solid';if(t.markings==='tabby'&&t.kind!=='cat')t.markings='patches';return t;});
+ var pets=(Array.isArray(c.pets)?c.pets:[]).slice(0,2).map(function(t){t=T(t);t.kind=t.kind==='cat'?'cat':'dog';if(SHAPES.indexOf(t.shape)<0)t.shape=t.kind==='cat'?'cat':'pitbull';if(t.kind==='cat')t.shape='cat';if(t.kind==='dog'&&t.shape==='cat')t.shape='pitbull';t.coat=Math.max(0,Math.min(COATS.length-1,+t.coat||0));if(MARKS.indexOf(t.markings)<0)t.markings='solid';if(t.markings==='tabby'&&t.kind!=='cat')t.markings='patches';return plusPet(t);});
  return {v:1,people:people,pets:pets,stock:!!c.stock};
 }
 function clone(o){return JSON.parse(JSON.stringify(o));}
@@ -33794,6 +33832,7 @@ function restylePerson(root,p,slot){
  while(sib){var nx=sib.nextSibling;if(sib.nodeType===1&&sib.localName==='path'){var sd=sib.getAttribute('d')||'';if(/^(M-5 -130|M-5 -126|M-3 -119|M-6\.5 -129|M-6 -126)/.test(sd))details.push(sib);}sib=nx;}
  details.forEach(function(d){par.appendChild(d);});
  });
+ try{plusPersonArt(root,p,slot,0);}catch(e){console.warn('crew plus',e);}
 }
 function markingsArt(t,coat){
  var m=t.markings,dk=shade(coat,-.3),lt=shade(coat,.45);
@@ -33864,6 +33903,10 @@ function dogShapeArt(t,lying){
  return s+'</g>';
 }
 function restylePet(root,t,slot){
+ restylePetBase(root,t,slot);
+ try{plusPetArt(root,t,slot);}catch(e){console.warn('crew plus pet',e);}
+}
+function restylePetBase(root,t,slot){
  if(!root)return;
  var coat=COATS[t.coat];
  if(t.kind==='cat'){
@@ -33992,7 +34035,7 @@ function applySplash(crew){
  screen.dataset.crewPeople=String(ppl.length);screen.dataset.crewPets=String(pets.length);
 }
 function unstyle(c){
- c.querySelectorAll('.crew-art,.crew-mark,.crew-cat,.crew-styled-mark,.crew-pet-mark,.crew-shape').forEach(function(n){n.remove();});
+ c.querySelectorAll('.crew-art,.crew-mark,.crew-cat,.crew-styled-mark,.crew-pet-mark,.crew-shape,.crew-plus,.crew-plus-pet').forEach(function(n){n.remove();});
  c.querySelectorAll('[data-cf]').forEach(function(e){var f=e.getAttribute('data-cf'),st=e.getAttribute('data-cs');if(f==='\u0000')e.removeAttribute('fill');else e.setAttribute('fill',f);if(st==='\u0000')e.removeAttribute('stroke');else e.setAttribute('stroke',st);e.style.display=e.getAttribute('data-cd')||'';});
  c.querySelectorAll('.crew-cat-hidden').forEach(function(n){n.classList.remove('crew-cat-hidden');n.style.display='';});
 }
@@ -34068,6 +34111,7 @@ function applyWelcome(crew){
   if(np===1)setParentTf(el,180,606,q[2]*k,1);
   else setParentTf(el,i?q[0]+(n>2?14:0):q[0]-(n>2?14:0),q[1],q[2]*k,q[3]);
  });
+ try{applyWelcomePlus(crew);}catch(e){console.warn('crew plus wh',e);}
 }
 
 /* ---------- scheduling ---------- */
@@ -34126,6 +34170,191 @@ function watch(){
  try{applyWelcome(active);}catch(e){}
  }
 
+
+/* ---------- crewplus: outfit style, hats, height, habits, pet name/collar/ears/personality ---------- */
+var WEAR=['','hoodie','flannel','jacket','dress'];
+var HATS=['none','cap','cowboy','beanie','headphones'];
+var HEIGHTS=['short','average','tall'];
+var HABITS=['','guitar','marshmallows','reads','pokes'];
+var PERS=['','lazy','playful','loyal'];
+var COLLARS=['#E8772E','#A62B22','#2F5D45','#3B5C8A','#D9A441','#7A5C8E','#2A2A2E','#F2EEE6','#E39AA6'];
+function cleanName(s){s=String(s==null?'':s).replace(/[<>&"']/g,'').replace(/\s+/g,' ').trim();return s.slice(0,12);}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function plusPerson(p){
+ if(WEAR.indexOf(p.wear)<0)p.wear='';
+ if(HATS.indexOf(p.hat)<0)p.hat='none';
+ if(HEIGHTS.indexOf(p.height)<0)p.height='average';
+ if(HABITS.indexOf(p.habit)<0)p.habit='';
+ delete p.name;
+ return p;
+}
+function plusPet(t){
+ t.name=cleanName(t.name);
+ if(t.collar===undefined||t.collar===null||t.collar==='')t.collar=-1;
+ t.collar=Math.max(-1,Math.min(COLLARS.length-1,Math.round(+t.collar)));if(!isFinite(t.collar))t.collar=-1;
+ if(['floppy','upright'].indexOf(t.ears)<0)t.ears='';
+ if(PERS.indexOf(t.personality)<0)t.personality='';
+ return t;
+}
+function svgEl(markup){var w=document.createElementNS(NS,'g');w.innerHTML=markup;return w;}
+function hatArt(p){
+ var h=p.hat;if(!h||h==='none')return '';
+ var o='stroke="#2E2924" stroke-width=".9" stroke-linejoin="round"';
+ if(h==='cap')return '<g class="crew-hat"><path d="M-11.8 -136 Q-12.5 -148.5 0 -149 Q12.5 -148.5 11.8 -136 Z" fill="#3E5A73" '+o+'/><path d="M9 -138.5 Q19 -138.5 20.5 -135.5 Q15 -134 9 -135 Z" fill="#334C63" '+o+'/><circle cx="0" cy="-149" r="1.1" fill="#334C63" stroke="none"/><path d="M0 -148.5 L0 -137" stroke="#334C63" stroke-width=".6"/></g>';
+ if(h==='cowboy')return '<g class="crew-hat"><path d="M-12 -139 L-10 -153 Q-6 -157 -1 -152 Q4 -157 9 -153 L13 -139 Z" fill="#6B4A2E" '+o+'/><path d="M-11 -143 Q1 -141 12 -143 L13 -139 L-12 -138 Z" fill="#3A2A1E" stroke="none"/><path d="M-27 -145 Q-25 -134 -12 -136 Q1 -134 14 -136 Q25 -136 28 -146 Q20 -140 13 -140 L-13 -140 Q-21 -140 -27 -145 Z" fill="#6B4A2E" '+o+'/></g>';
+ if(h==='beanie')return '<g class="crew-hat"><path d="M-12 -135 Q-13.5 -150 0 -150.5 Q13.5 -150 12 -135 Z" fill="#8C3B34" '+o+'/><path d="M-12.8 -138.5 Q0 -136.5 12.8 -138.5 L12.8 -134 Q0 -132 12.8 -134 Z" fill="#8C3B34" stroke="none"/><rect x="-13" y="-139" width="26" height="5" rx="2" fill="#A34A40" '+o+'/><circle cx="0" cy="-151.5" r="2.4" fill="#A34A40" '+o+'/><path d="M-8 -144 L-8 -139 M-3 -145 L-3 -139 M3 -145 L3 -139 M8 -144 L8 -139" stroke="#7A312B" stroke-width=".6"/></g>';
+ if(h==='headphones')return '<g class="crew-hat"><path d="M-13 -130 Q-14.5 -150 0 -150.5 Q14.5 -150 13 -130" fill="none" stroke="#2B2A2E" stroke-width="2.2" stroke-linecap="round"/><rect x="-15.2" y="-133" width="4.6" height="8.5" rx="2.2" fill="#3B3A40" '+o+'/><rect x="10.6" y="-133" width="4.6" height="8.5" rx="2.2" fill="#3B3A40" '+o+'/></g>';
+ return '';
+}
+function wearArt(p,slot){
+ var w=p.wear;if(!w)return '';
+ var top=OUTFITS[p.outfit],dk=shade(top,-.28),lt=shade(top,.35),o='stroke="#3D3027" stroke-width="1" stroke-linejoin="round"',s='';
+ if(slot==='alex'){
+  var body='M-6 -110 Q-19 -109 -22 -100 L-20 -62 Q0 -57 21 -62 L22 -100 Q18 -109 6 -110 Z';
+  if(w==='hoodie')s='<path d="'+body+'" fill="'+top+'" '+o+'/><path d="M-7 -110 Q0 -103 7 -110 Q5 -104 0 -103 Q-5 -104 -7 -110 Z" fill="'+dk+'" stroke="none"/><path d="M-3 -105 L-3.5 -96 M3 -105 L3.5 -96" stroke="'+lt+'" stroke-width="1"/><circle cx="-3.6" cy="-95.5" r=".8" fill="'+lt+'" stroke="none"/><circle cx="3.6" cy="-95.5" r=".8" fill="'+lt+'" stroke="none"/><path d="M-12 -74 Q0 -77 12 -74 L12 -64 Q0 -62 -12 -64 Z" fill="none" stroke="'+dk+'" stroke-width=".9"/>';
+  else if(w==='flannel')s='<path d="'+body+'" fill="'+top+'" '+o+'/><g stroke="'+dk+'" stroke-width="1.3" opacity=".75"><path d="M-21 -96 L21 -96 M-21 -84 L21 -84 M-21 -72 L20 -72"/><path d="M-12 -108 L-11 -60 M0 -104 L0 -59 M12 -108 L11 -60"/></g><path d="M-6 -110 L-11 -102 L-4 -98 L-2 -108 M6 -110 L11 -102 L4 -98 L2 -108 Z" fill="'+lt+'" '+o+'/><path d="M0 -98 L0 -60" stroke="'+dk+'" stroke-width=".7"/>';
+  else if(w==='jacket')s='<path d="'+body+'" fill="'+top+'" '+o+'/><path d="M-5 -109 L5 -109 L6 -61 L-5 -61 Z" fill="#EEE2C9" stroke="none"/><path d="M-7 -110 L-12 -101 L-5 -96 L-5 -109 M7 -110 L12 -101 L5 -96 M-17 -91 L-8 -91 L-8 -84 L-12 -81 L-17 -84 Z M9 -91 L18 -91 L18 -84 L13 -81 L9 -84 Z" fill="none" stroke="#E4D8C0" stroke-width=".85"/><path d="M0 -101 v.5 M0 -91 v.5 M0 -81 v.5 M0 -71 v.5" stroke="#6D5845" stroke-width="1.5"/>';
+  else if(w==='dress')s='<path d="M-6 -110 Q-19 -109 -22 -100 L-20 -70 L-27 -30 Q0 -25 27 -30 L20 -70 L22 -100 Q18 -109 6 -110 Z" fill="'+top+'" '+o+'/><path d="M-6 -110 Q0 -104 6 -110" fill="none" stroke="'+lt+'" stroke-width="1.2"/><path d="M-20 -70 Q0 -66 20 -70" fill="none" stroke="'+dk+'" stroke-width=".9"/><path d="M-24 -36 Q0 -31 24 -36" fill="none" stroke="'+lt+'" stroke-width=".8" opacity=".8"/>';
+ } else {
+  var wb='M-20 -99 Q-7 -99 4 -105 L13 -111 Q23 -108 26 -97 L29 -72 Q13 -68 -5 -69 L-27 -72 Q-28 -83 -25 -94 Z';
+  if(w==='hoodie')s='<path d="M-17 -104 Q-4 -110 5 -110 Q16 -110 22 -103 L26 -97 L29 -72 Q13 -68 -5 -69 L-27 -72 Q-28 -83 -25 -94 Z" fill="'+top+'" '+o+'/><path d="M-8 -108 Q0 -101 9 -108 Q4 -103 0 -103 Q-4 -104 -8 -108 Z" fill="'+dk+'" stroke="none"/><path d="M-2 -104 L-2.5 -96 M4 -104 L4.5 -96" stroke="'+lt+'" stroke-width="1"/><path d="M-14 -80 Q0 -83 16 -80 L16 -72 Q0 -70 -14 -72 Z" fill="none" stroke="'+dk+'" stroke-width=".9"/>';
+  else if(w==='flannel')s='<path d="M-17 -104 Q-4 -110 5 -110 Q16 -110 22 -103 L26 -97 L29 -72 Q13 -68 -5 -69 L-27 -72 Q-28 -83 -25 -94 Z" fill="'+top+'" '+o+'/><g stroke="'+dk+'" stroke-width="1.3" opacity=".75"><path d="M-27 -94 L27 -95 M-27 -82 L28 -83"/><path d="M-14 -104 L-15 -70 M0 -108 L0 -69 M14 -106 L15 -70"/></g><path d="M-5 -109 L-10 -101 L-2 -99 L0 -108 M6 -109 L12 -102 L4 -99 L2 -108 Z" fill="'+lt+'" '+o+'"/>';
+  else if(w==='jacket')s='<path d="M-17 -104 Q-4 -110 5 -110 Q16 -110 22 -103 L26 -97 L29 -72 Q13 -68 -5 -69 L-27 -72 Q-28 -83 -25 -94 Z" fill="'+top+'" '+o+'/><path d="M-4 -109 L4 -109 L5 -69 L-4 -69 Z" fill="#EEE2C9" stroke="none"/><path d="M-5 -109 L-11 -101 L-4 -97 M5 -109 L12 -101 L5 -97" fill="none" stroke="#E4D8C0" stroke-width=".9"/><path d="M0 -100 v.5 M0 -90 v.5 M0 -80 v.5" stroke="#6D5845" stroke-width="1.5"/>';
+  else if(w==='dress')s='<path d="'+wb+'" fill="'+top+'" '+o+'/><path d="M-27 -72 Q-30 -52 -33 -34 Q0 -28 32 -34 Q30 -52 29 -72 Q13 -68 -5 -69 Z" fill="'+top+'" '+o+'/><path d="M-30 -40 Q0 -34 29 -40" fill="none" stroke="'+lt+'" stroke-width=".8" opacity=".8"/>';
+ }
+ return s?'<g class="crew-wear" data-wear="'+w+'">'+s+'</g>':'';
+}
+function habitArt(p,slot,i){
+ var hb=p.habit;if(!hb)return '';
+ var dir=slot==='alex'?1:-1,o='stroke="#3D3027" stroke-width=".8"',d=(i*0.7).toFixed(2);
+ var g='<g class="crew-habit crew-habit-'+hb+'" transform="scale('+dir+' 1)" style="animation-delay:-'+d+'s">';
+ if(hb==='guitar'){
+  g+='<g class="crew-strum"><path d="M8 -62 L30 -92" stroke="#8A5A32" stroke-width="3.2" stroke-linecap="round"/><path d="M28 -95 L35 -99 L37 -93 L31 -89 Z" fill="#5A3A24" '+o+'/><ellipse cx="4" cy="-58" rx="9" ry="7.5" transform="rotate(-35 4 -58)" fill="#C68A4A" '+o+'/><ellipse cx="9" cy="-64" rx="6.5" ry="5.5" transform="rotate(-35 9 -64)" fill="#C68A4A" '+o+'/><circle cx="6.5" cy="-61" r="2.3" fill="#3A2618" stroke="none"/><path d="M0 -54 L31 -94" stroke="#F2E5CB" stroke-width=".5"/></g>';
+ } else if(hb==='marshmallows'){
+  g+='<g class="crew-mstick"><path d="M14 -66 L52 -80" stroke="#A67C52" stroke-width="1.3" stroke-linecap="round"/><rect x="46" y="-84" width="6" height="5.5" rx="1.6" transform="rotate(-20 49 -81)" fill="#FBF6EC" '+o+'/></g>';
+ } else if(hb==='reads'){
+  g+='<g class="crew-read"><path d="M4 -70 L17 -67 L17 -56 L4 -59 Z" fill="#F4ECDC" '+o+'/><path d="M17 -67 L30 -70 L30 -59 L17 -56 Z" fill="#EFE5D2" '+o+'/><path d="M7 -66 L14 -64.5 M7 -63 L14 -61.5 M20 -64.5 L27 -66 M20 -61.5 L27 -63" stroke="#9A8A74" stroke-width=".5"/><path class="crew-page" d="M17 -67 Q23 -72 29 -69 L17 -60 Z" fill="#FFF9EE" '+o+'/></g>';
+ } else if(hb==='pokes'){
+  g+='<g class="crew-poke"><path d="M16 -66 L58 -50" stroke="#6E4A2E" stroke-width="1.6" stroke-linecap="round"/><circle cx="58" cy="-50" r="1.6" fill="#FFB347" stroke="none" opacity=".9"/></g>';
+ }
+ return g+'</g>';
+}
+function applyHeightTo(root,p){
+ var k=p.height==='short'?.92:p.height==='tall'?1.08:1;
+ if(k===1){if(root.hasAttribute('data-crew-h0')){var b0=root.getAttribute('data-crew-h0');if(b0)root.setAttribute('transform',b0);else root.removeAttribute('transform');root.removeAttribute('data-crew-h0');}return;}
+ if(root.closest&&root.closest('#camp-sleep-tent'))return;
+ if(!root.hasAttribute('data-crew-h0'))root.setAttribute('data-crew-h0',root.getAttribute('transform')||'');
+ var base=root.getAttribute('data-crew-h0');
+ root.setAttribute('transform',(base?base+' ':'')+'scale(1 '+k+')');
+}
+function plusPersonArt(root,p,slot,idx){
+ if(!root)return;
+ root.querySelectorAll('.crew-plus').forEach(function(n){n.remove();});
+ applyHeightTo(root,p);
+ var h=headInfo(root);if(!h.face)return;
+ var sleep=!!(root.closest&&root.closest('#camp-sleep-tent'));
+ h.faces.forEach(function(face,fi){
+  var par=face.parentNode;
+  if(!sleep&&fi===0){
+   var wa=wearArt(p,slot);
+   if(wa){var wg=svgEl(wa);wg.firstChild.classList.add('crew-plus');par.insertBefore(wg.firstChild,face);}
+   var hb=habitArt(p,slot,idx||0);
+   if(hb){var hg=svgEl(hb);hg.firstChild.classList.add('crew-plus');par.appendChild(hg.firstChild);}
+  }
+  var ha=hatArt(p);
+  if(ha){var ag=svgEl(ha);ag.firstChild.classList.add('crew-plus');par.appendChild(ag.firstChild);}
+ });
+}
+function naturalEars(t,slot){
+ if(t.kind==='cat')return '';
+ if(t.shape==='lab'||t.shape==='fluffy')return 'floppy';
+ if(t.shape==='small')return 'upright';
+ return slot==='b'?'floppy':'upright';
+}
+function earsArt(t,want,headLocal){
+ var c=COATS[t.coat],dk=shade(c,-.2),o='stroke="'+shade(c,-.45)+'" stroke-width="1" stroke-linejoin="round"';
+ if(want==='floppy')return '<g class="crew-ears" data-ears="floppy"><path d="M-8 -7 Q-16 -6 -15 6 Q-14 13 -9 10 L-4 -4 Z" fill="'+dk+'" '+o+'/><path d="M7 -8 Q15 -6 14 7 Q13 13 8 9 L4 -5 Z" fill="'+dk+'" '+o+'/></g>';
+ return '<g class="crew-ears" data-ears="upright"><path d="M-9 -5 L-11 -21 L-1 -12 L5 -13 L10 -22 L12 -7 Z" fill="'+c+'" '+o+'/></g>';
+}
+function plusPetArt(root,t,slot){
+ if(!root)return;
+ root.querySelectorAll('.crew-plus-pet').forEach(function(n){n.remove();});
+ root.querySelectorAll('[data-crew-ear-hide]').forEach(function(n){n.style.display=n.getAttribute('data-crew-ear-hide');n.removeAttribute('data-crew-ear-hide');});
+ var cat=root.querySelector(':scope > .crew-cat'),shape=root.querySelector(':scope > .crew-shape');
+ var host=cat||shape||root;
+ // collar
+ var col=t.collar>=0?COLLARS[t.collar]:null;
+ var found=false;
+ root.querySelectorAll('path').forEach(function(e){
+  if((e.getAttribute('stroke')||'').toUpperCase()==='#E8772E'||e.hasAttribute('data-crew-collar')){
+   if(!e.hasAttribute('data-crew-collar'))e.setAttribute('data-crew-collar',e.getAttribute('stroke'));
+   e.setAttribute('stroke',col||e.getAttribute('data-crew-collar'));found=true;
+  }
+ });
+ if(col&&!found){
+  var cg=document.createElementNS(NS,'g');cg.setAttribute('class','crew-plus-pet crew-collar');
+  if(cat)cg.innerHTML='<path d="M4 -22 Q12 -18 20 -22" stroke="'+col+'" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
+  else if(shape)cg.innerHTML='<path d="M11 -24 Q18 -18 26 -21" stroke="'+col+'" stroke-width="3" fill="none" stroke-linecap="round"/>';
+  if(cg.innerHTML)host.appendChild(cg);
+ }
+ // ears (dogs only)
+ if(t.kind!=='cat'&&t.ears&&t.ears!==naturalEars(t,slot)){
+  var head=host.querySelector('.crew-pet-head')||root.querySelector('[id$="-head"]');
+  var eg=document.createElementNS(NS,'g');eg.setAttribute('class','crew-plus-pet');
+  if(head){
+   // hide the drawn ears that are separate paths inside the head
+   if(t.ears==='upright')head.querySelectorAll('path').forEach(function(e){var d=e.getAttribute('d')||'';if(/^M-5 -12|^M-9 -8|^M-8 -6/.test(d)){e.setAttribute('data-crew-ear-hide',e.style.display||'');e.style.display='none';}});
+   eg.innerHTML=earsArt(t,t.ears);
+   var inner=head.querySelector(':scope > g[transform]')||head;
+   inner.insertBefore(eg,inner.firstChild);
+   if(inner===head&&head.getAttribute('transform')){eg.setAttribute('transform',head.getAttribute('transform'));head.appendChild(eg);}
+  } else {
+   // stock pitbull: head sits at translate(20 -29) in the day pose, (4 -46) for the seated right dog
+   var seated=slot==='b'&&!root.closest('#welcomeHomeScene')&&root.id==='cm-dog-right';
+   eg.innerHTML='<g transform="translate('+(seated?'4 -46':'20 -29')+')">'+earsArt(t,t.ears)+'</g>';
+   if(t.ears==='upright')root.querySelectorAll('path').forEach(function(e){var d=e.getAttribute('d')||'';if(d.indexOf('M-5 -12 Q-13 -17')===0){e.setAttribute('data-crew-ear-hide',e.style.display||'');e.style.display='none';}});
+   root.appendChild(eg);
+  }
+ }
+}
+function applyWelcomePlus(crew){
+ var svg=document.getElementById('welcomeHomeSvg')||document.querySelector('#welcomeHomeScene svg');if(!svg)return;
+ svg.querySelectorAll('.crew-pname').forEach(function(n){n.remove();});
+ var pets=crew.pets;
+ [['a','cm-dog-left'],['b','cm-dog-right']].forEach(function(s,i){
+  var el=svg.querySelector('#wh-'+s[1]);if(!el)return;var t=pets[i];
+  var run=el.querySelector('.wh-dog');if(!run)return;
+  if(!t){run.removeAttribute('data-pers');return;}
+  if(t.personality){run.setAttribute('data-pers',t.personality);run.style.setProperty('--crew-off',(i?'250px':'-250px'));run.style.setProperty('--crew-in',(i?'-9px':'9px'));run.style.setProperty('--crew-nuz',(i?'-3px':'3px'));run.style.setProperty('--crew-flop',(i?'3deg':'-3deg'));}
+  else run.removeAttribute('data-pers');
+  if(t.name){
+   var par=el.parentNode,tf=par&&par.getAttribute('transform')||'';
+   var m=tf.match(/translate\(([-\d.]+)[ ,]+([-\d.]+)/);
+   var x=m?+m[1]:(i?248:112),y=m?+m[2]:604;
+   var tx=document.createElementNS(NS,'text');tx.setAttribute('class','crew-pname');tx.setAttribute('x',x);tx.setAttribute('y',y-(t.shape==='small'?40:50));tx.setAttribute('text-anchor','middle');
+   tx.setAttribute('fill',document.body.classList.contains('night')?'#E8DEC8':'#3A3028');
+   tx.style.animationDelay=(i*.35)+'s';
+   tx.textContent=t.name;svg.appendChild(tx);
+  }
+ });
+}
+function shuffleCrew(){
+ function pick(a){return a[Math.floor(Math.random()*a.length)];}
+ function ri(n){return Math.floor(Math.random()*n);}
+ var np=pick([1,2,2,2,3,4]),nt=pick([0,1,2,2,2]);
+ var people=[],pets=[];
+ var hairs=['short','buzz','long','curly','bun','ponytail'];
+ var habitPool=['guitar','marshmallows','reads','pokes',''];
+ for(var i=0;i<np;i++){
+  var fem=Math.random()<.5;
+  people.push(plusPerson(P({skin:ri(SKINS.length),hair:fem?pick(['long','curly','bun','ponytail','short']):pick(['short','buzz','curly','short','bald']),hairColor:ri(HAIRS.length),beard:fem?'none':pick(['none','stubble','full','none']),glasses:Math.random()<.22,outfit:ri(OUTFITS.length),wear:pick(['','hoodie','flannel','jacket','dress']),hat:pick(['none','none','none','cap','cowboy','beanie','headphones']),height:pick(['short','average','average','tall']),habit:habitPool.splice(ri(habitPool.length),1)[0]||''})));
+ }
+ for(var j=0;j<nt;j++){
+  var cat=Math.random()<.3,shape=cat?'cat':pick(['pitbull','pitbull','lab','small','fluffy']);
+  pets.push(plusPet(T({kind:cat?'cat':'dog',shape:shape,coat:ri(COATS.length),markings:cat?pick(['solid','patches','tabby','chest']):pick(['solid','patches','chest']),collar:Math.random()<.6?ri(COLLARS.length):-1,ears:cat?'':pick(['','floppy','upright']),personality:pick(['lazy','playful','loyal'])})));
+ }
+ return {v:1,people:people,pets:pets,stock:false};
+}
 
 /* ---------- preview art (builder) ---------- */
 function personPreview(p,x,y,s,flip){
@@ -34273,10 +34502,11 @@ var sheet=null,draft=null,tab={p:0,t:0};
 function buildSheet(){
  if(sheet)return sheet;
  sheet=document.createElement('div');sheet.id='crewSheet';sheet.setAttribute('role','dialog');sheet.setAttribute('aria-label','Your crew');
- sheet.innerHTML='<div class="crew-panel"><div class="crew-head"><h2>Your crew</h2><button type="button" class="crew-x" aria-label="Close">×</button></div><div class="crew-preview"></div><div class="crew-body"></div><div class="crew-foot"><button type="button" class="crew-reset">Reset</button><button type="button" class="crew-save">Save</button></div></div>';
+ sheet.innerHTML='<div class="crew-panel"><div class="crew-head"><h2>Your crew</h2><button type="button" class="crew-shuffle" aria-label="Shuffle crew">Shuffle</button><button type="button" class="crew-x" aria-label="Close">×</button></div><div class="crew-preview"></div><div class="crew-body"></div><div class="crew-foot"><button type="button" class="crew-reset">Reset</button><button type="button" class="crew-save">Save</button></div></div>';
  document.body.appendChild(sheet);
  sheet.addEventListener('click',function(e){if(e.target===sheet)close();});
  sheet.querySelector('.crew-x').onclick=close;
+ sheet.querySelector('.crew-shuffle').onclick=function(){draft=shuffleCrew();tab={p:0,t:0};renderSheet();};
  sheet.querySelector('.crew-reset').onclick=function(){draft=clone(DEFAULT);draft.stock=true;tab={p:0,t:0};renderSheet();};
  sheet.querySelector('.crew-save').onclick=function(){
   try{ if(draft.stock)localStorage.removeItem(KEY); else localStorage.setItem(KEY,JSON.stringify({v:1,people:draft.people,pets:draft.pets})); }catch(e){}
@@ -34306,6 +34536,10 @@ function renderSheet(){
  b+=swatches('Skin tone','skin',SKINS,p.skin)+chips('Hair','hair',STYLES,p.hair);
  if(p.hair!=='bald')b+=swatches('Hair color','hairColor',HAIRS,p.hairColor);
  b+=chips('Beard','beard',['none','stubble','full'],p.beard)+seg('Glasses','glasses',['no','yes'],p.glasses?'yes':'no')+swatches('Outfit','outfit',OUTFITS,p.outfit);
+ b+=chips('Style','wear',['hoodie','flannel','jacket','dress'],p.wear);
+ b+='<div class="crew-row stack"><span>Hat</span><div class="crew-opts">'+HATS.map(function(v){return '<button type="button" class="crew-chip'+(p.hat===v?' on':'')+'" data-k="hat" data-v="'+v+'">'+v+'</button>';}).join('')+'</div></div>';
+ b+=seg('Height','height',HEIGHTS,p.height);
+ b+='<div class="crew-row stack"><span>By the fire</span><div class="crew-opts">'+[['guitar','Guitar'],['marshmallows','Marshmallows'],['reads','Reads'],['pokes','Pokes fire']].map(function(v){return '<button type="button" class="crew-chip'+(p.habit===v[0]?' on':'')+'" data-k="habit" data-v="'+v[0]+'">'+v[1]+'</button>';}).join('')+'</div></div>';
  b+='<div class="crew-sec">Pets</div>'+seg('How many','nt',[0,1,2],draft.pets.length);
  if(draft.pets.length){
   b+='<div class="crew-tabs">'+draft.pets.map(function(t,i){return '<button type="button" data-tab="t" data-i="'+i+'" class="'+(tab.t===i?'on':'')+'">Pet '+(i+1)+'</button>';}).join('')+'</div>';
@@ -34313,8 +34547,17 @@ function renderSheet(){
   b+=seg('Kind','kind',['dog','cat'],t.kind);
   if(t.kind==='dog')b+=chips('Shape','shape',['pitbull','lab','small','fluffy'],t.shape);
   b+=swatches('Coat','coat',COATS,t.coat)+chips('Markings','markings',t.kind==='cat'?['solid','patches','chest','tabby']:['solid','patches','chest'],t.markings);
+  b+='<div class="crew-row"><span>Name</span><input type="text" class="crew-name" maxlength="12" placeholder="Optional" aria-label="Pet name" value="'+esc(t.name||'')+'"></div>';
+  b+='<div class="crew-row"><span>Collar</span><div class="crew-opts"><button type="button" class="crew-sw none'+(t.collar<0?' on':'')+'" data-k="collar" data-v="-1" aria-label="Default collar"></button>'+COLLARS.map(function(v,i){return '<button type="button" class="crew-sw'+(t.collar===i?' on':'')+'" style="background:'+v+'" data-k="collar" data-v="'+i+'" aria-label="Collar '+(i+1)+'"></button>';}).join('')+'</div></div>';
+  if(t.kind==='dog'){var ne=t.ears||naturalEars(t,Math.min(tab.t,draft.pets.length-1)===1?'b':'a');b+=seg('Ears','ears',['floppy','upright'],ne);}
+  b+=chips('Greets you','personality',['lazy','playful','loyal'],t.personality);
  }
  var body=sheet.querySelector('.crew-body');body.innerHTML=b;
+ body.oninput=function(e){
+  var inp=e.target;if(!inp.classList||!inp.classList.contains('crew-name'))return;
+  var tt=draft.pets[Math.min(tab.t,draft.pets.length-1)];if(!tt)return;
+  draft.stock=false;tt.name=cleanName(inp.value);
+ };
  body.onclick=function(e){
   var btn=e.target.closest('button');if(!btn)return;
   if(btn.dataset.tab){tab[btn.dataset.tab]=+btn.dataset.i;renderSheet();return;}
@@ -34326,10 +34569,15 @@ function renderSheet(){
   else if(k==='skin'||k==='hairColor'||k==='outfit')pp[k]=+v;
   else if(k==='glasses')pp.glasses=v==='yes';
   else if(k==='hair'||k==='beard')pp[k]=v;
+  else if(k==='wear'||k==='habit')pp[k]=(pp[k]===v?'':v);
+  else if(k==='hat'||k==='height')pp[k]=v;
   else if(tt){
    if(k==='kind'){tt.kind=v;tt.shape=v==='cat'?'cat':(tt.shape==='cat'?'pitbull':tt.shape);if(v==='dog'&&tt.markings==='tabby')tt.markings='solid';}
    else if(k==='coat')tt.coat=+v;
    else if(k==='shape'||k==='markings')tt[k]=v;
+   else if(k==='collar')tt.collar=+v;
+   else if(k==='ears')tt.ears=v;
+   else if(k==='personality')tt.personality=(tt.personality===v?'':v);
   }
   renderSheet();
  };
