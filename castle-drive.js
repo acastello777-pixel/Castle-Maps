@@ -1130,12 +1130,31 @@
 
   // A short gap between road segments (or a side-street mouth) still counts as road
   // when the road continues a little farther along the direction of travel.
+  function alignedRoadAt(x, y, hx, hy) {
+    for (var i = 0; i < roads.segs.length; i++) {
+      var s = roads.segs[i];
+      var r = s.hw / 2 + 0.15;
+      if (x < Math.min(s.ax, s.bx) - r || x > Math.max(s.ax, s.bx) + r || y < Math.min(s.ay, s.by) - r || y > Math.max(s.ay, s.by) + r) continue;
+      var dx = s.bx - s.ax, dy = s.by - s.ay, l2 = dx * dx + dy * dy;
+      if (!l2) continue;
+      var l = Math.sqrt(l2);
+      if (Math.abs((dx / l) * hx + (dy / l) * hy) < 0.7) continue;
+      var u = clamp(((x - s.ax) * dx + (y - s.ay) * dy) / l2, 0, 1);
+      var ddx = x - s.ax - u * dx, ddy = y - s.ay - u * dy;
+      if (ddx * ddx + ddy * ddy <= r * r) return true;
+    }
+    return false;
+  }
+
+  // A short gap between segments of the road being driven still counts as road
+  // when that same road continues a little farther ahead. A cross street ahead
+  // does not count, so driving into a T intersection still stops at the curb.
   function roadContinuesAhead(x, y, dx, dy) {
     var len = Math.hypot(dx, dy);
     if (len < 0.0001) return false;
     var ux = dx / len, uy = dy / len;
     for (var d = 1.5; d <= 12; d += 1.5) {
-      if (onRoadAt(x + ux * d, y + uy * d)) return true;
+      if (alignedRoadAt(x + ux * d, y + uy * d, ux, uy)) return true;
     }
     return false;
   }
