@@ -12626,7 +12626,7 @@ CastleSplash.play();
     }
     // END CASTLE CHIME SYNTHESIS
 
-    var chimeCtx = null, chimeCurrent = null, chimeQueue = [], chimeTimer = null, chimeIdleTimer = null;
+    var chimeCtx = null, chimeCurrent = null, chimeQueue = [], chimeTimer = null;
     var chimeBuffers = {}, chimeBlockedUntil = 0;
 
     function unlockChimes() {
@@ -12645,15 +12645,6 @@ CastleSplash.play();
         }
         return chimeCtx;
       } catch (e) { return null; }
-    }
-    function idleChimes() {
-      clearTimeout(chimeIdleTimer);
-      chimeIdleTimer = setTimeout(function() {
-        chimeIdleTimer = null;
-        if (chimeCtx && !chimeCurrent && !chimeQueue.length && chimeCtx.state === 'running') {
-          try { var p = chimeCtx.suspend(); if (p && p.catch) p.catch(function() {}); } catch (e) {}
-        }
-      }, 15000);
     }
     function pumpChimes() {
       clearTimeout(chimeTimer); chimeTimer = null;
@@ -12687,7 +12678,6 @@ CastleSplash.play();
         source.connect(gain); gain.connect(ctx.destination);
         var current = { source: source, gain: gain, kind: item.kind, timer: null };
         chimeCurrent = current;
-        clearTimeout(chimeIdleTimer);
         var begin = ctx.currentTime + 0.02;
         current.end = begin + buffer.duration + 0.12;
         var finished = false;
@@ -12707,7 +12697,7 @@ CastleSplash.play();
           clearTimeout(current.timer);
           try { source.disconnect(); gain.disconnect(); } catch (e) {}
           if (chimeCurrent === current) chimeCurrent = null;
-          if (chimeQueue.length) pumpChimes(); else idleChimes();
+          if (chimeQueue.length) pumpChimes();
         };
         source.start(begin);
         source.stop(begin + buffer.duration);
@@ -12774,7 +12764,6 @@ CastleSplash.play();
         var ctx = unlockChimes();
         if (!ctx) return;
         if (ctx.state === 'running') { if (chimeQueue.length) pumpChimes(); }
-        if (!chimeCurrent && !chimeQueue.length) idleChimes();
       }, { capture: true, passive: true });
     });
 
@@ -17652,7 +17641,8 @@ CastleSplash.play();
 
     function clearRoute() {
       resetReroute();
-      stopChimes(true);
+      // Discard pending directions, but let the current short chime finish smoothly.
+      chimeQueue = chimeQueue.filter(function(q) { return q.kind === 'arrival'; });
       clearManualManeuverZoom();
       maneuverZoom.speed = null;
       routeCalcToken++; routeCalcPending = false; routeEditRetry = false;
@@ -25727,7 +25717,7 @@ CastleSplash.play();
       // End navigation the same way the End button does, then keep the recap visible.
       if (typeof clearRoute === 'function') clearRoute();
       if (typeof syncHud === 'function') syncHud();
-      if (!t.arrivalChime) { t.arrivalChime = true; cxSaveTrip(true); playChime('arrival'); }
+      if (!t.arrivalChime) { t.arrivalChime = true; playChime('arrival'); }
       if (whHome) { try { window.CastleWelcomeHome.show({ miles: miles, driveSec: t.driveSec }); } catch (eWH2) { cxShow('tripRecap', true); } }
       else cxShow('tripRecap', true);
     }
