@@ -1145,7 +1145,7 @@
     var handling = vehicle();
     var maxFwd = 29.0 * handling.speed; // coupe ~65 mph
     var maxRev = -5.0;
-    var accel = 8.6 * handling.accel; // coupe 0-60 mph in ~5-6 s
+    var accel = 9.4 * handling.accel; // coupe 0-60 mph in ~5-6 s
     var brakeDecel = 9.5 * (.65 + .35 * handling.grip);
     var drag = 0.12;
 
