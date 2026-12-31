@@ -7504,6 +7504,8 @@ CastleSplash.play();
             return;
           }
           if (layer.type === 'symbol' && layer.layout && layer.layout['text-field']) {
+            // Perf: street-name colors belong to applyStreetLabels (unless drawing); see applyMapTheme.
+            if (!(typeof isDrawMode !== 'undefined' && isDrawMode) && isStreetNameLayer(layer)) return;
             var isWaterLbl = src === 'water_name' || src === 'water' || src === 'waterway' || id.indexOf('water') !== -1;
             map.setPaintProperty(layer.id, 'text-color', isWaterLbl ? p.waterLabel : p.label);
             map.setPaintProperty(layer.id, 'text-halo-color', p.halo);
@@ -7963,9 +7965,11 @@ CastleSplash.play();
           if (layer.minzoom !== zooms && /^highway-name-/.test(layer.id)) {
             m.setLayerZoomRange(layer.id,zooms,layer.maxzoom == null ? 24 : layer.maxzoom);
           }
-          var zoom = typeof lineNameSpacingZoomOverride === 'number' ? lineNameSpacingZoomOverride : m.getZoom();
+          // Perf: zoom-based spacing as a zoom expression, set once. Changing symbol-spacing
+          // on zoomend made MapLibre reload every basemap tile, blanking the map while zooming.
           if (!cockpit) {
-            layout(layer,'symbol-spacing',streetLabelSpacing(zoom) + (minor || path ? 50 : 0));
+            var extra = (minor || path) ? 50 : 0;
+            layout(layer,'symbol-spacing',['step',['zoom'],450 + extra,16.5,600 + extra,17.5,800 + extra]);
             layout(layer,'text-padding',minor || path ? 10 : 8);
             layout(layer,'text-size',path
               ? ['interpolate',['linear'],['zoom'],16,10,19,11]
@@ -8320,10 +8324,13 @@ CastleSplash.play();
       }
       // The main map's street labels are managed together below.
       if (typeof map !== 'undefined' && m === map && isStreetNameLayer(layer)) return;
-      var zoom = (typeof lineNameSpacingZoomOverride === 'number') ? lineNameSpacingZoomOverride : m.getZoom();
       if (document.body.classList.contains('driver-view')) return;
-      var spacing = zoom >= 17.5 ? 800 : (zoom >= 16.5 ? 600 : original.spacing);
-      var padding = zoom >= 16.5 ? 10 : original.padding;
+      // Perf: same thresholds as before, expressed as zoom steps and set once, so zooming
+      // never changes a layout property (which reloaded all basemap tiles and blanked the map).
+      var baseSpacing = original.spacing == null ? 250 : original.spacing;
+      var basePadding = original.padding == null ? 2 : original.padding;
+      var spacing = ['step', ['zoom'], baseSpacing, 16.5, 600, 17.5, 800];
+      var padding = ['step', ['zoom'], basePadding, 16.5, 10];
       if (JSON.stringify(layout['symbol-spacing']) !== JSON.stringify(spacing)) m.setLayoutProperty(layer.id, 'symbol-spacing', spacing);
       if (JSON.stringify(layout['text-padding']) !== JSON.stringify(padding)) m.setLayoutProperty(layer.id, 'text-padding', padding);
     }
@@ -8433,7 +8440,10 @@ CastleSplash.play();
             } else if (isShield) {
               map.setLayoutProperty(layer.id, 'visibility', (isNav || isSketch || zoom > 13.2) ? 'none' : 'visible');
             }
-            if (hasText) {
+            // Perf: outside draw mode the street-name layers get their own colors from
+            // applyStreetLabels below. Repainting them here with a plain color every zoomend
+            // made MapLibre reload all basemap tiles, so the map went blank while zooming.
+            if (hasText && (isSketch || !isStreetNameLayer(layer))) {
               map.setPaintProperty(layer.id, 'text-color', isSketch ? (isNight ? '#D4BE94' : '#3E362E') : (isNight ? (isNav ? '#9E8D74' : '#CBB99B') : (isNav ? '#6B6258' : '#4A433B')));
               map.setPaintProperty(layer.id, 'text-halo-color', isSketch ? (isNight ? '#120F0B' : '#F6EFE0') : (isNight ? '#14110E' : '#F4F0E8'));
               map.setPaintProperty(layer.id, 'text-halo-width', isNight ? 1.4 : 1.0);
@@ -13394,6 +13404,9 @@ CastleSplash.play();
     var map = new maplibregl.Map({
       container: 'map', style: 'https://tiles.openfreemap.org/styles/positron',
       center: [initialCenter.lon, initialCenter.lat], zoom: 14, pitch: 60, bearing: -15,
+      // Perf: very sharp phone screens (DPR 3-3.5) made the map draw ~2-3x more pixels than
+      // needed. Cap at 2x: much lighter on the GPU, text still crisp.
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       attributionControl: { compact: true, customAttribution: '<a href="https://www.rainviewer.com/" target="_blank" rel="noopener">Weather data by RainViewer</a>' }, preserveDrawingBuffer: true
     });
     var internalCameraMove = false, isFollowAnimating = false;
