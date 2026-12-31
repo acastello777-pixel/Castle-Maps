@@ -223,6 +223,16 @@
   var undoStack = [];
   var uiEl = null;
   var isOpen = false;
+  var sheetCollapsed = false;
+  function setSheetCollapsed(value) {
+    sheetCollapsed=!!value;
+    if(!uiEl) return;
+    uiEl.querySelector('#cbControls').classList.toggle('collapsed',sheetCollapsed);
+    var ex=uiEl.querySelector('#cbExpanded'), mi=uiEl.querySelector('#cbMini');
+    ex.inert=sheetCollapsed; mi.inert=!sheetCollapsed;
+    ex.setAttribute('aria-hidden',sheetCollapsed?'true':'false');
+    mi.setAttribute('aria-hidden',sheetCollapsed?'false':'true');
+  }
   var previewNight = false;
   var comparingOriginal = false;
   var activeTab = 'roads'; // roads | buildings | nature | water | labels | saved
@@ -733,95 +743,156 @@
     }
   }
 
-  // --- Pre-built Sample Town SVG (updates live at 60fps with zero MapLibre overhead) ---
-  function buildSampleTownSvg(p, roadScale, bldgOp, density) {
-    var sc = typeof roadScale === 'number' ? roadScale : 1;
-    var bo = typeof bldgOp === 'number' ? bldgOp : 0.72;
-    var mwCase = (10.5 * sc).toFixed(2), mw = (7.2 * sc).toFixed(2);
-    var majCase = (7.0 * sc).toFixed(2), maj = (4.6 * sc).toFixed(2);
-    var minCase = (4.0 * sc).toFixed(2), min = (2.4 * sc).toFixed(2);
-    var minorLblOp = density === 'fewer' ? 0 : (density === 'more' ? 0.95 : 0.78);
-    var mainLblOp = density === 'fewer' ? 0.85 : 1;
-    var b3 = p.bldg3d || p.bldg;
-    var bLine = p.bldgLine || p.bldg;
-    var park2 = mixHex(p.park, p.land, 0.25);
-
-    return [
-      '<svg viewBox="0 0 420 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sample town map preview">',
-      '  <defs>',
-      '    <filter id="cbPinShadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#000" flood-opacity="0.34"/></filter>',
-      '  </defs>',
-      // Land background
-      '  <rect width="420" height="260" fill="' + p.land + '"/>',
-      // Park / Nature (upper right + neighborhood greenbelt + pond)
-      '  <path d="M 248 0 L 420 0 L 420 112 C 392 118 358 106 322 108 C 284 110 266 84 252 54 C 242 32 240 14 248 0 Z" fill="' + p.park + '"/>',
-      '  <path d="M 18 158 C 52 146 98 152 118 176 C 134 196 122 232 94 246 L 16 246 Z" fill="' + p.park + '" opacity="0.88"/>',
-      '  <path d="M 284 32 C 312 24 352 38 380 68" fill="none" stroke="' + park2 + '" stroke-width="2" stroke-dasharray="3 4" stroke-linecap="round"/>',
-      // Water (coastal bay / river winding along bottom-right & cove)
-      '  <path d="M 250 260 C 266 218 294 188 334 172 C 366 160 398 156 420 146 L 420 260 Z" fill="' + p.water + '"/>',
-      '  <ellipse cx="332" cy="58" rx="26" ry="15" transform="rotate(-12 332 58)" fill="' + p.water + '"/>',
-      '  <path d="M 0 114 C 34 124 58 144 82 184 C 102 218 124 242 152 260" fill="none" stroke="' + p.water + '" stroke-width="7" stroke-linecap="round" opacity="0.85"/>',
-      // Minor streets (casing + fill)
-      '  <g fill="none" stroke-linecap="round" stroke-linejoin="round">',
-      '    <path d="M 18 42 L 178 42 M 18 82 L 178 82 M 64 10 L 64 146 M 122 10 L 122 146 M 186 142 L 320 142 M 234 94 L 234 218 M 156 196 L 280 196" stroke="' + p.roadCase + '" stroke-width="' + minCase + '"/>',
-      '    <path d="M 18 42 L 178 42 M 18 82 L 178 82 M 64 10 L 64 146 M 122 10 L 122 146 M 186 142 L 320 142 M 234 94 L 234 218 M 156 196 L 280 196" stroke="' + p.minor + '" stroke-width="' + min + '"/>',
-      '  </g>',
-      // Major arterial roads (casing + fill)
-      '  <g fill="none" stroke-linecap="round" stroke-linejoin="round">',
-      '    <path d="M 0 116 L 182 116 C 218 116 244 118 286 132 L 420 132" stroke="' + p.roadCase + '" stroke-width="' + majCase + '"/>',
-      '    <path d="M 182 0 L 182 260" stroke="' + p.roadCase + '" stroke-width="' + majCase + '"/>',
-      '    <path d="M 0 116 L 182 116 C 218 116 244 118 286 132 L 420 132" stroke="' + p.major + '" stroke-width="' + maj + '"/>',
-      '    <path d="M 182 0 L 182 260" stroke="' + p.major + '" stroke-width="' + maj + '"/>',
-      '  </g>',
-      // Highway / Motorway sweeping diagonally (casing + fill)
-      '  <g fill="none" stroke-linecap="round">',
-      '    <path d="M -10 214 C 58 178 124 146 182 106 C 234 70 282 32 332 -8" stroke="' + p.motCase + '" stroke-width="' + mwCase + '"/>',
-      '    <path d="M -10 214 C 58 178 124 146 182 106 C 234 70 282 32 332 -8" stroke="' + p.mot + '" stroke-width="' + mw + '"/>',
-      '  </g>',
-      // Buildings (2D footprints + subtle 3D roof extrusion offset)
-      '  <g opacity="' + bo.toFixed(2) + '">',
-      // Block 1 (top-left)
-      '    <rect x="26" y="14" width="26" height="18" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
-      '    <rect x="24" y="11" width="26" height="18" rx="2" fill="' + b3 + '" stroke="' + bLine + '" stroke-width="0.7"/>',
-      '    <rect x="76" y="14" width="34" height="18" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
-      '    <rect x="74" y="10" width="34" height="18" rx="2" fill="' + b3 + '" stroke="' + bLine + '" stroke-width="0.7"/>',
-      '    <rect x="136" y="16" width="30" height="16" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
-      // Block 2 (mid-left)
-      '    <rect x="24" y="54" width="28" height="18" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
-      '    <rect x="76" y="52" width="32" height="20" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
-      '    <rect x="73" y="48" width="32" height="20" rx="2" fill="' + b3 + '" stroke="' + bLine + '" stroke-width="0.7"/>',
-      '    <rect x="134" y="52" width="32" height="22" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
-      '    <rect x="131" y="47" width="32" height="22" rx="2" fill="' + b3 + '" stroke="' + bLine + '" stroke-width="0.7"/>',
-      // Block 3 (downtown / center-right)
-      '    <rect x="198" y="152" width="26" height="32" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
-      '    <rect x="194" y="146" width="26" height="32" rx="2" fill="' + b3 + '" stroke="' + bLine + '" stroke-width="0.7"/>',
-      '    <rect x="248" y="150" width="34" height="24" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
-      '    <rect x="245" y="145" width="34" height="24" rx="2" fill="' + b3 + '" stroke="' + bLine + '" stroke-width="0.7"/>',
-      '    <rect x="198" y="208" width="38" height="22" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
-      '    <rect x="142" y="156" width="26" height="26" rx="2" fill="' + p.bldg + '" stroke="' + bLine + '" stroke-width="0.8"/>',
-      '    <rect x="139" y="151" width="26" height="26" rx="2" fill="' + b3 + '" stroke="' + bLine + '" stroke-width="0.7"/>',
-      '  </g>',
-      // Route line (casing + accent line from highway to Home)
-      '  <g fill="none" stroke-linecap="round" stroke-linejoin="round">',
-      '    <path d="M 38 189 C 88 164 138 136 182 106 L 182 142 L 234 142 L 234 114" stroke="' + p.routeCase + '" stroke-width="8.5" opacity="0.95"/>',
-      '    <path d="M 38 189 C 88 164 138 136 182 106 L 182 142 L 234 142 L 234 114" stroke="' + p.accent + '" stroke-width="4.6"/>',
-      '  </g>',
-      // Home castle pin at (234, 110)
-      '  <g transform="translate(234, 108)" filter="url(#cbPinShadow)">',
-      '    <circle cx="0" cy="0" r="13.5" fill="' + p.surface + '" stroke="' + p.accent + '" stroke-width="2"/>',
-      '    <path d="M -6 5 L -6 -3 L -4 -3 L -4 -1 L -2 -1 L -2 -4 L 2 -4 L 2 -1 L 4 -1 L 4 -3 L 6 -3 L 6 5 Z M -1.8 5 L -1.8 1.4 C -1.8 0.4 1.8 0.4 1.8 1.4 L 1.8 5 Z" fill="' + p.accent + '"/>',
-      '  </g>',
-      // Labels (with crisp halos)
-      '  <g font-family="var(--font-ui, -apple-system, BlinkMacSystemFont, sans-serif)" paint-order="stroke" stroke-linejoin="round">',
-      '    <text x="114" y="138" font-size="9.5" font-weight="500" letter-spacing="0.06em" fill="' + p.label + '" stroke="' + p.halo + '" stroke-width="3" opacity="' + mainLblOp + '" transform="rotate(-31 114 138)">EXPRESSWAY</text>',
-      '    <text x="294" y="128" font-size="9" font-weight="400" letter-spacing="0.04em" fill="' + p.label + '" stroke="' + p.halo + '" stroke-width="2.6" opacity="' + mainLblOp + '">SW 88th St</text>',
-      '    <text x="188" y="232" font-size="8.5" font-weight="400" fill="' + p.label + '" stroke="' + p.halo + '" stroke-width="2.5" opacity="' + minorLblOp + '">Castle Ave</text>',
-      '    <text x="310" y="92" font-size="9.5" font-weight="400" letter-spacing="0.08em" fill="' + p.label + '" stroke="' + p.halo + '" stroke-width="2.6" opacity="' + mainLblOp + '">PALMS PARK</text>',
-      '    <text x="320" y="218" font-size="9.5" font-style="italic" font-weight="400" letter-spacing="0.05em" fill="' + p.waterLabel + '" stroke="' + p.halo + '" stroke-width="2.4" opacity="' + mainLblOp + '">Biscayne Bay</text>',
-      '    <text x="32" y="78" font-size="8" font-weight="300" fill="' + p.label + '" stroke="' + p.halo + '" stroke-width="2.2" opacity="' + minorLblOp + '">Pinecrest</text>',
-      '  </g>',
-      '</svg>'
+  // --- Pre-built, full-height sample town. Geometry is generated once; colors use shared paint groups. ---
+  var townGeometry = null;
+  var townPaintNodes = null;
+  function buildTownGeometry() {
+    if (townGeometry) return townGeometry;
+    var xs = [], ys = [], i, j, seed = 19;
+    for (i = -5; i <= 10; i++) xs.push(-30 + i * 100);
+    for (j = -3; j <= 14; j++) ys.push(24 + j * 92);
+    function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+    function n(v) { return Math.round(v * 10) / 10; }
+    function river(y) { return 374 + 35 * Math.sin(y / 150 - 0.5); }
+    function riverWidth(y) { return 44 + (y > 760 ? Math.min(260, (y - 760) * 0.85) : 0); }
+    function highway(y) { return 118 + 0.115 * y + 16 * Math.sin(y / 170); }
+    var parks = [
+      {x: 70, y: 155, rx: 105, ry: 100},
+      {x: 232, y: 568, rx: 108, ry: 88},
+      {x: 83, y: 858, rx: 115, ry: 110},
+      {x: 468, y: 410, rx: 72, ry: 100},
+      {x: -180, y: 510, rx: 100, ry: 110},
+      {x: 640, y: 190, rx: 110, ry: 130}
+    ];
+    function inPark(x, y, pad) {
+      for (var k = 0; k < parks.length; k++) {
+        var a = parks[k], dx = (x-a.x)/(a.rx+pad), dy=(y-a.y)/(a.ry+pad);
+        if (dx*dx + dy*dy < 1) return true;
+      }
+      return false;
+    }
+    function rect(x,y,w,h) { return 'M'+n(x)+' '+n(y)+'h'+n(w)+'v'+n(h)+'h'+n(-w)+'Z'; }
+    function circle(x,y,r) { return 'M'+n(x-r)+' '+n(y)+'a'+n(r)+' '+n(r)+' 0 1 0 '+n(r*2)+' 0a'+n(r)+' '+n(r)+' 0 1 0 '+n(-r*2)+' 0'; }
+    function curve(fn, offset) {
+      var d = [];
+      for (var y = -300; y <= 1400; y += 20) d.push((y === -300 ? 'M' : 'L') + n(fn(y) + (offset ? offset(y) : 0)) + ' ' + y);
+      return d.join('');
+    }
+    var parkPath = '', trees = '', parkWalks = '';
+    parks.forEach(function(a) {
+      parkPath += 'M'+n(a.x-a.rx)+' '+n(a.y)+
+        'C'+n(a.x-a.rx)+' '+n(a.y-a.ry*.72)+' '+n(a.x-a.rx*.55)+' '+n(a.y-a.ry)+' '+n(a.x)+' '+n(a.y-a.ry)+
+        'C'+n(a.x+a.rx*.65)+' '+n(a.y-a.ry)+' '+n(a.x+a.rx)+' '+n(a.y-a.ry*.55)+' '+n(a.x+a.rx)+' '+n(a.y)+
+        'C'+n(a.x+a.rx)+' '+n(a.y+a.ry*.66)+' '+n(a.x+a.rx*.48)+' '+n(a.y+a.ry)+' '+n(a.x)+' '+n(a.y+a.ry)+
+        'C'+n(a.x-a.rx*.6)+' '+n(a.y+a.ry)+' '+n(a.x-a.rx)+' '+n(a.y+a.ry*.6)+' '+n(a.x-a.rx)+' '+n(a.y)+'Z';
+      parkWalks += 'M'+n(a.x-a.rx*.72)+' '+n(a.y+a.ry*.25)+'Q'+n(a.x)+' '+n(a.y-a.ry*.7)+' '+n(a.x+a.rx*.72)+' '+n(a.y-a.ry*.15)+
+        'M'+n(a.x-a.rx*.1)+' '+n(a.y-a.ry*.85)+'Q'+n(a.x-a.rx*.35)+' '+n(a.y+a.ry*.2)+' '+n(a.x+a.rx*.25)+' '+n(a.y+a.ry*.85);
+      for (var k=0;k<23;k++) {
+        var ang=rnd()*Math.PI*2, rad=Math.sqrt(rnd())*.87;
+        var tx=a.x+Math.cos(ang)*a.rx*rad, ty=a.y+Math.sin(ang)*a.ry*rad;
+        trees += circle(tx,ty,3.5+rnd()*4.5);
+      }
+    });
+    var minor = '', major = '';
+    xs.forEach(function(x) {
+      var d='M'+x+' -300V1400';
+      if (x===270 || x===470 || x===-130) major+=d; else minor+=d;
+    });
+    ys.forEach(function(y) {
+      var d='M-550 '+y+'H1100';
+      if (y===300 || y===668 || y===116) major+=d; else minor+=d;
+    });
+    // Park paths: keep only a soft walking path inside parks by clipping the road network around each park.
+    var sides='', roofs='';
+    for (i=0;i<xs.length-1;i++) for(j=0;j<ys.length-1;j++) {
+      var cols=2, rows=2;
+      var bw=(xs[i+1]-xs[i]-22)/cols, bh=(ys[j+1]-ys[j]-22)/rows;
+      for(var c=0;c<cols;c++) for(var r=0;r<rows;r++) {
+        var skip=rnd(), w=bw-5-rnd()*9, h=bh-5-rnd()*8;
+        var x=xs[i]+13+c*bw, y=ys[j]+13+r*bh;
+        var cx=x+w/2, cy=y+h/2;
+        if(skip<.10) continue;
+        if(inPark(cx,cy,24)) continue;
+        var hw=highway(cy);
+        if(Math.abs(cx-hw)<w/2+15) continue;
+        var left=river(cy)-riverWidth(cy)/2, right=river(cy)+riverWidth(cy)/2;
+        if(x+w>left-12 && x<right+12) continue;
+        var rise=3+Math.round(rnd()*8);
+        sides += 'M'+n(x)+' '+n(y)+'L'+n(x+w)+' '+n(y)+'L'+n(x+w)+' '+n(y+h+rise)+'L'+n(x+2)+' '+n(y+h+rise)+'L'+n(x)+' '+n(y+h)+'Z';
+        roofs += rect(x,y,w,h);
+      }
+    }
+    var leftBank=[], rightBank=[], y0;
+    for(y0=-300;y0<=1400;y0+=20) {
+      leftBank.push(n(river(y0)-riverWidth(y0)/2)+','+y0);
+      rightBank.unshift(n(river(y0)+riverWidth(y0)/2)+','+y0);
+    }
+    var hwPath=curve(highway);
+    var clip=parks.map(function(a){return '<ellipse cx="'+a.x+'" cy="'+a.y+'" rx="'+a.rx+'" ry="'+a.ry+'" fill="#000"/>';}).join('');
+    function road(d, role, width) {
+      return '<path d="'+d+'" fill="none" class="cbp-s-'+role+'" data-rw="'+width+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round"/>';
+    }
+    function label(x,y,txt,kind,rot) {
+      var k=kind||'main';
+      return '<text x="'+x+'" y="'+y+'" text-anchor="middle" class="cbp-label cbp-s-halo cbp-f-'+(k==='water'?'waterLabel':'label')+'" data-density="'+(k==='minor'?'minor':'main')+'" font-size="'+(k==='park'?11:k==='minor'?9:10)+'" letter-spacing="'+(k==='park'?'1.8':'.3')+'"'+(k==='water'?' font-style="italic"':'')+(rot?' transform="rotate('+rot+' '+x+' '+y+')"':'')+'>'+txt+'</text>';
+    }
+    var route='M70 484L270 484L270 392L322 392L322 378';
+    var homeX=322, homeY=370;
+    townGeometry=[
+      '<svg id="cbTownSvg" viewBox="0 0 473 1000" preserveAspectRatio="xMidYMin slice" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sample town map preview">',
+      '<defs><filter id="cbPinShadow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000" flood-opacity=".3"/></filter>',
+      '<mask id="cbMinorMask" maskUnits="userSpaceOnUse" x="-550" y="-300" width="1650" height="1700"><rect x="-550" y="-300" width="1650" height="1700" fill="#fff"/>'+clip+'</mask></defs>',
+      '<rect id="cbTownLand" x="-2000" y="-2000" width="5000" height="5000" class="cbp-f-land" fill="'+PRESET_MAP.classic.day.land+'"/>',
+      '<path d="'+parkPath+'" class="cbp-f-park"/>',
+      '<path d="'+parkWalks+'" fill="none" class="cbp-s-park2" stroke-width="3.2" stroke-linecap="round"/>',
+      '<path d="'+trees+'" class="cbp-f-tree" opacity=".65"/>',
+      '<ellipse cx="58" cy="142" rx="37" ry="23" transform="rotate(-18 58 142)" class="cbp-f-water"/>',
+      '<polygon points="'+leftBank.concat(rightBank).join(' ')+'" class="cbp-f-water"/>',
+      '<g mask="url(#cbMinorMask)">'+road(minor,'roadCase',5.4)+road(minor,'minor',3.2)+'</g>',
+      road(major,'roadCase',10)+road(major,'major',6.8),
+      road(hwPath,'motCase',16)+road(hwPath,'mot',11.5),
+      '<path d="'+hwPath+'" fill="none" class="cbp-s-land" stroke-width="1.1" stroke-dasharray="7 8" opacity=".72"/>',
+      '<g id="cbTownBuildings"><path d="'+sides+'" class="cbp-f-bldgLine cbp-s-bldgLine" stroke-width=".6"/>',
+      '<path d="'+roofs+'" class="cbp-f-bldg3d cbp-s-bldgLine" stroke-width=".7"/></g>',
+      '<g fill="none" stroke-linecap="round" stroke-linejoin="round">',
+      '<path d="'+route+'" class="cbp-s-routeCase" stroke-width="10"/>',
+      '<path d="'+route+'" class="cbp-s-accent" stroke-width="5"/></g>',
+      '<circle cx="70" cy="484" r="6.5" class="cbp-f-surface cbp-s-accent" stroke-width="3.5"/>',
+      '<g transform="translate('+homeX+','+homeY+')" filter="url(#cbPinShadow)">',
+      '<circle r="15" class="cbp-f-surface cbp-s-accent" stroke-width="2.2"/>',
+      '<path d="M-7 6V-4h2.5v2h2.2V-5h4.6v3h2.2v-2H7V6H2.3V2.2a2.3 2.3 0 0 0-4.6 0V6Z" class="cbp-f-accent"/></g>',
+      '<g font-family="var(--font-ui, sans-serif)" paint-order="stroke" stroke-linejoin="round" stroke-width="3.2">',
+      label(61,207,'PALMS PARK','park'),
+      label(400,235,'Biscayne River','water',-78),
+      label(292,312,'Kendall Drive','main'),
+      label(213,291,'Kendall Drive','main'),
+      label(218,104,'Pinecrest','minor'),
+      label(320,475,'SW 88th Street','main'),
+      label(270,150,'Castle Avenue','minor',-90),
+      label(221,576,'GARDEN DISTRICT','park'),
+      label(163,635,'Coral Way','minor'),
+      label(270,680,'Old Cutler Road','main',-90),
+      label(83,872,'OAK GROVE','park'),
+      label(432,920,'Biscayne Bay','water'),
+      label(320,745,'Sunset Drive','minor'),
+      label(62,392,'Elm Street','minor'),
+      label(highway(240)+18,240,'EXPRESSWAY','main',-6),
+      '</g></svg>'
     ].join('');
+    return townGeometry;
+  }
+
+  function fitTownPreview() {
+    if (!uiEl) return;
+    var svg=uiEl.querySelector('#cbTownSvg');
+    if(!svg) return;
+    var w=uiEl.clientWidth || window.innerWidth, h=uiEl.clientHeight || window.innerHeight;
+    var aspect=w/h, vw=473, vh=473/aspect;
+    if(aspect>.65) {
+      vh=Math.max(620, Math.min(1000, 900/Math.max(1, aspect*.9)));
+      vw=vh*aspect;
+    }
+    svg.setAttribute('viewBox',[(473-vw)/2,0,vw,vh].join(' '));
   }
 
   function updatePreviewSvg() {
@@ -833,7 +904,36 @@
     var roadScale = st && typeof st.roadScale === 'number' ? st.roadScale : 1;
     var bldgOp = st && typeof st.bldgOpacity === 'number' ? st.bldgOpacity : 0.72;
     var density = st && st.labelDensity ? st.labelDensity : 'normal';
-    wrap.innerHTML = buildSampleTownSvg(p, roadScale, bldgOp, density);
+    if (!wrap.firstChild) {
+      wrap.innerHTML=buildTownGeometry();
+      townPaintNodes={
+        svg:wrap.querySelector('#cbTownSvg'),
+        roads:Array.prototype.slice.call(wrap.querySelectorAll('[data-rw]')),
+        labels:Array.prototype.slice.call(wrap.querySelectorAll('[data-density]')),
+        buildings:wrap.querySelector('#cbTownBuildings'),
+        land:wrap.querySelector('#cbTownLand')
+      };
+      fitTownPreview();
+    }
+    var colors=Object.assign({},p,{
+      bldg3d:p.bldg3d||p.bldg,
+      bldgLine:p.bldgLine||p.bldg,
+      park2:mixHex(p.park,p.land,.48),
+      tree:mixHex(p.park,p.label,.15)
+    });
+    var css=[];
+    ['land','water','park','park2','tree','bldgLine','bldg3d','mot','motCase','major','minor','roadCase','label','halo','waterLabel','accent','surface','routeCase'].forEach(function(k){
+      css.push('--p-'+k+':'+colors[k]);
+    });
+    townPaintNodes.svg.setAttribute('style',css.join(';'));
+    townPaintNodes.land.setAttribute('fill',p.land);
+    uiEl.querySelector('#cbPreviewWrap').style.backgroundColor=p.land;
+    townPaintNodes.roads.forEach(function(el){el.setAttribute('stroke-width',(Number(el.getAttribute('data-rw'))*roadScale).toFixed(2));});
+    townPaintNodes.buildings.setAttribute('opacity',String(bldgOp));
+    townPaintNodes.labels.forEach(function(el){
+      var minor=el.getAttribute('data-density')==='minor';
+      el.setAttribute('opacity',String(minor?(density==='fewer'?0:density==='more'?1:.85):(density==='fewer'?.85:1)));
+    });
     var cmpBadge = uiEl.querySelector('#cbCompareBadge');
     if (cmpBadge) cmpBadge.classList.toggle('show', comparingOriginal);
   }
@@ -931,7 +1031,72 @@
       '.cb-foot { display: flex; gap: 8px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--cb-line); flex-shrink: 0; }',
       '.cb-foot button { border-radius: 999px; padding: 10px 14px; font: inherit; font-size: 13.5px; letter-spacing: 0.04em; cursor: pointer; border: 1px solid var(--cb-line); background: transparent; color: var(--cb-ink); -webkit-tap-highlight-color: transparent; }',
       '.cb-foot button:disabled { opacity: 0.35; cursor: default; }',
-      '.cb-foot .cb-apply { flex: 1; background: var(--cb-accent); border-color: var(--cb-accent); color: var(--cb-on-accent); font-weight: 400; }'
+      '.cb-foot .cb-apply { flex: 1; background: var(--cb-accent); border-color: var(--cb-accent); color: var(--cb-on-accent); font-weight: 400; }',
+'#castleBuilderSheet { overflow:hidden; align-items:stretch; }',
+      '#castleBuilderSheet * { box-sizing:border-box; }',
+      '#castleBuilderSheet, #castleBuilderSheet.cb-day-ui { --cb-glass:rgba(247,243,235,.76); }',
+      '#castleBuilderSheet.cb-day-ui { --cb-bg:#F7F3EB; --cb-ink:#2E2924; --cb-muted:rgba(46,41,36,.62); --cb-line:rgba(46,41,36,.13); --cb-accent:#A62B22; --cb-on-accent:#FFF8EC; --cb-card:rgba(255,255,255,.30); }',
+      'body.night #castleBuilderSheet { --cb-glass:rgba(22,19,16,.76); }',
+      '#castleBuilderSheet.cb-night-ui { --cb-glass:rgba(22,19,16,.76); }',
+      '#castleBuilderSheet.cb-day-ui, body.night #castleBuilderSheet.cb-day-ui { --cb-glass:rgba(247,243,235,.76); --cb-bg:#F7F3EB; --cb-ink:#2E2924; --cb-muted:rgba(46,41,36,.62); --cb-line:rgba(46,41,36,.13); --cb-accent:#A62B22; --cb-on-accent:#FFF8EC; --cb-card:rgba(255,255,255,.30); }',
+      '#castleBuilderSheet .cb-panel { position:absolute; inset:0; max-width:none; width:100%; height:100%; padding:0; overflow:hidden; display:block; }',
+      '#castleBuilderSheet .cb-preview-wrap { position:absolute; inset:0; margin:0; border:0; border-radius:0; box-shadow:none; overflow:hidden; }',
+      '#castleBuilderSheet #cbPreviewCanvas { position:absolute; inset:0; width:100%; height:100%; aspect-ratio:auto; }',
+      '#castleBuilderSheet #cbPreviewCanvas svg { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; max-height:none; margin:0; }',
+      '#castleBuilderSheet .cb-floating { position:absolute; z-index:3; top:calc(12px + env(safe-area-inset-top,0px)); right:12px; display:flex; align-items:center; gap:7px; }',
+      '#castleBuilderSheet .cb-floating .cb-prev-top-right, #castleBuilderSheet .cb-floating .cb-compare-pill { position:relative; inset:auto; height:34px; background:var(--cb-glass); color:var(--cb-ink); border:1px solid var(--cb-line); box-shadow:0 4px 18px rgba(0,0,0,.08); display:flex; align-items:center; }',
+      '#castleBuilderSheet .cb-floating .cb-prev-top-right { padding:2px; }',
+      '#castleBuilderSheet .cb-floating .cb-prev-top-right button { height:28px; border-radius:999px; color:var(--cb-ink); padding:0 12px; font-size:12px; }',
+      '#castleBuilderSheet .cb-floating .cb-prev-top-right button.on { background:var(--cb-accent); color:var(--cb-on-accent); }',
+      '#castleBuilderSheet .cb-floating .cb-compare-pill { padding:0 12px; font-size:12px; touch-action:none; }',
+      '#castleBuilderSheet .cb-compare-badge { top:calc(12px + env(safe-area-inset-top,0px)); left:12px; }',
+      '#castleBuilderSheet .cb-controls { --cb-collapsed:calc(108px + env(safe-area-inset-bottom,0px)); position:absolute; z-index:2; left:0; right:0; bottom:0; margin:0 auto; width:100%; max-width:560px; height:min(510px,62vh); height:min(510px,62dvh); border-radius:26px 26px 0 0; background:var(--cb-glass); -webkit-backdrop-filter:blur(28px) saturate(160%); backdrop-filter:blur(28px) saturate(160%); border:1px solid var(--cb-line); border-bottom:0; box-shadow:0 -12px 44px rgba(20,16,12,.14), inset 0 1px 0 rgba(255,255,255,.20); transform:translate3d(0,0,0); transition:transform .46s cubic-bezier(.16,1,.3,1); overflow:hidden; will-change:transform; }',
+      '#castleBuilderSheet .cb-controls.collapsed { transform:translate3d(0,calc(100% - var(--cb-collapsed)),0); }',
+      '#castleBuilderSheet .cb-controls.dragging { transition:none; }',
+      '#castleBuilderSheet .cb-expanded { display:flex; flex-direction:column; height:100%; opacity:1; transition:opacity .22s ease .06s; }',
+      '#castleBuilderSheet .cb-controls.collapsed .cb-expanded { opacity:0; pointer-events:none; transition:opacity .16s ease; }',
+      '#castleBuilderSheet .cb-mini { position:absolute; top:0; left:0; right:0; height:var(--cb-collapsed); padding:0 12px calc(10px + env(safe-area-inset-bottom,0px)); opacity:0; pointer-events:none; transition:opacity .16s ease; touch-action:none; }',
+      '#castleBuilderSheet .cb-controls.collapsed .cb-mini { opacity:1; pointer-events:auto; transition:opacity .24s ease .10s; }',
+      '#castleBuilderSheet .cb-drag { display:flex; align-items:center; justify-content:center; width:100%; height:20px; padding:0; border:0; background:transparent; flex-shrink:0; cursor:grab; touch-action:none; -webkit-tap-highlight-color:transparent; }',
+      '#castleBuilderSheet .cb-drag::before { content:""; display:block; width:38px; height:4px; border-radius:99px; background:var(--cb-ink); opacity:.22; }',
+      '#castleBuilderSheet .cb-mini .cb-drag { height:17px; }',
+      '#castleBuilderSheet .cb-head { padding:0 16px 6px 20px; touch-action:none; }',
+      '#castleBuilderSheet .cb-x { width:34px; height:32px; padding:0; }',
+      '#castleBuilderSheet .cb-sec { display:none; }',
+      '#castleBuilderSheet .cb-preset-strip { padding:2px 16px 9px; touch-action:pan-x; }',
+      '#castleBuilderSheet .cb-preset-chip { flex-direction:column; min-width:69px; border-radius:11px; padding:5px 8px; gap:3px; }',
+      '#castleBuilderSheet .cb-tabs { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:3px; padding:1px 12px 9px; overflow:visible; touch-action:none; }',
+      '#castleBuilderSheet .cb-tabs .cb-tab { padding:6px 0; font-size:11.5px; letter-spacing:0; text-align:center; white-space:nowrap; }',
+      '#castleBuilderSheet .cb-body { padding:0 16px 4px; touch-action:pan-y; overscroll-behavior:contain; }',
+      '#castleBuilderSheet .cb-card { padding:10px 12px; margin-bottom:8px; }',
+      '#castleBuilderSheet .cb-sub-seg { margin-bottom:9px; }',
+      '#castleBuilderSheet .cb-swatch-row { margin-bottom:9px; }',
+      '#castleBuilderSheet .cb-slider-row { margin-bottom:6px; }',
+      '#castleBuilderSheet .cb-foot { padding:9px 16px calc(10px + env(safe-area-inset-bottom,0px)); }',
+      '#castleBuilderSheet .cb-foot button { padding:9px 14px; }',
+      '#castleBuilderSheet .cb-mini-tabs { grid-template-columns:repeat(6,minmax(0,1fr)); padding:0 0 7px; }',
+      '#castleBuilderSheet .cb-mini-apply { display:block; width:100%; height:34px; border:1px solid var(--cb-accent); border-radius:999px; background:var(--cb-accent); color:var(--cb-on-accent); font:inherit; font-size:13px; letter-spacing:.04em; cursor:pointer; }',
+      '#castleBuilderSheet button:focus-visible { outline:2px solid var(--cb-accent); outline-offset:2px; }',
+      '@media (max-width:380px) { #castleBuilderSheet .cb-tabs { display:flex; overflow-x:auto; touch-action:pan-x; } #castleBuilderSheet .cb-tabs .cb-tab { padding:6px 10px; } }',
+      '@media (prefers-reduced-motion:reduce) { #castleBuilderSheet, #castleBuilderSheet * { transition:none !important; } }',
+      '#castleBuilderSheet .cbp-f-land{fill:var(--p-land)} #castleBuilderSheet .cbp-s-land{stroke:var(--p-land)}',
+      '#castleBuilderSheet .cbp-f-water{fill:var(--p-water)} #castleBuilderSheet .cbp-s-water{stroke:var(--p-water)}',
+      '#castleBuilderSheet .cbp-f-park{fill:var(--p-park)} #castleBuilderSheet .cbp-s-park{stroke:var(--p-park)}',
+      '#castleBuilderSheet .cbp-f-park2{fill:var(--p-park2)} #castleBuilderSheet .cbp-s-park2{stroke:var(--p-park2)}',
+      '#castleBuilderSheet .cbp-f-tree{fill:var(--p-tree)} #castleBuilderSheet .cbp-s-tree{stroke:var(--p-tree)}',
+      '#castleBuilderSheet .cbp-f-bldgLine{fill:var(--p-bldgLine)} #castleBuilderSheet .cbp-s-bldgLine{stroke:var(--p-bldgLine)}',
+      '#castleBuilderSheet .cbp-f-bldg3d{fill:var(--p-bldg3d)} #castleBuilderSheet .cbp-s-bldg3d{stroke:var(--p-bldg3d)}',
+      '#castleBuilderSheet .cbp-f-mot{fill:var(--p-mot)} #castleBuilderSheet .cbp-s-mot{stroke:var(--p-mot)}',
+      '#castleBuilderSheet .cbp-f-motCase{fill:var(--p-motCase)} #castleBuilderSheet .cbp-s-motCase{stroke:var(--p-motCase)}',
+      '#castleBuilderSheet .cbp-f-major{fill:var(--p-major)} #castleBuilderSheet .cbp-s-major{stroke:var(--p-major)}',
+      '#castleBuilderSheet .cbp-f-minor{fill:var(--p-minor)} #castleBuilderSheet .cbp-s-minor{stroke:var(--p-minor)}',
+      '#castleBuilderSheet .cbp-f-roadCase{fill:var(--p-roadCase)} #castleBuilderSheet .cbp-s-roadCase{stroke:var(--p-roadCase)}',
+      '#castleBuilderSheet .cbp-f-label{fill:var(--p-label)} #castleBuilderSheet .cbp-s-label{stroke:var(--p-label)}',
+      '#castleBuilderSheet .cbp-f-halo{fill:var(--p-halo)} #castleBuilderSheet .cbp-s-halo{stroke:var(--p-halo)}',
+      '#castleBuilderSheet .cbp-f-waterLabel{fill:var(--p-waterLabel)} #castleBuilderSheet .cbp-s-waterLabel{stroke:var(--p-waterLabel)}',
+      '#castleBuilderSheet .cbp-f-accent{fill:var(--p-accent)} #castleBuilderSheet .cbp-s-accent{stroke:var(--p-accent)}',
+      '#castleBuilderSheet .cbp-f-surface{fill:var(--p-surface)} #castleBuilderSheet .cbp-s-surface{stroke:var(--p-surface)}',
+      '#castleBuilderSheet .cbp-f-routeCase{fill:var(--p-routeCase)} #castleBuilderSheet .cbp-s-routeCase{stroke:var(--p-routeCase)}',
     ].join('\n');
     document.head.appendChild(style);
   }
@@ -946,40 +1111,82 @@
     uiEl = document.createElement('section');
     uiEl.id = 'castleBuilderSheet';
     uiEl.setAttribute('aria-label', 'Map builder');
-    uiEl.innerHTML = [
-      '<div class="cb-panel">',
-      '  <div class="cb-head">',
-      '    <div class="cb-head-left"><h2 class="cb-title">Map builder</h2><span class="cb-badge" id="cbActiveBadge"></span></div>',
-      '    <button type="button" class="cb-x" id="cbCloseBtn" aria-label="Close Map builder">&times;</button>',
-      '  </div>',
-      '  <div class="cb-preview-wrap" id="cbPreviewWrap">',
-      '    <div id="cbPreviewCanvas"></div>',
-      '    <div class="cb-compare-badge" id="cbCompareBadge">Original Classic</div>',
-      '    <div class="cb-prev-top-right" role="group" aria-label="Preview day or night">',
-      '      <button type="button" id="cbPrevDayBtn" data-cb-prev-mode="day">Day</button>',
-      '      <button type="button" id="cbPrevNightBtn" data-cb-prev-mode="night">Night</button>',
-      '    </div>',
-      '    <button type="button" class="cb-compare-pill" id="cbCompareBtn">Hold to compare</button>',
-      '  </div>',
-      '  <div class="cb-sec">Start from a preset</div>',
-      '  <div class="cb-preset-strip" id="cbPresetStrip"></div>',
-      '  <div class="cb-tabs" role="tablist">',
-      '    <button type="button" class="cb-tab" role="tab" data-cb-tab="roads">Roads</button>',
-      '    <button type="button" class="cb-tab" role="tab" data-cb-tab="buildings">Buildings</button>',
-      '    <button type="button" class="cb-tab" role="tab" data-cb-tab="nature">Nature</button>',
-      '    <button type="button" class="cb-tab" role="tab" data-cb-tab="water">Water</button>',
-      '    <button type="button" class="cb-tab" role="tab" data-cb-tab="labels">Labels</button>',
-      '    <button type="button" class="cb-tab" role="tab" data-cb-tab="saved">My styles</button>',
-      '  </div>',
-      '  <div class="cb-body" id="cbBody"></div>',
-      '  <div class="cb-foot">',
-      '    <button type="button" id="cbUndoBtn">Undo</button>',
-      '    <button type="button" id="cbResetClassicBtn">Reset</button>',
-      '    <button type="button" class="cb-apply" id="cbDoneBtn">Apply to map</button>',
-      '  </div>',
-      '</div>'
-    ].join('');
+    uiEl.innerHTML = "<div class=\"cb-panel\">\n<div class=\"cb-preview-wrap\" id=\"cbPreviewWrap\">\n <div id=\"cbPreviewCanvas\"></div>\n <div class=\"cb-compare-badge\" id=\"cbCompareBadge\">Original Classic</div>\n <div class=\"cb-floating\">\n  <div class=\"cb-prev-top-right\" role=\"group\" aria-label=\"Preview day or night\">\n   <button type=\"button\" id=\"cbPrevDayBtn\" data-cb-prev-mode=\"day\">Day</button>\n   <button type=\"button\" id=\"cbPrevNightBtn\" data-cb-prev-mode=\"night\">Night</button>\n  </div>\n  <button type=\"button\" class=\"cb-compare-pill\" id=\"cbCompareBtn\">Hold to compare</button>\n </div>\n</div>\n<div class=\"cb-controls\" id=\"cbControls\">\n <div class=\"cb-expanded\" id=\"cbExpanded\">\n  <button type=\"button\" class=\"cb-drag\" data-cb-sheet-toggle aria-label=\"Collapse controls\" aria-expanded=\"true\"></button>\n  <div class=\"cb-head\" data-cb-sheet-tap>\n   <div class=\"cb-head-left\"><h2 class=\"cb-title\">Map builder</h2><span class=\"cb-badge\" id=\"cbActiveBadge\"></span></div>\n   <button type=\"button\" class=\"cb-x\" id=\"cbCloseBtn\" aria-label=\"Close Map builder\">&times;</button>\n  </div>\n  <div class=\"cb-preset-strip\" id=\"cbPresetStrip\"></div>\n  <div class=\"cb-tabs\" role=\"tablist\"><button type=\"button\" class=\"cb-tab\" role=\"tab\" data-cb-tab=\"roads\">Roads</button><button type=\"button\" class=\"cb-tab\" role=\"tab\" data-cb-tab=\"buildings\">Buildings</button><button type=\"button\" class=\"cb-tab\" role=\"tab\" data-cb-tab=\"nature\">Nature</button><button type=\"button\" class=\"cb-tab\" role=\"tab\" data-cb-tab=\"water\">Water</button><button type=\"button\" class=\"cb-tab\" role=\"tab\" data-cb-tab=\"labels\">Labels</button><button type=\"button\" class=\"cb-tab\" role=\"tab\" data-cb-tab=\"saved\">My styles</button></div>\n  <div class=\"cb-body\" id=\"cbBody\"></div>\n  <div class=\"cb-foot\">\n   <button type=\"button\" id=\"cbUndoBtn\">Undo</button>\n   <button type=\"button\" id=\"cbResetClassicBtn\">Reset</button>\n   <button type=\"button\" class=\"cb-apply\" id=\"cbDoneBtn\">Apply to map</button>\n  </div>\n </div>\n <div class=\"cb-mini\" id=\"cbMini\" data-cb-sheet-tap aria-hidden=\"true\" inert>\n  <button type=\"button\" class=\"cb-drag\" data-cb-sheet-toggle aria-label=\"Expand controls\" aria-expanded=\"false\"></button>\n  <div class=\"cb-tabs cb-mini-tabs\" role=\"tablist\"><button type=\"button\" class=\"cb-tab\" role=\"tab\" data-cb-mini-tab=\"roads\">Roads</button><button type=\"button\" class=\"cb-tab\" role=\"tab\" data-cb-mini-tab=\"buildings\">Buildings</button><button type=\"button\" class=\"cb-tab\" role=\"tab\" data-cb-mini-tab=\"nature\">Nature</button><button type=\"button\" class=\"cb-tab\" role=\"tab\" data-cb-mini-tab=\"water\">Water</button><button type=\"button\" class=\"cb-tab\" role=\"tab\" data-cb-mini-tab=\"labels\">Labels</button><button type=\"button\" class=\"cb-tab\" role=\"tab\" data-cb-mini-tab=\"saved\">My styles</button></div>\n  <button type=\"button\" class=\"cb-mini-apply\" id=\"cbMiniApply\">Apply to map</button>\n </div>\n</div>\n</div>";
     document.body.appendChild(uiEl);
+
+
+    uiEl.querySelector('#cbMiniApply').addEventListener('click',function(){ applyNow(true); close(); });
+    uiEl.querySelectorAll('[data-cb-mini-tab]').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        activeTab=btn.getAttribute('data-cb-mini-tab');
+        renderUI();
+        setSheetCollapsed(false);
+      });
+    });
+    var controls=uiEl.querySelector('#cbControls');
+    var sheetDrag=null, suppressSheetClick=false;
+    function sheetTravel() {
+      return Math.max(0,controls.offsetHeight-uiEl.querySelector('#cbMini').offsetHeight);
+    }
+    controls.addEventListener('pointerdown',function(e){
+      if(e.pointerType==='mouse' && e.button!==0) return;
+      suppressSheetClick=false;
+      var t=e.target;
+      if(!t.closest || t.closest('input,textarea,select,#cbCloseBtn')) return;
+      var body=t.closest('.cb-body');
+      sheetDrag={id:e.pointerId,x:e.clientX,y:e.clientY,start:sheetCollapsed?sheetTravel():0,travel:sheetTravel(),collapsed:sheetCollapsed,moved:false,time:Date.now(),body:body};
+    });
+    window.addEventListener('pointermove',function(e){
+      if(!sheetDrag || e.pointerId!==sheetDrag.id) return;
+      var d=sheetDrag, dx=e.clientX-d.x, dy=e.clientY-d.y;
+      if(!d.moved) {
+        if(Math.abs(dx)>10 && Math.abs(dx)>Math.abs(dy)){sheetDrag=null;return;}
+        if(Math.abs(dy)<8) return;
+        if(d.body && (d.body.scrollHeight>d.body.clientHeight+2)) {
+          sheetDrag=null;return;
+        }
+        d.moved=true;
+        controls.classList.add('dragging');
+        try{controls.setPointerCapture(e.pointerId);}catch(err){}
+      }
+      var pos=Math.max(0,Math.min(d.travel,d.start+dy));
+      controls.style.transform='translate3d(0,'+pos+'px,0)';
+      var f=d.travel?pos/d.travel:0;
+      var ex=uiEl.querySelector('#cbExpanded'), mi=uiEl.querySelector('#cbMini');
+      ex.style.opacity=String(Math.max(0,1-f*1.8));
+      mi.style.opacity=String(Math.min(1,Math.max(0,(f-.35)*1.8)));
+      e.preventDefault();
+    },{passive:false});
+    function finishSheetDrag(e) {
+      if(!sheetDrag || (e && e.pointerId!==sheetDrag.id)) return;
+      var d=sheetDrag; sheetDrag=null;
+      if(!d.moved) return;
+      suppressSheetClick=true;
+      var dy=e ? e.clientY-d.y : 0;
+      var next=d.collapsed;
+      if(dy>48) next=true;
+      else if(dy< -48) next=false;
+      else if(e && e.type!=='pointercancel') {
+        var speed=dy/Math.max(1,Date.now()-d.time);
+        if(Math.abs(speed)>.55 && Math.abs(dy)>15) next=dy>0;
+      }
+      controls.classList.remove('dragging');
+      controls.style.transform='';
+      uiEl.querySelector('#cbExpanded').style.opacity='';
+      uiEl.querySelector('#cbMini').style.opacity='';
+      setSheetCollapsed(next);
+      setTimeout(function(){suppressSheetClick=false;},350);
+    }
+    window.addEventListener('pointerup',finishSheetDrag);
+    window.addEventListener('pointercancel',finishSheetDrag);
+    controls.addEventListener('click',function(e){
+      if(suppressSheetClick){e.preventDefault();e.stopPropagation();suppressSheetClick=false;return;}
+      var t=e.target;
+      if(t.closest('#cbCloseBtn')) return;
+      if(t.closest('[data-cb-sheet-toggle]')){setSheetCollapsed(!sheetCollapsed);return;}
+      if(t.closest('[data-cb-sheet-tap]') && !t.closest('button')) setSheetCollapsed(!sheetCollapsed);
+    },true);
+    window.addEventListener('resize',function(){if(isOpen) fitTownPreview();});
 
     uiEl.querySelector('#cbCloseBtn').addEventListener('click', close);
     uiEl.querySelector('#cbDoneBtn').addEventListener('click', function() {
@@ -993,7 +1200,7 @@
       btn.addEventListener('click', function(e) {
         e.stopPropagation();
         previewNight = btn.getAttribute('data-cb-prev-mode') === 'night';
-        uiEl.classList.toggle('cb-night-ui', previewNight);
+         uiEl.classList.toggle('cb-night-ui', previewNight); uiEl.classList.toggle('cb-day-ui', !previewNight);
         updatePreviewSvg();
         renderUI();
       });
@@ -1001,7 +1208,7 @@
 
     // Press-and-hold to compare with original Classic (works on button or preview canvas)
     var startCompare = function(e) {
-      if (e.target && e.target.closest && e.target.closest('.cb-prev-top-right')) return;
+      if (!e.target || !e.target.closest || !e.target.closest('#cbCompareBtn')) return;
       comparingOriginal = true;
       updatePreviewSvg();
     };
@@ -1012,6 +1219,10 @@
     };
     var prevWrap = uiEl.querySelector('#cbPreviewWrap');
     prevWrap.addEventListener('pointerdown', startCompare);
+    var compareBtn=uiEl.querySelector('#cbCompareBtn');
+    compareBtn.addEventListener('contextmenu',function(e){e.preventDefault();});
+    compareBtn.addEventListener('keydown',function(e){if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();comparingOriginal=true;updatePreviewSvg();}});
+    compareBtn.addEventListener('keyup',function(e){if(e.key===' '||e.key==='Enter')endCompare();});
     window.addEventListener('pointerup', endCompare);
     window.addEventListener('pointercancel', endCompare);
     prevWrap.addEventListener('pointerleave', endCompare);
@@ -1103,6 +1314,10 @@
 
   function renderUI() {
     if (!uiEl) return;
+    queueMicrotask(function(){
+      var b=uiEl && uiEl.querySelector('#cbBody');
+      if(b) b.style.touchAction=b.scrollHeight>b.clientHeight+2?'pan-y':'none';
+    });
     var activePresetId = activeState ? activeState.preset : 'classic';
     var badge = uiEl.querySelector('#cbActiveBadge');
     if (badge) badge.textContent = activeState ? (activeState.name || (PRESET_MAP[activePresetId] ? PRESET_MAP[activePresetId].name : 'Custom')) : 'Classic';
@@ -1129,6 +1344,12 @@
       var on = btn.getAttribute('data-cb-tab') === activeTab;
       btn.classList.toggle('on', on);
       btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+
+    uiEl.querySelectorAll('[data-cb-mini-tab]').forEach(function(btn) {
+      var on=btn.getAttribute('data-cb-mini-tab')===activeTab;
+      btn.classList.toggle('on',on);
+      btn.setAttribute('aria-selected',on?'true':'false');
     });
 
     var body = uiEl.querySelector('#cbBody');
@@ -1226,12 +1447,14 @@
     if (typeof closeRoutePanel === 'function') { try { closeRoutePanel(); } catch (e) {} }
     buildSheet();
     previewNight = document.body.classList.contains('night');
-    uiEl.classList.toggle('cb-night-ui', previewNight);
+     uiEl.classList.toggle('cb-night-ui', previewNight); uiEl.classList.toggle('cb-day-ui', !previewNight);
     if (tab && ['roads','buildings','nature','water','labels','saved'].indexOf(tab) !== -1) activeTab = tab;
     else if (tab === 'presets' || tab === 'customize') activeTab = 'roads';
     isOpen = true;
     comparingOriginal = false;
+    setSheetCollapsed(false);
     updatePreviewSvg();
+    fitTownPreview();
     renderUI();
     document.body.classList.add('cb-editor-open');
     requestAnimationFrame(function() { if (uiEl) uiEl.classList.add('open'); });
@@ -1267,7 +1490,7 @@
     setLabelDensity: setLabelDensity,
     undo: undo,
     canUndo: function() { return undoStack.length > 0; },
-    setPreviewNight: function(n) { previewNight = !!n; if (uiEl) uiEl.classList.toggle('cb-night-ui', previewNight); if (isOpen) { updatePreviewSvg(); renderUI(); } },
+    setPreviewNight: function(n) { previewNight = !!n; if (uiEl)  uiEl.classList.toggle('cb-night-ui', previewNight); uiEl.classList.toggle('cb-day-ui', !previewNight); if (isOpen) { updatePreviewSvg(); renderUI(); } },
     setCompareOriginal: function(c) { comparingOriginal = !!c; if (isOpen) updatePreviewSvg(); },
     resetToClassic: resetToClassic,
     clearActive: clearActive,
@@ -1276,6 +1499,8 @@
     renameSavedStyle: renameSavedStyle,
     deleteSavedStyle: deleteSavedStyle,
     getSavedStyles: loadSavedStyles,
+    setCollapsed: setSheetCollapsed,
+    isCollapsed: function() { return sheetCollapsed; },
     setTab: function(t) { activeTab = t; if (isOpen) renderUI(); },
     renderUI: renderUI
   };
