@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v60" />
+  <meta name="castle-maps-version" content="v61" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -4632,8 +4632,8 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
         ].map(w=>Object.assign(w,{sx:w.s,fin:fin(w.k),rig:rigOf('camp-rig-'+w.k,names)})),
         dogs:[
           // Out of the door, wide around the fire, then back in to grab the rope.
-          {k:'a',x:94,y:591,sx:1.05,s:1.05,t0:1.85,t1:3.3,pts:[[146,442],[132,505],[100,556],[66,578],[74,592],[94,591]]},
-          {k:'b',x:266,y:591,sx:-1.05,s:1.05,t0:2.0,t1:3.42,pts:[[160,442],[205,495],[262,552],[294,578],[286,592],[266,591]]}
+          {k:'a',x:94,y:591,sx:1.05,s:1.05,t0:1.45,t1:2.75,pts:[[146,442],[132,505],[100,556],[66,578],[74,592],[94,591]]},
+          {k:'b',x:266,y:591,sx:-1.05,s:1.05,t0:1.55,t1:2.9,pts:[[160,442],[205,495],[262,552],[294,578],[286,592],[266,591]]}
         ].map(d=>{const n=['body','up','l1','l2','l3','l4','tail','head'];return Object.assign(d,{fin:fin(d.k),front:rigOf('camp-rig-'+d.k,n),back:rigOf('camp-rigb-'+d.k,n)});})
       };
     }
@@ -4658,7 +4658,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     return [0,1].map(j=>.5*(2*p1[j]+(p2[j]-p0[j])*s+(2*p0[j]-5*p1[j]+4*p2[j]-p3[j])*s*s+(3*p1[j]-p0[j]-3*p2[j]+p3[j])*s*s*s));
   }
   const p0y=(d,u)=>spline(d.pts,u)[1];
-  const tugPull=(a,reduced)=>reduced?0:Math.sin(a*3.1)*4+Math.sin(a*5.3)*1.2;
+  const tugPull=(a,reduced)=>reduced?0:Math.sin((a-2.9)*4.0)*-7+Math.sin((a-2.9)*6.0)*1.5;
 
   function renderDay(t,a,reduced){
     cast.people.forEach(w=>{
@@ -4683,10 +4683,10 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
       tf(r.out,'rotate('+fmt(-cyc*6*amp)+' '+w.armOut[0]+' '+w.armOut[1]+')');
     });
     // The tug eases in as soon as both dogs have the rope.
-    const live=smooth(seg(t,3.15,3.6));
+    const live=smooth(seg(t,2.6,2.9));
     const pull=tugPull(a,reduced)*live;
-    const lean=reduced?0:-2*live,rock=reduced?0:Math.sin(a*3.1)*2*live;
-    const wagA=reduced?0:Math.sin(a*10)*16,wagB=reduced?0:Math.sin(a*10+1.5)*16;
+    const lean=reduced?0:-3*live,rock=reduced?0:(tugPull(a,reduced)/8.5)*-3.5*live;
+    const wagA=reduced?0:Math.sin(a*12)*22,wagB=reduced?0:Math.sin(a*12+1.5)*22;
     cast.dogs.forEach((d,n)=>{
       const q=seg(t,d.t0,d.t1),done=q>=1;
       const sign=n?-1:1,wag=n?wagB:wagA;
@@ -4723,7 +4723,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
       tf(r.tail,'rotate('+fmt(wag)+' -27 -28)');
     });
     // The rope lies slack on the ground from early on; each dog lifts its end.
-    const liftA=easeInOut(seg(t,2.95,3.28)),liftB=easeInOut(seg(t,3.08,3.4));
+    const liftA=easeInOut(seg(t,2.45,2.73)),liftB=easeInOut(seg(t,2.55,2.88));
     const taut=liftA>=1&&liftB>=1;
     const tin=$('camp-tug-in'),loose=$('camp-rope-ground');
     show(tin,taut);show(loose,!taut);
@@ -4760,8 +4760,8 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     fade(poseElements.alex,appear);fade(poseElements.wife,appear);
     fade(poseElements.a,smooth(seg(t,.6,1.1)));fade(poseElements.b,smooth(seg(t,.55,1.0)));
     for(const [k,offset] of [['a',0],['b',1.4]]){
-      const breath=reduced?0:Math.sin(a*1.8+offset);
-      tf($('camp-breathe-'+k),'scale(1 '+fmt(1+.035*breath)+')');
+      const breath=reduced?0:Math.sin(a*2.5+offset);
+      tf($('camp-breathe-'+k),'scale(1 '+fmt(1+.055*breath)+')');
       $('camp-z-'+k).style.opacity=fmt(reduced?.65:.45+.3*(.5+.5*Math.sin(a*1.5+offset)));
     }
     const done=t>=BLANKET_END;
@@ -5490,21 +5490,27 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
       }
     }
 
-    // Dogs come alive: occasional tail wag when awake, ear twitch, sleepy stretch.
+    // Dogs come alive: layer small details over the current tug and tail animation.
     if(!sleeping){
       const awake=cast.day;
       ['a','b'].forEach((k,n)=>{
         const tail=$('camp-tail-'+k);
+        const burstStart=awake?3.35+n*.85:1.25+n*1.05;
+        const burstCycle=((time-burstStart)%3.8+3.8)%3.8;
+        const burstLen=awake?.65:1.05;
+        const burst=!reduced&&time>=burstStart&&burstCycle<burstLen?Math.sin(Math.PI*burstCycle/burstLen):0;
+        // A sleepy dog occasionally thumps its tail while dreaming.
+        const nightWag=awake||reduced?0:Math.sin(time*7+n)*11*burst+Math.sin(time*2.2+n*1.7)*2.5;
+        const dayHead=awake&&!reduced?smooth(seg(t,2.9,3.15)):0;
+        const headAngle=reduced?0:awake
+          ? dayHead*(Math.sin(time*4.2+n*1.4)*4.5+Math.sin(burstCycle/burstLen*Math.PI*4)*9*burst)
+          : -10*burst;
         if(tail){
           if(tail.dataset.detailBase===undefined)tail.dataset.detailBase=tail.getAttribute('transform')||'';
-          const period=awake?5.2+n*1.4:7.2+n*1.1;
-          const cyc=((time+n*2.3)/period)%1;
-          let add='';
-          if(!reduced&&cyc<.26){
-            const u=cyc/.26,env=Math.sin(Math.PI*u);
-            add=awake?' rotate('+fmt(Math.sin(u*Math.PI*6)*15*env)+' -24 -28)':' rotate('+fmt(Math.sin(u*Math.PI*2)*5*env)+' -24 -8)';
-          }
-          tail.setAttribute('transform',tail.dataset.detailBase+add);
+          // renderDay writes a fresh tail transform every frame; never reuse its first frame.
+          const base=awake?(tail.getAttribute('transform')||''):tail.dataset.detailBase;
+          const add=awake?'':' rotate('+fmt(nightWag)+' -25 -11)';
+          tf(tail,base+add);
         }
         const pose=$('camp-pose-'+k);
         if(pose){
@@ -5512,13 +5518,52 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
           const ec=((time+n*3.1+1.4)/(awake?6.4:7.8))%1;
           heads.forEach(h=>{
             if(h.dataset.detailBase===undefined)h.dataset.detailBase=h.getAttribute('transform')||'';
-            const twitch=!reduced&&ec<.07?Math.sin(ec/.07*Math.PI*2)*10:0;
-            h.setAttribute('transform',h.dataset.detailBase+(twitch?' rotate('+fmt(twitch)+' 0 -4)':''));
+            const twitch=!reduced&&ec<.07?Math.sin(ec/.07*Math.PI*2)*(awake?3:8):0;
+            const angle=headAngle+twitch;
+            tf(h,h.dataset.detailBase+(angle?' rotate('+fmt(angle)+(awake?' 17 5':' -5 8')+')':''));
           });
           if(pose.dataset.detailBase===undefined)pose.dataset.detailBase=pose.getAttribute('transform')||'';
           const sc=((time+n*4.3+3)/10.5)%1;
           const stretch=!reduced&&sc<.14?Math.sin(Math.PI*sc/.14):0;
-          pose.setAttribute('transform',pose.dataset.detailBase+(stretch?' translate('+fmt(stretch*(awake?2.5:-1.5))+' '+fmt(-stretch*(awake?1.2:2.2))+') scale('+fmt(1+stretch*.035)+' '+fmt(1+(awake?.02:.05)*stretch)+')':''));
+          let base=pose.dataset.detailBase;
+          if(awake){
+            base=pose.getAttribute('transform')||'';
+          }else{
+            const rain=shakeTransforms.get(pose);
+            if(rain&&rain.full===pose.getAttribute('transform'))base=rain.base;
+          }
+          let extra=stretch?' translate('+fmt(stretch*(awake?1:-1.5))+' '+fmt(-stretch*(awake?.6:2.2))+') scale('+fmt(1+stretch*(awake?.01:.035))+' '+fmt(1+(awake?.01:.05)*stretch)+')':'';
+          if(awake&&dayHead){
+            // Small braced steps as one dog wins a pull and the other pulls back.
+            const step=Math.abs(Math.sin(time*6+n*Math.PI*.5));
+            extra=' translate(0 '+fmt(-1.1*step*dayHead)+')'+extra;
+          }
+          tf(pose,base+extra);
+
+          // Alternative crew pets are separate artwork; give them the same body motion.
+          const host=poseElements[k];
+          if(host&&screen.dataset.crew==='custom'){
+            for(const pet of host.children){
+              if(!pet.classList.contains('crew-shape')&&!pet.classList.contains('crew-cat'))continue;
+              if(pet._dogBase===undefined)pet._dogBase=pet.getAttribute('transform')||'';
+              let motion=pose.getAttribute('transform')||'';
+              if(!awake){
+                const breathing=$('camp-breathe-'+k);
+                if(breathing)motion+=' '+(breathing.getAttribute('transform')||'');
+              }
+              tf(pet,reduced?pet._dogBase:(motion+' '+pet._dogBase).trim());
+              const cat=pet.classList.contains('crew-cat');
+              const wag=cat?(reduced?0:Math.sin(time*3+n)*9):awake?(n?Math.sin(time*12+1.5):Math.sin(time*12))*(reduced?0:22):nightWag;
+              for(const part of pet.querySelectorAll('.crew-pet-tail,.crew-cat-tail')){
+                tf(part,reduced?'':'rotate('+fmt(wag)+' '+(cat?'-17 -4':awake?'-26 -22':'-25 -10')+')');
+              }
+              const ph=pet.querySelector('.crew-pet-head');
+              if(ph){
+                if(ph._dogBase===undefined)ph._dogBase=ph.getAttribute('transform')||'';
+                tf(ph,ph._dogBase+(headAngle?' rotate('+fmt(headAngle)+' 0 0)':''));
+              }
+            }
+          }
         }
       });
     }else if(!reduced){
@@ -6923,7 +6968,7 @@ CastleSplash.play();
       </section>
               <!-- Castle Maps tour replay -->
               <button type="button" id="castleTourReplay"><span>Take the tour</span><span aria-hidden="true">›</span></button>
-              <div id="castleAppVersion">Castle Maps · v60</div>
+              <div id="castleAppVersion">Castle Maps · v61</div>
               <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
   </div>
@@ -29236,7 +29281,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v60';
+      var VERSION = 'castle-maps-v61';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
@@ -33650,7 +33695,7 @@ function catArt(t,pre){
   '<path d="M-18 -2 C-22 -12 -17 -26 -6 -28 C4 -30 12 -26 14 -18 L15 -2 Z" fill="'+c+'" '+line+'/>'+
   '<path d="M2 -3 L2 -14 Q2 -18 6 -18 L11 -18 L12 -3 Z M-6 -2 L-5 -8 L4 -8 L4 -2 Z" fill="'+shade(c,-.08)+'" '+line+'/>'+
   markingsArt(t,c)+
-  '<g transform="translate(12 -30)">'+
+  '<g class="crew-pet-head" transform="translate(12 -30)">'+
    '<path d="M-10 -4 L-11 -16 L-3 -10 L4 -10 L11 -16 L10 -4 Q11 6 0 9 Q-11 6 -10 -4 Z" fill="'+c+'" '+line+'/>'+
    '<path d="M-9 -13 L-9.5 -8 L-6 -10 M9 -13 L9.5 -8 L6 -10" fill="#D9A0A0" stroke="none"/>'+
    (t.markings==='tabby'?'<path d="M-3 -9 l1 4 M0 -10 l0 4 M3 -9 l-1 4" stroke="'+dk+'" stroke-width=".9"/>':'')+
@@ -33666,13 +33711,13 @@ function dogShapeArt(t,lying){
  var s='<g class="crew-shape" data-shape="'+t.shape+'">';
  if(lying){
   s+='<ellipse cx="0" cy="1" rx="30" ry="3" style="fill:var(--camp-shadow)" opacity=".12" stroke="none"/>';
-  if(lab)s+='<path d="M-24 -6 C-36 -4 -42 -8 -40 -14" fill="none" stroke="'+c+'" stroke-width="6" stroke-linecap="round"/><path d="M-24 -6 C-36 -4 -42 -8 -40 -14" fill="none" stroke="'+cd+'" stroke-width=".8" opacity=".5"/>';
-  else if(fl)s+='<circle cx="-25" cy="-12" r="7" fill="'+c+'" '+o+'/>';
-  else s+='<path d="M-24 -8 C-34 -10 -38 -18 -34 -22 C-32 -16 -28 -14 -23 -14 Z" fill="'+c+'" '+o+'/>';
+  if(lab)s+='<path class="crew-pet-tail" d="M-24 -6 C-36 -4 -42 -8 -40 -14" fill="none" stroke="'+c+'" stroke-width="6" stroke-linecap="round"/><path class="crew-pet-tail" d="M-24 -6 C-36 -4 -42 -8 -40 -14" fill="none" stroke="'+cd+'" stroke-width=".8" opacity=".5"/>';
+  else if(fl)s+='<circle class="crew-pet-tail" cx="-25" cy="-12" r="7" fill="'+c+'" '+o+'/>';
+  else s+='<path class="crew-pet-tail" d="M-24 -8 C-34 -10 -38 -18 -34 -22 C-32 -16 -28 -14 -23 -14 Z" fill="'+c+'" '+o+'/>';
   s+=fl?'<path d="M-28 -4 Q-32 -12 -26 -16 Q-26 -22 -19 -21 Q-14 -26 -8 -22 Q-2 -26 4 -21 Q10 -23 13 -17 L16 -8 Q18 -2 12 0 L-24 0 Q-30 -1 -28 -4 Z" fill="'+c+'" '+o+'/>':'<path d="M-26 -3 C-28 -14 -20 -20 -8 -20 C4 -20 12 -17 16 -10 L18 -2 Q10 1 -24 0 Q-28 -1 -26 -3 Z" fill="'+c+'" '+o+'/>';
   s+='<g transform="translate('+(lab?16:-0)+' 0)"></g>';
   var hx=lab?17:14;
-  s+='<g transform="translate('+hx+' -14)">';
+  s+='<g class="crew-pet-head" transform="translate('+hx+' -14)">';
   if(lab)s+='<path d="M-8 -6 Q-15 -4 -14 8 Q-13 13 -8 11 L-4 -3 Z M6 -7 Q13 -5 13 8 Q12 13 7 10 L4 -4 Z" fill="'+dk+'" '+o+'/>';
   else if(fl)s+='<circle cx="-8" cy="-2" r="5" fill="'+c+'" '+o+'/><circle cx="8" cy="-2" r="5" fill="'+c+'" '+o+'/>';
   else s+='<path d="M-8 -4 L-9 -15 L-1 -8 L5 -8 L9 -15 L10 -5 Z" fill="'+c+'" '+o+'/>';
@@ -33682,15 +33727,15 @@ function dogShapeArt(t,lying){
   var k=lab?1.12:1;
   s+='<g transform="scale('+k+')">';
   s+='<ellipse cx="0" cy="1" rx="32" ry="3.5" style="fill:var(--camp-shadow)" opacity=".12" stroke="none"/>';
-  if(lab)s+='<path d="M-26 -12 C-40 -10 -46 -16 -44 -24" fill="none" stroke="'+cd+'" stroke-width="7.5" stroke-linecap="round"/><path d="M-26 -12 C-40 -10 -46 -16 -44 -24" fill="none" stroke="'+c+'" stroke-width="6" stroke-linecap="round"/>';
-  else if(fl)s+='<circle cx="-30" cy="-22" r="8" fill="'+c+'" '+o+'/><circle cx="-33" cy="-15" r="6" fill="'+c+'" '+o+'/>';
-  else s+='<path d="M-26 -12 C-38 -12 -44 -20 -40 -30 C-37 -23 -32 -20 -25 -20 Z" fill="'+c+'" '+o+'/>';
+  if(lab)s+='<path class="crew-pet-tail" d="M-26 -12 C-40 -10 -46 -16 -44 -24" fill="none" stroke="'+cd+'" stroke-width="7.5" stroke-linecap="round"/><path class="crew-pet-tail" d="M-26 -12 C-40 -10 -46 -16 -44 -24" fill="none" stroke="'+c+'" stroke-width="6" stroke-linecap="round"/>';
+  else if(fl)s+='<circle class="crew-pet-tail" cx="-30" cy="-22" r="8" fill="'+c+'" '+o+'/><circle class="crew-pet-tail" cx="-33" cy="-15" r="6" fill="'+c+'" '+o+'/>';
+  else s+='<path class="crew-pet-tail" d="M-26 -12 C-38 -12 -44 -20 -40 -30 C-37 -23 -32 -20 -25 -20 Z" fill="'+c+'" '+o+'/>';
   if(fl)s+='<path d="M-30 -8 Q-36 -16 -30 -22 Q-30 -30 -22 -29 Q-17 -35 -10 -31 Q-3 -36 4 -31 Q12 -34 17 -27 Q24 -26 24 -18 L24 -6 Q25 0 18 0 L-26 0 Q-33 -1 -30 -8 Z" fill="'+c+'" '+o+'/>';
   else s+='<path d="M-28 -6 C-31 -18 -24 -27 -14 -27 C-2 -28 8 -25 15 -22 L20 -10 Q20 -2 12 -1 L-22 0 Q-29 -1 -28 -6 Z" fill="'+c+'" '+o+'/>';
   s+='<path d="M-20 -2 L-21 -12 M-8 -1 L-8 -10 M8 -1 L8 -12" stroke="'+dk+'" stroke-width=".8" opacity=".6"/>';
   s+='<path d="M-23 -1 L-15 -1 L-15 1 L-23 1 Z M12 -1 L20 -1 L20 1 L12 1 Z" fill="'+shade(c,-.06)+'" '+o+'/>';
   s+=markingsArt(t,c);
-  s+='<g transform="translate(20 -30)">';
+  s+='<g class="crew-pet-head" transform="translate(20 -30)">';
   if(lab)s+='<path d="M-9 -8 Q-17 -6 -16 7 Q-15 14 -9 11 L-5 -4 Z M8 -9 Q16 -6 15 8 Q13 14 8 10 L5 -5 Z" fill="'+dk+'" '+o+'/>';
   else if(fl)s+='<circle cx="-10" cy="-3" r="6" fill="'+dk+'" '+o+'/><circle cx="10" cy="-4" r="6" fill="'+dk+'" '+o+'/>';
   else s+='<path d="M-9 -5 L-11 -21 L-1 -12 L5 -13 L10 -22 L12 -7 Z" fill="'+c+'" '+o+'/>';
