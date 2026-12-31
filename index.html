@@ -9814,7 +9814,7 @@ CastleSplash.play();
       }
     }
     function findCategoryPlaces(cat, ref) {
-      return ttCategoryOrNearby(cat.label, ref, function() { return findCategoryPlacesLegacy(cat, ref); }, 30000);
+      return ttCategoryOrNearby(ttCategoryTerm(cat), ref, function() { return findCategoryPlacesLegacy(cat, ref); }, 30000, true);
     }
     function findCategoryPlacesLegacy(cat, ref) {
       return cachedPlaceSearch('cat|' + cat.category + '|' + searchCacheLocation(ref), async function() {
@@ -11453,7 +11453,7 @@ CastleSplash.play();
       var key = (isAddr ? 'geo|' : 'poi|') + ttSearchKey(query) +
         (opts.radius ? '|r' + Math.round(opts.radius) + '@' + (biasRef || ttSearchRef()).lat.toFixed(2) + ',' + (biasRef || ttSearchRef()).lon.toFixed(2) : '') +
         (biasRef && !opts.radius ? '|@' + biasRef.lat.toFixed(2) + ',' + biasRef.lon.toFixed(2) : '') +
-        (opts.limit && opts.limit !== 8 ? '|n' + opts.limit : '');
+        (opts.limit && opts.limit !== 8 ? '|n' + opts.limit : '') + (opts.category ? '|cat' : '');
       function withDist(list) {
         var copy = ttSearchCopy(list);
         if (biasRef) copy.forEach(function(p) { p.distance = haversineMeters(biasRef.lon, biasRef.lat, p.lon, p.lat); });
@@ -11486,7 +11486,7 @@ CastleSplash.play();
         try {
           var ref = biasRef || ttSearchRef(), country = ttSearchCountry(query);
           // Location only biases results. No radius or bounding box: distant US addresses remain searchable.
-          var endpoint = isAddr ? 'geocode' : 'search';
+          var endpoint = isAddr ? 'geocode' : (opts.category ? 'categorySearch' : 'search');
           var url = 'https://api.tomtom.com/search/2/' + endpoint + '/' + encodeURIComponent(query) + '.json?key=' + encodeURIComponent(TOMTOM_KEY) +
             '&lat=' + ref.lat.toFixed(5) + '&lon=' + ref.lon.toFixed(5) + '&limit=' + (opts.limit || 8) +
             (opts.radius ? '&radius=' + Math.round(opts.radius) : '') +
@@ -11596,8 +11596,16 @@ CastleSplash.play();
       return list;
     }
     // TomTom nearby lookup for categories and "search this area" (radius-limited, biased to ref).
-    async function ttNearbySearch(query, ref, radius, limit) {
-      return ttSearch(query, true, { poi: true, ref: ref, radius: radius || 30000, limit: limit || 20 });
+    async function ttNearbySearch(query, ref, radius, limit, category) {
+      return ttSearch(query, true, { poi: true, ref: ref, radius: radius || 30000, limit: limit || 20, category: !!category });
+    }
+    // TomTom category-search terms for the app's category ids (falls back to the category label).
+    var TT_CATEGORY_TERMS = { food: 'restaurant', cafe: 'coffee shop', fast_food: 'fast food', fuel: 'petrol station', bank: 'bank',
+      atm: 'cash dispenser', pharmacy: 'pharmacy', hotel: 'hotel', mechanic: 'car repair', grocery: 'grocery store', convenience: 'convenience store',
+      parking: 'parking garage', hospital: 'hospital', charging: 'electric vehicle charging station', bakery: 'bakery', bar: 'bar', pizza: 'pizza',
+      park: 'park', cinema: 'cinema', gym: 'gym', mall: 'shopping center', airport: 'airport', laundry: 'laundry', dentist: 'dentist', vet: 'veterinarian' };
+    function ttCategoryTerm(cat) {
+      return (cat && (TT_CATEGORY_TERMS[cat.category] || cat.label)) || '';
     }
     function ttName(p) {
       var n = String(p && p.name || '').replace(/&/g, ' and ');
@@ -11660,7 +11668,9 @@ CastleSplash.play();
       try {
         items = await legacy(function(partial) { show(partial || []); });
       } catch (err) {
-        if (castleDeviceOffline()) return offlineList();
+        // TomTom and the fallback both failed: offer saved places and recent searches.
+        var offAll = castleOfflineMatches(query);
+        if (offAll.length || castleDeviceOffline()) return show(castleMarkOffline(offAll));
         throw err;
       }
       items = items || [];
@@ -11670,10 +11680,10 @@ CastleSplash.play();
     }
 
     // Category / nearby text search: TomTom first, legacy Photon/Overpass only if TomTom fails.
-    async function ttCategoryOrNearby(query, ref, legacy, radius) {
+    async function ttCategoryOrNearby(query, ref, legacy, radius, category) {
       if (castleDeviceOffline()) return castleMarkOffline(castleOfflineMatches(query));
       var tt;
-      try { tt = await ttNearbySearch(query, ref, radius || 30000, 20); } catch (e) { tt = ttMark([], false, 'error'); }
+      try { tt = await ttNearbySearch(query, ref, radius || 30000, 20, category); } catch (e) { tt = ttMark([], false, 'error'); }
       if (tt._ttOk !== false) {
         var list = tt.slice().sort(function(a, b) { return a.distance - b.distance; });
         return list;
@@ -11682,7 +11692,8 @@ CastleSplash.play();
       try {
         return await legacy();
       } catch (e) {
-        if (castleDeviceOffline()) return castleMarkOffline(castleOfflineMatches(query));
+        var offCat = castleOfflineMatches(query);
+        if (offCat.length || castleDeviceOffline()) return castleMarkOffline(offCat);
         throw e;
       }
     }
@@ -17650,7 +17661,7 @@ CastleSplash.play();
         } catch (e) {}
       }
       if (q.length >= 3) {
-        var ttStop = category ? await ttNearbySearch(q, automaticSearchReference(), 30000, 8) : await ttSearch(q, true);
+        var ttStop = category ? await ttNearbySearch(ttCategoryTerm(category), automaticSearchReference(), 30000, 8, true) : await ttSearch(q, true);
         ttAnswered = ttStop._ttOk !== false;
         if (ttStop.length) {
           var ttInfo = ttSearchAddressInfo(q);
@@ -26145,8 +26156,12 @@ CastleSplash.play();
               }, ttOptions);
             } else {
 // v64 ttsearch: category chips are shown above; places come from TomTom only.
+              var typedCat = catMatches.length === 1 || (catMatches.length && catMatches[0].match === 'exact') ? catMatches[0] : null;
               if (castleDeviceOffline()) places = castleMarkOffline(castleOfflineMatches(q));
-              else if (q.length >= 3) {
+              else if (typedCat && q.length >= 3) {
+                places = await ttCategoryOrNearby(ttCategoryTerm(typedCat), ref, function() { return findCategoryPlacesLegacy(typedCat, ref); }, 30000, true);
+                if (places && places._offline) castleMarkOffline(places);
+              } else if (q.length >= 3) {
                 places = await ttCombinedSearch(q, async function() {
                   return (await geoDeadline(searchNamedPlaces(q, ref, {
                     submitted: false,
