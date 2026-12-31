@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v56" />
+  <meta name="castle-maps-version" content="v57" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -3652,6 +3652,66 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     }
     .stop-row-menu.cm-stop-popover .stop-menu-item { flex-shrink: 0; font-weight: 300; }
   </style>
+
+<style id="homeCastleStyle">
+#map .maplibregl-marker.hcm-home {
+  --hcm-line:#A62B22; --hcm-fill:#FBF5E8;
+  width:32px !important; height:38px !important;
+  display:block !important; padding:0 !important; margin:0 !important;
+  border:0 !important; border-radius:0 !important; background:transparent !important;
+  box-shadow:none !important; overflow:visible !important;
+  font-size:0 !important; line-height:0 !important;
+  -webkit-tap-highlight-color:transparent;
+}
+body.night #map .maplibregl-marker.hcm-home { --hcm-line:#FFC24A; --hcm-fill:#1C1712; }
+html[data-color-theme]:not([data-color-theme="castle"]) body #map .maplibregl-marker.hcm-home {
+  --hcm-line:var(--cm-accent,#A62B22); --hcm-fill:var(--cm-surface,#FBF5E8);
+}
+#map .maplibregl-marker.hcm-home > :not(.hcm-art):not(.connect-badge) { display:none !important; }
+#map .maplibregl-marker.hcm-home::before,
+#map .maplibregl-marker.hcm-home::after { content:none !important; display:none !important; }
+#map .maplibregl-marker.hcm-home > .hcm-art {
+  position:absolute; inset:0; display:block; width:100%; height:100%;
+  transform:scale(var(--hcm-scale,1)); transform-origin:50% 100%;
+  filter:drop-shadow(0 2px 3px rgba(46,41,36,.30));
+  pointer-events:auto;
+  transition:transform 160ms ease;
+}
+body.night #map .maplibregl-marker.hcm-home > .hcm-art { filter:drop-shadow(0 2px 5px rgba(0,0,0,.72)); }
+#map .maplibregl-marker.hcm-home.selected > .hcm-art { transform:scale(calc(var(--hcm-scale,1) * 1.06)); }
+#map .maplibregl-marker.hcm-home.connect-selected > .hcm-art {
+  filter:drop-shadow(0 0 2px var(--hcm-line)) drop-shadow(0 0 5px var(--hcm-line));
+}
+#map .maplibregl-marker.hcm-home .hcm-art svg {
+  display:block; width:100%; height:100%; overflow:visible;
+  fill:none; stroke:var(--hcm-line); stroke-width:1.45;
+  stroke-linecap:round; stroke-linejoin:round;
+}
+#map .maplibregl-marker.hcm-home .hcm-art .hcm-pin,
+#map .maplibregl-marker.hcm-home .hcm-art .hcm-castle { fill:var(--hcm-fill); }
+#map .maplibregl-marker.hcm-home .hcm-art .hcm-line { fill:none; }
+#map .maplibregl-marker.hcm-home .hcm-art .hcm-pennant {
+  fill:var(--hcm-line); stroke-width:1.1;
+  transform-box:view-box; transform-origin:24px 8px;
+  animation:hcmPennant 3.8s ease-in-out infinite;
+}
+#map .maplibregl-marker.hcm-home.fav-pin,
+#map .maplibregl-marker.hcm-home.hcm-standalone { z-index:3; cursor:pointer; }
+#map .maplibregl-marker.hcm-home .connect-badge { left:23px; top:-5px; }
+#map .maplibregl-marker.hcm-home.hcm-duplicate,
+body.draw-connect #map .maplibregl-marker.hcm-standalone { display:none !important; }
+#map .maplibregl-marker.hcm-standalone.hcm-low-zoom { display:none !important; }
+body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { display:none !important; }
+@keyframes hcmPennant {
+  0%,100% { transform:scaleY(1) skewY(0deg); }
+  35% { transform:scaleY(.78) skewY(-7deg); }
+  70% { transform:scaleY(1.08) skewY(5deg); }
+}
+@media (prefers-reduced-motion:reduce) {
+  #map .maplibregl-marker.hcm-home .hcm-art .hcm-pennant { animation:none !important; transform:none !important; }
+  #map .maplibregl-marker.hcm-home > .hcm-art { transition:none !important; }
+}
+</style>
 </head>
 <body>
   <div id="splashScreen" onclick="dismissSplash(true)">
@@ -6658,7 +6718,7 @@ CastleSplash.play();
       </section>
               <!-- Castle Maps tour replay -->
               <button type="button" id="castleTourReplay"><span>Take the tour</span><span aria-hidden="true">›</span></button>
-              <div id="castleAppVersion">Castle Maps · v56</div>
+              <div id="castleAppVersion">Castle Maps · v57</div>
               <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
   </div>
@@ -9131,6 +9191,7 @@ CastleSplash.play();
       pendingPin = { lon: lon, lat: lat, label: lat.toFixed(4) + ', ' + lon.toFixed(4) };
       var el = document.createElement('div'); el.className = 'dropped-pin-dot';
       pendingPinMarker = new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(map);
+      if (window.CastleHomeCastle) window.CastleHomeCastle.track(pendingPinMarker, 'drop');
       document.getElementById('pinSheetLabel').textContent = pendingPin.label;
       if (window.CastleMapSearch && typeof window.CastleMapSearch.openDroppedPin === 'function') {
         window.CastleMapSearch.openDroppedPin(lon, lat);
@@ -11906,6 +11967,7 @@ CastleSplash.play();
       markerEl.className = 'poi-pin selected-search-pin';
       markerEl.textContent = '•';
       selectedSearchMarker = new maplibregl.Marker({ element: markerEl }).setLngLat([Number(place.lon), Number(place.lat)]).addTo(map);
+      if (window.CastleHomeCastle) window.CastleHomeCastle.track(selectedSearchMarker, 'search');
       input.blur();
       syncRouteActionButton();
       var body = document.getElementById('sheetBody');
@@ -12052,7 +12114,9 @@ CastleSplash.play();
         pin.className = 'poi-pin';
         pin.textContent = idx + 1;
         pin.onclick = function() { selectPoiOption(poi, inputEl); };
-        poiMarkers.push(new maplibregl.Marker({ element: pin }).setLngLat([poi.lon, poi.lat]).addTo(map));
+        var poiMarker = new maplibregl.Marker({ element: pin }).setLngLat([poi.lon, poi.lat]).addTo(map);
+        poiMarkers.push(poiMarker);
+        if (window.CastleHomeCastle) window.CastleHomeCastle.track(poiMarker, 'search');
 
         var card = document.createElement('div');
         card.className = 'poi-card';
@@ -13175,6 +13239,7 @@ CastleSplash.play();
           if (idx === 0) return;
           var pin = document.createElement('div'); pin.className = 'eink-pin route-pin'; pin.textContent = idx;
           var marker = new maplibregl.Marker({ element: pin }).setLngLat([c.lon, c.lat]).addTo(map);
+          if (window.CastleHomeCastle) window.CastleHomeCastle.track(marker, 'route');
           marker._castleStopIndex = idx; routeMarkers.push(marker);
         });
         routeAlternatives = [data.routes[0]];
@@ -18238,6 +18303,7 @@ CastleSplash.play();
           var el = document.createElement('div'); el.className = 'eink-pin route-pin';
           el.textContent = gpsStart ? idx : idx + 1;
           var marker = new maplibregl.Marker({ element: el }).setLngLat([pt.lon, pt.lat]).addTo(map);
+            if (window.CastleHomeCastle) window.CastleHomeCastle.track(marker, 'route');
           marker._castleStopIndex = idx;
           routeMarkers.push(marker);
         });
@@ -21755,6 +21821,7 @@ CastleSplash.play();
           : '<span class="connect-place-inner"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.2" y="7.5" width="17.6" height="12" rx="2"/><path d="M8.5 7.5V5.8A1.8 1.8 0 0 1 10.3 4h3.4a1.8 1.8 0 0 1 1.8 1.8v1.7"/></svg></span>';
         var marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([hw.lon, hw.lat]).addTo(map);
         connectPlaceMarkers.push({ id: 'hw:' + slot, el: el, marker: marker });
+        if (window.CastleHomeCastle) window.CastleHomeCastle.track(marker, 'connect', { slot: slot });
       });
     }
 
@@ -26200,6 +26267,7 @@ CastleSplash.play();
             .setLngLat([place.lon, place.lat])
             .addTo(map);
           msMarkers.push(marker);
+          if (window.CastleHomeCastle) window.CastleHomeCastle.track(marker, 'search');
         });
 
         stripEl.innerHTML = msResults.map(function(place, i) {
@@ -26744,6 +26812,29 @@ CastleSplash.play();
         msOpenPlaceCard(0, !!shouldFly);
       }
 
+      function msOpenHomePlace(home) {
+        if (!home) return;
+        msDropStaleSearch();
+        msClearPinsOnly();
+        if (typeof closePinSheet === 'function' && pendingPin) closePinSheet();
+        msCloseDropdown();
+        areaBtn.classList.remove('show');
+        msPauseFollowForSearch();
+        var ref = searchReference();
+        if (window.CastleFavorites) window.CastleFavorites.setActiveId(null);
+        msResults = [{
+          name: 'Home',
+          lon: home.lon,
+          lat: home.lat,
+          address: home.address || (home.name !== 'Home' ? home.name : ''),
+          kind: 'Home',
+          distance: haversineMeters(ref.lon, ref.lat, home.lon, home.lat)
+        }];
+        msSelectedIdx = 0;
+        msSingleResult = true;
+        msCategory = null;
+        msOpenPlaceCard(0, true);
+      }
       // v40: a favorite or dropped pin replaces any earlier search.
       function msDropStaleSearch() {
         msCancelSuggestions();
@@ -26824,10 +26915,226 @@ CastleSplash.play();
         getResults: function() { return msResults.slice(); },
         openCard: msOpenPlaceCard,
         openFavorite: msOpenFavorite,
+        openHome: msOpenHomePlace,
         directionsTo: msActionDirections,
         openDroppedPin: msOpenDroppedPin,
         routeAheadFromGps: msRouteAheadFromGps
       };
+    })();
+
+    /* ===== v57: Saved Home castle markers ===== */
+    (function initHomeCastles() {
+      var KEY = 'castle_maps_favorites_v1';
+      var entries = [], standalone = null, standaloneKey = '', queued = false;
+      var SVG =
+        '<svg viewBox="0 0 48 56" aria-hidden="true" focusable="false">' +
+        '<path class="hcm-pin" d="M24 1.5C11.5 1.5 2 9.6 2 21.5c0 12.3 13.2 22.8 20.1 30.8a2.5 2.5 0 0 0 3.8 0C32.8 44.3 46 33.8 46 21.5 46 9.6 36.5 1.5 24 1.5Z"/>' +
+        '<path class="hcm-line" d="M24 14V5.5"/>' +
+        '<path class="hcm-pennant" d="M24 5.5h8l-2.6 2.7L32 11h-8"/>' +
+        '<path class="hcm-castle" d="M10 38V18h3.3v3h3.4v-3H20v7h8v-7h3.3v3h3.4v-3H38v20"/>' +
+        '<path class="hcm-line" d="M8.5 38h31M20 25v13M28 25v13"/>' +
+        '<path class="hcm-line" d="M21.3 38v-6.2a2.7 2.7 0 0 1 5.4 0V38M14 25.5v2.5M34 25.5v2.5"/>' +
+        '</svg>';
+
+      function valid(p) {
+        if (!p || p.lat == null || p.lon == null || p.lat === '' || p.lon === '') return null;
+        var lat = Number(p.lat), lon = Number(p.lon);
+        if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+        return { name: String(p.name || ''), lat: lat, lon: lon, address: String(p.address || ''), favId: p.favId || null };
+      }
+      function read() {
+        try {
+          var r = JSON.parse(localStorage.getItem(KEY) || 'null');
+          return r && typeof r === 'object' ? r : {};
+        } catch (e) { return {}; }
+      }
+      function getHome() {
+        var raw = read();
+        try {
+          if (window.CastleHomeWork && typeof window.CastleHomeWork.get === 'function') {
+            var h = window.CastleHomeWork.get('home');
+            if (h && valid(h)) return valid(h);
+          }
+        } catch (e) {}
+        raw = read();
+        if (raw.home && valid(raw.home)) return valid(raw.home);
+        if (!raw.homeCleared && Array.isArray(raw.items)) {
+          var f = raw.items.find(function(x) { return x && String(x.name || '').trim().toLowerCase() === 'home' && valid(x); });
+          if (f) { var v = valid(f); v.favId = f.id || null; return v; }
+        }
+        return null;
+      }
+      function near(a, b) {
+        if (!a || !b || a.lat == null || a.lon == null || b.lat == null || b.lon == null) return false;
+        var dy = (Number(a.lat) - Number(b.lat)) * 111320;
+        var dx = (Number(a.lon) - Number(b.lon)) * 111320 * Math.cos(Number(b.lat) * Math.PI / 180);
+        return isFinite(dx) && isFinite(dy) && Math.hypot(dx, dy) <= 8;
+      }
+      function matches(e, home, raw) {
+        if (!home) return false;
+        if (e.kind === 'connect') return e.slot === 'home';
+        if (e.kind === 'fav') {
+          var f = e.fav;
+          if (home.favId && String(f.id) === String(home.favId)) return near(f, home);
+          var w = raw.work && valid(raw.work);
+          if (w && w.favId && String(w.favId) === String(f.id) && !(home.favId && String(home.favId) === String(f.id))) {
+            // A separately designated Work favorite keeps its existing icon unless it is also Home.
+            return near(f, home) && Math.abs(Number(f.lat) - home.lat) < 1e-7 && Math.abs(Number(f.lon) - home.lon) < 1e-7;
+          }
+          return near(f, home);
+        }
+        var ll = e.marker.getLngLat();
+        return !!ll && near({ lat: ll.lat, lng: ll.lng, lon: ll.lng }, home);
+      }
+      function decorate(e, on) {
+        var el = e.el;
+        if (on === !!e.on) return;
+        e.on = on;
+        if (on) {
+          e.offset = e.marker.getOffset ? e.marker.getOffset() : null;
+          var art = document.createElement('span');
+          art.className = 'hcm-art';
+          art.setAttribute('aria-hidden', 'true');
+          art.innerHTML = SVG;
+          // Route and simple POI pins store their labels as text nodes.
+          Array.prototype.forEach.call(el.childNodes, function(n) {
+            if (n.nodeType === 3) {
+              var wrap = document.createElement('span');
+              wrap.className = 'hcm-original-text';
+              el.replaceChild(wrap, n);
+              wrap.appendChild(n);
+            }
+          });
+          el.appendChild(art);
+          e.art = art;
+          el.classList.add('hcm-home');
+          e.anchor = e.marker._anchor || 'center';
+          if (e.anchor !== 'bottom') {
+            var ox = e.offset ? e.offset.x : 0, oy = e.offset ? e.offset.y : 0;
+            e.marker.setOffset([ox, oy - 19]);
+          }
+        } else {
+          el.classList.remove('hcm-home', 'hcm-duplicate');
+          if (e.art) e.art.remove();
+          e.art = null;
+          Array.prototype.forEach.call(el.querySelectorAll(':scope > .hcm-original-text'), function(w) {
+            while (w.firstChild) el.insertBefore(w.firstChild, w);
+            w.remove();
+          });
+          if (e.offset) e.marker.setOffset([e.offset.x, e.offset.y]);
+          e.offset = null;
+        }
+      }
+      function openStandalone(home) {
+        var fav = window.CastleFavorites && window.CastleFavorites.list().find(function(f) { return near(f, home); });
+        if (fav && window.CastleMapSearch) { window.CastleMapSearch.openFavorite(fav, true); return; }
+        if (window.CastleMapSearch && window.CastleMapSearch.openHome) window.CastleMapSearch.openHome(home);
+      }
+      function visible(el) {
+        if (!el || !el.isConnected) return false;
+        if (el.classList.contains('route-pin-passed')) return false;
+        return el.style.display !== 'none';
+      }
+      function refresh() {
+        queued = false;
+        entries = entries.filter(function(e) {
+          if (e.marker._map || e.el.isConnected) return true;
+          return false;
+        });
+        var home = getHome(), raw = read();
+        entries.forEach(function(e) { decorate(e, matches(e, home, raw)); });
+
+        var baseFav = entries.find(function(e) { return e.kind === 'fav' && e.on; });
+        var key = home && !baseFav ? home.lat + ',' + home.lon : '';
+        if (key !== standaloneKey) {
+          if (standalone) { standalone.remove(); standalone = null; }
+          standaloneKey = key;
+          if (key && typeof map !== 'undefined' && map) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'hcm-standalone';
+            b.addEventListener('click', function(ev) {
+              ev.stopPropagation();
+              var h = getHome();
+              if (h) openStandalone(h);
+            });
+            standalone = new maplibregl.Marker({ element: b, anchor: 'bottom', pitchAlignment: 'viewport', rotationAlignment: 'viewport', subpixelPositioning: true })
+              .setLngLat([home.lon, home.lat]).addTo(map);
+            b.setAttribute('aria-label', 'Home');
+            var se = { marker: standalone, el: b, kind: 'standalone', place: home };
+            decorate(se, true);
+            entries.push(se);
+            standalone._hcmEntry = se;
+          }
+        }
+        entries.forEach(function(e) {
+          if (!e.on || e.kind === 'connect') return;
+          var base = e.kind === 'fav' || e.kind === 'standalone';
+          var dup = false;
+          if (base) {
+            dup = entries.some(function(o) {
+              return o !== e && o.on && (o.kind === 'search' || o.kind === 'route' || o.kind === 'drop') && visible(o.el);
+            });
+          }
+          e.el.classList.toggle('hcm-duplicate', dup);
+        });
+        zoom();
+      }
+      function zoom() {
+        if (typeof map === 'undefined' || !map) return;
+        var z = map.getZoom();
+        var scale = z <= 14 ? .94 : z >= 18 ? 1.1 : .94 + (z - 14) * .04;
+        var root = map.getContainer();
+        var val = scale.toFixed(3);
+        if (root.style.getPropertyValue('--hcm-scale') !== val) root.style.setProperty('--hcm-scale', val);
+        if (standalone) {
+          var el = standalone.getElement();
+          el.classList.toggle('hcm-low-zoom', z < 10.5);
+        }
+      }
+      function schedule() {
+        if (queued) return;
+        queued = true;
+        Promise.resolve().then(function() {
+          try { refresh(); } catch (err) { queued = false; console.error('Home castle refresh failed', err); }
+        });
+      }
+      function track(marker, kind, data) {
+        if (!marker) return marker;
+        var e = { marker: marker, el: marker.getElement(), kind: kind, fav: data && data.fav, slot: data && data.slot };
+        entries.push(e);
+        // Apply synchronously so a Home pin never flashes as another icon.
+        var home = getHome();
+        decorate(e, matches(e, home, read()));
+        schedule();
+        return marker;
+      }
+      window.CastleHomeCastle = { track: track, refresh: schedule, getHome: getHome };
+
+      if (typeof map !== 'undefined' && map) {
+        map.on('zoom', zoom);
+        map.on('load', schedule);
+        var obs = new MutationObserver(function(records) {
+          for (var i = 0; i < records.length; i++) {
+            var r = records[i];
+            if (r.type === 'attributes') {
+              if (r.target.classList && r.target.classList.contains('hcm-home') &&
+                  ((r.oldValue || '').indexOf('route-pin-passed') >= 0) !== r.target.classList.contains('route-pin-passed')) {
+                schedule(); return;
+              }
+              continue;
+            }
+            var nodes = Array.prototype.slice.call(r.addedNodes).concat(Array.prototype.slice.call(r.removedNodes));
+            if (nodes.some(function(n) { return n.nodeType === 1 && n.classList.contains('maplibregl-marker'); })) {
+              schedule(); return;
+            }
+          }
+        });
+        obs.observe(map.getCanvasContainer(), { childList: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true, subtree: true });
+      }
+      window.addEventListener('storage', function(e) { if (!e.key || e.key === KEY) schedule(); });
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule);
+      else schedule();
     })();
 
     /* ===== Favorites Store, Star Markers, Long-Press Card & Save/Rename Dialog ===== */
@@ -26961,8 +27268,10 @@ CastleSplash.play();
             .setLngLat([fav.lon, fav.lat])
             .addTo(map);
           favMarkers.push({ id: fav.id, el: el, marker: marker });
+          window.CastleHomeCastle.track(marker, 'fav', { fav: fav });
         });
         favSyncZoomVisibility();
+        window.CastleHomeCastle.refresh();
       }
 
       function favRenderList() {
@@ -28186,7 +28495,7 @@ CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v56';
+      var VERSION = 'castle-maps-v57';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
@@ -28497,7 +28806,7 @@ CastleSplash.play();
         try { var raw = JSON.parse(localStorage.getItem(FAV_KEY) || 'null'); if (raw && typeof raw === 'object') return raw; } catch (e) {}
         return { version: 1, items: [] };
       }
-      function writeStore(raw) { try { localStorage.setItem(FAV_KEY, JSON.stringify(raw)); } catch (e) {} }
+      function writeStore(raw) { try { localStorage.setItem(FAV_KEY, JSON.stringify(raw)); } catch (e) {} if (window.CastleHomeCastle) window.CastleHomeCastle.refresh(); }
       function clean(p) {
         if (!p || !isFinite(Number(p.lat)) || !isFinite(Number(p.lon))) return null;
         return { name: String(p.name || ''), lat: Number(p.lat), lon: Number(p.lon), address: String(p.address || ''), favId: p.favId || null };
