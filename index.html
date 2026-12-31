@@ -34734,8 +34734,10 @@ html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHu
 html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #recenterBtn { position: fixed; bottom: calc(var(--bs-bottom) + var(--bs-bar) + 10px); right: var(--hud-right); left: auto; margin: 0; z-index: 3; white-space: nowrap; }
 html[data-search-pos="bottom"] body:not(.navigating) #mapSearchStripWrap { bottom: calc(var(--bs-bottom) + var(--bs-bar) + 10px); }
 html[data-search-pos="bottom"] body.navigating #mapSearchStripWrap { bottom: calc(var(--trip-height, 64px) + var(--bs-bar) + 18px); }
-html[data-search-pos="bottom"] body.navigating.nav-search-expanded:not(.driver-view) #bottomHud { padding-bottom: calc(var(--bs-bar) + 18px); }
-html[data-search-pos="bottom"] body.navigating.map-search-active:not(.driver-view) #bottomHud { padding-bottom: calc(var(--bs-bar) + 18px); }
+html[data-search-pos="bottom"] body.navigating.nav-search-expanded:not(.driver-view) #bottomHud #bottomLeft { margin-bottom: calc(var(--bs-bar) + 18px); }
+html[data-search-pos="bottom"] body.navigating.nav-search-expanded:not(.driver-view) #bottomHud #bottomRight { margin-bottom: calc(var(--bs-bar) + 18px); }
+html[data-search-pos="bottom"] body.navigating.map-search-active:not(.driver-view) #bottomHud #bottomLeft { margin-bottom: calc(var(--bs-bar) + 18px); }
+html[data-search-pos="bottom"] body.navigating.map-search-active:not(.driver-view) #bottomHud #bottomRight { margin-bottom: calc(var(--bs-bar) + 18px); }
 html[data-search-pos="bottom"] body.navigating #tripStrip { grid-column: 1 / -1; }
 html[data-search-pos="bottom"] body:has(#mapSearchDropdown.show) #bottomHud #bottomLeft { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
 html[data-search-pos="bottom"] body:has(#mapSearchDropdown.show) #bottomHud #bottomRight { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
@@ -34833,7 +34835,7 @@ html[data-search-pos="bottom"] body.map-search-active #bottomHud #hudAttribution
      var r=bar.getBoundingClientRect();
      var visibleTop=vv?vv.offsetTop:0;
      available=r.top-visibleTop-Math.max(10,top)-10;
-   }else available=visibleBottom-bottom-barH-20;
+   }else available=height-barH-20;
    if(document.body.classList.contains('navigating')){
      // The turn banner remains at the top during navigation.
      var banner=document.getElementById('turnBanner');
