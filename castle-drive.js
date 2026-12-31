@@ -339,7 +339,7 @@
 
   // ---- Game roads, weather light and calm sound (game only) ----
   var GR_PREFIX = 'castle-drive-road-';
-  var gr = { saved: null, added: [], key: '', checkAt: 0, wet: 0, golden: 0, night: false, raining: false, phase: '' };
+  var gr = { saved: null, added: [], key: '', checkAt: 0, golden: 0, night: false, raining: false, phase: '' };
 
   function grKindOf(c) {
     if (c === 95 || c === 96 || c === 99) return 'storm';
@@ -365,22 +365,14 @@
     return '#' + x.map(function(v, i) { var n = Math.round(v + (y[i] - v) * t); return (n < 16 ? '0' : '') + n.toString(16); }).join('');
   }
   function grPalette() {
-    var night = gr.night, wet = gr.wet, gold = gr.golden;
+    var night = gr.night, gold = gr.golden;
     var asphalt = night ? '#34302B' : '#8A837A';
     var minor = night ? '#393530' : '#948D83';
     var curb = night ? '#47423B' : '#B3ABA0';
     if (gold > 0 && !night) { asphalt = grMix(asphalt, '#8E7A64', gold); minor = grMix(minor, '#98846E', gold); curb = grMix(curb, '#D9C6A6', gold); }
-    if (wet > 0) {
-      asphalt = grMix(asphalt, night ? '#1B1F26' : '#474F5B', wet);
-      minor = grMix(minor, night ? '#20242B' : '#515966', wet);
-      curb = grMix(curb, night ? '#3A4049' : '#7C8591', wet);
-    }
     return {
       asphalt: asphalt, minor: minor, curb: curb,
-      lane: night ? 'rgba(214,184,116,' + (wet > 0 ? 0.5 : 0.4) + ')' : 'rgba(246,241,231,' + (wet > 0 ? 0.78 : 0.68) + ')',
-      sheen: night ? 'rgba(236,206,140,' + (0.34 * wet).toFixed(3) + ')' : 'rgba(226,236,246,' + (0.50 * wet).toFixed(3) + ')',
-      glint: night ? 'rgba(255,226,160,' + (0.75 * wet).toFixed(3) + ')' : 'rgba(255,255,255,' + (0.85 * wet).toFixed(3) + ')',
-      gloss: night ? 'rgba(150,170,200,' + (0.16 * wet).toFixed(3) + ')' : 'rgba(214,226,240,' + (0.22 * wet).toFixed(3) + ')',
+      lane: night ? 'rgba(214,184,116,0.4)' : 'rgba(246,241,231,0.68)',
       label: night ? '#E8DDC6' : '#F4EEE2',
       halo: night ? 'rgba(20,18,15,0.85)' : 'rgba(58,53,47,0.8)'
     };
@@ -450,26 +442,6 @@
     defs.push(roadLayer('fill-major', majorF, W.major));
     defs.push(roadLayer('fill-motorway', motoF, W.moto));
     var laneW = ['interpolate', ['linear'], ['zoom'], 15, 0.5, 17, 0.9, 19, 1.5, 20, 2];
-    var sheenW = ['interpolate', ['exponential', 1.4], ['zoom'], 15, 2.5, 17, 5, 18.6, 8, 20, 12];
-    defs.push({ before: after, layer: { id: GR_PREFIX + 'sheen-major', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15, filter: majorF,
-      layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': sheenW, 'line-blur': 3, 'line-offset': ['interpolate', ['linear'], ['zoom'], 15, 1, 19, 4] } } });
-    defs.push({ before: after, layer: { id: GR_PREFIX + 'sheen-motorway', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15, filter: motoF,
-      layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': sheenW, 'line-blur': 3, 'line-offset': ['interpolate', ['linear'], ['zoom'], 15, 1.5, 19, 6] } } });
-    // Wet look: soft glossy band along each road, plus small puddle glints (round dots from a tiny dash).
-    var glossExtra = { 'line-blur': 4 };
-    defs.push(roadLayer('gloss-minor', minorCls, ['interpolate', ['exponential', 1.5], ['zoom'], 14, 2.8, 17, 7, 18.6, 13, 20, 22], glossExtra));
-    defs.push(roadLayer('gloss-major', majorF, ['interpolate', ['exponential', 1.4], ['zoom'], 14, 4.4, 17, 13, 18.6, 20, 20, 32], glossExtra));
-    defs.push(roadLayer('gloss-motorway', motoF, ['interpolate', ['exponential', 1.4], ['zoom'], 14, 5.5, 17, 16, 18.6, 25, 20, 40], glossExtra));
-    function glintLayer(name, filter, off) {
-      return { before: after, layer: { id: GR_PREFIX + name, type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15.5, filter: filter,
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 16, 1.4, 18.6, 2.6, 20, 3.6], 'line-dasharray': [0.1, 9], 'line-offset': off } } };
-    }
-    var offA = ['interpolate', ['linear'], ['zoom'], 16, 2, 18.6, 6, 20, 10];
-    var offB = ['interpolate', ['linear'], ['zoom'], 16, -2.5, 18.6, -7, 20, -11];
-    defs.push(glintLayer('glint-major', majorF, offA));
-    defs.push(glintLayer('glint-motorway', motoF, offA));
-    defs.push(glintLayer('glint-minor', minorCls, offB));
     defs.push({ before: after, layer: { id: GR_PREFIX + 'lane-major', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15.5, filter: majorF,
       layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-width': laneW, 'line-dasharray': [3, 4] } } });
     defs.push({ before: after, layer: { id: GR_PREFIX + 'lane-motorway', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15.5, filter: motoF,
@@ -495,11 +467,8 @@
       if (GR_ASPHALT.indexOf(id) !== -1) return id === 'highway_minor' ? p.minor : p.asphalt;
       if (GR_CURB.indexOf(id) !== -1 || id === GR_PREFIX + 'curb-minor') return p.curb;
       if (id === GR_PREFIX + 'lane-major' || id === GR_PREFIX + 'lane-motorway') return p.lane;
-      if (id === GR_PREFIX + 'sheen-major' || id === GR_PREFIX + 'sheen-motorway') return p.sheen;
       if (id.indexOf(GR_PREFIX + 'edge-') === 0) return p.curb;
       if (id.indexOf(GR_PREFIX + 'fill-') === 0) return id === GR_PREFIX + 'fill-minor' ? p.minor : p.asphalt;
-      if (id.indexOf(GR_PREFIX + 'gloss-') === 0) return p.gloss;
-      if (id.indexOf(GR_PREFIX + 'glint-') === 0) return p.glint;
     } else if (k === 'line-opacity') {
       if (GR_ASPHALT.indexOf(id) !== -1 || GR_CURB.indexOf(id) !== -1) return 1;
     }
@@ -546,30 +515,13 @@
       grSet(m, GR_PREFIX + 'edge-' + c, 'line-color', p.curb);
       grSet(m, GR_PREFIX + 'fill-' + c, 'line-color', c === 'minor' ? p.minor : p.asphalt);
     });
-    ['major', 'motorway', 'minor'].forEach(function(c) {
-      grSet(m, GR_PREFIX + 'gloss-' + c, 'line-color', p.gloss);
-      grSet(m, GR_PREFIX + 'glint-' + c, 'line-color', p.glint);
-    });
     grSet(m, GR_PREFIX + 'curb-minor', 'line-color', p.curb);
     grSet(m, GR_PREFIX + 'lane-major', 'line-color', p.lane);
     grSet(m, GR_PREFIX + 'lane-motorway', 'line-color', p.lane);
     if (gr.W) {
-      
-      
-      grSet(m, GR_PREFIX + 'sheen-major', 'line-offset', ['interpolate', ['linear'], ['zoom'], 16, 3, 18.6, 8, 20, 13]);
-      grSet(m, GR_PREFIX + 'sheen-motorway', 'line-offset', ['interpolate', ['linear'], ['zoom'], 16, 4, 18.6, 10, 20, 16]);
       grSet(m, GR_PREFIX + 'lane-major', 'line-width', ['interpolate', ['linear'], ['zoom'], 15, 0.7, 17, 1.2, 18.6, 1.8, 20, 2.6]);
       grSet(m, GR_PREFIX + 'lane-motorway', 'line-width', ['interpolate', ['linear'], ['zoom'], 15, 0.7, 17, 1.2, 18.6, 1.8, 20, 2.6]);
     }
-    grSet(m, GR_PREFIX + 'sheen-major', 'line-color', p.sheen);
-    grSet(m, GR_PREFIX + 'sheen-motorway', 'line-color', p.sheen);
-    // Sheen layers only exist visually in rain; skip drawing them otherwise.
-    ['sheen-major', 'sheen-motorway', 'gloss-minor', 'gloss-major', 'gloss-motorway', 'glint-minor', 'glint-major', 'glint-motorway'].forEach(function(n) {
-      var id = GR_PREFIX + n;
-      if (!m.getLayer(id)) return;
-      var want = gr.wet > 0.02 ? 'visible' : 'none';
-      try { if ((m.getLayoutProperty(id, 'visibility') || 'visible') !== want) m.setLayoutProperty(id, 'visibility', want); } catch (e) {}
-    });
     GR_LABELS.forEach(function(id) {
       grSave(m, id, 'symbol');
       grSet(m, id, 'text-color', p.label);
@@ -591,12 +543,12 @@
       var phase = grSkyPhase();
       try { var fl = new URLSearchParams(location.search).get('gameLight'); if (fl) phase = fl; } catch (e) {}
       var golden = !night && (phase === 'golden' || phase === 'sunrise' || phase === 'sunset');
-      // Ease wet/golden amounts so weather changes fade rather than snap.
-      var wetT = raining ? 1 : 0, goldT = golden ? 1 : 0;
-      if (force) { gr.wet = wetT; gr.golden = goldT; }
-      else { gr.wet += (wetT - gr.wet) * 0.5; gr.golden += (goldT - gr.golden) * 0.5; if (Math.abs(wetT - gr.wet) < 0.02) gr.wet = wetT; if (Math.abs(goldT - gr.golden) < 0.02) gr.golden = goldT; }
+      // Ease the golden-hour tint so light changes fade rather than snap.
+      var goldT = golden ? 1 : 0;
+      if (force) { gr.golden = goldT; }
+      else { gr.golden += (goldT - gr.golden) * 0.5; if (Math.abs(goldT - gr.golden) < 0.02) gr.golden = goldT; }
       gr.night = night; gr.raining = raining; gr.phase = phase;
-      var key = [night, gr.wet.toFixed(2), gr.golden.toFixed(2)].join('|');
+      var key = [night, gr.golden.toFixed(2)].join('|');
       if (key !== gr.key || force) { gr.key = key; grApply(m); }
       else {
         // Theme code may repaint roads; put the asphalt back if it did.
@@ -2414,88 +2366,6 @@
   }
 
 
-  // Asphalt roads drawn on the game canvas from the road segments the physics already keeps.
-  function drawGameRoads(ctx, m, w, h) {
-    if (!roads.ready || !roads.segs.length || roads.refLng === null) return;
-    var pal = grPalette();
-    gr.ppm = pxPerMeter(m);
-    var kx = roads.kx, ky = 111320, rl = roads.refLng, ra = roads.refLat;
-    var n = roads.segs.length;
-    var pts = gr.pts && gr.pts.length >= n * 5 ? gr.pts : (gr.pts = new Float32Array(n * 5));
-    var cnt = 0;
-    var margin = 80;
-    for (var i = 0; i < n; i++) {
-      var s = roads.segs[i];
-      if (s.cls === 'track') continue;
-      var a = m.project([wrapLng(rl + s.ax / kx), ra + s.ay / ky]);
-      var b = m.project([wrapLng(rl + s.bx / kx), ra + s.by / ky]);
-      if (!isFinite(a.x) || !isFinite(b.x)) continue;
-      if ((a.x < -margin && b.x < -margin) || (a.x > w + margin && b.x > w + margin) || (a.y < -margin && b.y < -margin) || (a.y > h + margin && b.y > h + margin)) continue;
-      var o = cnt * 5;
-      pts[o] = a.x; pts[o + 1] = a.y; pts[o + 2] = b.x; pts[o + 3] = b.y;
-      var mlen = Math.hypot(s.bx - s.ax, s.by - s.ay) || 1;
-      pts[o + 4] = s.hw * 0.42; // drawn road width in metres (slimmer than the physics corridor)
-      gr.cls = gr.cls || [];
-      gr.cls[cnt] = (s.cls === 'service' || s.cls === 'living_street') ? 0 : (s.cls === 'motorway' || s.cls === 'trunk' ? 2 : 1);
-      cnt++;
-    }
-    if (!cnt) return;
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    var ppm = gr.ppm;
-    function batch(widthOf, color, filter, dash, offsetM) {
-      ctx.strokeStyle = color;
-      ctx.setLineDash(dash || []);
-      // group by width bucket so each bucket is one stroke
-      var buckets = {};
-      for (var j = 0; j < cnt; j++) {
-        if (filter && !filter(gr.cls[j])) continue;
-        var q = j * 5;
-        var lw = widthOf(pts[q + 4] * ppm);
-        if (lw < 0.6) continue;
-        var key = (Math.round(lw * 2) / 2).toFixed(1);
-        (buckets[key] || (buckets[key] = [])).push(q);
-      }
-      Object.keys(buckets).forEach(function(key) {
-        ctx.lineWidth = parseFloat(key);
-        ctx.beginPath();
-        buckets[key].forEach(function(q) {
-          var x1 = pts[q], y1 = pts[q + 1], x2 = pts[q + 2], y2 = pts[q + 3];
-          if (offsetM) {
-            var dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
-            var off = offsetM * ppm;
-            x1 += -dy / L * off; y1 += dx / L * off; x2 += -dy / L * off; y2 += dx / L * off;
-          }
-          ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
-        });
-        ctx.stroke();
-      });
-    }
-    // Subtle curbs: a slightly wider warm edge under the asphalt.
-    batch(function(wd) { return wd + Math.max(1.2, ppm * 0.9); }, pal.curb);
-    // Asphalt: minor streets a touch lighter for a quiet hierarchy.
-    batch(function(wd) { return wd; }, pal.minor, function(k) { return k === 0; });
-    batch(function(wd) { return wd; }, pal.asphalt, function(k) { return k !== 0; });
-    // Wet sheen: one soft reflection streak along the larger roads.
-    if (gr.wet > 0.02) batch(function(wd) { return Math.max(1, wd * 0.28); }, pal.sheen, function(k) { return k !== 0; }, null, 1.2);
-    // Thin dashed center lines on the larger roads.
-    if (m.getZoom() >= 15.6) {
-      ctx.strokeStyle = pal.lane;
-      ctx.lineWidth = Math.max(0.7, Math.min(1.8, ppm * 0.14));
-      ctx.setLineDash([Math.max(4, ppm * 2.4), Math.max(5, ppm * 3.6)]);
-      ctx.beginPath();
-      for (var j3 = 0; j3 < cnt; j3++) {
-        if (gr.cls[j3] === 0) continue;
-        var q3 = j3 * 5;
-        ctx.moveTo(pts[q3], pts[q3 + 1]); ctx.lineTo(pts[q3 + 2], pts[q3 + 3]);
-      }
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    ctx.restore();
-  }
-
   // Golden hour: a faint warm wash over the scene.
   function drawGoldenWash(ctx, w, h) {
     if (gr.golden <= 0.01 || gr.night) return;
@@ -2505,55 +2375,6 @@
     ctx.restore();
   }
 
-
-  // Wet-road extras drawn only around the car: headlight glare on wet asphalt (night)
-  // and a light spray / mist trail behind the car while moving. Cheap: a few gradients.
-  function drawWetCarFx(ctx, m, cx, cy, carScreenAngle, beforeCar) {
-    if (gr.wet <= 0.02 || st.phase === 'pick') return;
-    var ppm = st.pxPerM || pxPerMeter(m) || 6;
-    var mph = Math.abs(st.speed) * 2.23694;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(carScreenAngle);
-    if (beforeCar) {
-      if (gr.night) {
-        // Elongated headlight reflection stretching back toward the viewer on the wet road.
-        var len = Math.max(90, ppm * 26), wdt = Math.max(10, ppm * 3.2);
-        var g = ctx.createLinearGradient(0, 0, 0, len * 0.55);
-        g.addColorStop(0, 'rgba(255,240,200,' + (0.62 * gr.wet).toFixed(3) + ')');
-        g.addColorStop(0.45, 'rgba(255,228,176,' + (0.32 * gr.wet).toFixed(3) + ')');
-        g.addColorStop(1, 'rgba(255,220,160,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.moveTo(-wdt * 0.45, 0);
-        ctx.lineTo(wdt * 0.45, 0);
-        ctx.lineTo(wdt * 0.9, len * 0.55);
-        ctx.lineTo(-wdt * 0.9, len * 0.55);
-        ctx.closePath();
-        ctx.fill();
-      }
-    } else {
-      var amt = clamp((mph - 6) / 40, 0, 1) * gr.wet;
-      if (amt > 0.02) {
-        var L = Math.max(30, ppm * 9) * (0.6 + 0.6 * amt);
-        var w0 = Math.max(6, ppm * 1.6);
-        var mist = ctx.createLinearGradient(0, 0, 0, -L);
-        var col = gr.night ? '190,200,215' : '236,242,248';
-        mist.addColorStop(0, 'rgba(' + col + ',' + (0.42 * amt).toFixed(3) + ')');
-        mist.addColorStop(0.5, 'rgba(' + col + ',' + (0.20 * amt).toFixed(3) + ')');
-        mist.addColorStop(1, 'rgba(' + col + ',0)');
-        ctx.fillStyle = mist;
-        ctx.beginPath();
-        ctx.moveTo(-w0 * 0.6, -2);
-        ctx.quadraticCurveTo(-w0 * 2.2, -L * 0.55, -w0 * 2.6, -L);
-        ctx.lineTo(w0 * 2.6, -L);
-        ctx.quadraticCurveTo(w0 * 2.2, -L * 0.55, w0 * 0.6, -2);
-        ctx.closePath();
-        ctx.fill();
-      }
-    }
-    ctx.restore();
-  }
 
   function render(m, now) {
     var ctx = st.ctx;
@@ -2575,7 +2396,6 @@
     var camRad = st.camBearing * Math.PI / 180;
     var carScreenAngle = st.heading - camRad;
     var night = isNightMode();
-    drawWetCarFx(ctx, m, cx, cy, carScreenAngle, true);
 
     // Faint speed streaks at high speed.
     var streakAmt = clamp((Math.abs(st.speed) * 2.23694 - 18) / 55, 0, 1);
@@ -2708,7 +2528,6 @@
       }
       drawCar(ctx, cx, cy, carScreenAngle, 0, blinkPower);
     }
-    drawWetCarFx(ctx, m, cx, cy, carScreenAngle, false);
 
     drawGoldenWash(ctx, w, h);
     // Suppress unused warning
