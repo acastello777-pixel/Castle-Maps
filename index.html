@@ -33730,6 +33730,12 @@ var PRESETS={
  four:{people:[P({skin:0,hair:'long',hairColor:5,outfit:7}),P({skin:4,hair:'bald',beard:'full',hairColor:7,outfit:1}),P({skin:6,hair:'curly',hairColor:0,glasses:true,outfit:5}),P({skin:2,hair:'ponytail',hairColor:2,outfit:0})],pets:[T({kind:'cat',shape:'cat',coat:1,markings:'patches'})]},
  cats:{people:[P({skin:3,hair:'short',hairColor:2,outfit:3}),P({skin:1,hair:'bun',hairColor:1,outfit:6})],pets:[T({kind:'cat',shape:'cat',coat:3,markings:'tabby'}),T({kind:'cat',shape:'cat',coat:0,markings:'chest'})]}
 };
+var WEAR=['','hoodie','flannel','jacket','dress'];
+var HATS=['none','cap','cowboy','beanie','headphones'];
+var HEIGHTS=['short','average','tall'];
+var HABITS=['','guitar','marshmallows','reads','pokes'];
+var PERS=['','lazy','playful','loyal'];
+var COLLARS=['#E8772E','#A62B22','#2F5D45','#3B5C8A','#D9A441','#7A5C8E','#2A2A2E','#F2EEE6','#E39AA6'];
 function clampCrew(c){
  if(!c||!Array.isArray(c.people))return null;
  var people=c.people.slice(0,4).map(function(p){p=P(p);p.skin=Math.max(0,Math.min(SKINS.length-1,+p.skin||0));p.hairColor=Math.max(0,Math.min(HAIRS.length-1,+p.hairColor||0));p.outfit=Math.max(0,Math.min(OUTFITS.length-1,+p.outfit||0));if(STYLES.indexOf(p.hair)<0)p.hair='short';if(['none','stubble','full'].indexOf(p.beard)<0)p.beard='none';p.glasses=!!p.glasses;return plusPerson(p);});
@@ -34172,12 +34178,6 @@ function watch(){
 
 
 /* ---------- crewplus: outfit style, hats, height, habits, pet name/collar/ears/personality ---------- */
-var WEAR=['','hoodie','flannel','jacket','dress'];
-var HATS=['none','cap','cowboy','beanie','headphones'];
-var HEIGHTS=['short','average','tall'];
-var HABITS=['','guitar','marshmallows','reads','pokes'];
-var PERS=['','lazy','playful','loyal'];
-var COLLARS=['#E8772E','#A62B22','#2F5D45','#3B5C8A','#D9A441','#7A5C8E','#2A2A2E','#F2EEE6','#E39AA6'];
 function cleanName(s){s=String(s==null?'':s).replace(/[<>&"']/g,'').replace(/\s+/g,' ').trim();return s.slice(0,12);}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function plusPerson(p){
