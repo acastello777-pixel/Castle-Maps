@@ -383,7 +383,7 @@
   var GR_ASPHALT = ['highway_minor', 'highway_major_inner', 'highway_motorway_inner', 'tunnel_motorway_inner', 'highway_motorway_bridge_inner', 'highway_major_subtle', 'highway_motorway_subtle'];
   var GR_CURB = ['highway_major_casing', 'highway_motorway_casing', 'tunnel_motorway_casing', 'highway_motorway_bridge_casing'];
   var GR_LABELS = ['highway-name-minor', 'highway-name-major'];
-  var GR_PROPS = { line: ['line-color', 'line-opacity'], symbol: ['text-color', 'text-halo-color', 'text-halo-width'] };
+  var GR_PROPS = { line: ['line-color', 'line-opacity', 'line-width'], symbol: ['text-color', 'text-halo-color', 'text-halo-width'] };
 
   function grSave(m, id, type) {
     if (!m.getLayer(id) || gr.saved[id]) return;
@@ -412,7 +412,7 @@
       defs.push({ before: 'highway_minor', layer: { id: GR_PREFIX + 'curb-minor', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 14,
         filter: minor.filter || ['all', lineGeom, ['match', ['get', 'class'], ['minor', 'service', 'track'], true, false]],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-width': grWiden(minorW, ['interpolate', ['linear'], ['zoom'], 14, 1.2, 17, 2.6, 20, 4.5]) } } });
+        paint: { 'line-width': grWiden(typeof minorW === 'number' ? minorW * 2 : (Array.isArray(minorW) ? ['*', 2, minorW] : minorW), ['interpolate', ['linear'], ['zoom'], 14, 1.4, 17, 3, 20, 5]) } } });
     }
     var top = null;
     ['highway_motorway_bridge_inner', 'highway_motorway_inner', 'highway_major_inner', 'highway_minor'].some(function(id) { if (m.getLayer(id)) { top = id; return true; } return false; });
@@ -468,14 +468,32 @@
     };
   }
 
+  // Game mode: drivable roads read as real roads, so widen them (main ~2.5x, minor ~2x).
+  var GR_WIDEN = {
+    highway_minor: 2.0,
+    highway_major_inner: 2.5, highway_major_subtle: 2.5, highway_major_casing: 2.35,
+    highway_motorway_inner: 2.5, highway_motorway_subtle: 2.5, highway_motorway_casing: 2.35,
+    tunnel_motorway_inner: 2.5, tunnel_motorway_casing: 2.35,
+    highway_motorway_bridge_inner: 2.5, highway_motorway_bridge_casing: 2.35
+  };
+  function grScaledWidth(id) {
+    var o = gr.saved && gr.saved[id];
+    if (!o || o['line-width'] === undefined || !GR_WIDEN[id]) return undefined;
+    var wd = o['line-width'];
+    if (typeof wd === 'number') return wd * GR_WIDEN[id];
+    if (Array.isArray(wd)) return ['*', GR_WIDEN[id], wd];
+    return undefined;
+  }
+
   function grApply(m) {
     var p = grPalette();
     GR_ASPHALT.forEach(function(id) {
       grSave(m, id, 'line');
+      var sw = grScaledWidth(id); if (sw !== undefined) grSet(m, id, 'line-width', sw);
       grSet(m, id, 'line-color', id === 'highway_minor' ? p.minor : p.asphalt);
       grSet(m, id, 'line-opacity', 1);
     });
-    GR_CURB.forEach(function(id) { grSave(m, id, 'line'); grSet(m, id, 'line-color', p.curb); grSet(m, id, 'line-opacity', 1); });
+    GR_CURB.forEach(function(id) { grSave(m, id, 'line'); var sw = grScaledWidth(id); if (sw !== undefined) grSet(m, id, 'line-width', sw); grSet(m, id, 'line-color', p.curb); grSet(m, id, 'line-opacity', 1); });
     grSet(m, GR_PREFIX + 'curb-minor', 'line-color', p.curb);
     grSet(m, GR_PREFIX + 'lane-major', 'line-color', p.lane);
     grSet(m, GR_PREFIX + 'lane-motorway', 'line-color', p.lane);
