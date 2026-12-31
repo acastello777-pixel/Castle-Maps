@@ -3692,7 +3692,7 @@ body.night #map .maplibregl-marker.hcm-home > .hcm-art { filter:drop-shadow(0 2p
 #map .maplibregl-marker.hcm-home .hcm-art .hcm-line { fill:none; }
 #map .maplibregl-marker.hcm-home .hcm-art .hcm-pennant {
   fill:var(--hcm-line); stroke-width:1.1;
-  transform-box:view-box; transform-origin:24px 8px;
+  transform-box:view-box; transform-origin:24px 7.7px;
   animation:hcmPennant 3.8s ease-in-out infinite;
 }
 #map .maplibregl-marker.hcm-home.fav-pin,
@@ -3700,6 +3700,8 @@ body.night #map .maplibregl-marker.hcm-home > .hcm-art { filter:drop-shadow(0 2p
 #map .maplibregl-marker.hcm-home .connect-badge { left:23px; top:-5px; }
 #map .maplibregl-marker.hcm-home.hcm-duplicate,
 body.draw-connect #map .maplibregl-marker.hcm-standalone { display:none !important; }
+body.draw-connect #map .maplibregl-marker.hcm-home.fav-pin.hcm-duplicate { display:block !important; }
+#map .maplibregl-marker.route-pin.hcm-home { cursor:pointer; }
 #map .maplibregl-marker.hcm-standalone.hcm-low-zoom { display:none !important; }
 body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { display:none !important; }
 @keyframes hcmPennant {
@@ -26928,12 +26930,10 @@ CastleSplash.play();
       var entries = [], standalone = null, standaloneKey = '', queued = false;
       var SVG =
         '<svg viewBox="0 0 48 56" aria-hidden="true" focusable="false">' +
-        '<path class="hcm-pin" d="M24 1.5C11.5 1.5 2 9.6 2 21.5c0 12.3 13.2 22.8 20.1 30.8a2.5 2.5 0 0 0 3.8 0C32.8 44.3 46 33.8 46 21.5 46 9.6 36.5 1.5 24 1.5Z"/>' +
-        '<path class="hcm-line" d="M24 14V5.5"/>' +
-        '<path class="hcm-pennant" d="M24 5.5h8l-2.6 2.7L32 11h-8"/>' +
-        '<path class="hcm-castle" d="M10 38V18h3.3v3h3.4v-3H20v7h8v-7h3.3v3h3.4v-3H38v20"/>' +
-        '<path class="hcm-line" d="M8.5 38h31M20 25v13M28 25v13"/>' +
-        '<path class="hcm-line" d="M21.3 38v-6.2a2.7 2.7 0 0 1 5.4 0V38M14 25.5v2.5M34 25.5v2.5"/>' +
+        '<path class="hcm-pin" d="M4 39V16h4v3.5h5V16h4v7h3.5v-3h7v3H31v-7h4v3.5h5V16h4v23c0 3.2-11.8 7.4-20 14.5C15.8 46.4 4 42.2 4 39Z"/>' +
+        '<path class="hcm-line" d="M24 20V4.5M4 39h40M17 23v16M31 23v16"/>' +
+        '<path class="hcm-pennant" d="M24 4.5h10l-3 3.2 3 3.3H24"/>' +
+        '<path class="hcm-line" d="M20.5 39v-7.5a3.5 3.5 0 0 1 7 0V39M9.7 27v3M38.3 27v3"/>' +
         '</svg>';
 
       function valid(p) {
@@ -27008,6 +27008,17 @@ CastleSplash.play();
           el.appendChild(art);
           e.art = art;
           el.classList.add('hcm-home');
+          if (e.kind === 'route' && !e.routeClick) {
+            // The route castle replaces the overlapping Home pin; keep that pin's tap action.
+            e.routeClick = function(ev) {
+              if (!e.on || document.body.classList.contains('draw-mode')) return;
+              var home = getHome();
+              if (!home) return;
+              ev.stopPropagation();
+              openStandalone(home);
+            };
+            el.addEventListener('click', e.routeClick);
+          }
           e.anchor = e.marker._anchor || 'center';
           if (e.anchor !== 'bottom') {
             var ox = e.offset ? e.offset.x : 0, oy = e.offset ? e.offset.y : 0;
