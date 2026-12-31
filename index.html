@@ -32234,6 +32234,199 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
 })();
 </script>
 
+<script id="castleTerrainScript">
+/* Castle Maps: real terrain. Subtle hillshade + 3D terrain when the map is tilted.
+   Elevation tiles: AWS Open Data Terrain Tiles (terrarium), free, key-less, CORS *. */
+(function () {
+  if (window.CastleTerrain) return;
+  var q = new URLSearchParams(location.search);
+  var tParam = q.get('terrain');
+  // Defaults can be flipped here. ?terrain=0 turns everything off, ?terrain=1 turns everything on.
+  var HILLSHADE_DEFAULT = true;
+  var TERRAIN3D_DEFAULT = true;
+  var hillshadeOn = tParam === '0' ? false : (tParam === '1' ? true : HILLSHADE_DEFAULT);
+  var terrain3dOn = tParam === '0' ? false : (tParam === '1' ? true : (q.get('terrain3d') === '1' ? true : (q.get('terrain3d') === '0' ? false : TERRAIN3D_DEFAULT)));
+  var SRC = 'castle-dem', HILL = 'castle-hillshade';
+  var EXAGGERATION = 1.3;
+  var PITCH_ON = 20, PITCH_OFF = 12;
+  var ZOOM_MIN = 6, ZOOM_MAX = 18;
+  var terrainActive = false, installed = false, timer = null;
+
+  // Per colour theme, day and night. Kept faint so the map stays clean.
+  var TONES = {
+    castle: { day: { shadow: '#6E6253', highlight: '#FFFDF8', accent: '#8A7B66', ex: 0.32 }, night: { shadow: '#000000', highlight: '#C9A36A', accent: '#3A2E22', ex: 0.30 } },
+    slate:  { day: { shadow: '#5C6775', highlight: '#FFFFFF', accent: '#7C8794', ex: 0.30 }, night: { shadow: '#000000', highlight: '#8FB4D6', accent: '#26344A', ex: 0.30 } },
+    sage:   { day: { shadow: '#5E6858', highlight: '#FFFFFF', accent: '#7C8674', ex: 0.30 }, night: { shadow: '#000000', highlight: '#9BC7A8', accent: '#26352B', ex: 0.30 } },
+    dusk:   { day: { shadow: '#75646A', highlight: '#FFFFFF', accent: '#8E7C82', ex: 0.30 }, night: { shadow: '#000000', highlight: '#D9A99C', accent: '#3A2A36', ex: 0.30 } },
+    classic:{ day: { shadow: '#6A6A6A', highlight: '#FFFFFF', accent: '#888888', ex: 0.28 }, night: { shadow: '#000000', highlight: '#C8C8C8', accent: '#333333', ex: 0.28 } },
+    ink:    { day: { shadow: '#5A5A5A', highlight: '#FFFFFF', accent: '#7A7A7A', ex: 0.28 }, night: { shadow: '#000000', highlight: '#CFC6B4', accent: '#333333', ex: 0.30 } }
+  };
+  function tone() {
+    var name = 'castle';
+    try { if (window.CastleTheme && CastleTheme.getTheme) name = CastleTheme.getTheme() || 'castle'; } catch (e) {}
+    var night = document.body.classList.contains('night');
+    var t = TONES[name] || TONES.castle;
+    // Any other theme falls back to castle tones.
+    var all = document.documentElement.getAttribute('data-color-theme');
+    if (all && TONES[all]) t = TONES[all];
+    return night ? t.night : t.day;
+  }
+  function ready() { try { return typeof map !== 'undefined' && map && map.isStyleLoaded && map.getStyle(); } catch (e) { return false; } }
+  function ensureSource() {
+    if (map.getSource(SRC)) return true;
+    try {
+      map.addSource(SRC, {
+        type: 'raster-dem',
+        tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+        encoding: 'terrarium', tileSize: 256, maxzoom: 12,
+        attribution: '<a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a>'
+      });
+      return true;
+    } catch (e) { return false; }
+  }
+  function beforeId() {
+    var layers = (map.getStyle() && map.getStyle().layers) || [];
+    var fallback = null;
+    for (var i = 0; i < layers.length; i++) {
+      var l = layers[i];
+      if (l.id === HILL) continue;
+      if (l.id === 'tunnel_motorway_casing') return l.id;
+      if (!fallback && (l.type === 'line' || l.type === 'symbol')) fallback = l.id;
+    }
+    return fallback || undefined;
+  }
+  function paint() {
+    if (!map.getLayer(HILL)) return;
+    var c = tone();
+    var set = function (k, v) { try { if (JSON.stringify(map.getPaintProperty(HILL, k)) !== JSON.stringify(v)) map.setPaintProperty(HILL, k, v); } catch (e) {} };
+    set('hillshade-shadow-color', c.shadow);
+    set('hillshade-highlight-color', c.highlight);
+    set('hillshade-accent-color', c.accent);
+    set('hillshade-exaggeration', ['interpolate', ['linear'], ['zoom'], 4, c.ex * 0.8, 9, c.ex, 13, c.ex * 0.75, 16, c.ex * 0.45]);
+    set('hillshade-illumination-direction', 315);
+  }
+  function ensureHillshade() {
+    if (!hillshadeOn) { if (map.getLayer(HILL)) map.removeLayer(HILL); return; }
+    if (!ensureSource()) return;
+    if (!map.getLayer(HILL)) {
+      try { map.addLayer({ id: HILL, type: 'hillshade', source: SRC, paint: {} }, beforeId()); } catch (e) { return; }
+    }
+    paint();
+  }
+  function wantTerrain() {
+    if (!terrain3dOn) return false;
+    var pitch = map.getPitch(), z = map.getZoom();
+    if (z < ZOOM_MIN || z > ZOOM_MAX) return false;
+    if (terrainActive) return pitch > PITCH_OFF;
+    return pitch > PITCH_ON;
+  }
+  function syncTerrain() {
+    if (!ready()) return;
+    var want = wantTerrain();
+    if (want && !terrainActive) {
+      if (!ensureSource()) return;
+      try { map.setTerrain({ source: SRC, exaggeration: EXAGGERATION }); terrainActive = true; } catch (e) {}
+    } else if (!want && terrainActive) {
+      try { map.setTerrain(null); } catch (e) {}
+      terrainActive = false;
+    }
+  }
+  function syncAll() {
+    if (!ready()) return;
+    try { ensureHillshade(); } catch (e) {}
+    syncTerrain();
+    installed = true;
+  }
+  function schedule() { clearTimeout(timer); timer = setTimeout(syncAll, 60); }
+
+  function elevationAt(lngLat) {
+    try {
+      var ll = Array.isArray(lngLat) ? { lng: Number(lngLat[0]), lat: Number(lngLat[1]) } : (lngLat.lng !== undefined ? { lng: Number(lngLat.lng), lat: Number(lngLat.lat) } : { lng: Number(lngLat.lon), lat: Number(lngLat.lat) });
+      if (!isFinite(ll.lng) || !isFinite(ll.lat)) return null;
+      if (map.terrain && typeof map.queryTerrainElevation === 'function') {
+        var v = map.queryTerrainElevation(ll);
+        if (typeof v === 'number' && isFinite(v)) return v / (map.getTerrain() ? (map.getTerrain().exaggeration || 1) : 1);
+      }
+      // Terrain off: read the DEM tiles the map already holds, if any.
+      var src = map.getSource(SRC);
+      if (src && map.terrain) { var v2 = map.queryTerrainElevation(ll); if (typeof v2 === 'number') return v2; }
+    } catch (e) {}
+    return demSample(lngLat);
+  }
+  // Async-free DEM sampling from cached tiles is not exposed; fetch and decode on demand.
+  var demCache = {};
+  function demSample() { return null; }
+  function demFetch(lngLat) {
+    var lng = Array.isArray(lngLat) ? Number(lngLat[0]) : Number(lngLat.lng !== undefined ? lngLat.lng : lngLat.lon);
+    var lat = Array.isArray(lngLat) ? Number(lngLat[1]) : Number(lngLat.lat);
+    var z = 12, n = Math.pow(2, z);
+    var xf = (lng + 180) / 360 * n, latR = lat * Math.PI / 180;
+    var yf = (1 - Math.log(Math.tan(latR) + 1 / Math.cos(latR)) / Math.PI) / 2 * n;
+    var x = Math.floor(xf), y = Math.floor(yf), k = z + '/' + x + '/' + y;
+    var load = demCache[k] || (demCache[k] = new Promise(function (resolve) {
+      var img = new Image(); img.crossOrigin = 'anonymous';
+      img.onload = function () {
+        try { var c = document.createElement('canvas'); c.width = img.width; c.height = img.height; var g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); resolve({ w: img.width, h: img.height, d: g.getImageData(0, 0, img.width, img.height).data }); }
+        catch (e) { resolve(null); }
+      };
+      img.onerror = function () { resolve(null); };
+      img.src = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/' + k + '.png';
+    }));
+    return load.then(function (t) {
+      if (!t) return null;
+      var px = Math.min(t.w - 1, Math.floor((xf - x) * t.w)), py = Math.min(t.h - 1, Math.floor((yf - y) * t.h));
+      var i = (py * t.w + px) * 4;
+      return t.d[i] * 256 + t.d[i + 1] + t.d[i + 2] / 256 - 32768;
+    });
+  }
+  // Elevation in metres, works with terrain on or off. Resolves null if unavailable.
+  function elevationAtAsync(lngLat) {
+    var v = null;
+    try { if (map.terrain) v = elevationAt(lngLat); } catch (e) {}
+    if (typeof v === 'number' && isFinite(v)) return Promise.resolve(v);
+    return demFetch(lngLat);
+  }
+  // Slope along a heading (degrees) over a distance (metres): rise/run, positive uphill.
+  function slopeAt(lngLat, headingDeg, distM) {
+    distM = distM || 30;
+    var lng = Array.isArray(lngLat) ? Number(lngLat[0]) : Number(lngLat.lng !== undefined ? lngLat.lng : lngLat.lon);
+    var lat = Array.isArray(lngLat) ? Number(lngLat[1]) : Number(lngLat.lat);
+    var h = (headingDeg || 0) * Math.PI / 180;
+    var dLat = Math.cos(h) * distM / 2 / 111320, dLng = Math.sin(h) * distM / 2 / (111320 * Math.cos(lat * Math.PI / 180));
+    return Promise.all([elevationAtAsync([lng - dLng, lat - dLat]), elevationAtAsync([lng + dLng, lat + dLat])]).then(function (r) {
+      if (r[0] === null || r[1] === null) return null;
+      return (r[1] - r[0]) / distM;
+    });
+  }
+
+  function boot() {
+    var m;
+    try { m = map; } catch (e) { return; }
+    if (!m) return;
+    m.on('style.load', schedule);
+    m.on('styledata', function () { if (installed && hillshadeOn && !m.getLayer(HILL) && m.isStyleLoaded()) schedule(); });
+    m.on('pitch', syncTerrain);
+    m.on('pitchend', syncTerrain);
+    m.on('zoomend', syncTerrain);
+    m.on('moveend', syncTerrain);
+    try { new MutationObserver(function () { if (installed && ready() && map.getLayer(HILL)) paint(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
+    try { new MutationObserver(function () { if (installed && ready() && map.getLayer(HILL)) paint(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-color-theme'] }); } catch (e) {}
+    if (m.isStyleLoaded()) syncAll(); else m.once('load', syncAll);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+
+  window.CastleTerrain = {
+    elevationAt: elevationAt,
+    elevationAtAsync: elevationAtAsync,
+    slopeAt: slopeAt,
+    isTerrainActive: function () { return terrainActive; },
+    setHillshade: function (on) { hillshadeOn = !!on; syncAll(); },
+    set3D: function (on) { terrain3dOn = !!on; syncTerrain(); },
+    refresh: syncAll,
+    state: function () { return { hillshade: hillshadeOn && !!map.getLayer(HILL), terrain3d: terrainActive, pitch: map.getPitch(), zoom: map.getZoom(), exaggeration: EXAGGERATION, source: !!map.getSource(SRC) }; }
+  };
+})();
+</script>
 <script id="castleElevationScript">
 /* Castle Maps: current elevation in the weather / sunrise / sunset pill. */
 (function () {
