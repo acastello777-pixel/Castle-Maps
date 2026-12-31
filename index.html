@@ -9814,6 +9814,9 @@ CastleSplash.play();
       }
     }
     function findCategoryPlaces(cat, ref) {
+      return ttCategoryOrNearby(cat.label, ref, function() { return findCategoryPlacesLegacy(cat, ref); }, 30000);
+    }
+    function findCategoryPlacesLegacy(cat, ref) {
       return cachedPlaceSearch('cat|' + cat.category + '|' + searchCacheLocation(ref), async function() {
         var radii = [3000, 10000, 30000], items = [], photonOk = false, overpassOk = false;
         var cuisine = cat.tags.every(function(t) { return t[0] === 'cuisine'; });
@@ -9860,6 +9863,9 @@ CastleSplash.play();
       });
     }
     function findNearbyFreeText(query, ref) {
+      return ttCategoryOrNearby(query, ref, function() { return findNearbyFreeTextLegacy(query, ref); }, 30000);
+    }
+    function findNearbyFreeTextLegacy(query, ref) {
       var normalized = normalizeSearchText(query);
       return cachedPlaceSearch('text|' + normalized + '|' + searchCacheLocation(ref), async function() {
         var words = normalized.split(' ').filter(Boolean);
@@ -11569,6 +11575,22 @@ CastleSplash.play();
       out._offline = true;
       return out;
     }
+    // Used by castle-drive.js: TomTom only, legacy Photon only when TomTom fails, saved places when offline.
+    window.CastlePlaceLookup = async function(q, limit) {
+      q = String(q || '').trim();
+      limit = limit || 4;
+      if (castleDeviceOffline()) return castleOfflineMatches(q).slice(0, limit).map(function(p) { return { label: [p.name, p.address].filter(Boolean).join(', '), lon: p.lon, lat: p.lat, offline: true }; });
+      var tt = q.length >= 3 ? await ttSearch(q, true) : ttMark([], true);
+      if (tt._ttOk !== false) return tt.slice(0, limit).map(function(p) { return { label: p.full || [p.name, p.address].filter(Boolean).join(', '), lon: p.lon, lat: p.lat }; });
+      if (castleDeviceOffline()) return castleOfflineMatches(q).slice(0, limit).map(function(p) { return { label: p.name, lon: p.lon, lat: p.lat, offline: true }; });
+      try {
+        var data = await placeSearchFetch('https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=' + limit, null, 6000);
+        return ((data && data.features) || []).map(function(f) {
+          var pr = f.properties || {};
+          return { label: [pr.name, pr.city || pr.county, pr.state, pr.country].filter(Boolean).join(', '), lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] };
+        }).filter(function(x) { return x.label; });
+      } catch (e) { return []; }
+    };
     function castleMarkOffline(list) {
       try { Object.defineProperty(list, '_offline', { value: true, enumerable: false, configurable: true }); } catch (e) { list._offline = true; }
       return list;
@@ -17233,7 +17255,15 @@ CastleSplash.play();
           items = mergeGlobalSearchPlaces(items, globalItems, query);
         }
         sugBox.innerHTML = '';
-        if (window.CastleFavorites) {
+        var offlineShown = !!(normal && normal._offline) || !!(categoryItems && categoryItems._offline) || !!(nearby && nearby._offline) ||
+          (castleDeviceOffline() && items.some(function(p) { return p && p._offlineSaved; }));
+        if (offlineShown) {
+          var offHint = status('Offline · showing your saved places and recent searches');
+          offHint.classList.add('search-offline-hint');
+          offHint.style.opacity = '0.7';
+          sugBox.appendChild(offHint);
+        }
+        if (window.CastleFavorites && !offlineShown) {
           var qlFav = normalizeSearchText(query);
           var matchedFavs = window.CastleFavorites.list().filter(function(f) {
             return qlFav && (normalizeSearchText(f.name).indexOf(qlFav) !== -1 || normalizeSearchText(f.address).indexOf(qlFav) !== -1);
@@ -17329,9 +17359,11 @@ CastleSplash.play();
           normal = data;
         }));
       } else {
-        jobs.push(track(fetchJson('https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=4&lat=' + ref.lat + '&lon=' + ref.lon), function(data) {
-          normal = photonSearchPlaces(data, ref, query);
-        }));
+        if (cat) {
+          // Category names come from TomTom via findCategoryPlaces below; nothing else is queried here.
+        } else if (castleDeviceOffline()) {
+          normal = castleMarkOffline(castleOfflineMatches(query));
+        }
       }
       if (cat) {
         jobs.push(track(findCategoryPlaces(cat, ref), function(items) {
@@ -17339,10 +17371,7 @@ CastleSplash.play();
         }));
       } else if (!address && normalizeSearchText(query).length >= 3) {
         jobs.push(track(findNearbyFreeText(query, ref), function(items) { nearby = items; }));
-        // Add matching places outside the local area without changing nearby category searches.
-        jobs.push(track(globalGeocode(query, ref, false).catch(function() { return []; }), function(data) {
-          globalItems = data;
-        }));
+        // v64 ttsearch: no separate legacy lookup here; TomTom is the only source.
       }
       await Promise.all(jobs);
     }
@@ -17595,6 +17624,19 @@ CastleSplash.play();
       if (input.dataset.lon && input.dataset.lat) { var pt = { lon: parseFloat(input.dataset.lon), lat: parseFloat(input.dataset.lat) }; if (!isRerouting) saveToHistory(input.value.trim(), pt.lon, pt.lat); return pt; }
       var q = input.value.trim(), c = userCoords || map.getCenter(), lon = c.lon !== undefined ? c.lon : c.lng;
       var category = detectCategoryQuery(q);
+      // v64 ttsearch: legacy providers only when TomTom could not answer.
+      var ttAnswered = false;
+      function offlineStopMatch() {
+        var m = castleOfflineMatches(q)[0];
+        if (!m) return null;
+        if (input.value.trim() === q) { input.dataset.lon = m.lon; input.dataset.lat = m.lat; saveTripState(); }
+        return { lon: m.lon, lat: m.lat };
+      }
+      if (castleDeviceOffline()) {
+        var offHit = offlineStopMatch();
+        if (offHit) return offHit;
+        throw new Error('Not found: ' + q);
+      }
       if (category && category.match === 'exact') {
         try {
           var nearbyPlaces = await findCategoryPlaces(category, automaticSearchReference());
@@ -17607,11 +17649,12 @@ CastleSplash.play();
           }
         } catch (e) {}
       }
-      if (q.length >= 3 && !category) {
-        var ttStop = await ttSearch(q, true);
+      if (q.length >= 3) {
+        var ttStop = category ? await ttNearbySearch(q, automaticSearchReference(), 30000, 8) : await ttSearch(q, true);
+        ttAnswered = ttStop._ttOk !== false;
         if (ttStop.length) {
           var ttInfo = ttSearchAddressInfo(q);
-          if (ttInfo.parsed && !ttExactAddress(ttStop[0])) {
+          if (ttInfo.parsed && !ttExactAddress(ttStop[0]) && ttStop._ttOk === false) {
             try {
               var ttOther = await geoDeadline(globalGeocode(q, searchReference(), true), 8000);
               ttStop = ttCombine(q, ttStop, ttOther);
@@ -17625,6 +17668,12 @@ CastleSplash.play();
           }
           return { lon: ttChosen.lon, lat: ttChosen.lat };
         }
+      }
+      if (ttAnswered) throw new Error('Not found: ' + q);
+      if (castleDeviceOffline()) {
+        var offHit2 = offlineStopMatch();
+        if (offHit2) return offHit2;
+        throw new Error('Not found: ' + q);
       }
       if (isAddressSearch(q)) {
         var globalFound = [];
@@ -25944,6 +25993,9 @@ CastleSplash.play();
         var trimmed = (q || '').trim();
         var isNav = document.body.classList.contains('navigating');
         var html = [];
+        if (trimmed && placeItems && (placeItems._offline || (castleDeviceOffline() && placeItems.some(function(p) { return p && p._offlineSaved; })))) {
+          html.push('<div class="ms-dd-status search-offline-hint" role="status" style="opacity:.7">Offline · showing your saved places and recent searches</div>');
+        }
 
         if (!trimmed) {
           var favs = window.CastleFavorites ? window.CastleFavorites.list() : [];
@@ -26092,13 +26144,16 @@ CastleSplash.play();
                 }), 22000)).slice(0, 12);
               }, ttOptions);
             } else {
-              var url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=6&lat=' + ref.lat + '&lon=' + ref.lon;
-              var pair = await Promise.all([
-                placeSearchFetch(url, null, 6000).then(function(data) { return photonSearchPlaces(data, ref, q, null).slice(0, 6); }).catch(function() { return null; }),
-                (!catMatches.length && q.length >= 3) ? globalGeocode(q, ref, false).catch(function() { return []; }) : Promise.resolve([])
-              ]);
-              if (pair[0] === null && !pair[1].length) throw new Error('Search unavailable');
-              places = mergeGlobalSearchPlaces(pair[0] || [], pair[1], q);
+// v64 ttsearch: category chips are shown above; places come from TomTom only.
+              if (castleDeviceOffline()) places = castleMarkOffline(castleOfflineMatches(q));
+              else if (q.length >= 3) {
+                places = await ttCombinedSearch(q, async function() {
+                  return (await geoDeadline(searchNamedPlaces(q, ref, {
+                    submitted: false,
+                    cancelled: function() { return token !== msSuggestToken; }
+                  }), 22000)).slice(0, 12);
+                }, ttOptions);
+              } else places = [];
             }
             if (token !== msSuggestToken) return;
             msRenderDropdown(q, catMatches, places, false);
@@ -26107,7 +26162,7 @@ CastleSplash.play();
             if (token !== msSuggestToken) return;
             try {
               msRenderDropdown(q, catMatches, [], false);
-              if (!catMatches.length && !(dropdown._items && dropdown._items.length)) msShowSearchMessage(navigator.onLine === false ? 'You are offline. Search needs a connection' : msEmptyMessage(q, true));
+              if (!catMatches.length && !(dropdown._items && dropdown._items.length)) msShowSearchMessage(navigator.onLine === false ? 'Offline · no saved places or recent searches match' : msEmptyMessage(q, true));
             } catch (renderError) {
               msShowSearchMessage('No matches nearby. Try fewer words');
             }
@@ -26686,6 +26741,18 @@ CastleSplash.play();
         msCancelSuggestions();
         msClearPinsOnly();
         msResults = places.slice(0, 20);
+        try {
+          var oldHint = stripWrap.querySelector('.search-offline-hint');
+          if (oldHint) oldHint.remove();
+          if (places && (places._offline || (castleDeviceOffline() && msResults.some(function(p) { return p && p._offlineSaved; })))) {
+            var hint = document.createElement('div');
+            hint.className = 'search-offline-hint';
+            hint.setAttribute('role', 'status');
+            hint.style.cssText = 'opacity:.7;font-size:12px;padding:4px 10px;text-align:center';
+            hint.textContent = 'Offline · showing your saved places and recent searches';
+            stripWrap.insertBefore(hint, stripEl);
+          }
+        } catch (e) {}
         msSelectedIdx = -1;
         msQuery = queryLabel;
         msSingleResult = msResults.length === 1;
@@ -26867,8 +26934,8 @@ CastleSplash.play();
               }
               return found;
             };
-            if (opts.forceArea) places = await legacyAddress();
-            else places = await ttCombinedSearch(q, legacyAddress, {
+            places = await ttCombinedSearch(q, legacyAddress, {
+              ref: opts.forceArea ? ref : undefined,
               submitted: true,
               cancelled: function() { return token !== msSearchToken; },
               update: function(items) { msPartial = items; },
@@ -26885,8 +26952,8 @@ CastleSplash.play();
                 onPartial: function(partial) { msPartial = ttPartial.length ? ttCombine(q, ttPartial, partial) : partial; }
               });
             };
-            if (opts.forceArea) places = await legacyNamed();
-            else places = await ttCombinedSearch(q, legacyNamed, {
+            places = await ttCombinedSearch(q, legacyNamed, {
+              ref: opts.forceArea ? ref : undefined,
               submitted: true,
               cancelled: function() { return token !== msSearchToken; },
               update: function(items) { ttPartial = items.filter(function(p) { return p._tomtom; }); msPartial = items; },
@@ -27858,6 +27925,26 @@ CastleSplash.play();
       }
 
       async function favReverseGeocode(lat, lon) {
+        // v64 ttsearch: TomTom reverse geocode first; Photon/Nominatim only if TomTom fails.
+        var ttFailed = false;
+        try {
+          if (!TOMTOM_KEY || castleDeviceOffline()) throw new Error('TomTom reverse unavailable');
+          var ttUrl = 'https://api.tomtom.com/search/2/reverseGeocode/' + Number(lat).toFixed(5) + ',' + Number(lon).toFixed(5) +
+            '.json?key=' + encodeURIComponent(TOMTOM_KEY) + '&language=en-US';
+          var ttRes = await placeSearchFetch(ttUrl, null, 5000);
+          var ttAddr = ttRes && Array.isArray(ttRes.addresses) && ttRes.addresses[0] && ttRes.addresses[0].address;
+          if (ttAddr) {
+            var ttStreet = [ttAddr.streetNumber, ttAddr.streetName].filter(Boolean).join(' ');
+            var ttLine = [ttStreet, ttAddr.municipality, ttAddr.countrySubdivision, ttAddr.postalCode].filter(Boolean).join(', ') || ttAddr.freeformAddress || '';
+            var ttTitle = ttStreet || ttAddr.municipality || ttAddr.freeformAddress || '';
+            if (ttTitle || ttLine) return { name: ttTitle || ttLine, address: ttLine || ttTitle };
+          }
+          ttFailed = true;
+        } catch (e) { ttFailed = true; }
+        if (!ttFailed || castleDeviceOffline()) {
+          var cStr = lat.toFixed(4) + ', ' + lon.toFixed(4);
+          return { name: 'Dropped pin', address: cStr };
+        }
         // Try Photon reverse first, fall back to Nominatim reverse
         try {
           var pData = await placeSearchFetch('https://photon.komoot.io/reverse?lat=' + lat + '&lon=' + lon, null, 5000);

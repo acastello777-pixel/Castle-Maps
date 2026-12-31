@@ -570,29 +570,24 @@
     if (!st.pickResults) return;
     q = (q || '').trim();
     if (q.length < 2) { st.pickResults.innerHTML = ''; return; }
-    fetch('https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=4')
-      .then(function(r) { return r.json(); })
-      .then(function(data) {
+    var lookup = (typeof window.CastlePlaceLookup === 'function') ? window.CastlePlaceLookup(q, 4) : Promise.resolve([]);
+    lookup
+      .then(function(list) {
         if (st.phase !== 'pick' || !st.pickResults) return;
         st.pickResults.innerHTML = '';
-        var feats = (data && data.features) || [];
-        for (var i = 0; i < feats.length; i++) {
-          (function(f) {
-            var p = f.properties || {};
-            var label = [p.name, p.city || p.county, p.state, p.country].filter(Boolean).join(', ');
-            if (!label || !f.geometry || !f.geometry.coordinates) return;
-            var btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'cd-pick-res-btn';
-            btn.textContent = label;
-            btn.addEventListener('click', function() {
-              var m = getMap();
-              if (m) m.flyTo({ center: f.geometry.coordinates, zoom: 16, pitch: 0, duration: 600 });
-              st.pickResults.innerHTML = '';
-            });
-            st.pickResults.appendChild(btn);
-          })(feats[i]);
-        }
+        (list || []).forEach(function(x) {
+          if (!x || !x.label || !isFinite(x.lon) || !isFinite(x.lat)) return;
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'cd-pick-res-btn';
+          btn.textContent = x.label;
+          btn.addEventListener('click', function() {
+            var m = getMap();
+            if (m) m.flyTo({ center: [x.lon, x.lat], zoom: 16, pitch: 0, duration: 600 });
+            st.pickResults.innerHTML = '';
+          });
+          st.pickResults.appendChild(btn);
+        });
       })
       .catch(function() {});
   }
