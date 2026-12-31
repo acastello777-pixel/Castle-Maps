@@ -359,7 +359,7 @@
         var label = layers.find(function(id) { var l=m.getLayer(id); return l && l.type==='symbol'; });
         m.addLayer({
           id: GAME_BUILDINGS, type:'fill-extrusion', source:src, 'source-layer': original ? (original.sourceLayer || 'building') : 'building',
-          minzoom:14, filter: original && original.filter ? original.filter : undefined,
+          minzoom:14,
           paint:{
             'fill-extrusion-color':night?'#51402D':'#D8CEBC',
             'fill-extrusion-height': original ? (m.getPaintProperty('3d-buildings','fill-extrusion-height') || 10) : ['coalesce',['get','render_height'],['get','height'],10],
@@ -1043,7 +1043,7 @@
 
     if (st.headlightBlink > 0) st.headlightBlink = Math.max(0, st.headlightBlink - dt);
 
-    updateCamera(st.cameraDt || dt, m, now);
+    updateCamera(dt, m, now);
 
     if (st.speedEl) st.speedEl.textContent = String(Math.round(Math.abs(st.speed) * 2.23694));
 
@@ -1244,7 +1244,7 @@
       ];
       if (points.some(function(p) { return !isFinite(p.x) || !isFinite(p.y); })) continue;
       var g = ctx.createLinearGradient(a.x, a.y, end.x, end.y);
-      g.addColorStop(0, 'rgba(255,240,200,' + Math.min(1,.48*strength).toFixed(3) + ')');
+      g.addColorStop(0, 'rgba(255,240,200,' + Math.min(1,.62*strength).toFixed(3) + ')');
       g.addColorStop(.35, 'rgba(255,232,175,' + Math.min(1,.20*strength).toFixed(3) + ')');
       g.addColorStop(1, 'rgba(255,232,175,0)');
       ctx.fillStyle = g;
@@ -1712,7 +1712,15 @@
           );
         }
       }
-      if (!st.pausedForSafety && !st.garageOpen) stepPhysics(dt, m, now);
+      if (!st.pausedForSafety && !st.garageOpen) {
+        // Preserve driving speed on slow frames without taking unstable physics steps.
+        var remaining=Math.min(rawDt,.5);
+        if(remaining<=.05)stepPhysics(remaining,m,now);
+        else {
+          var steps=Math.ceil(remaining/.05);
+          for(var step=0;step<steps;step++)stepPhysics(remaining/steps,m,now);
+        }
+      }
       else if (!st.pausedForSafety) updateCamera(st.cameraDt || dt, m, now);
     }
 
