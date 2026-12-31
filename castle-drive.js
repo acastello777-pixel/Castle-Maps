@@ -465,8 +465,8 @@
     if (!force && now - gr.checkAt < 900) return;
     gr.checkAt = now;
     try {
-      if (!gr.saved) { gr.saved = {}; gr.added = []; grAddLayers(m); }
-      else if (!m.getLayer(GR_PREFIX + 'lane-major')) grAddLayers(m);
+      if (!gr.saved) { gr.saved = {}; gr.added = []; }
+      
       var night = isNightMode();
       var kind = grReadWeather();
       var raining = kind === 'rain' || kind === 'storm';
@@ -478,11 +478,11 @@
       else { gr.wet += (wetT - gr.wet) * 0.5; gr.golden += (goldT - gr.golden) * 0.5; if (Math.abs(wetT - gr.wet) < 0.02) gr.wet = wetT; if (Math.abs(goldT - gr.golden) < 0.02) gr.golden = goldT; }
       gr.night = night; gr.raining = raining; gr.phase = phase;
       var key = [night, gr.wet.toFixed(2), gr.golden.toFixed(2)].join('|');
-      if (key !== gr.key || force) { gr.key = key; grApply(m); }
+      if (key !== gr.key || force) { gr.key = key; void 0; }
       else {
         // Theme code may repaint roads; put the asphalt back if it did.
         var c = m.getLayer('highway_minor') ? m.getPaintProperty('highway_minor', 'line-color') : null;
-        if (c !== grPalette().minor) grApply(m);
+        if (c !== grPalette().minor) void 0;
       }
       soundWeather(raining);
     } catch (e) {}
@@ -2294,6 +2294,98 @@
     ctx.restore();
   }
 
+
+  // Asphalt roads drawn on the game canvas from the road segments the physics already keeps.
+  function drawGameRoads(ctx, m, w, h) {
+    if (!roads.ready || !roads.segs.length || roads.refLng === null) return;
+    var pal = grPalette();
+    gr.ppm = pxPerMeter(m);
+    var kx = roads.kx, ky = 111320, rl = roads.refLng, ra = roads.refLat;
+    var n = roads.segs.length;
+    var pts = gr.pts && gr.pts.length >= n * 5 ? gr.pts : (gr.pts = new Float32Array(n * 5));
+    var cnt = 0;
+    var margin = 80;
+    for (var i = 0; i < n; i++) {
+      var s = roads.segs[i];
+      if (s.cls === 'track') continue;
+      var a = m.project([wrapLng(rl + s.ax / kx), ra + s.ay / ky]);
+      var b = m.project([wrapLng(rl + s.bx / kx), ra + s.by / ky]);
+      if (!isFinite(a.x) || !isFinite(b.x)) continue;
+      if ((a.x < -margin && b.x < -margin) || (a.x > w + margin && b.x > w + margin) || (a.y < -margin && b.y < -margin) || (a.y > h + margin && b.y > h + margin)) continue;
+      var o = cnt * 5;
+      pts[o] = a.x; pts[o + 1] = a.y; pts[o + 2] = b.x; pts[o + 3] = b.y;
+      var mlen = Math.hypot(s.bx - s.ax, s.by - s.ay) || 1;
+      pts[o + 4] = s.hw * 0.42; // drawn road width in metres (slimmer than the physics corridor)
+      gr.cls = gr.cls || [];
+      gr.cls[cnt] = (s.cls === 'service' || s.cls === 'living_street') ? 0 : (s.cls === 'motorway' || s.cls === 'trunk' ? 2 : 1);
+      cnt++;
+    }
+    if (!cnt) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    var ppm = gr.ppm;
+    function batch(widthOf, color, filter, dash, offsetM) {
+      ctx.strokeStyle = color;
+      ctx.setLineDash(dash || []);
+      // group by width bucket so each bucket is one stroke
+      var buckets = {};
+      for (var j = 0; j < cnt; j++) {
+        if (filter && !filter(gr.cls[j])) continue;
+        var q = j * 5;
+        var lw = widthOf(pts[q + 4] * ppm);
+        if (lw < 0.6) continue;
+        var key = (Math.round(lw * 2) / 2).toFixed(1);
+        (buckets[key] || (buckets[key] = [])).push(q);
+      }
+      Object.keys(buckets).forEach(function(key) {
+        ctx.lineWidth = parseFloat(key);
+        ctx.beginPath();
+        buckets[key].forEach(function(q) {
+          var x1 = pts[q], y1 = pts[q + 1], x2 = pts[q + 2], y2 = pts[q + 3];
+          if (offsetM) {
+            var dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
+            var off = offsetM * ppm;
+            x1 += -dy / L * off; y1 += dx / L * off; x2 += -dy / L * off; y2 += dx / L * off;
+          }
+          ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+        });
+        ctx.stroke();
+      });
+    }
+    // Subtle curbs: a slightly wider warm edge under the asphalt.
+    batch(function(wd) { return wd + Math.max(1.2, ppm * 0.9); }, pal.curb);
+    // Asphalt: minor streets a touch lighter for a quiet hierarchy.
+    batch(function(wd) { return wd; }, pal.minor, function(k) { return k === 0; });
+    batch(function(wd) { return wd; }, pal.asphalt, function(k) { return k !== 0; });
+    // Wet sheen: one soft reflection streak along the larger roads.
+    if (gr.wet > 0.02) batch(function(wd) { return Math.max(1, wd * 0.28); }, pal.sheen, function(k) { return k !== 0; }, null, 1.2);
+    // Thin dashed center lines on the larger roads.
+    if (m.getZoom() >= 15.6) {
+      ctx.strokeStyle = pal.lane;
+      ctx.lineWidth = Math.max(0.7, Math.min(1.8, ppm * 0.14));
+      ctx.setLineDash([Math.max(4, ppm * 2.4), Math.max(5, ppm * 3.6)]);
+      ctx.beginPath();
+      for (var j3 = 0; j3 < cnt; j3++) {
+        if (gr.cls[j3] === 0) continue;
+        var q3 = j3 * 5;
+        ctx.moveTo(pts[q3], pts[q3 + 1]); ctx.lineTo(pts[q3 + 2], pts[q3 + 3]);
+      }
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // Golden hour: a faint warm wash over the scene.
+  function drawGoldenWash(ctx, w, h) {
+    if (gr.golden <= 0.01 || gr.night) return;
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,176,92,' + (0.10 * gr.golden).toFixed(3) + ')';
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+
   function render(m, now) {
     var ctx = st.ctx;
     if (!ctx || !st.canvas) return;
@@ -2314,6 +2406,7 @@
     var camRad = st.camBearing * Math.PI / 180;
     var carScreenAngle = st.heading - camRad;
     var night = isNightMode();
+    drawGameRoads(ctx, m, w, h);
 
     // Faint speed streaks at high speed.
     var streakAmt = clamp((Math.abs(st.speed) * 2.23694 - 18) / 55, 0, 1);
@@ -2447,6 +2540,7 @@
       drawCar(ctx, cx, cy, carScreenAngle, 0, blinkPower);
     }
 
+    drawGoldenWash(ctx, w, h);
     // Suppress unused warning
     void pulse;
     ctx.restore();
