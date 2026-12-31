@@ -21288,7 +21288,7 @@ CastleSplash.play();
 
     function inkMarkObstacles() {
       var now = Date.now();
-      if (inkUiObstacleCache && now - inkUiObstacleTime < 200) return inkUiObstacleCache;
+      if (inkUiObstacleCache && now - inkUiObstacleTime < 1200) return inkUiObstacleCache;
       var out = [];
       var selector = '#mapSearchWrap, #mapSearchDropdown, #mapSearchStripWrap, #mapPlaceCard, #routePanel, ' +
         '#turnBanner, #tripStrip, #speedBox, #scaleBox, #drawDock, #drawNoteEditor, #cxHudTools, ' +
@@ -21394,7 +21394,7 @@ CastleSplash.play();
     var inkContainerRect = null, inkContainerRectAt = 0;
     function inkContainerBox() {
       var now = performance.now();
-      if (!inkContainerRect || now - inkContainerRectAt > 1000) {
+      if (!inkContainerRect || now - inkContainerRectAt > 4000) {
         inkContainerRect = map.getContainer().getBoundingClientRect();
         inkContainerRectAt = now;
       }
