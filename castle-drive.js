@@ -367,7 +367,7 @@
           }
         },label);
       }
-      var color=night?'#51402D':'#D8CEBC';
+      var color=night?'#625039':'#D8CEBC';
       if(m.getPaintProperty(GAME_BUILDINGS,'fill-extrusion-color')!==color)m.setPaintProperty(GAME_BUILDINGS,'fill-extrusion-color',color);
       if(m.getLayoutProperty(GAME_BUILDINGS,'visibility')==='none')m.setLayoutProperty(GAME_BUILDINGS,'visibility','visible');
       if(m.getLayer('3d-buildings') && m.getLayoutProperty('3d-buildings','visibility')!=='none') {
@@ -1227,21 +1227,32 @@
   }
 
   function drawProjectedHeadlights(ctx, m, blinkPower) {
+    var visualHeading=st.heading;
+    if(st.cameraMode==='car'){
+      var cameraHeading=st.camBearing*Math.PI/180;
+      visualHeading=st.heading+normAngle(cameraHeading-st.heading)*clamp(st.camPitch/57,0,1);
+    }
+    function beamPoint(forward,right){
+      var cosLat=Math.max(.15,Math.cos(st.lat*Math.PI/180));
+      var east=Math.sin(visualHeading)*forward+Math.cos(visualHeading)*right;
+      var north=Math.cos(visualHeading)*forward-Math.sin(visualHeading)*right;
+      return [wrapLng(st.lng+east/(111320*cosLat)),clamp(st.lat+north/111320,-82,82)];
+    }
     var strength = beamStrength(blinkPower);
     var v = vehicle();
     var night = isNightMode();
     var len = night ? 78 : 34;
     for (var side = -1; side <= 1; side += 2) {
-      var a = m.project(groundPoint(4, side * v.w * .12));
-      var end = m.project(groundPoint(len, side * 5));
+      var a = m.project(beamPoint(4, side * v.w * .12));
+      var end = m.project(beamPoint(len, side * 5));
       var points = [
-        m.project(groundPoint(4, side * v.w * .12 - .8)),
-        m.project(groundPoint(len * .55, side * 4 - 5)),
-        m.project(groundPoint(len, side * 5 - 10)),
-        m.project(groundPoint(len + 3, side * 5)),
-        m.project(groundPoint(len, side * 5 + 10)),
-        m.project(groundPoint(len * .55, side * 4 + 5)),
-        m.project(groundPoint(4, side * v.w * .12 + .8))
+        m.project(beamPoint(4, side * v.w * .12 - .8)),
+        m.project(beamPoint(len * .55, side * 4 - 5)),
+        m.project(beamPoint(len, side * 5 - 10)),
+        m.project(beamPoint(len + 3, side * 5)),
+        m.project(beamPoint(len, side * 5 + 10)),
+        m.project(beamPoint(len * .55, side * 4 + 5)),
+        m.project(beamPoint(4, side * v.w * .12 + .8))
       ];
       if (points.some(function(p) { return !isFinite(p.x) || !isFinite(p.y); })) continue;
       var g = ctx.createLinearGradient(a.x, a.y, end.x, end.y);
