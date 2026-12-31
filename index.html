@@ -32242,8 +32242,8 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
   var q = new URLSearchParams(location.search);
   var tParam = q.get('terrain');
   // Defaults can be flipped here. ?terrain=0 turns everything off, ?terrain=1 turns everything on.
-  var HILLSHADE_DEFAULT = true;
-  var TERRAIN3D_DEFAULT = true;
+  var HILLSHADE_DEFAULT = false;
+  var TERRAIN3D_DEFAULT = false;
   var hillshadeOn = tParam === '0' ? false : (tParam === '1' ? true : HILLSHADE_DEFAULT);
   var terrain3dOn = tParam === '0' ? false : (tParam === '1' ? true : (q.get('terrain3d') === '1' ? true : (q.get('terrain3d') === '0' ? false : TERRAIN3D_DEFAULT)));
   var SRC = 'castle-dem', HILL = 'castle-hillshade';
