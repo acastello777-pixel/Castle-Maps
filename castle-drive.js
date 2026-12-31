@@ -481,6 +481,12 @@
     grSet(m, GR_PREFIX + 'lane-motorway', 'line-color', p.lane);
     grSet(m, GR_PREFIX + 'sheen-major', 'line-color', p.sheen);
     grSet(m, GR_PREFIX + 'sheen-motorway', 'line-color', p.sheen);
+    // Sheen layers only exist visually in rain; skip drawing them otherwise.
+    [GR_PREFIX + 'sheen-major', GR_PREFIX + 'sheen-motorway'].forEach(function(id) {
+      if (!m.getLayer(id)) return;
+      var want = gr.wet > 0.02 ? 'visible' : 'none';
+      try { if ((m.getLayoutProperty(id, 'visibility') || 'visible') !== want) m.setLayoutProperty(id, 'visibility', want); } catch (e) {}
+    });
     GR_LABELS.forEach(function(id) {
       grSave(m, id, 'symbol');
       grSet(m, id, 'text-color', p.label);
