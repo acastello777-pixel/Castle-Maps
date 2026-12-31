@@ -34747,6 +34747,12 @@ html[data-search-pos="bottom"] body:has(#mapSearchInput:focus) #bottomHud #botto
 html[data-search-pos="bottom"] body:has(#mapSearchInput:focus) #bottomHud #hudAttribution { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
 html[data-search-pos="bottom"] body:not(.map-search-active):not(.draw-mode) #bottomHud #bottomLeft { transition: opacity .38s cubic-bezier(.22,1,.36,1), visibility .38s ease; }
 html[data-search-pos="bottom"] body:not(.map-search-active):not(.draw-mode) #bottomHud #bottomRight { transition: opacity .38s cubic-bezier(.22,1,.36,1), visibility .38s ease; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomLeft > .draw-controls { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 6px; }
+@media (max-width: 370px) {
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud { gap: 6px; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomLeft, html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomLeft > .draw-controls, html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomRight .controls { gap: 4px; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud .controls button:not(#recenterBtn), html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud .draw-controls > button { width: 36px; height: 36px; flex: 0 0 36px; }
+}
 #searchPositionSeg { grid-template-columns: repeat(2, minmax(54px, 1fr)); flex: none; }
 
 /* Map credits: quiet until opened, in both search positions. */
