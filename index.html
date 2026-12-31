@@ -34287,7 +34287,7 @@ function habitArt(p,slot,i,flipDir){
   body+='<path d="M-19 -53 Q-17 -78 -7 -91 Q3 -105 12 -108" fill="none" stroke="#3D3027" stroke-width="4" stroke-linecap="round"/>'+
    '<path d="M-19 -53 Q-17 -78 -7 -91 Q3 -105 12 -108" fill="none" stroke="#795234" stroke-width="2.6" stroke-linecap="round"/>';
   // Fret hand reaches under the neck from below.
-  body+=arm('M'+F+' Q'+(fx+7)+' -84 '+(fx+3)+' -77 Q'+n(fret[0]+1)+' '+n(fret[1]+5)+' '+fret[0]+' '+n(fret[1]+2));
+  body+=arm('M'+F+' Q'+(fx+7)+' -86 '+(fx+6)+' -73 Q'+(fx+5)+' -69 '+(fx+1)+' -70');
   body+='<g transform="translate('+gx+' '+gy+') rotate('+ang+')">'+
    '<path d="M18 -2.6 L47 -2 L47 2 L18 2.6 Z" fill="#65432B" stroke="#3D3027" stroke-width=".65"/>'+
    '<path d="M46 -3 L55 -3.5 L56 3 L46 3 Z" fill="#4E3221" stroke="#3D3027" stroke-width=".65"/>'+
@@ -34300,6 +34300,8 @@ function habitArt(p,slot,i,flipDir){
    '<path d="M21 -2.3 V2.3 M25 -2.2 V2.2 M29 -2.2 V2.2 M33 -2.1 V2.1 M37 -2 V2 M41 -2 V2 M45 -2 V2" stroke="#C9AD85" stroke-width=".35"/>'+
    '<path d="M-10 -1.6 L53 -1.2 M-10 0 L53 0 M-10 1.6 L53 1.2" stroke="#F6EBDD" stroke-width=".38"/>'+
    '</g>';
+  var wrist=pt(32,5);
+  body+=arm('M'+(fx+6)+' -73 Q'+(fx+5)+' -68 '+(fx+1)+' -69 Q'+n(wrist[0]+4)+' '+n(wrist[1]+4)+' '+wrist[0]+' '+wrist[1]);
   body+=hand(fret[0],fret[1],-32);
   body+='<g class="crew-strum">'+arm('M'+B+' Q'+(bx-8)+' -86 '+(bx-6)+' -79 Q'+(bx+1)+' -73 '+strum[0]+' '+strum[1])+hand(strum[0],strum[1],65)+'</g>';
  }else if(hb==='marshmallows'){
