@@ -440,6 +440,34 @@
     });
   }
 
+
+  // The app theme repaints every transportation line (and anything with "road" in its id)
+  // whenever the style changes, which wiped the game asphalt right after it was applied.
+  // While the game is open, swap those writes for the game palette instead.
+  function grGuardColor(id, k) {
+    if (!gr.saved || !st.open || !id) return undefined;
+    var p = grPalette();
+    if (k === 'line-color') {
+      if (GR_ASPHALT.indexOf(id) !== -1) return id === 'highway_minor' ? p.minor : p.asphalt;
+      if (GR_CURB.indexOf(id) !== -1 || id === GR_PREFIX + 'curb-minor') return p.curb;
+      if (id === GR_PREFIX + 'lane-major' || id === GR_PREFIX + 'lane-motorway') return p.lane;
+      if (id === GR_PREFIX + 'sheen-major' || id === GR_PREFIX + 'sheen-motorway') return p.sheen;
+    } else if (k === 'line-opacity') {
+      if (GR_ASPHALT.indexOf(id) !== -1 || GR_CURB.indexOf(id) !== -1) return 1;
+    }
+    return undefined;
+  }
+  function grInstallGuard(m) {
+    if (!m || m.__grGuarded) return;
+    var orig = m.setPaintProperty;
+    if (typeof orig !== 'function') return;
+    m.__grGuarded = true;
+    m.setPaintProperty = function(id, k, v, o) {
+      try { var g = grGuardColor(id, k); if (g !== undefined) v = g; } catch (e) {}
+      return orig.call(this, id, k, v, o);
+    };
+  }
+
   function grApply(m) {
     var p = grPalette();
     GR_ASPHALT.forEach(function(id) {
@@ -465,6 +493,7 @@
     if (!force && now - gr.checkAt < 900) return;
     gr.checkAt = now;
     try {
+      grInstallGuard(m);
       if (!gr.saved) { gr.saved = {}; gr.added = []; grAddLayers(m); }
       else if (!m.getLayer(GR_PREFIX + 'lane-major')) grAddLayers(m);
       var night = isNightMode();
