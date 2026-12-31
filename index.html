@@ -3745,8 +3745,44 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
   #map .maplibregl-marker.hcm-home .hcm-art .hcm-pennant { animation:none !important; transform:none !important; }
   #map .maplibregl-marker.hcm-home > .hcm-art { transition:none !important; }
 }
+/* introfix: keep the intro to one opaque painting; don't composite hidden map layers behind it. */
+body:has(> #splashScreen:not(.hide)) > #map,
+body:has(> #splashScreen:not(.hide)) > #parchmentOverlay,
+body:has(> #splashScreen:not(.hide)) > #mapWeatherCanvas,
+body:has(> #splashScreen:not(.hide)) > #drawCanvas,
+body:has(> #splashScreen:not(.hide)) > #fixedCenterDot,
+body:has(> #splashScreen:not(.hide)) > #sketchPaperOverlay,
+body:has(> #splashScreen:not(.hide)) > #topHud,
+body:has(> #splashScreen:not(.hide)) > #mapSearchStripWrap,
+body:has(> #splashScreen:not(.hide)) > #mapPlaceCard,
+body:has(> #splashScreen:not(.hide)) > #bottomHud,
+body:has(> #splashScreen:not(.hide)) > #map * {
+ visibility:hidden!important;
+}
+body:has(> #splashScreen:not(.hide)) > #sketchPaperOverlay {mix-blend-mode:normal!important;}
+body:has(> #splashScreen:not(.hide)) > #map {filter:none!important;}
+body:has(> #splashScreen:not(.hide)) > #map *,
+body:has(> #splashScreen:not(.hide)) > #topHud *,
+body:has(> #splashScreen:not(.hide)) > #bottomHud *,
+body:has(> #splashScreen:not(.hide)) > #mapSearchStripWrap *,
+body:has(> #splashScreen:not(.hide)) > #mapPlaceCard * {
+ -webkit-backdrop-filter:none!important;
+ backdrop-filter:none!important;
+}
+#splashScreen #cm-emblem {contain:paint;}
+
 </style>
 
+<script>/* introfix: run non-critical init only after the launch splash is gone */
+window.CastleAfterSplash=(function(){var q=[],done=false;function splashUp(){var el=document.getElementById('splashScreen');return !!(el&&el.isConnected&&!el.classList.contains('hide'));}
+function flush(){if(done)return;done=true;var f;while((f=q.shift())){try{f();}catch(e){console.warn('afterSplash',e);}}}
+function arm(){var el=document.getElementById('splashScreen');if(!splashUp()){setTimeout(flush,0);return;}
+ var mo=new MutationObserver(function(){if(!splashUp()){mo.disconnect();setTimeout(flush,300);}});
+ mo.observe(el,{attributes:true,attributeFilter:['class']});if(el.parentNode)mo.observe(el.parentNode,{childList:true});
+ setTimeout(function(){mo.disconnect();flush();},12000);}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',arm);else arm();
+return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
+</script>
 <!-- CastleCrew: prevent a flash of the default crew before the custom crew loads -->
 <script>(function(){try{var q=new URLSearchParams(location.search).get('crew'),on=false;if(['custom','solo','four','cats'].indexOf(q)>=0)on=true;else if(q!=='default'){var s=JSON.parse(localStorage.getItem('castle_maps_crew_v1')||'null');on=!!(s&&Array.isArray(s.people)&&!s.stock);}if(on){var st=document.createElement('style');st.id='crewPendingCss';st.textContent='#splashScreen :is(#cm-cowboy,#cm-wife,#cm-dog-left,#cm-dog-right,#camp-cuddle,#camp-backstage,#camp-sleep-family,#camp-tug,#camp-intro-chase),#splashScreen :is(#cm-cowboy,#cm-wife,#cm-dog-left,#cm-dog-right,#camp-cuddle,#camp-backstage,#camp-sleep-family,#camp-tug,#camp-intro-chase) *{visibility:hidden!important}';document.head.appendChild(st);setTimeout(function(){var x=document.getElementById('crewPendingCss');if(x)x.remove();},3000);}}catch(e){}})();</script>
 </head>
@@ -3759,16 +3795,18 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
  <radialGradient id="camp-sun-glow"><stop offset="0" stop-color="#F6C58E" stop-opacity=".65"/><stop offset="1" stop-color="#F6C58E" stop-opacity="0"/></radialGradient>
  <radialGradient id="camp-moon-glow"><stop offset=".5" stop-color="#FFC24A" stop-opacity=".13"/><stop offset="1" stop-color="#FFC24A" stop-opacity="0"/></radialGradient>
  <radialGradient id="camp-reflected-light" gradientUnits="userSpaceOnUse" cx="180" cy="535" r="190"><stop offset="0" stop-color="#FFB454" stop-opacity=".85"/><stop offset=".45" stop-color="#F5A044" stop-opacity=".48"/><stop offset="1" stop-color="#F5A044" stop-opacity="0"/></radialGradient>
- <mask id="camp-light-mask" maskUnits="userSpaceOnUse" x="0" y="200" width="360" height="420" style="mask-type:alpha"></mask>
+ <clipPath id="camp-light-mask" clipPathUnits="userSpaceOnUse"></clipPath>
  <radialGradient id="camp-glow"><stop offset="0" stop-color="#F2A33A" stop-opacity=".42"/><stop offset=".45" stop-color="#E8772E" stop-opacity=".16"/><stop offset="1" stop-color="#E8772E" stop-opacity="0"/></radialGradient>
  <radialGradient id="camp-fog"><stop offset="0" style="stop-color:var(--camp-fog);stop-opacity:.88"/><stop offset=".55" style="stop-color:var(--camp-fog);stop-opacity:.55"/><stop offset="1" style="stop-color:var(--camp-fog);stop-opacity:0"/></radialGradient>
  <clipPath id="camp-dog-a-clip"><path d="M-30 -5 C-34 -15 -29 -25 -18 -26 C-6 -28 5 -25 13 -23 L21 -17 C23 -9 20 -3 12 -2 L-23 -1 Q-29 -1 -30 -5 Z"/></clipPath>
  <clipPath id="camp-dog-b-clip"><path d="M-17 -2 C-25 -5 -24 -20 -16 -26 C-10 -31 -7 -37 -5 -43 L10 -43 C13 -31 16 -21 15 -10 L15 -1 Z"/></clipPath>
  <linearGradient id="camp-shooting-tail" gradientUnits="userSpaceOnUse" x1="-78" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#FFC24A" stop-opacity="0"/><stop offset=".65" stop-color="#FFE3A3" stop-opacity=".5"/><stop offset="1" stop-color="#FFF8E8" stop-opacity=".95"/></linearGradient>
-<mask id="camp-tent-occlusion" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="-3000" y="-3000" width="7000" height="7000" style="mask-type:luminance"><rect x="-3000" y="-3000" width="7000" height="7000" fill="white"/><g id="camp-tent-cutout" transform="translate(0 8)" fill="black" stroke="black" stroke-width="1"><path d="M151 245 Q187 235 224 230 L300 321 L300 421 Q264 430 228 443 L228 337 Z"/><path d="M151 245 L77 337 L76 440 Q151 450 228 443 L228 337 Z"/></g></mask>
-<mask id="camp-tent-occlusion-ridge" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="-3000" y="-3000" width="7000" height="7000" style="mask-type:luminance"><rect x="-3000" y="-3000" width="7000" height="7000" fill="white"/><g id="camp-tent-cutout-ridge" transform="translate(0 8)" fill="black" stroke="black" stroke-width="1"><path d="M151 245 Q187 235 224 230 L300 321 L300 421 Q264 430 228 443 L228 337 Z"/><path d="M151 245 L77 337 L76 440 Q151 450 228 443 L228 337 Z"/></g></mask>
-<radialGradient id="camp-cloud-soft-gradient"><stop offset="0" stop-color="#383838"/><stop offset=".45" stop-color="#383838"/><stop offset=".72" stop-color="#b0b0b0"/><stop offset="1" stop-color="white"/></radialGradient>
-<mask id="camp-cloud-soft-mask" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="-3000" y="-3000" width="7000" height="7000" style="mask-type:luminance"><rect x="-3000" y="-3000" width="7000" height="7000" fill="white"/><ellipse id="camp-cloud-soft-center" rx="38" ry="38" fill="url(#camp-cloud-soft-gradient)"/></mask>
+<clipPath id="camp-tent-occlusion" clipPathUnits="userSpaceOnUse"><path id="camp-tent-cutout" transform="translate(0 8)" clip-rule="nonzero" d="M-2000 -1500 H2360 V2260 H-2000 Z M151 245 L77 337 L76 440 Q151 450 228 443 Q264 430 300 421 L300 321 L224 230 Q187 235 151 245 Z"/></clipPath>
+<clipPath id="camp-tent-wipe" clipPathUnits="userSpaceOnUse"><path id="camp-tent-wipe-cutout" clip-rule="nonzero" d=""/></clipPath>
+<clipPath id="camp-tent-wipe-ridge" clipPathUnits="userSpaceOnUse"><path id="camp-tent-wipe-ridge-cutout" clip-rule="nonzero" d=""/></clipPath>
+<clipPath id="camp-tent-occlusion-ridge" clipPathUnits="userSpaceOnUse"><path id="camp-tent-cutout-ridge" transform="translate(0 8)" clip-rule="nonzero" d="M-2000 -1500 H2360 V2260 H-2000 Z M151 245 L77 337 L76 440 Q151 450 228 443 Q264 430 300 421 L300 321 L224 230 Q187 235 151 245 Z"/></clipPath>
+
+
 <clipPath id="camp-wipe-clip" clipPathUnits="userSpaceOnUse"><rect id="camp-wipe" x="-1500" y="-1500" width="4000" height="4000"/></clipPath>
 </defs>
 <g fill="none" stroke="var(--camp-line)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">
@@ -3778,13 +3816,13 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
 <g id="camp-landscape">
 <g id="camp-ridge">
  <path id="camp-mountains" d="M-1200 287 L-500 270 L-180 282 L-60 265 L-10 277 L35 248 L58 260 L91 231 L117 250 L139 244 L177 272 L211 253 L247 265 L283 229 L309 247 L329 241 L369 270 L420 252 L650 270 L1500 250 L1500 400 L-1200 400 Z" style="fill:var(--camp-mountain)" stroke="none"/>
- <path mask="url(#camp-tent-occlusion-ridge)" clip-path="url(#camp-wipe-clip)" d="M-1200 287 L-500 270 L-180 282 L-60 265 L-10 277 L35 248 L58 260 L91 231 L117 250 L139 244 L177 272 L211 253 L247 265 L283 229 L309 247 L329 241 L369 270 L420 252 L650 270 L1500 250" style="stroke:var(--camp-fine)" opacity=".65"/>
- <path mask="url(#camp-tent-occlusion-ridge)" class="camp-draw" d="M91 231 L84 246 L93 242 L89 253 M283 229 L276 244 L285 240 L281 251 M35 248 L31 259" style="stroke:var(--camp-fine)" stroke-width=".8"/>
+ <path data-camp-wipe="1" clip-path="url(#camp-tent-wipe-ridge)" d="M-1200 287 L-500 270 L-180 282 L-60 265 L-10 277 L35 248 L58 260 L91 231 L117 250 L139 244 L177 272 L211 253 L247 265 L283 229 L309 247 L329 241 L369 270 L420 252 L650 270 L1500 250" style="stroke:var(--camp-fine)" opacity=".65"/>
+ <path class="camp-draw" d="M91 231 L84 246 L93 242 L89 253 M283 229 L276 244 L285 240 L281 251 M35 248 L31 259" style="stroke:var(--camp-fine)" stroke-width=".8" clip-path="url(#camp-tent-occlusion-ridge)"/>
 </g>
 <g id="camp-hills">
  <path d="M-1200 309 C-600 296 -200 310 -40 300 C10 296 30 283 65 289 C105 296 130 303 174 294 C219 284 253 291 290 286 C330 280 360 294 410 291 C700 280 1000 300 1500 290 L1500 1500 L-1200 1500 Z" stroke="none" style="fill:var(--camp-hill)"/>
- <path mask="url(#camp-tent-occlusion)" d="M-1200 309 C-600 296 -200 310 -40 300 C10 296 30 283 65 289 C105 296 130 303 174 294 C219 284 253 291 290 286 C330 280 360 294 410 291 C700 280 1000 300 1500 290 L1500 1500 L-1200 1500 Z" clip-path="url(#camp-wipe-clip)" style="stroke:var(--camp-fine)"/>
- <g mask="url(#camp-tent-occlusion)" style="stroke:var(--camp-fine);fill:var(--camp-hill)" stroke-width=".9">
+ <path d="M-1200 309 C-600 296 -200 310 -40 300 C10 296 30 283 65 289 C105 296 130 303 174 294 C219 284 253 291 290 286 C330 280 360 294 410 291 C700 280 1000 300 1500 290 L1500 1500 L-1200 1500 Z" data-camp-wipe="1" clip-path="url(#camp-tent-wipe)" style="stroke:var(--camp-fine)"/>
+ <g style="stroke:var(--camp-fine);fill:var(--camp-hill)" stroke-width=".9" clip-path="url(#camp-tent-occlusion)">
   <path class="camp-draw" d="M20 354 L12 354 L20 340 L15 340 L23 326 L19 326 L27 309 L35 326 L31 326 L39 341 L34 341 L43 354 L30 354 M27 354 L27 364"/>
   <path class="camp-draw" d="M43 348 L38 348 L44 338 L41 338 L48 326 L55 338 L52 338 L58 348 L49 348 M48 348 L48 355"/>
   <path class="camp-draw" d="M326 340 L319 340 L326 328 L322 328 L329 316 L326 316 L333 301 L340 316 L337 316 L344 328 L340 328 L347 340 L336 340 M333 340 L333 351"/>
@@ -3793,15 +3831,15 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
 </g>
 <g id="camp-meadow">
  <path d="M-1200 365 C-500 350 -100 367 0 358 C75 346 130 358 190 352 C260 344 310 354 370 350 C700 340 1000 360 1500 348 L1500 1500 L-1200 1500 Z" stroke="none" style="fill:var(--camp-ground)" stroke-width="1"/>
- <path d="M-1200 365 C-500 350 -100 367 0 358 C75 346 130 358 190 352 C260 344 310 354 370 350 C700 340 1000 360 1500 348 L1500 1500 L-1200 1500 Z" clip-path="url(#camp-wipe-clip)" style="stroke:var(--camp-line)" stroke-width="1"/>
- <path mask="url(#camp-tent-occlusion)" clip-path="url(#camp-wipe-clip)" d="M-1200 612 C-500 600 -100 615 0 607 C80 598 130 610 190 604 C260 597 310 608 370 602 C700 594 1000 610 1500 600 M-1200 724 C-500 714 -100 728 0 720 C90 711 160 724 230 717 C300 710 340 720 400 715 L1500 718" style="stroke:var(--camp-fine)" stroke-width=".8" opacity=".65"/>
- <path mask="url(#camp-tent-occlusion)" id="camp-grass" d="M12 390 l-3 -8 m3 8 l4 -10 M337 382 l-3 -8 m3 8 l4 -9 M18 584 l-4 -9 m4 9 l3 -11 m0 11 l6 -7 M337 570 l-4 -8 m4 8 l4 -10 M20 690 l-3 -7 m3 7 l4 -8 M326 687 l-3 -7 m3 7 l4 -8 M145 365 l5 -1 M210 370 l7 0 M45 535 l8 -1 M310 520 l7 1" style="stroke:var(--camp-fine)" stroke-width=".9"/>
+ <path d="M-1200 365 C-500 350 -100 367 0 358 C75 346 130 358 190 352 C260 344 310 354 370 350 C700 340 1000 360 1500 348 L1500 1500 L-1200 1500 Z" data-camp-wipe="1" clip-path="url(#camp-tent-wipe)" style="stroke:var(--camp-line)" stroke-width="1"/>
+ <path data-camp-wipe="1" clip-path="url(#camp-tent-wipe)" d="M-1200 612 C-500 600 -100 615 0 607 C80 598 130 610 190 604 C260 597 310 608 370 602 C700 594 1000 610 1500 600 M-1200 724 C-500 714 -100 728 0 720 C90 711 160 724 230 717 C300 710 340 720 400 715 L1500 718" style="stroke:var(--camp-fine)" stroke-width=".8" opacity=".65"/>
+ <path id="camp-grass" d="M12 390 l-3 -8 m3 8 l4 -10 M337 382 l-3 -8 m3 8 l4 -9 M18 584 l-4 -9 m4 9 l3 -11 m0 11 l6 -7 M337 570 l-4 -8 m4 8 l4 -10 M20 690 l-3 -7 m3 7 l4 -8 M326 687 l-3 -7 m3 7 l4 -8 M145 365 l5 -1 M210 370 l7 0 M45 535 l8 -1 M310 520 l7 1" style="stroke:var(--camp-fine)" stroke-width=".9" clip-path="url(#camp-tent-occlusion)"/>
 </g>
 </g>
 
-<g mask="url(#camp-tent-occlusion)" id="camp-puddles" pointer-events="none" style="display:none"></g>
-<g mask="url(#camp-tent-occlusion)" id="camp-fog-back" pointer-events="none"></g>
-<ellipse mask="url(#camp-tent-occlusion)" id="camp-fire-glow" cx="180" cy="510" rx="145" ry="120" fill="url(#camp-glow)" stroke="none"/>
+<g id="camp-puddles" pointer-events="none" style="display:none" clip-path="url(#camp-tent-occlusion)"></g>
+<g id="camp-fog-back" pointer-events="none" clip-path="url(#camp-tent-occlusion)"></g>
+<ellipse id="camp-fire-glow" cx="180" cy="510" rx="145" ry="120" fill="url(#camp-glow)" stroke="none" clip-path="url(#camp-tent-occlusion)"/>
 
 </g>
 <g id="camp-tent" class="camp-reveal" data-delay=".12">
@@ -4032,7 +4070,7 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
  </g></g>
 </g>
 
-<g id="camp-reflected" mask="url(#camp-light-mask)" pointer-events="none" opacity="0"><rect x="0" y="200" width="360" height="420" fill="url(#camp-reflected-light)" stroke="none"/></g>
+<g id="camp-reflected" clip-path="url(#camp-light-mask)" pointer-events="none" opacity="0"><rect x="0" y="200" width="360" height="420" fill="url(#camp-reflected-light)" stroke="none"/></g>
 <g id="camp-weather-front" pointer-events="none"></g>
 </g>
 </svg>
@@ -4320,7 +4358,7 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
   $('camp-sparks').innerHTML=sparks.map((p,i)=>'<ellipse rx="'+(i%3===0?1.65:1.15)+'" ry="'+(i%3===0?2.3:1.5)+'" fill="'+(i%2?'#E8772E':'#F2B544')+'"/>').join('');
   const sparkEls=Array.from($('camp-sparks').children);
   const draws=Array.from(svg.querySelectorAll('.camp-draw'));
-  const landscapeLines=Array.from(svg.querySelectorAll('#camp-landscape [clip-path="url(#camp-wipe-clip)"]'));
+  const landscapeLines=Array.from(svg.querySelectorAll('#camp-landscape [data-camp-wipe],#camp-landscape [clip-path="url(#camp-wipe-clip)"]'));
   draws.forEach(e=>e.setAttribute('pathLength','1'));
 
   function cloud(x,y,s,cls){
@@ -4802,8 +4840,9 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
   }
 
   // Reuse the existing silhouettes to keep the reflected firelight on the camp.
-  // v41: the silhouettes follow the characters as they move.
+  // Flattened vector clips avoid the former offscreen alpha mask.
   let lightPairs=[];
+  const lightCircleAttrs=['cx','cy'],lightPathAttrs=['d'];
   function buildLightMask(){
     const mask=$('camp-light-mask');
     mask.textContent='';
@@ -4811,31 +4850,53 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
     const ids=['camp-tent','camp-backstage','cm-cowboy','cm-wife','cm-dog-left','cm-dog-right'];
     if(poseDay===false)ids.push('camp-cuddle');
     for(const id of ids){
-      const el=$(id),wrap=document.createElementNS(ns,'g');
-      const parent=el.parentNode;
-      if(parent.hasAttribute('transform'))wrap.setAttribute('transform',parent.getAttribute('transform'));
-      const clone=el.cloneNode(true);
-      const from=[el,...el.querySelectorAll('*')],to=[clone,...clone.querySelectorAll('*')];
-      from.forEach((e,i)=>{
-        const c=to[i];
-        if(e.hasAttribute('data-morph'))lightPairs.push({e,c,names:e.localName==='circle'?['cx','cy']:['d']});
-        else if(e.id&&e.id!=='camp-wife-belt')lightPairs.push({e,c,names:e.id==='camp-flap-l'||e.id==='camp-flap-r'?['d']:['transform']});
-        c.removeAttribute('id');
-      });
-      wrap.appendChild(clone);
-      mask.appendChild(wrap);
+      const el=$(id);
+      for(const e of [el,...el.querySelectorAll('*')]){
+        if(!['path','circle','ellipse','rect','polygon','polyline','line'].includes(e.localName))continue;
+        const chain=[];
+        let n=e;
+        while(n){
+          chain.unshift(n);
+          if(n===el)break;
+          n=n.parentNode;
+        }
+        const c=document.createElementNS(ns,e.localName);
+        for(const name of ['d','cx','cy','r','rx','ry','x','y','width','height','points','x1','y1','x2','y2']){
+          if(e.hasAttribute(name))c.setAttribute(name,e.getAttribute(name));
+        }
+        // Stroke-only lines contribute very little to the reflected light.
+        const fill=e.style.fill||e.getAttribute('fill');
+        if(fill==='none')continue;
+        let inheritedNone=false;
+        if(!fill){
+          for(let i=chain.length-2;i>=0;i--){
+            const f=chain[i].style.fill||chain[i].getAttribute('fill');
+            if(f){inheritedNone=f==='none';break;}
+          }
+        }
+        if(inheritedNone)continue;
+        mask.appendChild(c);
+        lightPairs.push({e,c,chain,holder:el.parentNode});
+      }
     }
+    syncOcclusionMask();
   }
-  // v41: foreground shapes are solid and painted over the landscape, so the
-  // old full-screen cut-out mask is no longer needed while characters move.
   function syncOcclusionMask(){
-    for(const {e,c,names} of lightPairs){
-      for(const name of names){
+    for(const pair of lightPairs){
+      const {e,c,chain,holder}=pair;
+      for(const name of (e.hasAttribute('data-morph')&&e.localName==='circle'?lightCircleAttrs:lightPathAttrs)){
         const v=e.getAttribute(name);
         if(v!==null&&c.getAttribute(name)!==v)c.setAttribute(name,v);
       }
-      let display=e.style.display;
-      if(e.style.opacity!==''&&Number(e.style.opacity)<=.5)display='none';
+      let tr=holder&&holder.getAttribute('transform')||'';
+      let hidden=false;
+      for(const n of chain){
+        const t=n.getAttribute('transform');if(t)tr+=(tr?' ':'')+t;
+        if(n.style.display==='none'||n.getAttribute('display')==='none'||n.hasAttribute('data-crew-hide')||
+           (n.style.opacity!==''&&Number(n.style.opacity)<=.5))hidden=true;
+      }
+      if(pair.tr!==tr){pair.tr=tr;if(tr)c.setAttribute('transform',tr);else c.removeAttribute('transform');}
+      const display=hidden?'none':'';
       if(c.style.display!==display)c.style.display=display;
     }
   }
@@ -4927,8 +4988,8 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
     const grass=$('camp-grass');
     if(!trees||!grass)return;
     if(!wideTrees){
-      wideTrees=document.createElementNS(ns,'g');wideTrees.setAttribute('id','camp-wide-trees');wideTrees.setAttribute('mask','url(#camp-tent-occlusion)');trees.parentNode.appendChild(wideTrees);
-      wideGrass=document.createElementNS(ns,'g');wideGrass.setAttribute('id','camp-wide-grass');wideGrass.setAttribute('mask','url(#camp-tent-occlusion)');grass.parentNode.appendChild(wideGrass);
+      wideTrees=document.createElementNS(ns,'g');wideTrees.setAttribute('id','camp-wide-trees');wideTrees.setAttribute('clip-path','url(#camp-tent-occlusion)');trees.parentNode.appendChild(wideTrees);
+      wideGrass=document.createElementNS(ns,'g');wideGrass.setAttribute('id','camp-wide-grass');wideGrass.setAttribute('clip-path','url(#camp-tent-occlusion)');grass.parentNode.appendChild(wideGrass);
     }
     const left=bounds.x,right=bounds.x+bounds.w;
     const key=Math.round(left)+':'+Math.round(right);
@@ -5540,7 +5601,6 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
     if(!group){
       group=document.createElementNS(ns,'g');
       group.setAttribute('id','camp-cloud-group');
-      group.setAttribute('mask','url(#camp-cloud-soft-mask)');
       sky.insertBefore(group,celestial);
     }
     const tops=new Set();
@@ -5551,16 +5611,68 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
     });
     tops.forEach(top=>group.appendChild(top));
     if(rain){
-      if(rain.getAttribute('mask')!=='url(#camp-cloud-soft-mask)')rain.setAttribute('mask','url(#camp-cloud-soft-mask)');
+
     }
     const m=(celestialRise.getAttribute('transform')||'').match(/translate\(([-\d.]+) ([-\d.]+)\)/);
     const x=Number(celestial.dataset.x)+(m?Number(m[1]):0);
     const y=Number(celestial.dataset.y)+(m?Number(m[2]):0);
     const moon=celestial.dataset.body==='moon';
     const r=moon?38:Number(celestial.dataset.r)*.95;
-    const c=$('camp-cloud-soft-center');
-    tf(c,'translate('+fmt(x)+' '+fmt(y)+')');
-    c.setAttribute('rx',fmt(r));c.setAttribute('ry',fmt(r));
+    // Approximate the soft clearing around the sun or moon with cloud opacity.
+    clouds.forEach(e=>{
+      const m=(e.parentNode.getAttribute('transform')||'').match(/translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)/);
+      if(!m)return;
+      const d=(e.getAttribute('transform')||'').match(/translate\(([-\d.]+) /);
+      const sc=Number(m[3]);
+      shadeCloud(e,Number(m[1]),Number(m[2]),sc,d?Number(d[1])*sc:0);
+    });
+    if(rain)Array.from(rain.children).forEach(g=>{
+      const inner=g.firstElementChild;if(!inner)return;
+      const m=(inner.getAttribute('transform')||'').match(/translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)/);
+      if(!m)return;
+      const d=(g.getAttribute('transform')||'').match(/translate\(([-\d.]+) /);
+      shadeCloud(inner,Number(m[1]),Number(m[2]),Number(m[3]),d?Number(d[1]):0);
+    });
+    function shadeCloud(e,cx,cy,sc,dx){
+      const left=cx-48*sc+dx,right=cx+59*sc+dx,top=cy-22*sc,bottom=cy+11*sc;
+      const ox=Math.max(0,Math.min(right,x+r)-Math.max(left,x-r));
+      const oy=Math.max(0,Math.min(bottom,y+r)-Math.max(top,y-r));
+      const amount=Math.min(1,(ox/(2*r))*(oy/(2*r))*1.6);
+      const v=1-.78*amount;
+      // Store on child paths: the cloud wrapper's own fade is driven elsewhere.
+      Array.from(e.children).forEach(path=>{
+        const val=v>=.999?'':v.toFixed(3);
+        if(path.style.opacity!==val)path.style.opacity=val;
+      });
+    }
+  }
+
+  // Inverse vector clips replace the old full-screen luminance masks.
+  const tentOutline=(function(){
+    const pts=[];
+    const M=(x,y)=>pts.push([x,y]);
+    const Q=(cx,cy,x,y)=>{const [x0,y0]=pts[pts.length-1];for(let i=1;i<=6;i++){const u=i/6,v=1-u;pts.push([v*v*x0+2*v*u*cx+u*u*x,v*v*y0+2*v*u*cy+u*u*y]);}};
+    M(151,245);M(77,337);M(76,440);Q(151,450,228,443);Q(264,430,300,421);M(300,321);M(224,230);Q(187,235,151,245);
+    return pts;
+  })();
+  const tentFullReverse='M151 245 L77 337 L76 440 Q151 450 228 443 Q264 430 300 421 L300 321 L224 230 Q187 235 151 245 Z';
+  function updateTentWipe(suffix,edge,dy){
+    const el=$('camp-tent-wipe'+suffix+'-cutout');
+    const right=edge===null?2360:edge;
+    let d='M-2000 -1500 H'+fmt(right)+' V2260 H-2000 Z';
+    if(right>=301){
+      d+=' '+tentFullReverse.replace(/-?\d+(?:\.\d+)?/g,(function(){let k=0;return v=>fmt(Number(v)+((k++%2)?dy:0));})());
+    }else if(right>76){
+      const out=[];
+      for(let i=0;i<tentOutline.length-1;i++){
+        const a=tentOutline[i],b=tentOutline[i+1];
+        const ain=a[0]<=right,bin=b[0]<=right;
+        if(ain)out.push(a);
+        if(ain!==bin){const u=(right-a[0])/(b[0]-a[0]);out.push([right,a[1]+(b[1]-a[1])*u]);}
+      }
+      if(out.length>2)d+=' M'+out.map(p=>fmt(p[0])+' '+fmt(p[1]+dy)).join(' L')+' Z';
+    }
+    if(el.getAttribute('d')!==d)el.setAttribute('d',d);
   }
 
   function render(ms){
@@ -5588,7 +5700,14 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
     fade($('camp-meadow'),smooth(seg(t,.08,.53)));
     if(wideTrees)fade(wideTrees,smooth(seg(t,.3,.8)));
     if(wideGrass)fade(wideGrass,smooth(seg(t,.35,.85)));
-    landscapeLines.forEach(e=>{e.style.opacity=fmt(Number(e.getAttribute('opacity')??1)*smooth(seg(t,.35,.8)));});
+    landscapeLines.forEach(e=>{
+      const op=fmt(Number(e.getAttribute('opacity')??1)*smooth(seg(t,.35,.8)));
+      if(e.style.opacity!==op)e.style.opacity=op;
+      if(!e.hasAttribute('data-camp-wipe')){
+        if(wipe>=1){if(e.hasAttribute('clip-path'))e.removeAttribute('clip-path');}
+        else if(!e.hasAttribute('clip-path'))e.setAttribute('clip-path','url(#camp-wipe-clip)');
+      }
+    });
     draws.forEach((e,i)=>{
       const s0=.25+i*.07,v=smooth(seg(t,s0,s0+.5));
       e.style.strokeDasharray='1 2';
@@ -5626,14 +5745,14 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
     const tent=$('camp-tent'),tv=smooth(seg(t,.35,.85));
     fade(tent,tv);
     tent.setAttribute('transform','translate(0 '+fmt((1-tv)*8)+')');
-    // Keep background detail behind the tent even while its canvas fades in.
-    landscapeLines.forEach(e=>{
-      e.setAttribute('mask',e.parentNode.id==='camp-ridge'?'url(#camp-tent-occlusion-ridge)':'url(#camp-tent-occlusion)');
-    });
+    // Keep background detail behind the tent using one geometric clip per element.
+    const wipeEdge=-1500+Number($('camp-wipe').getAttribute('width'));
     for(const suffix of ['', '-ridge']){
       const cut=$('camp-tent-cutout'+suffix);
       const ridgeY=suffix?-(1-easeOut(seg(t,0,.35)))*10:0;
-      tf(cut,'translate(0 '+fmt((1-tv)*8+ridgeY)+')');
+      const dy=(1-tv)*8+ridgeY;
+      tf(cut,'translate(0 '+fmt(dy)+')');
+      updateTentWipe(suffix, wipe>=1 ? null : wipeEdge, Number(fmt(dy)));
     }
 
     // 4. The fire catches and grows.
@@ -6074,6 +6193,40 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
   }
   function setShown(e,on){if(!e)return;const d=on?'':'none';if(e.style.display!==d)e.style.display=d;}
   const shakeTransforms=new WeakMap();
+  // Darken wet dogs by blending their fill colors, without offscreen CSS filters.
+  const wetOriginals=new WeakMap();
+  function wetShade(root,amount){
+    const q=Math.round(amount*20)/20;
+    if(root._wetShade===q||(!q&&root._wetShade===undefined))return;
+    root._wetShade=q;
+    root.querySelectorAll('path,ellipse,circle,polygon').forEach(n=>{
+      let o=wetOriginals.get(n);
+      if(!o){
+        if(!q)return;
+        const useStyle=!!n.style.fill;
+        const v=useStyle?n.style.fill:n.getAttribute('fill');
+        if(!v)return;
+        o={useStyle,v,last:null};
+        wetOriginals.set(n,o);
+      }
+      const current=o.useStyle?n.style.fill:n.getAttribute('fill');
+      if(o.last!==null&&current!==o.last){o.v=current;o.last=null;}
+      if(!o.v)return;
+      let value=o.v;
+      const m=value.match(/^#([0-9a-f]{6})$/i);
+      const rgb=m?[1,3,5].map(i=>parseInt(value.slice(i,i+2),16)):null;
+      const rm=!rgb&&value.match(/^rgb\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)\s*\)$/);
+      const c=rgb||(rm?rm.slice(1).map(Number):null);
+      if(q&&c){
+        const gray=c[0]*.213+c[1]*.715+c[2]*.072;
+        const out=c.map(ch=>Math.max(0,Math.min(255,Math.round((gray+(ch-gray)*(1+.75*q))*(1-q)))));
+        value='#'+out.map(ch=>ch.toString(16).padStart(2,'0')).join('');
+      }
+      if(o.useStyle)n.style.fill=value;else n.setAttribute('fill',value);
+      o.last=o.useStyle?n.style.fill:n.getAttribute('fill');
+    });
+  }
+
   function renderIntroWx(t,a,reduced){
     const kind=introWx.kind,rain=kind==='rain',cold=kind==='cold';
     const chase=introWx.chase||cold;
@@ -6179,7 +6332,7 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
           });
           tf($('camp-chase-'+k+'-tail'),'rotate('+fmt(reduced?0:Math.sin(tt*12+n)*14-10)+' -27 -28)');
           tf($('camp-chase-'+k+'-head'),'rotate('+fmt(cyc*3)+' 21 -34)');
-          if(rain)g.style.filter='brightness(.8) saturate(1.1)';
+          if(rain)wetShade(g,.2);else wetShade(g,0);
         });
       }
     }else{
@@ -6191,7 +6344,7 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
       const wet=smooth(seg(t,1.6,2.4));
       const shakeT0=day?3.3:2.2;
       dogs.forEach(([k,el],n)=>{
-        el.style.filter=wet>0?'brightness('+fmt(1-.2*wet)+') saturate('+fmt(1+.15*wet)+')':'';
+        wetShade(el,wet>0?.2*wet:0);
         const pose=$('camp-pose-'+k);
         if(!pose)return;
         if(chase){pose.removeAttribute('data-wx');return;}
@@ -6220,7 +6373,7 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
         }
       });
     }else{
-      dogs.forEach(([k,el])=>{if(el.style.filter)el.style.filter='';});
+      dogs.forEach(([k,el])=>wetShade(el,0));
     }
     drops.innerHTML=dropMarkup;
     setShown(drops,!!dropMarkup);
@@ -28809,7 +28962,7 @@ CastleSplash.play();
         b.addEventListener('levelchange', upd); b.addEventListener('chargingchange', upd); upd();
       }).catch(function () {});
     }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+    if (window.CastleAfterSplash) window.CastleAfterSplash(boot); else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
     window.CastleMapFx = {
       refresh: refresh,
@@ -32926,9 +33079,23 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
   (function watchSplash() {
     var splash = document.getElementById('splashScreen');
     if (!splash || !window.MutationObserver) return;
-    var mo = new MutationObserver(function() { snapshot(); });
+    var lastCopy=0;
+    var mo = new MutationObserver(function(muts) {
+      var now=Date.now();
+      if(splash.classList.contains('hide')||now-lastCopy>=1000){lastCopy=now;snapshot();}
+    });
     mo.observe(splash, { attributes: true, childList: true, subtree: true });
     var parentMo = new MutationObserver(function() {
+      // The detached splash is still available through the original reference.
+      if (!document.getElementById('splashScreen')) {
+        var src=splash.querySelector('#cm-emblem');
+        if(src){
+          snap.svg=src.cloneNode(true);
+          snap.period=splash.dataset.period||snap.period;
+          snap.weather=splash.dataset.weather||snap.weather;
+          ['--camp-sky','--camp-bg','--camp-cloud','--camp-hill'].forEach(function(p){snap.vars[p]=splash.style.getPropertyValue(p);});
+        }
+      }
       if (!document.getElementById('splashScreen')) { mo.disconnect(); parentMo.disconnect(); }
       else snapshot();
     });
@@ -34496,10 +34663,11 @@ function refresh(){pending=false;if(!custom)return;applying=true;try{applySplash
 function schedule(){if(pending||!custom)return;pending=true;Promise.resolve().then(refresh);}
 // Apply synchronously before the browser paints a frame.
 function syncFrame(rebuilt){
- if(rebuilt){rememberPristine(true);}
  if(!custom)return;
+ if(rebuilt){rememberPristine(true);}
  var svg=document.getElementById('cm-emblem');if(!svg)return;
- var dirty=!!rebuilt||!svg.querySelector('#crew-extra-people');
+ if(!rebuilt)return;
+ var dirty=true;
  if(!dirty){
   var ps=active.people.map(function(_,i){return i;});
   ['cm-cowboy','cm-wife','camp-cuddle','camp-sleep-alex','camp-sleep-wife'].forEach(function(id){
@@ -34522,16 +34690,28 @@ function watch(){
  if(!custom||!window.MutationObserver)return;
  var mo=new MutationObserver(function(muts){
   for(var i=0;i<muts.length;i++){var m=muts[i];
-   if(m.type==='childList'){var t=m.target;if(applying)continue;if(t.closest&&t.closest('.crew-art,.crew-mark,.crew-cat,#crew-extra-people,#crew-wh-extra,#crewSheet,#crew-sleep-extra'))continue;schedule();return;}
-   if(m.type==='attributes'&&m.attributeName==='data-pose'){schedule();return;}
+   if(m.type==='childList'){if(applying)continue;var lost=false;for(var j=0;j<m.addedNodes.length;j++){var an=m.addedNodes[j];if(an.nodeType===1&&(an.id==='camp-sleep-tent'||(an.querySelector&&an.querySelector('#camp-sleep-tent'))))lost=true;}
+    if(!lost){var tg=m.target;var host=tg.closest&&tg.closest('#cm-cowboy,#cm-wife,#cm-dog-left,#cm-dog-right,#camp-cuddle');if(host&&!host.querySelector('.crew-art,.crew-cat,.crew-shape'))lost=true;}
+    if(lost){syncFrame(true);return;}continue;}
+   if(m.type==='attributes'&&(m.attributeName==='data-pose'||m.attributeName==='data-sleep-tent')){syncFrame(true);return;}
   }
  });
  var svg=document.getElementById('cm-emblem');
  if(svg)mo.observe(svg,{childList:true,subtree:true});
  var sp=document.getElementById('splashScreen');if(sp)mo.observe(sp,{attributes:true,attributeFilter:['data-pose','data-sleep-tent']});
- mo.observe(document.body,{childList:true,subtree:true});
- schedule();
-}
+ // Welcome home scene is created later: style it once when it appears (never touches the splash).
+ var wo=new MutationObserver(function(muts){
+  if(applying)return;
+  for(var i=0;i<muts.length;i++){var m=muts[i];if(m.type!=='childList')continue;
+   for(var j=0;j<m.addedNodes.length;j++){var an=m.addedNodes[j];if(an.nodeType!==1)continue;
+    var wh=an.id==='welcomeHomeScene'?an:(an.querySelector&&an.querySelector('#welcomeHomeScene'));
+    if(wh&&!wh.querySelector('.crew-styled-mark,.crew-cat,#crew-wh-extra')){applying=true;try{applyWelcome(active);}catch(e){console.warn('crew wh',e);}applying=false;return;}
+   }}
+ });
+ wo.observe(document.body,{childList:true,subtree:true});
+ try{applyWelcome(active);}catch(e){}
+ }
+
 
 /* ---------- preview art (builder) ---------- */
 function personPreview(p,x,y,s,flip){
@@ -34752,7 +34932,7 @@ function addMenu(){
 function injectHideCss(){if(document.getElementById('crewHideCss'))return;var st=document.createElement('style');st.id='crewHideCss';st.textContent='[data-crew-hide]{display:none!important}';document.head.appendChild(st);}
 function init(){addMenu();if(custom){injectHideCss();watch();}else if(!initedWatch){initedWatch=true;}try{if(new URLSearchParams(location.search).get('crew')==='edit')setTimeout(open,1200);}catch(e){}}
 var initedWatch=false;
-if(document.getElementById('cm-emblem')){rememberPristine(true);if(custom)syncFrame(false);}
+if(custom&&document.getElementById('cm-emblem')){rememberPristine(true);syncFrame(true);}
 (function(){var pendingCss=document.getElementById('crewPendingCss');if(pendingCss)pendingCss.remove();})();
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 window.CastleCrew={open:open,close:close,get:function(){return clone(active||DEFAULT);},isCustom:function(){return custom;},presets:PRESETS,previewSvg:previewSvg,key:KEY,refresh:refresh,
@@ -35063,7 +35243,7 @@ window.CastleCrew={open:open,close:close,get:function(){return clone(active||DEF
     try { new MutationObserver(function () { if (installed && ready() && map.getLayer(HILL)) paint(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-color-theme'] }); } catch (e) {}
     if (m.isStyleLoaded()) syncAll(); else m.once('load', syncAll);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  if (window.CastleAfterSplash) window.CastleAfterSplash(boot); else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
   window.CastleTerrain = {
     elevationAt: elevationAt,
@@ -35239,7 +35419,7 @@ window.CastleCrew={open:open,close:close,get:function(){return clone(active||DEF
     setInterval(function () { if (!document.hidden) check(false); }, CHECK_MS);
     try { map.on('moveend', function () { check(false); }); } catch (e) {}
   }
-  if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
+  if (window.CastleAfterSplash) window.CastleAfterSplash(start); else if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
   window.CastleElevation = {
     check: check,
     meters: function () { return shown; },
