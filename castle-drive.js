@@ -84,7 +84,7 @@
       '.cd-speed-wrap { display: flex; align-items: baseline; gap: 4px; }',
       '.cd-speed-num {',
       '  font-size: 20px; font-weight: 400; letter-spacing: -0.02em;',
-      '  font-variant-numeric: tabular-nums; min-width: 26px; text-align: right;',
+      '  font-variant-numeric: tabular-nums; min-width: 40px; text-align: right;',
       '}',
       '.cd-speed-unit { font-size: 10px; font-weight: 400; letter-spacing: 0.09em; color: var(--cd-muted); }',
       '.cd-div { width: 1px; height: 16px; background: var(--cd-border); }',
@@ -502,8 +502,8 @@
   function resizeCanvas() {
     if (!st.canvas) return;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var w = window.innerWidth;
-    var h = window.innerHeight;
+    var w = st.viewW || window.innerWidth;
+    var h = st.viewH || window.innerHeight;
     if (st.canvas.width !== Math.round(w * dpr) || st.canvas.height !== Math.round(h * dpr)) {
       st.canvas.width = Math.round(w * dpr);
       st.canvas.height = Math.round(h * dpr);
@@ -1208,7 +1208,7 @@
     st.steerVisual += (steer - st.steerVisual) * Math.min(1, dt * 12);
 
     var handling = vehicle();
-    var maxFwd = 53.64 * handling.speed; // coupe ~120 mph
+    var maxFwd = 71.53 * handling.speed; // fastest cars ~160 mph
     var maxRev = -6.0;
     var accel = 15.2 * handling.accel; // coupe 0-60 mph in ~3.5 s
     var brakeDecel = 9.5 * (.65 + .35 * handling.grip);
@@ -1236,11 +1236,11 @@
     if (Math.abs(st.speed) < 0.06 && gas === 0 && brake === 0) st.speed = 0;
     st.speed = clamp(st.speed, maxRev, maxFwd);
 
-    // Yaw rate: ~95 deg/s at low speed, ~40 deg/s at 60 mph, easing to ~28 deg/s at 120 mph.
+    // Yaw rate: ~95 deg/s at low speed, ~40 deg/s at 60 mph, easing to ~26 deg/s at 160 mph.
     var mphNow = Math.abs(st.speed) * 2.23694;
     var yawDeg = mphNow <= 10 ? 95 :
       mphNow <= 60 ? 95 - ((mphNow - 10) / 50) * 55 :
-      Math.max(26, 40 - ((mphNow - 60) / 60) * 12);
+      Math.max(26, 40 - ((mphNow - 60) / 100) * 14);
     var speedFactor = clamp(Math.abs(st.speed) / 1.6, 0, 1);
     var dirSign = st.speed >= -0.05 ? 1 : -1;
     var turnRate = (yawDeg * Math.PI / 180) * (handbrake ? 1.25 : 1) * handling.turn * speedFactor * dirSign;
@@ -1335,7 +1335,7 @@
 
   function cameraTargets() {
     var chase = st.cameraMode === 'car';
-    var speedPart = clamp(Math.abs(st.speed) / 53.64, 0, 1);
+    var speedPart = clamp(Math.abs(st.speed) / 71.53, 0, 1);
     // Zoom-out kick while accelerating hard, like a widening FOV.
     var kick = clamp((st.accelFeel || 0) / 9, 0, 1) * 0.38;
     return {
@@ -1371,10 +1371,36 @@
     syncCamera(m);
   }
 
+  function cacheViewport(m) {
+    st.viewW = window.innerWidth;
+    st.viewH = window.innerHeight;
+    try { st.containerH = m && m.getContainer ? m.getContainer().clientHeight : st.viewH; } catch (e) { st.containerH = st.viewH; }
+  }
+
+  // While the game is open, ignore camera jumps from the app's own follow loop,
+  // which otherwise fights the chase camera and doubles map work.
+  function guardMapJumps(m) {
+    if (!m || m.__cdJumpGuard) return;
+    var orig = m.jumpTo;
+    m.__cdJumpOrig = orig;
+    m.jumpTo = function() {
+      if (st.open && !st.gameJump) return m;
+      return orig.apply(m, arguments);
+    };
+    m.__cdJumpGuard = true;
+  }
+  function unguardMapJumps(m) {
+    if (!m || !m.__cdJumpGuard) return;
+    m.jumpTo = m.__cdJumpOrig;
+    m.__cdJumpGuard = false;
+    m.__cdJumpOrig = null;
+  }
+
   function syncCamera(m) {
     if(st.deferCamera)return;
     try {
-      var height = m.getContainer ? m.getContainer().clientHeight : window.innerHeight;
+      var height = st.containerH || (m.getContainer ? m.getContainer().clientHeight : window.innerHeight);
+      st.gameJump = true;
       m.jumpTo({
         center: [st.lng, st.lat],
         zoom: st.camZoom,
@@ -1383,16 +1409,17 @@
         padding: { top: height * 0.40 * st.camOffset, bottom: 0, left: 0, right: 0 }
       });
     } catch (e) {}
+    st.gameJump = false;
   }
 
   /* ---- Garage: five lightweight vehicles drawn by the same renderer ---- */
   var CAR_KEY = 'castle_maps_game_car_v1';
   var CARS = {
     coupe:       { len: 4.5, wid: 1.9, name: 'Sports coupe', note: 'Quick and agile', w: 22, h: 44, z: 6, cab: 6, front: -10, back: 12, speed: 1, accel: 1, turn: 1, grip: 1 },
-    suv:         { len: 4.9, wid: 2.0, name: 'SUV', note: 'Stable and sure-footed', w: 25, h: 48, z: 10, cab: 10, front: -12, back: 20, speed: .91, accel: .78, turn: .88, grip: 1.12 },
-    pickup:      { len: 5.5, wid: 2.05, name: 'Pickup truck', note: 'Heavy, slower to turn', w: 26, h: 53, z: 10, cab: 10, front: -12, back: 3, speed: .80, accel: .62, turn: .74, grip: .92 },
-    muscle:      { len: 4.8, wid: 1.95, name: 'Muscle car', note: 'Fast and playful in corners', w: 25, h: 49, z: 7, cab: 6, front: -3, back: 15, speed: 1.17, accel: 1.12, turn: .91, grip: .57 },
-    convertible: { len: 4.6, wid: 1.85, name: 'Classic convertible', note: 'Light and nimble', w: 22, h: 46, z: 6, cab: 4, front: -8, back: 13, speed: .94, accel: .91, turn: 1.10, grip: .88 }
+    suv:         { len: 4.9, wid: 2.0, name: 'SUV', note: 'Stable and sure-footed', w: 25, h: 48, z: 10, cab: 10, front: -12, back: 20, speed: .8125, accel: .78, turn: .88, grip: 1.12 },
+    pickup:      { len: 5.5, wid: 2.05, name: 'Pickup truck', note: 'Heavy, slower to turn', w: 26, h: 53, z: 10, cab: 10, front: -12, back: 3, speed: .78125, accel: .62, turn: .74, grip: .92 },
+    muscle:      { len: 4.8, wid: 1.95, name: 'Muscle car', note: 'Fast and playful in corners', w: 25, h: 49, z: 7, cab: 6, front: -3, back: 15, speed: 1, accel: 1.12, turn: .91, grip: .57 },
+    convertible: { len: 4.6, wid: 1.85, name: 'Classic convertible', note: 'Light and nimble', w: 22, h: 46, z: 6, cab: 4, front: -8, back: 13, speed: .9375, accel: .91, turn: 1.10, grip: .88 }
   };
   var PAINTS = [
     { id: 'auto', name: 'Match theme' },
@@ -2081,6 +2108,12 @@
 
     try { m.stop(); } catch (e) {} 
     saveMapState(m);
+    cacheViewport(m);
+    guardMapJumps(m);
+    if (!st.resizeBound) {
+      st.resizeBound = true;
+      window.addEventListener('resize', function() { if (st.open) cacheViewport(getMap()); });
+    }
 
     // Starting location: opts > userCoords > map center
     var startLng, startLat;
@@ -2183,6 +2216,7 @@
     document.body.classList.remove('castle-drive-active');
 
     var m = getMap();
+    unguardMapJumps(m);
     if (m) restoreMapState(m);
 
     if (!fromPopstate && st.historyPushed) {
