@@ -3741,7 +3741,7 @@ body.draw-connect #map .maplibregl-marker.hcm-home.fav-pin.hcm-duplicate { displ
 #map .maplibregl-marker.hcm-standalone.hcm-low-zoom { display:none !important; }
 body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { display:none !important; }
 /* perf-62: hold the pennant still while the map moves, so its animation doesn't force layout/style work every frame of a pan. */
-body.castle-map-moving #map .maplibregl-marker.hcm-home .hcm-art .hcm-pennant { animation-play-state:paused; }
+#map.castle-map-moving .maplibregl-marker.hcm-home .hcm-art .hcm-pennant { animation-play-state:paused; }
 @keyframes hcmPennant {
   0%,100% { transform:scaleY(1) skewY(0deg); }
   35% { transform:scaleY(.78) skewY(-7deg); }
@@ -22632,7 +22632,8 @@ CastleSplash.play();
     });
     map.on('move', function() { renderPencilInk(false); });
     (function () {
-      var b = document.body;
+      // Class goes on the map container, not body, so body-class observers don't fire on every pan.
+      var b = map.getContainer();
       map.on('movestart', function () { if (!b.classList.contains('castle-map-moving')) b.classList.add('castle-map-moving'); });
       map.on('moveend', function () { b.classList.remove('castle-map-moving'); });
     })();
