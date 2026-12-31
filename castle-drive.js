@@ -366,15 +366,15 @@
   }
   function grPalette() {
     var night = gr.night, wet = gr.wet, gold = gr.golden;
-    var asphalt = night ? '#2B2824' : '#5A554E';
-    var minor = night ? '#312D28' : '#66615A';
-    var curb = night ? '#4A433A' : '#CFC6B6';
-    if (gold > 0 && !night) { asphalt = grMix(asphalt, '#5E4E3E', gold); minor = grMix(minor, '#6A5947', gold); curb = grMix(curb, '#D9C6A6', gold); }
-    if (wet > 0) { asphalt = grMix(asphalt, night ? '#1E1D1C' : '#45423E', wet); minor = grMix(minor, night ? '#232220' : '#4E4B47', wet); }
+    var asphalt = night ? '#34302B' : '#8A837A';
+    var minor = night ? '#393530' : '#948D83';
+    var curb = night ? '#47423B' : '#B3ABA0';
+    if (gold > 0 && !night) { asphalt = grMix(asphalt, '#8E7A64', gold); minor = grMix(minor, '#98846E', gold); curb = grMix(curb, '#D9C6A6', gold); }
+    if (wet > 0) { asphalt = grMix(asphalt, night ? '#2A2826' : '#756F68', wet); minor = grMix(minor, night ? '#2E2C2A' : '#7E7871', wet); }
     return {
       asphalt: asphalt, minor: minor, curb: curb,
-      lane: night ? 'rgba(214,184,116,' + (wet > 0 ? 0.62 : 0.5) + ')' : 'rgba(244,238,226,' + (wet > 0 ? 0.8 : 0.7) + ')',
-      sheen: night ? 'rgba(232,198,118,' + (0.16 * wet).toFixed(3) + ')' : (gold > 0 ? 'rgba(255,226,180,' + (0.34 * wet).toFixed(3) + ')' : 'rgba(255,255,255,' + (0.30 * wet).toFixed(3) + ')'),
+      lane: night ? 'rgba(214,184,116,' + (wet > 0 ? 0.5 : 0.4) + ')' : 'rgba(246,241,231,' + (wet > 0 ? 0.78 : 0.68) + ')',
+      sheen: night ? 'rgba(232,198,118,' + (0.16 * wet).toFixed(3) + ')' : (gold > 0 ? 'rgba(255,226,180,' + (0.34 * wet).toFixed(3) + ')' : 'rgba(255,255,255,' + (0.26 * wet).toFixed(3) + ')'),
       label: night ? '#E8DDC6' : '#F4EEE2',
       halo: night ? 'rgba(20,18,15,0.85)' : 'rgba(58,53,47,0.8)'
     };
@@ -465,12 +465,13 @@
     if (!force && now - gr.checkAt < 900) return;
     gr.checkAt = now;
     try {
-      if (!gr.saved) { gr.saved = {}; gr.added = []; }
-      
+      if (!gr.saved) { gr.saved = {}; gr.added = []; grAddLayers(m); }
+      else if (!m.getLayer(GR_PREFIX + 'lane-major')) grAddLayers(m);
       var night = isNightMode();
       var kind = grReadWeather();
       var raining = kind === 'rain' || kind === 'storm';
       var phase = grSkyPhase();
+      try { var fl = new URLSearchParams(location.search).get('gameLight'); if (fl) phase = fl; } catch (e) {}
       var golden = !night && (phase === 'golden' || phase === 'sunrise' || phase === 'sunset');
       // Ease wet/golden amounts so weather changes fade rather than snap.
       var wetT = raining ? 1 : 0, goldT = golden ? 1 : 0;
@@ -478,11 +479,11 @@
       else { gr.wet += (wetT - gr.wet) * 0.5; gr.golden += (goldT - gr.golden) * 0.5; if (Math.abs(wetT - gr.wet) < 0.02) gr.wet = wetT; if (Math.abs(goldT - gr.golden) < 0.02) gr.golden = goldT; }
       gr.night = night; gr.raining = raining; gr.phase = phase;
       var key = [night, gr.wet.toFixed(2), gr.golden.toFixed(2)].join('|');
-      if (key !== gr.key || force) { gr.key = key; void 0; }
+      if (key !== gr.key || force) { gr.key = key; grApply(m); }
       else {
         // Theme code may repaint roads; put the asphalt back if it did.
         var c = m.getLayer('highway_minor') ? m.getPaintProperty('highway_minor', 'line-color') : null;
-        if (c !== grPalette().minor) void 0;
+        if (c !== grPalette().minor) grApply(m);
       }
       soundWeather(raining);
     } catch (e) {}
@@ -2406,7 +2407,6 @@
     var camRad = st.camBearing * Math.PI / 180;
     var carScreenAngle = st.heading - camRad;
     var night = isNightMode();
-    drawGameRoads(ctx, m, w, h);
 
     // Faint speed streaks at high speed.
     var streakAmt = clamp((Math.abs(st.speed) * 2.23694 - 18) / 55, 0, 1);
