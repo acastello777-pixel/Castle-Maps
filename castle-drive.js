@@ -24,7 +24,8 @@
       'body.castle-drive-active #err,',
       'body.castle-drive-active .maplibregl-ctrl-attrib,',
       'body.castle-drive-active .maplibregl-ctrl-bottom-left,',
-      'body.castle-drive-active .maplibregl-ctrl-bottom-right {',
+      'body.castle-drive-active .maplibregl-ctrl-bottom-right,',
+      'body.castle-drive-active .maplibregl-marker {',
       '  visibility: hidden !important;',
       '  pointer-events: none !important;',
       '}',
@@ -275,6 +276,7 @@
     camZoom: 17.8,
     // Intro
     introT: 0,
+    introStartTs: 0,
     introDur: 2.65,
     headlightBlink: 0,
     // Collectibles & effects
@@ -1229,13 +1231,13 @@
           var wp = t / 1.10;
           var eased = wp < 0.5 ? 2 * wp * wp : 1 - Math.pow(-2 * wp + 2, 2) / 2;
           var fx = -58 + eased * 37; // walks from -58 to -21
-          drawStickFigure(ctx, fx, 0, t * 10.5, 1.0, 1.0);
+          drawStickFigure(ctx, fx, 0, t * 10.5, 1.18, 1.0);
         } else if (t < 1.45) {
-          drawStickFigure(ctx, -21, 0, 0, 1.0, 1.0);
+          drawStickFigure(ctx, -21, 0, 0, 1.18, 1.0);
         } else {
           var gp = (t - 1.45) / 0.45;
           var gx = -21 + gp * 17;
-          drawStickFigure(ctx, gx, -1, gp * 4, 1 - gp * 0.35, 1 - gp);
+          drawStickFigure(ctx, gx, -1, gp * 4, 1.18 * (1 - gp * 0.35), 1 - gp);
         }
         ctx.restore();
       }
@@ -1271,7 +1273,8 @@
     }
 
     if (st.phase === 'intro') {
-      st.introT += dt;
+      if (!st.introStartTs) st.introStartTs = now;
+      st.introT = (now - st.introStartTs) / 1000;
       // Gently ease zoom from 18.45 to 17.85 during intro
       var p = clamp(st.introT / st.introDur, 0, 1);
       st.camZoom = 18.45 - p * 0.60;
@@ -1321,6 +1324,7 @@
     st.camPitch = 0;
     st.camZoom = opts.skipIntro ? 17.85 : 18.45;
     st.introT = 0;
+    st.introStartTs = 0;
     st.headlightBlink = 0;
     st.score = 0;
     st.coins = [];
