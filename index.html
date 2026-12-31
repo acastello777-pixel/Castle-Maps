@@ -35058,5 +35058,216 @@ html[data-search-pos="bottom"] body.map-search-active #bottomHud #hudAttribution
  sync();
 })();
 </script>
+
+<style id="castleSideBarStyle">
+/* Bottom mode side bar: one round button opens a slim frosted panel. Bottom mode only. */
+#bsSideBtn, #bsSidePanel { display: none; }
+html[data-search-pos="bottom"] {
+ --bs-side-bottom: calc(var(--bs-bottom) + var(--bs-bar) + 11px);
+}
+html[data-search-pos="bottom"] body.navigating { --bs-side-bottom: calc(var(--trip-height, 56px) + 12px); }
+html[data-search-pos="bottom"] body:not(.driver-view) #bsSideBtn {
+ position: fixed; right: var(--hud-right); bottom: var(--bs-side-bottom); z-index: 14;
+ width: 42px; height: 42px; padding: 0; margin: 0; border-radius: 50%;
+ display: inline-flex; align-items: center; justify-content: center;
+ background: rgba(251,245,232,.80); color: #2E2924; border: 1px solid rgba(46,41,36,.12);
+ box-shadow: 0 3px 16px rgba(46,41,36,.12);
+ -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%);
+ cursor: pointer; opacity: 1; visibility: visible;
+ transition: opacity .42s cubic-bezier(.22,1,.36,1), visibility .42s ease, transform .42s cubic-bezier(.22,1,.36,1), background .3s ease;
+}
+html[data-search-pos="bottom"] body.night:not(.driver-view) #bsSideBtn { background: rgba(22,17,13,.80); color: #EDE4D3; border-color: rgba(233,166,59,.22); box-shadow: 0 3px 16px rgba(0,0,0,.32); }
+html[data-search-pos="bottom"][data-color-theme]:not([data-color-theme="castle"]) body:not(.driver-view) #bsSideBtn { background: rgba(var(--cm-surface-rgb),.82); color: var(--cm-ink); border-color: rgba(var(--cm-ink-rgb),.14); }
+#bsSideBtn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+#bsSideBtn:active { transform: scale(.94); }
+#bsSideBtn:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
+/* Hidden states for the button */
+html[data-search-pos="bottom"] body.bs-side-open #bsSideBtn,
+html[data-search-pos="bottom"] body.driver-view #bsSideBtn,
+html[data-search-pos="bottom"] body.draw-mode #bsSideBtn,
+html[data-search-pos="bottom"] body:has(#mapPlaceCard.show) #bsSideBtn,
+html[data-search-pos="bottom"] body:has(#pinSheet.open) #bsSideBtn,
+html[data-search-pos="bottom"] body:has(#routePanel.open) #bsSideBtn,
+html[data-search-pos="bottom"] body:has(#mainMenuPanel.open) #bsSideBtn,
+html[data-search-pos="bottom"] body:has(#cxExitsPanel:not(.hidden)) #bsSideBtn,
+html[data-search-pos="bottom"] body:has(#tripRecap:not(.hidden)) #bsSideBtn,
+html[data-search-pos="bottom"] body:has(#mapSearchDropdown.show) #bsSideBtn,
+html[data-search-pos="bottom"] body:has(#mapSearchInput:focus) #bsSideBtn,
+html[data-search-pos="bottom"] body.navigating:not(.bs-route-reveal) #bsSideBtn {
+ opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; transform: translateX(10px) scale(.9);
+}
+
+html[data-search-pos="bottom"] body:not(.driver-view) #bsSidePanel {
+ position: fixed; right: var(--hud-right); bottom: var(--bs-side-bottom); z-index: 15;
+ box-sizing: border-box; width: 118px; padding: 6px;
+ display: flex; flex-direction: column; gap: 2px;
+ border-radius: 22px; background: rgba(251,245,232,.84); color: #2E2924;
+ border: 1px solid rgba(46,41,36,.12); box-shadow: 0 10px 34px rgba(46,41,36,.18);
+ -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%);
+ font-family: var(--font-ui);
+ opacity: 0; visibility: hidden; pointer-events: none;
+ transform: translateX(calc(100% + 24px));
+ transition: transform .46s cubic-bezier(.22,1,.36,1), opacity .34s ease, visibility .46s ease, bottom .3s ease;
+ max-height: calc(100dvh - var(--bs-side-bottom) - 90px); overflow-y: auto; overscroll-behavior: contain;
+}
+html[data-search-pos="bottom"] body.bs-side-open:not(.driver-view) #bsSidePanel { opacity: 1; visibility: visible; pointer-events: auto; transform: none; }
+html[data-search-pos="bottom"] body.night #bsSidePanel { background: rgba(22,17,13,.84); color: #EDE4D3; border-color: rgba(233,166,59,.20); box-shadow: 0 10px 34px rgba(0,0,0,.45); }
+html[data-search-pos="bottom"][data-color-theme]:not([data-color-theme="castle"]) #bsSidePanel { background: rgba(var(--cm-surface-rgb),.86); color: var(--cm-ink); border-color: rgba(var(--cm-ink-rgb),.14); }
+#bsSidePanel .bs-tool { display: flex; align-items: center; gap: 9px; width: 100%; height: 40px; padding: 0 8px 0 6px; margin: 0; border: 0; border-radius: 16px; background: transparent; color: inherit; font: 400 12.5px/1 var(--font-ui); cursor: pointer; text-align: left; }
+#bsSidePanel .bs-tool .bs-ico { flex: none; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; }
+#bsSidePanel .bs-tool .bs-ico svg { width: 19px; height: 19px; }
+#bsSidePanel .bs-tool:active, #bsSidePanel .bs-toggle:active { background: rgba(128,110,90,.12); }
+#bsSidePanel .bs-tool[aria-pressed="true"] { color: #A62B22; }
+body.night #bsSidePanel .bs-tool[aria-pressed="true"] { color: #FFC24A; }
+#bsSidePanel .bs-div { height: 1px; margin: 4px 8px; background: rgba(46,41,36,.13); }
+body.night #bsSidePanel .bs-div { background: rgba(237,228,211,.14); }
+#bsSidePanel .bs-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border-radius: 14px; background: rgba(46,41,36,.06); }
+body.night #bsSidePanel .bs-seg { background: rgba(237,228,211,.07); }
+#bsSidePanel .bs-seg button { height: 28px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: inherit; font: 400 10.5px/1 var(--font-ui); cursor: pointer; opacity: .75; }
+#bsSidePanel .bs-seg button[aria-checked="true"] { background: rgba(251,245,232,.95); opacity: 1; box-shadow: 0 1px 4px rgba(46,41,36,.14); }
+body.night #bsSidePanel .bs-seg button[aria-checked="true"] { background: rgba(70,56,40,.95); }
+#bsSidePanel .bs-toggle { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; height: 34px; padding: 0 6px 0 9px; margin: 0; border: 0; border-radius: 14px; background: transparent; color: inherit; font: 400 12px/1.1 var(--font-ui); cursor: pointer; text-align: left; }
+#bsSidePanel .bs-toggle .bs-sw { flex: none; position: relative; width: 28px; height: 17px; border-radius: 9px; background: rgba(46,41,36,.18); transition: background .3s ease; }
+body.night #bsSidePanel .bs-toggle .bs-sw { background: rgba(237,228,211,.20); }
+#bsSidePanel .bs-toggle .bs-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .3s cubic-bezier(.22,1,.36,1); }
+#bsSidePanel .bs-toggle[aria-checked="true"] .bs-sw { background: #A62B22; }
+body.night #bsSidePanel .bs-toggle[aria-checked="true"] .bs-sw { background: #E9A63B; }
+#bsSidePanel .bs-toggle[aria-checked="true"] .bs-sw::after { transform: translateX(11px); }
+#bsSidePanel button:focus-visible { outline: 1px solid currentColor; outline-offset: -2px; }
+#bsSidePanel .bs-tool[hidden] { display: none; }
+
+/* Browsing in bottom mode: the old capsule and loose controls give way to the side bar. */
+html[data-search-pos="bottom"] body:not(.driver-view) #bottomHud #bottomControlCapsule { display: none !important; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #recenterBtn { right: calc(var(--hud-right) + 42px + 8px); }
+html[data-search-pos="bottom"] body.bs-side-open:not(.driver-view) #bottomHud #recenterBtn,
+html[data-search-pos="bottom"] body.bs-side-open:not(.driver-view) #bottomHud #scaleBox,
+html[data-search-pos="bottom"] body.bs-side-open #bottomHud #hudAttribution { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+
+/* Routing in bottom mode: clean map, slim turn banner on top, slim arrival line at the bottom. */
+html[data-search-pos="bottom"] body.navigating #topHud #mapSearchWrap #mapSearchBar,
+html[data-search-pos="bottom"] body.navigating #topHud #mapSearchWrap #mapSearchDropdown { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #bottomHud #bottomRight .controls { display: none !important; }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #bottomHud #recenterBtn { display: none !important; }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #turnBanner { padding-top: 6px; padding-bottom: 7px; }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip {
+ left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px);
+ bottom: max(10px, env(safe-area-inset-bottom, 0px));
+ grid-template-columns: auto auto auto auto; gap: 12px; align-items: center;
+ padding: 5px 6px 5px 14px; border: 1px solid rgba(46,41,36,.10); border-radius: 20px;
+ background: rgba(251,245,232,.84); box-shadow: 0 3px 16px rgba(46,41,36,.10);
+ -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%);
+}
+html[data-search-pos="bottom"] body.night.navigating:not(.driver-view) #tripStrip { background: rgba(22,17,13,.84); border-color: rgba(233,166,59,.18); }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip #tripMenuSlot { display: none; }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip .trip-stat,
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip #tripEtaSlot { flex-direction: row; gap: 4px; padding: 0; }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip .trip-stat b,
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip #etaBox { font-size: 13px; font-weight: 400; }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip .trip-stat span { display: none; }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip #etaBox::after { display: none; }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip #endNavBtn { min-width: 0; height: 28px; padding: 0 10px; border-radius: 14px; font-size: 10px; }
+@media (prefers-reduced-motion: reduce) {
+ #bsSideBtn, #bsSidePanel { transition: none !important; }
+}
+</style>
+<script id="castleSideBarScript">
+(function(){
+ var root=document.documentElement, body=document.body;
+ function bottom(){return root.getAttribute('data-search-pos')==='bottom';}
+ function nav(){return body.classList.contains('navigating');}
+ var btn=document.createElement('button');
+ btn.id='bsSideBtn'; btn.type='button'; btn.title='Tools and map views';
+ btn.setAttribute('aria-label','Tools and map views'); btn.setAttribute('aria-expanded','false'); btn.setAttribute('aria-controls','bsSidePanel');
+ btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="16" height="15" rx="3.5"/><path d="M14.5 4.5v15"/><path d="M17 9h.01M17 12h.01M17 15h.01"/></svg>';
+ var panel=document.createElement('div');
+ panel.id='bsSidePanel'; panel.setAttribute('role','dialog'); panel.setAttribute('aria-label','Tools and map views');
+ function icon(id){var e=document.getElementById(id);var s=e&&e.querySelector('svg');return s?s.outerHTML:'';}
+ panel.innerHTML=
+  '<button type="button" class="bs-tool" data-bs="pencil"><span class="bs-ico">'+icon('drawBtn')+'</span><span>Pencil</span></button>'+
+  '<button type="button" class="bs-tool" data-bs="cockpit"><span class="bs-ico">'+icon('driverViewBtn')+'</span><span>Cockpit</span></button>'+
+  '<button type="button" class="bs-tool" data-bs="locate"><span class="bs-ico">'+icon('followBtn')+'</span><span>Locate</span></button>'+
+  '<div class="bs-div"></div>'+
+  '<div class="bs-seg" role="radiogroup" aria-label="Day, night or auto">'+
+   '<button type="button" role="radio" data-bs-theme="day">Day</button><button type="button" role="radio" data-bs-theme="night">Night</button><button type="button" role="radio" data-bs-theme="auto">Auto</button></div>'+
+  '<button type="button" class="bs-toggle" role="switch" data-bs-layer="traffic"><span>Traffic</span><span class="bs-sw"></span></button>'+
+  '<button type="button" class="bs-toggle" role="switch" data-bs-layer="satellite"><span>Satellite</span><span class="bs-sw"></span></button>'+
+  '<button type="button" class="bs-toggle" role="switch" data-bs-layer="radar"><span>Weather radar</span><span class="bs-sw"></span></button>';
+ body.appendChild(panel); body.appendChild(btn);
+
+ var hideTimer=null, open=false;
+ function revealed(){return body.classList.contains('bs-route-reveal');}
+ function setReveal(on){
+  body.classList.toggle('bs-route-reveal',!!on);
+  clearTimeout(hideTimer);
+  if(on && nav() && !open) hideTimer=setTimeout(function(){ if(!open) body.classList.remove('bs-route-reveal'); },4000);
+ }
+ function syncPanel(){
+  var mode='auto'; try{ mode=getThemeMode(); }catch(e){}
+  panel.querySelectorAll('[data-bs-theme]').forEach(function(b){ b.setAttribute('aria-checked', b.getAttribute('data-bs-theme')===mode?'true':'false'); });
+  var st={}; try{ st=window.cmLayers?window.cmLayers.state():{}; }catch(e){}
+  panel.querySelectorAll('[data-bs-layer]').forEach(function(b){ b.setAttribute('aria-checked', st[b.getAttribute('data-bs-layer')]?'true':'false'); });
+  var ck=panel.querySelector('[data-bs="cockpit"]');
+  var d=document.getElementById('driverViewBtn');
+  var avail=false;
+  if(d){ var cs=getComputedStyle(d); avail = cs.display!=='none' || !!d.closest('#bottomControlCapsule') || body.classList.contains('navigating') || body.classList.contains('dv-cruise-ready'); }
+  ck.hidden=!avail;
+  var loc=panel.querySelector('[data-bs="locate"] span:last-child');
+  if(loc) loc.textContent = nav() ? 'Recenter' : 'Locate';
+ }
+ function setOpen(v){
+  v=!!v && bottom();
+  if(v===open) return;
+  open=v;
+  body.classList.toggle('bs-side-open',open);
+  btn.setAttribute('aria-expanded',open?'true':'false');
+  if(open){ syncPanel(); clearTimeout(hideTimer); if(nav()) body.classList.add('bs-route-reveal'); }
+  else if(nav()) setReveal(true);
+ }
+ btn.addEventListener('click',function(e){ e.stopPropagation(); if(open) setOpen(false); else setOpen(true); });
+ panel.addEventListener('click',function(e){
+  e.stopPropagation();
+  var t=e.target.closest('button'); if(!t) return;
+  var th=t.getAttribute('data-bs-theme');
+  if(th){ try{ chooseThemeMode(th); }catch(err){} syncPanel(); return; }
+  var ly=t.getAttribute('data-bs-layer');
+  if(ly){ var chip=document.querySelector('#layersChips .layers-chip[data-layer="'+ly+'"]'); if(chip) chip.click(); setTimeout(syncPanel,60); return; }
+  var a=t.getAttribute('data-bs');
+  if(a==='pencil'){ setOpen(false); var p=document.getElementById('drawBtn'); if(p) p.click(); }
+  else if(a==='cockpit'){ setOpen(false); var c=document.getElementById('driverViewBtn'); if(c) c.click(); }
+  else if(a==='locate'){
+   setOpen(false);
+   if(nav()){ try{ resumeNavigation(800); }catch(err){} }
+   else { var f=document.getElementById('followBtn'); if(f) f.click(); }
+  }
+ });
+ // Tap outside closes. During routing, a map tap reveals the button (or hides it again).
+ document.addEventListener('pointerdown',function(e){
+  if(!bottom()) return;
+  if(panel.contains(e.target) || btn.contains(e.target)) return;
+  if(open){ setOpen(false); e.__bsClosed=true; return; }
+ },true);
+ function hookMap(){
+  if(typeof map==='undefined' || !map || !map.on){ setTimeout(hookMap,300); return; }
+  map.on('click',function(e){
+   if(!bottom() || !nav() || open) return;
+   var tgt=e.originalEvent && e.originalEvent.target;
+   if(tgt && tgt.closest && tgt.closest('button, #bsSidePanel, #tripStrip, #turnBanner, a')) return;
+   setReveal(!revealed());
+  });
+  map.on('movestart',function(e){ if(bottom() && nav() && revealed() && !open && e.originalEvent) setReveal(true); });
+ }
+ hookMap();
+ function modeChanged(){
+  if(!bottom()){ setOpen(false); body.classList.remove('bs-route-reveal','bs-side-open'); open=false; }
+  if(!nav()){ clearTimeout(hideTimer); body.classList.remove('bs-route-reveal'); }
+  if(open) syncPanel();
+ }
+ new MutationObserver(modeChanged).observe(body,{attributes:true,attributeFilter:['class']});
+ new MutationObserver(modeChanged).observe(root,{attributes:true,attributeFilter:['data-search-pos']});
+ new MutationObserver(function(){ if(open) syncPanel(); }).observe(body,{attributes:true,attributeFilter:['class']});
+ window.CastleSideBar={open:function(){setOpen(true);},close:function(){setOpen(false);},reveal:setReveal,isOpen:function(){return open;}};
+})();
+<\/script>
+
 </body>
 </html>
