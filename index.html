@@ -3740,6 +3740,8 @@ body.draw-connect #map .maplibregl-marker.hcm-home.fav-pin.hcm-duplicate { displ
 #map .maplibregl-marker.route-pin.hcm-home { cursor:pointer; }
 #map .maplibregl-marker.hcm-standalone.hcm-low-zoom { display:none !important; }
 body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { display:none !important; }
+/* perf-62: hold the pennant still while the map moves, so its animation doesn't force layout/style work every frame of a pan. */
+body.castle-map-moving #map .maplibregl-marker.hcm-home .hcm-art .hcm-pennant { animation-play-state:paused; }
 @keyframes hcmPennant {
   0%,100% { transform:scaleY(1) skewY(0deg); }
   35% { transform:scaleY(.78) skewY(-7deg); }
@@ -21841,6 +21843,13 @@ CastleSplash.play();
       return out;
     }
 
+    var pencilSize = null, pencilSizeDirty = true;
+    function markPencilSizeDirty() { pencilSizeDirty = true; pencilDirty = true; }
+    window.addEventListener('resize', markPencilSizeDirty);
+    window.addEventListener('orientationchange', markPencilSizeDirty);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', markPencilSizeDirty);
+    try { map.on('resize', markPencilSizeDirty); } catch (e) {}
+
     function renderPencilInk(force) {
       if (!mapReady || typeof map === 'undefined' || !map) return;
       var container = map.getCanvasContainer();
@@ -21851,8 +21860,13 @@ CastleSplash.play();
         container.insertBefore(pencilCanvas, map.getCanvas().nextSibling);
         pencilCtx = pencilCanvas.getContext('2d');
       }
-      var rect = map.getContainer().getBoundingClientRect();
-      var w = Math.max(1, rect.width), h = Math.max(1, rect.height);
+      // perf-62: reuse the container size; reading it every render forced a layout pass.
+      if (!pencilSize || pencilSizeDirty) {
+        var rect = map.getContainer().getBoundingClientRect();
+        pencilSize = { w: Math.max(1, rect.width), h: Math.max(1, rect.height) };
+        pencilSizeDirty = false;
+      }
+      var w = pencilSize.w, h = pencilSize.h;
       var dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
       var night = document.body.classList.contains('night');
       var tr = map.transform;
@@ -22576,6 +22590,12 @@ CastleSplash.play();
       updateScaleBar();
     });
     map.on('move', function() { renderPencilInk(false); });
+    (function () {
+      var b = document.body;
+      map.on('movestart', function () { if (!b.classList.contains('castle-map-moving')) b.classList.add('castle-map-moving'); });
+      map.on('moveend', function () { b.classList.remove('castle-map-moving'); });
+    })();
+
     map.on('render', function() { renderPencilInk(false); });
     map.on('zoom', updateScaleBar);
     map.on('resize', updateScaleBar);
