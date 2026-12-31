@@ -34781,6 +34781,12 @@ window.CastleCrew={open:open,close:close,get:function(){return clone(active||DEF
 :is(#splashScreen,#welcomeHomeScene,#crewSheet)[data-scene-sky="moon"] :is(#camp-sky-top,#wh-camp-sky-top,#pv-camp-sky-top){stop-color:#0E0D14!important}
 :is(#splashScreen,#welcomeHomeScene,#crewSheet)[data-scene-sky="moon"] :is(#camp-sky-middle,#wh-camp-sky-middle,#pv-camp-sky-middle){stop-color:#17151C!important}
 :is(#splashScreen,#welcomeHomeScene,#crewSheet)[data-scene-sky="moon"] :is(#camp-sky-horizon,#wh-camp-sky-horizon,#pv-camp-sky-horizon){stop-color:#26202A!important}
+.scene-lake{--lake-water:#ADC4C8;--lake-ink:#587886;--lake-glint:#FBF5E8}
+:is(#splashScreen,#welcomeHomeScene)[data-period="night"] .scene-lake,body.night #crewSheet .scene-lake{--lake-water:#243743;--lake-ink:#829BA4;--lake-glint:#C9D3CE}
+:is(#splashScreen,#welcomeHomeScene,#crewSheet svg)[data-scene-sky="sunset"] .scene-lake,body.night #crewSheet svg[data-scene-sky="sunset"] .scene-lake{--lake-water:#A9ADB8;--lake-ink:#716F86;--lake-glint:#F6C58E}
+:is(#splashScreen,#welcomeHomeScene,#crewSheet svg)[data-scene-sky="stars"] .scene-lake,body.night #crewSheet svg[data-scene-sky="stars"] .scene-lake{--lake-water:#203442;--lake-ink:#7E98A5;--lake-glint:#B8CBD0}
+:is(#splashScreen,#welcomeHomeScene,#crewSheet svg)[data-scene-sky="moon"] .scene-lake,body.night #crewSheet svg[data-scene-sky="moon"] .scene-lake{--lake-water:#2A4050;--lake-ink:#91A9B2;--lake-glint:#E8DDBF}
+.scene-lake-water{fill:var(--lake-water)}.scene-lake-reflection,.scene-lake-ripple{stroke:var(--lake-ink)}.scene-lake-glint{stroke:var(--lake-glint)}
 .scene-hide{display:none!important}
 </style>
 <script id="castleSceneJs">
@@ -34857,17 +34863,30 @@ function land(setting){
   g+='<path d="M-1200 365 C-500 350 -100 367 0 358 C75 346 130 358 190 352 C260 344 310 354 370 350 C700 340 1000 360 1500 348" '+INK+' stroke-width="1" fill="none" opacity=".6"/>';
   g+='<path d="M-1200 612 C-500 600 -100 615 0 607 C80 598 130 610 190 604 C260 597 310 608 370 602 C700 594 1000 610 1500 600" '+FINE+' stroke-width=".8" fill="none" opacity=".5"/>';
  }else if(setting==='lake'){
-  g+='<path d="M-1200 280 L-200 276 L-60 262 L10 274 L60 256 L110 270 L180 260 L240 272 L300 258 L360 270 L1500 262 L1500 400 L-1200 400 Z" style="fill:var(--camp-mountain)" stroke="none"/>';
-  g+='<path d="M-1200 280 L-200 276 L-60 262 L10 274 L60 256 L110 270 L180 260 L240 272 L300 258 L360 270 L1500 262" '+FINE+' stroke-width="1" fill="none" opacity=".65"/>';
-  g+=pine(22,312,1,false)+pine(40,314,.75,false)+pine(330,310,1.05,false)+pine(348,313,.7,false);
-  g+='<path d="M-1200 300 L1500 300 L1500 372 L-1200 372 Z" style="fill:var(--camp-hill)" stroke="none"/>';
-  g+='<path d="M-1200 300 L1500 300" '+INK+' stroke-width="1" opacity=".75"/>';
-  g+='<g '+FINE+' stroke-width=".8" fill="none" opacity=".55"><path d="M30 314 h22 M70 326 h16 M140 312 h26 M250 320 h20 M300 334 h18 M100 344 h20 M200 338 h24 M20 356 h18"/></g>';
-  g+='<path d="M-1200 372 L1500 372 L1500 1500 L-1200 1500 Z" style="fill:var(--camp-ground)" stroke="none"/>';
-  // Dock planks under the camp.
-  g+='<path d="M-1200 372 L1500 372" '+INK+' stroke-width="1" opacity=".8"/>';
-  g+='<g '+FINE+' stroke-width=".7" fill="none" opacity=".45"><path d="M-40 420 L400 420 M-40 470 L400 470 M-40 530 L400 530 M-40 600 L400 600 M-40 680 L400 680 M60 372 L52 760 M180 372 L180 760 M300 372 L308 760"/></g>';
-  g+='<path d="M14 372 L14 360 M14 362 L22 362 M346 372 L346 360 M346 362 L338 362" style="stroke:var(--camp-wood)" stroke-width="3" fill="none"/>';
+  var shorePines=pine(-18,291,1.1,false)+pine(16,291,1.35,false)+pine(35,291,.95,false)+pine(52,291,1.15,false)+pine(307,291,1.2,false)+pine(327,291,1.5,false)+pine(348,291,1,false)+pine(380,291,1.25,false);
+  var hills='M-1200 273 C-600 262 -200 270 -60 265 C-10 260 18 246 55 250 C88 253 112 270 150 266 C191 260 224 252 260 258 C290 262 310 244 338 247 C365 250 390 264 430 263 C720 250 1050 266 1500 258';
+  var near='M-1200 402 C-600 396 -200 406 0 400 C55 396 96 406 145 402 C204 397 248 397 294 402 C326 405 346 397 372 398 C720 390 1050 404 1500 398';
+  g+='<g class="scene-lake">';
+  g+='<path d="'+hills+' L1500 400 L-1200 400 Z" style="fill:var(--camp-mountain)" stroke="none"/><path d="'+hills+'" '+FINE+' stroke-width="1" fill="none" opacity=".65"/>';
+  g+='<path d="M-1200 285 Q-300 278 0 284 Q90 278 180 284 Q280 277 360 283 Q800 276 1500 282 L1500 300 L-1200 300 Z" style="fill:var(--camp-hill)" stroke="none"/>';
+  g+=shorePines;
+  g+='<path class="scene-lake-water" d="M-1200 297 L1500 297 L1500 430 L-1200 430 Z" stroke="none"/>';
+  g+='<path d="M-1200 297 L1500 297" '+INK+' stroke-width=".9" opacity=".7"/>';
+  // Soft reflections of the far-shore pines, broken by calm water.
+  g+='<g class="scene-lake-reflection" fill="none" stroke-linecap="round" opacity=".2">'+
+    [[16,1.35],[35,.95],[52,1.15],[327,1.5],[348,1]].map(function(t){var x=t[0],k=t[1];return '<path d="M'+(x-7*k)+' 303 h'+(14*k)+' M'+(x-6*k)+' 309 h'+(12*k)+' M'+(x-4*k)+' 315 h'+(8*k)+' M'+(x-2*k)+' 321 h'+(4*k)+' M'+(x-1)+' 326 h2" stroke-width="2.4"/>';}).join('')+'</g>';
+  g+='<g class="scene-lake-glint" fill="none" stroke-linecap="round" opacity=".65"><path d="M153 313 h48 M164 321 h27 M174 329 h12 M110 344 h15 M312 339 h30 M320 346 h14"/></g>';
+  g+='<g class="scene-lake-ripple" fill="none" stroke-width=".8" stroke-linecap="round" opacity=".75"><path d="M70 309 q12 -1.5 24 0 t20 0 M143 304 h42 M230 312 q12 -1.5 22 0 t18 0 M76 335 q14 -1.5 28 0 t18 0 M302 323 q12 -1.5 22 0 t16 0 M310 359 q10 -1.5 20 0 t16 0 M66 373 q12 -1.5 24 0 t14 0 M130 351 h34 M238 346 h25 M302 382 h36 M62 390 q14 -1.5 26 0 M110 386 h30 M250 389 h28"/></g>';
+  g+='<path d="'+near+' L1500 1500 L-1200 1500 Z" style="fill:var(--camp-ground)" stroke="none"/><path d="'+near+'" '+INK+' stroke-width="1" fill="none" opacity=".6"/>';
+  // A small dock on the left, running from the near shore back into the lake.
+  g+='<g class="scene-dock" stroke-linejoin="round">';
+  g+='<ellipse cx="34" cy="390" rx="27" ry="19" style="fill:var(--camp-shadow)" opacity=".08" stroke="none"/>';
+  g+='<g style="fill:var(--camp-canvas-side);stroke:var(--camp-detail)" stroke-width="1"><path d="M25 341 h4 v23 h-4 Z M43 341 h4 v23 h-4 Z M20 365 h4.5 v29 h-4.5 Z M46 365 h4.5 v29 h-4.5 Z M15 393 h5 v25 h-5 Z M50 393 h5 v25 h-5 Z"/></g>';
+  g+='<path d="M22 340 L50 340 L58 407 L11 407 Z" style="fill:var(--camp-canvas);stroke:var(--camp-detail)" stroke-width="1.1"/>';
+  g+='<path d="M11 407 L58 407 L58 413 L11 413 Z" style="fill:var(--camp-canvas-side);stroke:var(--camp-detail)" stroke-width="1.1"/>';
+  g+='<path d="M21.2 345 H50.8 M20.3 351 H51.6 M19.2 358 H52.3 M17.9 366 H53.1 M16.4 375 H54.2 M14.8 385 H55.3 M13 396 H56.7" '+INK+' stroke-width=".7" fill="none" opacity=".75"/>';
+  g+='<g style="fill:var(--camp-canvas-side);stroke:var(--camp-detail)" stroke-width="1"><path d="M20 332 h4.5 v15 h-4.5 Z M48 332 h4.5 v15 h-4.5 Z M9 397 h5 v17 h-5 Z M55 397 h5 v17 h-5 Z"/></g>';
+  g+='</g></g>';
  }
  return g;
 }
