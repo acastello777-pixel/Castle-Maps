@@ -1210,9 +1210,9 @@
     var handling = vehicle();
     var maxFwd = 71.53 * handling.speed; // fastest cars ~160 mph
     var maxRev = -6.0;
-    var accel = 10.4 * handling.accel; // coupe 0-60 mph in ~3.5 s
+    var accel = 8.6 * handling.accel; // coupe 0-60 mph in ~3.5 s
     var brakeDecel = 9.5 * (.65 + .35 * handling.grip);
-    var drag = 0.12;
+    var drag = 0.025; // light drag so the coupe can still reach ~160 mph
 
     if (gas > 0) {
       var headroom = clamp(1 - Math.max(0, st.speed) / maxFwd, 0, 1);
@@ -1294,6 +1294,38 @@
         st.vx = dt > 0 ? movedX / dt : 0;
         st.vy = dt > 0 ? movedY / dt : 0;
         if (Math.abs(st.speed) < 0.3 && keep < 0.2) { st.speed = 0; st.vx = 0; st.vy = 0; }
+      }
+      // If a glancing curb slide wedges the car at a side-street mouth, rejoin the
+      // road that runs in the direction of travel instead of stopping in the gap.
+      if (res[2] && Math.abs(st.speed) > 1.5) {
+        var hx = Math.sin(st.heading) * (st.speed < 0 ? -1 : 1), hy = Math.cos(st.heading) * (st.speed < 0 ? -1 : 1);
+        var movedNow = Math.hypot(res[0] - p0[0], res[1] - p0[1]);
+        if (movedNow < Math.abs(st.speed) * dt * 0.5) {
+          var bestA = null;
+          for (var ai = 0; ai < roads.segs.length; ai++) {
+            var sg = roads.segs[ai];
+            var sdx = sg.bx - sg.ax, sdy = sg.by - sg.ay, sl2 = sdx * sdx + sdy * sdy;
+            if (!sl2) continue;
+            var su = clamp(((res[0] - sg.ax) * sdx + (res[1] - sg.ay) * sdy) / sl2, 0, 1);
+            var spx = sg.ax + su * sdx, spy = sg.ay + su * sdy;
+            var sd = Math.hypot(res[0] - spx, res[1] - spy);
+            if (sd > 14) continue;
+            var sl = Math.sqrt(sl2), align = Math.abs((sdx / sl) * hx + (sdy / sl) * hy);
+            if (align < 0.8) continue;
+            if (!bestA || sd < bestA.d) bestA = { d: sd, px: spx, py: spy };
+          }
+          if (bestA && bestA.d > 0.4) {
+            var pull = Math.min(bestA.d, 2.5);
+            var nx = res[0] + (bestA.px - res[0]) / bestA.d * pull;
+            var ny = res[1] + (bestA.py - res[1]) / bestA.d * pull;
+            var step = Math.min(Math.abs(st.speed) * dt, 3);
+            nx += hx * step; ny += hy * step;
+            if (onRoadAt(nx, ny)) {
+              res[0] = nx; res[1] = ny;
+              st.speed *= Math.pow(0.985, dt / 0.05);
+            }
+          }
+        }
       }
       var ll = fromLocal(res[0], res[1]);
       st.lng = ll[0]; st.lat = ll[1];
