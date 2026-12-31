@@ -14968,7 +14968,10 @@ CastleSplash.play();
         autoRecenterPaused = true;
         return;
       }
-      autoRecenterPaused = false;
+      // Manual pan pauses follow until the recenter button is tapped (no automatic snap back).
+      autoRecenterPaused = true;
+      setRecenterRingProgress(0);
+      return;
       autoRecenterStartMs = Date.now();
       autoRecenterTimer = setTimeout(function() {
         autoRecenterTimer = null;
