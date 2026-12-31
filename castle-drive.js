@@ -370,11 +370,17 @@
     var minor = night ? '#393530' : '#948D83';
     var curb = night ? '#47423B' : '#B3ABA0';
     if (gold > 0 && !night) { asphalt = grMix(asphalt, '#8E7A64', gold); minor = grMix(minor, '#98846E', gold); curb = grMix(curb, '#D9C6A6', gold); }
-    if (wet > 0) { asphalt = grMix(asphalt, night ? '#2A2826' : '#756F68', wet); minor = grMix(minor, night ? '#2E2C2A' : '#7E7871', wet); }
+    if (wet > 0) {
+      asphalt = grMix(asphalt, night ? '#1B1F26' : '#474F5B', wet);
+      minor = grMix(minor, night ? '#20242B' : '#515966', wet);
+      curb = grMix(curb, night ? '#3A4049' : '#7C8591', wet);
+    }
     return {
       asphalt: asphalt, minor: minor, curb: curb,
       lane: night ? 'rgba(214,184,116,' + (wet > 0 ? 0.5 : 0.4) + ')' : 'rgba(246,241,231,' + (wet > 0 ? 0.78 : 0.68) + ')',
-      sheen: night ? 'rgba(232,198,118,' + (0.16 * wet).toFixed(3) + ')' : (gold > 0 ? 'rgba(255,226,180,' + (0.34 * wet).toFixed(3) + ')' : 'rgba(255,255,255,' + (0.26 * wet).toFixed(3) + ')'),
+      sheen: night ? 'rgba(236,206,140,' + (0.34 * wet).toFixed(3) + ')' : 'rgba(226,236,246,' + (0.50 * wet).toFixed(3) + ')',
+      glint: night ? 'rgba(255,226,160,' + (0.75 * wet).toFixed(3) + ')' : 'rgba(255,255,255,' + (0.85 * wet).toFixed(3) + ')',
+      gloss: night ? 'rgba(150,170,200,' + (0.16 * wet).toFixed(3) + ')' : 'rgba(214,226,240,' + (0.22 * wet).toFixed(3) + ')',
       label: night ? '#E8DDC6' : '#F4EEE2',
       halo: night ? 'rgba(20,18,15,0.85)' : 'rgba(58,53,47,0.8)'
     };
@@ -420,12 +426,50 @@
     var after = top ? order[order.indexOf(top) + 1] : undefined;
     var majorF = ['all', lineGeom, ['match', ['get', 'class'], ['primary', 'secondary', 'tertiary', 'trunk'], true, false]];
     var motoF = ['all', lineGeom, ['==', ['get', 'class'], 'motorway']];
+    // Wide road surfaces drawn over the base roads (MapLibre ignores ['*', k, <zoom interpolate>] width writes).
+    var minorCls = ['all', lineGeom, ['match', ['get', 'class'], ['minor', 'service', 'living_street', 'unclassified', 'road'], true, false]];
+    var W = {
+      minor: ['interpolate', ['exponential', 1.5], ['zoom'], 14, 5, 17, 13, 18.6, 23, 20, 40],
+      minorEdge: ['interpolate', ['exponential', 1.5], ['zoom'], 14, 6.5, 17, 16, 18.6, 27, 20, 46],
+      major: ['interpolate', ['exponential', 1.4], ['zoom'], 14, 8, 17, 24, 18.6, 36, 20, 58],
+      majorEdge: ['interpolate', ['exponential', 1.4], ['zoom'], 14, 9.5, 17, 27.5, 18.6, 40, 20, 64],
+      moto: ['interpolate', ['exponential', 1.4], ['zoom'], 14, 10, 17, 30, 18.6, 46, 20, 74],
+      motoEdge: ['interpolate', ['exponential', 1.4], ['zoom'], 14, 11.5, 17, 34, 18.6, 51, 20, 80]
+    };
+    gr.W = W;
+    function roadLayer(name, filter, width, extra) {
+      var paint = { 'line-width': width };
+      if (extra) Object.keys(extra).forEach(function(k) { paint[k] = extra[k]; });
+      return { before: after, layer: { id: GR_PREFIX + name, type: 'line', source: src, 'source-layer': 'transportation', minzoom: 13, filter: filter,
+        layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: paint } };
+    }
+    defs.push(roadLayer('edge-minor', minorCls, W.minorEdge));
+    defs.push(roadLayer('edge-major', majorF, W.majorEdge));
+    defs.push(roadLayer('edge-motorway', motoF, W.motoEdge));
+    defs.push(roadLayer('fill-minor', minorCls, W.minor));
+    defs.push(roadLayer('fill-major', majorF, W.major));
+    defs.push(roadLayer('fill-motorway', motoF, W.moto));
     var laneW = ['interpolate', ['linear'], ['zoom'], 15, 0.5, 17, 0.9, 19, 1.5, 20, 2];
     var sheenW = ['interpolate', ['linear'], ['zoom'], 15, 1.2, 17, 2.6, 19, 4.5, 20, 6];
     defs.push({ before: after, layer: { id: GR_PREFIX + 'sheen-major', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15, filter: majorF,
       layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': sheenW, 'line-blur': 3, 'line-offset': ['interpolate', ['linear'], ['zoom'], 15, 1, 19, 4] } } });
     defs.push({ before: after, layer: { id: GR_PREFIX + 'sheen-motorway', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15, filter: motoF,
       layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-width': sheenW, 'line-blur': 3, 'line-offset': ['interpolate', ['linear'], ['zoom'], 15, 1.5, 19, 6] } } });
+    // Wet look: soft glossy band along each road, plus small puddle glints (round dots from a tiny dash).
+    var glossExtra = { 'line-blur': 4 };
+    defs.push(roadLayer('gloss-minor', minorCls, ['*', 0.55, W.minor], glossExtra));
+    defs.push(roadLayer('gloss-major', majorF, ['*', 0.55, W.major], glossExtra));
+    defs.push(roadLayer('gloss-motorway', motoF, ['*', 0.55, W.moto], glossExtra));
+    function glintLayer(name, filter, off) {
+      return { before: after, layer: { id: GR_PREFIX + name, type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15.5, filter: filter,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 16, 1.4, 18.6, 2.6, 20, 3.6], 'line-dasharray': [0.1, 9], 'line-offset': off } } };
+    }
+    var offA = ['interpolate', ['linear'], ['zoom'], 16, 2, 18.6, 6, 20, 10];
+    var offB = ['interpolate', ['linear'], ['zoom'], 16, -2.5, 18.6, -7, 20, -11];
+    defs.push(glintLayer('glint-major', majorF, offA));
+    defs.push(glintLayer('glint-motorway', motoF, offA));
+    defs.push(glintLayer('glint-minor', minorCls, offB));
     defs.push({ before: after, layer: { id: GR_PREFIX + 'lane-major', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15.5, filter: majorF,
       layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-width': laneW, 'line-dasharray': [3, 4] } } });
     defs.push({ before: after, layer: { id: GR_PREFIX + 'lane-motorway', type: 'line', source: src, 'source-layer': 'transportation', minzoom: 15.5, filter: motoF,
@@ -452,6 +496,10 @@
       if (GR_CURB.indexOf(id) !== -1 || id === GR_PREFIX + 'curb-minor') return p.curb;
       if (id === GR_PREFIX + 'lane-major' || id === GR_PREFIX + 'lane-motorway') return p.lane;
       if (id === GR_PREFIX + 'sheen-major' || id === GR_PREFIX + 'sheen-motorway') return p.sheen;
+      if (id.indexOf(GR_PREFIX + 'edge-') === 0) return p.curb;
+      if (id.indexOf(GR_PREFIX + 'fill-') === 0) return id === GR_PREFIX + 'fill-minor' ? p.minor : p.asphalt;
+      if (id.indexOf(GR_PREFIX + 'gloss-') === 0) return p.gloss;
+      if (id.indexOf(GR_PREFIX + 'glint-') === 0) return p.glint;
     } else if (k === 'line-opacity') {
       if (GR_ASPHALT.indexOf(id) !== -1 || GR_CURB.indexOf(id) !== -1) return 1;
     }
@@ -494,13 +542,30 @@
       grSet(m, id, 'line-opacity', 1);
     });
     GR_CURB.forEach(function(id) { grSave(m, id, 'line'); var sw = grScaledWidth(id); if (sw !== undefined) grSet(m, id, 'line-width', sw); grSet(m, id, 'line-color', p.curb); grSet(m, id, 'line-opacity', 1); });
+    ['minor', 'major', 'motorway'].forEach(function(c) {
+      grSet(m, GR_PREFIX + 'edge-' + c, 'line-color', p.curb);
+      grSet(m, GR_PREFIX + 'fill-' + c, 'line-color', c === 'minor' ? p.minor : p.asphalt);
+    });
+    ['major', 'motorway', 'minor'].forEach(function(c) {
+      grSet(m, GR_PREFIX + 'gloss-' + c, 'line-color', p.gloss);
+      grSet(m, GR_PREFIX + 'glint-' + c, 'line-color', p.glint);
+    });
     grSet(m, GR_PREFIX + 'curb-minor', 'line-color', p.curb);
     grSet(m, GR_PREFIX + 'lane-major', 'line-color', p.lane);
     grSet(m, GR_PREFIX + 'lane-motorway', 'line-color', p.lane);
+    if (gr.W) {
+      grSet(m, GR_PREFIX + 'sheen-major', 'line-width', ['*', 0.22, gr.W.major]);
+      grSet(m, GR_PREFIX + 'sheen-motorway', 'line-width', ['*', 0.22, gr.W.moto]);
+      grSet(m, GR_PREFIX + 'sheen-major', 'line-offset', ['interpolate', ['linear'], ['zoom'], 16, 3, 18.6, 8, 20, 13]);
+      grSet(m, GR_PREFIX + 'sheen-motorway', 'line-offset', ['interpolate', ['linear'], ['zoom'], 16, 4, 18.6, 10, 20, 16]);
+      grSet(m, GR_PREFIX + 'lane-major', 'line-width', ['interpolate', ['linear'], ['zoom'], 15, 0.7, 17, 1.2, 18.6, 1.8, 20, 2.6]);
+      grSet(m, GR_PREFIX + 'lane-motorway', 'line-width', ['interpolate', ['linear'], ['zoom'], 15, 0.7, 17, 1.2, 18.6, 1.8, 20, 2.6]);
+    }
     grSet(m, GR_PREFIX + 'sheen-major', 'line-color', p.sheen);
     grSet(m, GR_PREFIX + 'sheen-motorway', 'line-color', p.sheen);
     // Sheen layers only exist visually in rain; skip drawing them otherwise.
-    [GR_PREFIX + 'sheen-major', GR_PREFIX + 'sheen-motorway'].forEach(function(id) {
+    ['sheen-major', 'sheen-motorway', 'gloss-minor', 'gloss-major', 'gloss-motorway', 'glint-minor', 'glint-major', 'glint-motorway'].forEach(function(n) {
+      var id = GR_PREFIX + n;
       if (!m.getLayer(id)) return;
       var want = gr.wet > 0.02 ? 'visible' : 'none';
       try { if ((m.getLayoutProperty(id, 'visibility') || 'visible') !== want) m.setLayoutProperty(id, 'visibility', want); } catch (e) {}
