@@ -34692,7 +34692,7 @@ window.CastleCrew={open:open,close:close,get:function(){return clone(active||DEF
     #skyLife.paused, body:has(> #splashScreen:not(.hide)) > #skyLife { visibility:hidden; }
     #skyLife.paused { transition:none; }
     #skyLife > * { position:absolute; left:0; top:0; pointer-events:none; will-change:transform; }
-    #skyLife .sky-art { position:absolute; inset:0; width:100%; height:100%; background-size:100% 100%; background-repeat:no-repeat; }
+    #skyLife .sky-art { display:block; position:absolute; inset:0; width:100%; height:100%; background-size:100% 100%; background-repeat:no-repeat; }
     #skyLife .sky-night { opacity:0; transition:opacity .8s cubic-bezier(.22,1,.36,1); }
     #skyLife .sky-day { opacity:1; transition:opacity .8s cubic-bezier(.22,1,.36,1); }
     body.night #skyLife .sky-night { opacity:1; }
@@ -34829,7 +34829,7 @@ var center=map.getCenter(), tr=map.transform;
       edge.addColorStop(0,'rgba(0,0,0,1)');edge.addColorStop(.75,'rgba(0,0,0,1)');edge.addColorStop(1,'rgba(0,0,0,0)');
       mg.fillStyle=edge;mg.fillRect(-100,-100,200,200);
       g.globalCompositeOperation='destination-in';g.drawImage(mask,0,0,320,150);g.globalCompositeOperation='source-over';
-      return s.c.toDataURL('image/png');
+      return s.c;
     }
     function planeSprite(night){
       var s=canvas(32,32),g=s.g;
@@ -34844,7 +34844,7 @@ var center=map.getCenter(), tr=map.transform;
       g.bezierCurveTo(-2.2,-10,-2,-14,0,-14);g.closePath();
       g.lineJoin='round';g.lineWidth=1.7;g.strokeStyle=night?'rgba(30,22,15,.85)':'rgba(255,252,244,.95)';
       g.stroke();g.fillStyle=night?'#F0C77F':'#655844';g.fill();
-      return s.c.toDataURL('image/png');
+      return s.c;
     }
     function trailSprite(night){
       var s=canvas(164,4),g=s.g,grad=g.createLinearGradient(0,0,164,0);
@@ -34853,12 +34853,14 @@ var center=map.getCenter(), tr=map.transform;
       grad.addColorStop(.65,'rgba('+col+','+(night?'.40':'.40')+')');
       grad.addColorStop(1,'rgba('+col+','+(night?'.75':'.70')+')');
       g.fillStyle=grad;g.fillRect(0,1,164,2);
-      return s.c.toDataURL('image/png');
+      return s.c;
     }
     function div(cls,parent){var d=document.createElement('div');d.className=cls;parent.appendChild(d);return d;}
     function art(parent,day,night){
       [['sky-day',day],['sky-night',night]].forEach(function(pair){
-        var d=div('sky-art '+pair[0],parent);d.style.backgroundImage='url('+pair[1]+')';
+        var src=pair[1],d=document.createElement('canvas');
+        d.width=src.width;d.height=src.height;d.className='sky-art '+pair[0];
+        d.getContext('2d').drawImage(src,0,0);parent.appendChild(d);
       });
     }
     function build(){
