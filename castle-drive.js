@@ -979,6 +979,11 @@
     roads.count = segs.length;
   }
 
+  function roadDebug() {
+    var p = toLocal(st.lng, st.lat);
+    var n = nearestSeg(p[0], p[1], 3000);
+    return n ? { d: +n.d.toFixed(2), hw: n.s.hw, cls: n.s.cls, x: +p[0].toFixed(2), y: +p[1].toFixed(2) } : null;
+  }
   function toLocal(lng, lat) {
     return [(lng - roads.refLng) * roads.kx, (lat - roads.refLat) * 111320];
   }
@@ -1054,20 +1059,29 @@
     var cx = x0 + (x1 - x0) * lo, cy = y0 + (y1 - y0) * lo;
     var rx = (x1 - x0) * (1 - lo), ry = (y1 - y0) * (1 - lo);
     var bestX = cx, bestY = cy, bestLen = 0;
-    var tries = [[cx + rx, cy], [cx, cy + ry]];
+    var tries = [[cx + rx, cy + ry]];
+    // Slide along the curb: follow the direction of the nearest road.
+    var ns = nearestSeg(cx, cy, 60);
+    if (ns) {
+      var tx = ns.s.bx - ns.s.ax, ty = ns.s.by - ns.s.ay, tl = Math.hypot(tx, ty) || 1;
+      tx /= tl; ty /= tl;
+      var along = rx * tx + ry * ty;
+      tries.push([cx + tx * along, cy + ty * along]);
+    }
+    tries.push([cx + rx, cy], [cx, cy + ry]);
     for (var k = 0; k < tries.length; k++) {
-      var tx = tries[k][0], ty = tries[k][1];
+      var tx2 = tries[k][0], ty2 = tries[k][1];
       var l2 = 0, h2 = 1;
-      if (onRoadAt(tx, ty)) l2 = 1;
+      if (onRoadAt(tx2, ty2)) l2 = 1;
       else {
-        for (var q = 0; q < 6; q++) {
+        for (var q = 0; q < 7; q++) {
           var m2 = (l2 + h2) / 2;
-          if (onRoadAt(cx + (tx - cx) * m2, cy + (ty - cy) * m2)) l2 = m2; else h2 = m2;
+          if (onRoadAt(cx + (tx2 - cx) * m2, cy + (ty2 - cy) * m2)) l2 = m2; else h2 = m2;
         }
       }
-      var sx = cx + (tx - cx) * l2, sy = cy + (ty - cy) * l2;
+      var sx = cx + (tx2 - cx) * l2, sy = cy + (ty2 - cy) * l2;
       var sl = Math.hypot(sx - cx, sy - cy);
-      if (sl > bestLen) { bestLen = sl; bestX = sx; bestY = sy; }
+      if (sl > bestLen + 0.001) { bestLen = sl; bestX = sx; bestY = sy; }
     }
     return [bestX, bestY, true];
   }
@@ -1205,8 +1219,9 @@
         var wantLen = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
         var gotLen = Math.hypot(movedX, movedY);
         var keep = wantLen > 0.0001 ? clamp(gotLen / wantLen, 0, 1) : 0;
-        var factor = 0.35 + 0.6 * keep;
-        st.speed *= factor;
+        // Glancing along the curb barely slows; hitting it head-on stops the car.
+        var factor = keep > 0.6 ? 1 - (1 - 0.93) * (1 - keep) / 0.4 * 0.3 : 0.25 + 0.9 * keep;
+        st.speed *= Math.pow(factor, dt / 0.05);
         st.vx = dt > 0 ? movedX / dt : 0;
         st.vy = dt > 0 ? movedY / dt : 0;
         if (Math.abs(st.speed) < 0.3 && keep < 0.2) { st.speed = 0; st.vx = 0; st.vy = 0; }
@@ -2125,6 +2140,7 @@
         roadSegments: roads.count,
         curbHits: roads.curbHits,
         curbHit: !!st.curbHit,
+        near: roads.ready ? roadDebug() : null,
         steerSmooth: st.steerSmooth || 0,
         yawRateDeg: (st.yawRate || 0) * 180 / Math.PI,
         carLengthPx: st.carLengthPx || 0,
