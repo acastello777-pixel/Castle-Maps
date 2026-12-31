@@ -3836,6 +3836,9 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
 <style id="castleMarkerHorizonStyle">
 [data-castle-offview], [data-castle-offview] * { visibility: hidden !important; pointer-events: none !important; }
 </style>
+<script id="castleSearchPositionInit">
+(function(){var v='bottom';try{if(localStorage.getItem('castle_maps_search_pos_v1')==='top')v='top';}catch(e){}document.documentElement.setAttribute('data-search-pos',v);})();
+</script>
 </head>
 <body>
   <div id="splashScreen" onclick="dismissSplash(true)">
@@ -6896,6 +6899,13 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
             <span class="sheet-toggle-sub" id="mapBuilderMenuSub">Presets, street &amp; building colors</span>
           </div>
           <button type="button" id="openMapBuilderBtn" class="cb-menu-btn" onclick="openMapBuilder()">Customize ›</button>
+        </div>
+        <div class="sheet-toggle-row" id="searchPositionRow">
+          <div class="sheet-toggle-copy">
+            <span class="sheet-toggle-title" id="searchPositionTitle">Search bar</span>
+            <span class="sheet-toggle-sub">Top of the screen or within thumb reach</span>
+          </div>
+          <div id="searchPositionSeg" class="segmented-control" role="radiogroup" aria-labelledby="searchPositionTitle"><button type="button" class="seg-btn" role="radio" aria-checked="false" data-search-position="top">Top</button><button type="button" class="seg-btn" role="radio" aria-checked="false" data-search-position="bottom">Bottom</button></div>
         </div>
         <div class="sheet-toggle-row sheet-toggle-stack" id="mapDetailsRow">
           <div class="sheet-toggle-copy">
@@ -17198,6 +17208,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       currentHeading = pos.coords.heading;
       routeTrimAccuracy = typeof pos.coords.accuracy === 'number' && isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null;
       currentMph = pos.coords.speed && pos.coords.speed > 0 ? Math.round(pos.coords.speed * 2.23694) : 0;
+      if (window.CastleBottomSpeed) window.CastleBottomSpeed(pos.coords.speed);
       try { updateFollowCourse(lon, lat, pos.coords.speed === null || pos.coords.speed === undefined); } catch (e) { console.error(e); }
       try { onOrientationGps(pos); } catch (e) { console.error(e); }
       try { recordEtaSpeed(pos.coords.speed && pos.coords.speed > 0 ? pos.coords.speed * 2.23694 : 0); } catch (e) { console.error(e); }
@@ -24582,6 +24593,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
     }
 
     function layoutHud() {
+      if (window.CastleBottomCapsule) window.CastleBottomCapsule.sync();
       fitHudSun();
       if (typeof scheduleInkMarkLayout === 'function') {
         inkUiObstacleCache = null;
@@ -24955,54 +24967,93 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
     }
 
     // Position attribution from the controls' actual bounds, including expanded credits.
+    window.CastleSearchPositionLayout = function() {
+      layoutHud();
+    };
     function layoutHudAttribution() {
       if (!hudAttribution || !hudAttr) return;
       var container = hudBottom.getBoundingClientRect();
       var a = hudAttribution.getBoundingClientRect();
       if (!a.width || !a.height || !container.width) return;
-      var gap = 8, edge = 8;
+      var expanded = hudAttr.classList.contains('maplibregl-compact-show');
+      var cs = getComputedStyle(hudBottom);
+      var leftPad = parseFloat(cs.paddingLeft) || 12;
+      var rightPad = parseFloat(cs.paddingRight) || 12;
       var w = a.width, h = a.height;
+      var minX = Math.max(8, container.left + leftPad);
+      var maxX = Math.min(window.innerWidth - 8, container.right - rightPad) - w;
+      var bottom = container.bottom - (parseFloat(cs.paddingBottom) || 0);
+      var trip = hudTrip.getBoundingClientRect();
+      if (trip.width > 0 && trip.height > 0) bottom = Math.min(bottom, trip.top - 10);
       var obstacles = [];
       var selector = '#tripStrip, #speedBox, #scaleBox, #drawDock, #drawNoteEditor, #cxHudTools, button, .cx-pill';
-      hudBottom.querySelectorAll(selector).forEach(function(el) {
+      var els = Array.prototype.slice.call(hudBottom.querySelectorAll(selector));
+      var bottomMode = document.documentElement.getAttribute('data-search-pos') === 'bottom';
+      if (bottomMode && !document.body.classList.contains('driver-view')) {
+        var search = document.getElementById('mapSearchBar');
+        if (search && getComputedStyle(search).visibility !== 'hidden' && getComputedStyle(search).display !== 'none') els.push(search);
+      }
+      els.forEach(function(el) {
         if (hudAttribution.contains(el)) return;
         var r = el.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0) obstacles.push(r);
+        if (r.width > 0 && r.height > 0 && el.getClientRects().length) obstacles.push(r);
       });
-      var safeBottom = parseFloat(getComputedStyle(hudBottom).paddingBottom) || 0;
-      var bottom = container.bottom - safeBottom - 4;
-      var trip = hudTrip.getBoundingClientRect();
-      if (trip.width > 0 && trip.height > 0) bottom = Math.min(container.bottom, trip.top) - 10;
-
-      var minX = Math.max(edge, container.left + edge);
-      var maxX = Math.min(window.innerWidth, container.right) - edge - w;
-      var centerX = container.left + (container.width - w) / 2;
-      var xs = [centerX, minX, maxX];
-      var ys = [bottom];
-      obstacles.forEach(function(r) {
-        ys.push(r.top - gap);
-        xs.push(r.left - gap - w, r.right + gap);
-      });
-      var best = null;
-      ys.forEach(function(b) {
-        if (b > bottom + .5 || b - h < edge) return;
-        xs.forEach(function(x) {
-          if (x < minX - .5 || x > maxX + .5) return;
-          var t = b - h;
-          var blocked = obstacles.some(function(r) {
-            return x < r.right + gap - .5 && x + w > r.left - gap + .5 &&
-                   t < r.bottom + gap - .5 && b > r.top - gap + .5;
-          });
-          if (blocked) return;
-          // Prefer the usual centered position, then the nearest clear space.
-          var score = (bottom - b) + Math.abs(x - centerX) * 1.5;
-          if (!best || score < best.score) best = { x: x, b: b, score: score };
-        });
-      });
-      if (!best) {
+      var scale = document.getElementById('scaleBox');
+      var sr = scale && scale.getBoundingClientRect();
+      var hasScale = sr && sr.width > 0 && sr.height > 0;
+      var gap = 5, candidates = [];
+      function add(x, b) {
+        candidates.push({x: Math.max(minX, Math.min(maxX, x)), b: b});
+      }
+      var capsule = bottomMode && !document.body.classList.contains('navigating') && !document.body.classList.contains('driver-view') ? document.getElementById('bottomControlCapsule') : null;
+      var cr = capsule && capsule.getBoundingClientRect();
+      if (cr && cr.width > 0 && cr.height > 0) {
+        if (expanded) add(maxX, (hasScale ? Math.min(cr.top, sr.top) : cr.top) - 8);
+        else if (hasScale) {
+          add(sr.left - 5 - w, sr.top + (sr.height + h) / 2);
+          add(cr.right - (cr.width + w) / 2, cr.top - 6);
+        } else {
+          add(cr.right - (cr.width + w) / 2, cr.top - 6);
+          add(cr.left - 6 - w, cr.top + h + 8);
+        }
+      } else if (expanded) {
+        // Open the readable credits above the lower controls, anchored to the right.
         var highest = bottom;
-        obstacles.forEach(function(r) { highest = Math.min(highest, r.top - gap); });
-        best = { x: Math.max(minX, Math.min(centerX, maxX)), b: highest };
+        obstacles.forEach(function(r) {
+          if (r.right > maxX && r.left < maxX + w && r.bottom <= window.innerHeight) highest = Math.min(highest, r.top - 8);
+        });
+        add(maxX, highest);
+        if (hasScale) add(maxX, sr.top - 8);
+      } else if (hasScale) {
+        var centered = sr.top + (sr.height + h) / 2;
+        add(sr.left - gap - w, centered);
+        add(sr.left - gap - w, sr.bottom);
+        add(sr.right - w, sr.top - gap);
+        add(sr.left, sr.top - gap);
+      } else {
+        add(maxX, bottom);
+      }
+      var ys = [bottom];
+      obstacles.forEach(function(r) { ys.push(r.top - gap - 1); });
+      ys.sort(function(x, y) { return y - x; });
+      ys.forEach(function(b) { add(maxX, b); });
+
+      function clear(c) {
+        var t = c.b - h;
+        if (t < 8 || c.b > window.innerHeight - 2) return false;
+        return !obstacles.some(function(r) {
+          return c.x < r.right + 2 && c.x + w > r.left - 2 &&
+                 t < r.bottom + 2 && c.b > r.top - 2;
+        });
+      }
+      var best = null;
+      for (var i = 0; i < candidates.length; i++) {
+        if (clear(candidates[i])) { best = candidates[i]; break; }
+      }
+      if (!best) {
+        var topMost = bottom;
+        obstacles.forEach(function(r) { topMost = Math.min(topMost, r.top - 8); });
+        best = {x: maxX, b: topMost};
       }
       var left = (best.x + w / 2 - container.left).toFixed(2) + 'px';
       var bottomCss = (container.bottom - best.b).toFixed(2) + 'px';
@@ -30990,7 +31041,10 @@ var driverView = (function() {
   function placeButton() {
     if (!drawControls) return;
     if (hudNavigating || st.on) { if (btn.parentNode !== searchBtn.parentNode) searchBtn.parentNode.insertBefore(btn, searchBtn); }
-    else if (btn.parentNode !== drawControls) drawControls.appendChild(btn);
+    else {
+        var target = window.CastleBottomCapsule && window.CastleBottomCapsule.active() ? window.CastleBottomCapsule.element() : drawControls;
+        if (btn.parentNode !== target) target.appendChild(btn);
+      }
   }
   btn.addEventListener('click', function(e) { e.stopPropagation(); toggle(); });
 
@@ -37885,5 +37939,578 @@ var center=map.getCenter(), tr=map.transform;
     } catch (e) {}
   })();
   </script>
+
+<style id="castleSearchPositionStyle">
+/* Bottom search: all layout overrides are scoped to this preference. */
+html[data-search-pos="bottom"] {
+ --bs-bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+ --bs-bar: 44px;
+}
+html[data-search-pos="bottom"].bs-keyboard { --bs-bottom: calc(var(--bs-keyboard, 0px) + 8px); }
+html[data-search-pos="bottom"] #topHud { z-index: 12; }
+html[data-search-pos="bottom"] body:not(.navigating) #topHud { padding-top: 34px; }
+html[data-search-pos="bottom"] body:not(.navigating) #searchThisAreaBtn { margin-top: 8px; }
+html[data-search-pos="bottom"] #topHud #mapSearchWrap { position: fixed; top: auto; bottom: var(--bs-bottom); left: var(--hud-left); right: var(--hud-right); width: auto; max-width: 540px; margin: 0 auto; box-sizing: border-box; pointer-events: none; }
+html[data-search-pos="bottom"] body.navigating #topHud #mapSearchWrap { bottom: calc(max(var(--trip-height, 64px), var(--bs-bottom)) + 8px); }
+html[data-search-pos="bottom"] body:not(.navigating) #topHud #mapSearchWrap > #hudToolbar { position: fixed; top: var(--hud-top); left: var(--hud-left); right: var(--hud-right); bottom: auto; width: auto; max-width: 540px; margin: 0 auto; }
+html[data-search-pos="bottom"] #topHud #mapSearchWrap #mapSearchBar { flex: none; box-sizing: border-box; pointer-events: auto; transition: opacity .38s cubic-bezier(.22,1,.36,1), visibility .38s ease, border-color 160ms ease, box-shadow 160ms ease, background 160ms ease; }
+html[data-search-pos="bottom"] #topHud #mapSearchWrap #mapSearchDropdown { top: auto; bottom: calc(100% + 8px); left: 0; right: 0; box-sizing: border-box; max-height: var(--bs-dropdown-max, min(52vh, 380px)); overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; -webkit-overflow-scrolling: touch; }
+html[data-search-pos="bottom"] #topHud #mapSearchWrap #mapSearchDropdown.show { animation: bsDropdownIn .32s cubic-bezier(.22,1,.36,1) both; }
+@keyframes bsDropdownIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+html[data-search-pos="bottom"] body.draw-mode #topHud #mapSearchWrap #mapSearchBar,
+html[data-search-pos="bottom"] body.draw-mode #topHud #mapSearchWrap #mapSearchDropdown,
+html[data-search-pos="bottom"] body.driver-view #topHud #mapSearchWrap #mapSearchBar,
+html[data-search-pos="bottom"] body.driver-view #topHud #mapSearchWrap #mapSearchDropdown,
+html[data-search-pos="bottom"] body:has(#mapPlaceCard.show) #topHud #mapSearchWrap #mapSearchBar,
+html[data-search-pos="bottom"] body:has(#mapPlaceCard.show) #topHud #mapSearchWrap #mapSearchDropdown,
+html[data-search-pos="bottom"] body:has(#pinSheet.open) #topHud #mapSearchWrap #mapSearchBar,
+html[data-search-pos="bottom"] body:has(#pinSheet.open) #topHud #mapSearchWrap #mapSearchDropdown,
+html[data-search-pos="bottom"] body:has(#routePanel.open) #topHud #mapSearchWrap #mapSearchBar,
+html[data-search-pos="bottom"] body:has(#routePanel.open) #topHud #mapSearchWrap #mapSearchDropdown,
+html[data-search-pos="bottom"] body:has(#mainMenuPanel.open) #topHud #mapSearchWrap #mapSearchBar,
+html[data-search-pos="bottom"] body:has(#mainMenuPanel.open) #topHud #mapSearchWrap #mapSearchDropdown,
+html[data-search-pos="bottom"] body:has(#cxExitsPanel:not(.hidden)) #topHud #mapSearchWrap #mapSearchBar,
+html[data-search-pos="bottom"] body:has(#cxExitsPanel:not(.hidden)) #topHud #mapSearchWrap #mapSearchDropdown,
+html[data-search-pos="bottom"] body:has(#tripRecap:not(.hidden)) #topHud #mapSearchWrap #mapSearchBar,
+html[data-search-pos="bottom"] body:has(#tripRecap:not(.hidden)) #topHud #mapSearchWrap #mapSearchDropdown,
+html[data-search-pos="bottom"] body:has(#favModalBackdrop[aria-hidden="false"]) #topHud #mapSearchWrap #mapSearchBar,
+html[data-search-pos="bottom"] body:has(#favModalBackdrop[aria-hidden="false"]) #topHud #mapSearchWrap #mapSearchDropdown { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:not(.navigating) #mapSearchStripWrap { bottom: calc(var(--bs-bottom) + var(--bs-bar) + 10px); }
+html[data-search-pos="bottom"] body.navigating #mapSearchStripWrap { bottom: calc(var(--trip-height, 64px) + var(--bs-bar) + 18px); }
+html[data-search-pos="bottom"] body.navigating.nav-search-expanded:not(.driver-view) #bottomHud #bottomLeft { margin-bottom: calc(var(--bs-bar) + 18px); }
+html[data-search-pos="bottom"] body.navigating.nav-search-expanded:not(.driver-view) #bottomHud #bottomRight { margin-bottom: calc(var(--bs-bar) + 18px); }
+html[data-search-pos="bottom"] body.navigating.map-search-active:not(.driver-view) #bottomHud #bottomLeft { margin-bottom: calc(var(--bs-bar) + 18px); }
+html[data-search-pos="bottom"] body.navigating.map-search-active:not(.driver-view) #bottomHud #bottomRight { margin-bottom: calc(var(--bs-bar) + 18px); }
+html[data-search-pos="bottom"] body.navigating #tripStrip { grid-column: 1 / -1; }
+html[data-search-pos="bottom"] body:has(#mapSearchDropdown.show) #bottomHud #bottomLeft { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:has(#mapSearchDropdown.show) #bottomHud #bottomRight { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:has(#mapSearchDropdown.show) #bottomHud #hudAttribution { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:has(#mapSearchInput:focus) #bottomHud #bottomLeft { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:has(#mapSearchInput:focus) #bottomHud #bottomRight { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:has(#mapSearchInput:focus) #bottomHud #hudAttribution { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:not(.map-search-active):not(.draw-mode) #bottomHud #bottomLeft { transition: opacity .38s cubic-bezier(.22,1,.36,1), visibility .38s ease; }
+html[data-search-pos="bottom"] body:not(.map-search-active):not(.draw-mode) #bottomHud #bottomRight { transition: opacity .38s cubic-bezier(.22,1,.36,1), visibility .38s ease; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud { padding-bottom: calc(var(--bs-bottom) + var(--bs-bar) + 10px); grid-template-columns: minmax(0, 1fr) auto; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomLeft { display: block; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomRight { position: fixed; top: auto; left: auto; right: var(--hud-right); bottom: calc(var(--bs-bottom) + var(--bs-bar) + 11px); margin: 0; width: max-content; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 6px; pointer-events: none; z-index: 2; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomRight .controls { display: contents; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule { position: relative; box-sizing: border-box; width: 42px; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; border-radius: 21px; background: rgba(251,245,232,.76); color: #2E2924; border: 1px solid rgba(46,41,36,.12); box-shadow: 0 3px 16px rgba(46,41,36,.10); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); pointer-events: auto; transition: opacity .5s cubic-bezier(.22,1,.36,1), visibility .5s ease; }
+html[data-search-pos="bottom"] body.night:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule { background: rgba(22,17,13,.76); color: #EDE4D3; border-color: rgba(233,166,59,.20); box-shadow: 0 3px 16px rgba(0,0,0,.30); }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > button { position: relative; box-sizing: border-box; flex: 0 0 40px; width: 100%; height: 40px; min-width: 0; margin: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 0; box-shadow: none; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: auto; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > #northBtn:not(.visible) { display: none; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > .hidden { display: none; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view):not(.dv-cruise-ready):not(.castle-tour-preview) #bottomHud #bottomControlCapsule > #driverViewBtn { display: none; }
+html[data-search-pos="bottom"] body.draw-connect:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > #driverViewBtn { display: none; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > #layersBtn { display: inline-flex; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > #layersBtn::before { content: ""; position: absolute; top: 0; left: 10px; right: 10px; height: 1px; background: rgba(46,41,36,.13); pointer-events: none; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > #followBtn::before { content: ""; position: absolute; top: 0; left: 10px; right: 10px; height: 1px; background: rgba(46,41,36,.13); pointer-events: none; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > #drawBtn::before { content: ""; position: absolute; top: 0; left: 10px; right: 10px; height: 1px; background: rgba(46,41,36,.13); pointer-events: none; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > #inkQuickVisBtn::before { content: ""; position: absolute; top: 0; left: 10px; right: 10px; height: 1px; background: rgba(46,41,36,.13); pointer-events: none; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > #driverViewBtn::before { content: ""; position: absolute; top: 0; left: 10px; right: 10px; height: 1px; background: rgba(46,41,36,.13); pointer-events: none; }
+html[data-search-pos="bottom"] body.night:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > button::before { background: rgba(237,228,211,.14); }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > #northBtn.visible + #layersBtn::before { content: ""; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > #layersBtn::before { display: none; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > #northBtn.visible + #layersBtn::before { display: block; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > #layersBtn { opacity: .85; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > button:active { background: rgba(46,41,36,.09); }
+html[data-search-pos="bottom"] body.night:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > button:active { background: rgba(237,228,211,.10); }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > button:focus-visible { outline: 1px solid currentColor; outline-offset: -4px; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule svg { width: 19px; height: 19px; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #scaleBox { order: 1; align-self: flex-end; margin: 0; padding: 3px 6px; border: 0; border-radius: 8px; background: rgba(251,245,232,.70); box-shadow: none; font-size: 9px; font-weight: 300; opacity: .78; }
+html[data-search-pos="bottom"] body.night:not(.navigating):not(.driver-view) #bottomHud #scaleBox { background: rgba(22,17,13,.70); }
+html[data-search-pos="bottom"] body.nav-idle:not(.navigating):not(.driver-view) #bottomHud #scaleBox { opacity: 0; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #recenterBtn { position: fixed; bottom: calc(var(--bs-bottom) + var(--bs-bar) + 11px); right: calc(var(--hud-right) + 42px + 8px); left: auto; height: 30px; padding: 0 10px 0 8px; margin: 0; border-radius: 15px; font-size: 11px; font-weight: 300; z-index: 3; white-space: nowrap; }
+html[data-search-pos="bottom"] body:not(.driver-view) #bottomHud #speedBox { position: fixed; left: var(--hud-left); right: auto; bottom: calc(var(--bs-bottom) + var(--bs-bar) + 11px); top: auto; box-sizing: border-box; gap: 5px; padding: 3px 4px 3px 6px; border-radius: 14px; background: rgba(251,245,232,.82); box-shadow: 0 2px 12px rgba(46,41,36,.08); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .55s cubic-bezier(.22,1,.36,1), visibility .55s ease; }
+html[data-search-pos="bottom"] body:not(.driver-view).navigating #bottomHud #speedBox { position: static; }
+html[data-search-pos="bottom"] body.night:not(.driver-view) #bottomHud #speedBox { background: rgba(22,17,13,.82); }
+html[data-search-pos="bottom"] body:not(.driver-view) #bottomHud #speedBox .speed-current { min-width: 38px; padding: 0 1px; }
+html[data-search-pos="bottom"] body:not(.driver-view) #bottomHud #speedBox .speed-current b { font-size: 18px; font-weight: 300; }
+html[data-search-pos="bottom"] body:not(.driver-view) #bottomHud #speedBox .speed-current span { font-size: 8px; font-weight: 300; margin-top: 2px; }
+html[data-search-pos="bottom"] body:not(.driver-view) #bottomHud #speedBox .speed-limit { min-width: 27px; height: 30px; box-sizing: border-box; padding: 1px 3px; border-radius: 7px; }
+html[data-search-pos="bottom"] body:not(.driver-view) #bottomHud #speedBox .speed-limit b { font-size: 13px; font-weight: 400; }
+html[data-search-pos="bottom"][data-bs-moving="1"] body:not(.driver-view) #bottomHud #speedBox { opacity: 1; visibility: visible; }
+html[data-search-pos="bottom"] body.draw-mode:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:has(#mapPlaceCard.show):not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:has(#pinSheet.open):not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:has(#routePanel.open):not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:has(#mainMenuPanel.open:not(.theme-preview)):not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:has(#mapPlaceCard.show):not(.navigating):not(.driver-view) #bottomHud #speedBox { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:has(#mapPlaceCard.show):not(.navigating):not(.driver-view) #bottomHud #scaleBox { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:has(#mapPlaceCard.show):not(.navigating):not(.driver-view) #bottomHud #hudAttribution { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:has(#routePanel.open):not(.navigating):not(.driver-view) #bottomHud #speedBox { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:has(#routePanel.open):not(.navigating):not(.driver-view) #bottomHud #scaleBox { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:has(#routePanel.open):not(.navigating):not(.driver-view) #bottomHud #hudAttribution { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:has(#mainMenuPanel.open:not(.theme-preview)):not(.navigating):not(.driver-view) #bottomHud #speedBox { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:has(#mainMenuPanel.open:not(.theme-preview)):not(.navigating):not(.driver-view) #bottomHud #scaleBox { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body:has(#mainMenuPanel.open:not(.theme-preview)):not(.navigating):not(.driver-view) #bottomHud #hudAttribution { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body.draw-mode:not(.navigating):not(.driver-view) #bottomHud #speedBox { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+@media (max-height: 480px) {
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > button { flex-basis: 32px; height: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+html[data-search-pos="bottom"] #bottomHud #speedBox, html[data-search-pos="bottom"] #bottomControlCapsule { transition: none !important; }
+}
+html[data-search-pos="bottom"][data-color-theme]:not([data-color-theme="castle"]) body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule {
+ background: rgba(var(--cm-surface-rgb), .80); color: var(--cm-ink); border-color: rgba(var(--cm-ink-rgb), .14);
+}
+html[data-search-pos="bottom"][data-color-theme]:not([data-color-theme="castle"]) body:not(.navigating):not(.driver-view) #bottomHud #scaleBox,
+html[data-search-pos="bottom"][data-color-theme]:not([data-color-theme="castle"]) body:not(.driver-view) #bottomHud #speedBox {
+ background: rgba(var(--cm-surface-rgb), .82); color: var(--cm-ink);
+}
+html[data-search-pos="bottom"] body.nav-idle:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule > button { opacity: 1; visibility: visible; pointer-events: auto; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #bottomControlCapsule { order: 0; }
+#searchPositionSeg { grid-template-columns: repeat(2, minmax(54px, 1fr)); flex: none; }
+
+/* Map credits: quiet until opened, in both search positions. */
+body #bottomHud #hudAttribution {
+ color: #2E2924;
+ transition: opacity .38s cubic-bezier(.22,1,.36,1), visibility .38s ease;
+}
+body.night #bottomHud #hudAttribution { color: #EDE4D3; }
+body #bottomHud #hudAttribution .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) {
+ width: 18px; min-width: 18px; height: 18px; min-height: 18px;
+ padding: 0; margin: 0; border: 0; background: transparent !important;
+ box-shadow: none !important; backdrop-filter: none; -webkit-backdrop-filter: none;
+ outline: none;
+}
+body #bottomHud #hudAttribution .maplibregl-compact:not(.maplibregl-compact-show)::after { display: none; content: none; }
+body #bottomHud #hudAttribution .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button {
+ width: 18px; height: 18px; top: 50%; right: 0; transform: translateY(-50%);
+ background-color: transparent !important; background-image: none !important;
+ box-shadow: none !important; opacity: .35;
+ transition: opacity .38s cubic-bezier(.22,1,.36,1);
+}
+body #bottomHud #hudAttribution .maplibregl-ctrl-attrib-button::before {
+ content: "i"; position: absolute; inset: 1px;
+ display: flex; align-items: center; justify-content: center;
+ border: 1.2px solid currentColor; border-radius: 50%;
+ font: 500 11px/1 Georgia, serif; font-style: normal;
+}
+body #bottomHud #hudAttribution .maplibregl-ctrl-attrib-button::after {
+ content: ""; position: absolute; inset: -5px;
+}
+body #bottomHud #hudAttribution .maplibregl-ctrl-attrib-button:focus-visible { opacity: 1; outline: 1px solid currentColor; }
+body #bottomHud #hudAttribution .maplibregl-ctrl-attrib.maplibregl-compact.maplibregl-compact-show {
+ box-sizing: border-box; width: min(250px, calc(100vw - 40px));
+ height: auto; min-height: 30px; padding: 7px 30px 7px 10px;
+ background: rgba(251,245,232,.98) !important; color: #2E2924;
+ border-radius: 12px; box-shadow: 0 4px 18px rgba(46,41,36,.14);
+ opacity: 1; animation: bsCreditIn .3s cubic-bezier(.22,1,.36,1) both;
+}
+body #bottomHud #hudAttribution .maplibregl-compact-show .maplibregl-ctrl-attrib-button { right: 6px; opacity: .8; }
+body #bottomHud #hudAttribution .maplibregl-compact-show::after { display: none; content: none; }
+body.night #bottomHud #hudAttribution .maplibregl-ctrl-attrib.maplibregl-compact.maplibregl-compact-show {
+ background: rgba(22,17,13,.98) !important; color: #EDE4D3;
+}
+html[data-search-pos="bottom"] body.draw-mode #bottomHud #hudAttribution,
+body.draw-mode #bottomHud #hudAttribution { opacity: 0 !important; visibility: hidden !important; }
+html[data-search-pos="bottom"] body.map-search-active #bottomHud #hudAttribution { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+@keyframes bsCreditIn { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+ html[data-search-pos="bottom"] #mapSearchDropdown.show,
+ html[data-search-pos="bottom"] #mapSearchBar,
+ body #bottomHud #hudAttribution .maplibregl-compact-show { animation: none !important; transition: none !important; }
+}
+</style>
+<script id="castleSearchPositionScript">
+(function(){
+ var root=document.documentElement, key='castle_maps_search_pos_v1';
+ var input=document.getElementById('mapSearchInput');
+ var bar=document.getElementById('mapSearchBar');
+ var frame=0;
+ function isBottom(){return root.getAttribute('data-search-pos')==='bottom';}
+ function setVar(name,value){
+   if(root.style.getPropertyValue(name)!==value)root.style.setProperty(name,value);
+ }
+ function updateViewport(){
+   frame=0;
+   if(!isBottom())return;
+   var vv=window.visualViewport;
+   var focused=document.activeElement===input;
+   var inset=0;
+   var height=window.innerHeight;
+   if(vv){
+     height=vv.height;
+     if(!vv.scale || vv.scale<1.05){
+       inset=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);
+     }
+   }
+   // Android may resize the layout viewport itself; the remaining difference is
+   // the part of the keyboard covering the layout viewport.
+   var keyboard=focused && (inset>80 || (baseHeight-height>120));
+   root.classList.toggle('bs-keyboard',!!keyboard);
+   setVar('--bs-keyboard',(keyboard?Math.round(inset):0)+'px');
+   var top=parseFloat(getComputedStyle(root).getPropertyValue('--safe-top'))||0;
+   var barH=bar?bar.offsetHeight||44:44;
+   var available;
+   if(bar){
+     var r=bar.getBoundingClientRect();
+     var visibleTop=vv?vv.offsetTop:0;
+     available=r.top-visibleTop-Math.max(10,top)-10;
+   }else available=height-barH-20;
+   if(document.body.classList.contains('navigating')){
+     // The turn banner remains at the top during navigation.
+     var banner=document.getElementById('turnBanner');
+     if(banner && bar){
+       var br=banner.getBoundingClientRect();
+       if(br.height)available=Math.min(available,bar.getBoundingClientRect().top-br.bottom-10);
+     }
+   }
+   var max=Math.max(80,Math.min(keyboard?600:380,available));
+   setVar('--bs-dropdown-max',Math.floor(max)+'px');
+ }
+ var baseHeight=window.innerHeight,baseWidth=window.innerWidth;
+ function trackHeight(){
+   var vv=window.visualViewport;
+   var h=Math.max(window.innerHeight,vv?vv.height:0);
+   if(window.innerWidth!==baseWidth){baseWidth=window.innerWidth;baseHeight=h;}
+   else if(document.activeElement!==input || h>baseHeight){baseHeight=h;}
+ }
+ function schedule(){
+   trackHeight();
+   if(!frame)frame=requestAnimationFrame(updateViewport);
+ }
+ function sync(){
+   var v=isBottom()?'bottom':'top';
+   document.querySelectorAll('[data-search-position]').forEach(function(b){
+     var on=b.getAttribute('data-search-position')===v;
+     b.classList.toggle('active',on);
+     b.setAttribute('aria-checked',on?'true':'false');
+   });
+ }
+ function choose(v){
+   v=v==='top'?'top':'bottom';
+   if(root.getAttribute('data-search-pos')!==v){
+     if(input && document.activeElement===input)input.blur();
+     root.setAttribute('data-search-pos',v);
+     try{localStorage.setItem(key,v);}catch(e){}
+     if(v==='top'){
+       root.classList.remove('bs-keyboard');
+       ['--bs-keyboard','--bs-dropdown-max'].forEach(function(n){root.style.removeProperty(n);});
+     }
+     if(typeof window.CastleSearchPositionLayout==='function')window.CastleSearchPositionLayout();
+     var reduced=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+     if(!reduced){
+       ['mapSearchBar','hudToolbar','bottomHud'].forEach(function(id){
+         var el=document.getElementById(id);
+         if(el&&el.animate)el.animate([{opacity:0},{opacity:1}],{duration:420,easing:'cubic-bezier(.22,1,.36,1)'});
+       });
+     }
+   }
+   sync();schedule();
+ }
+ document.querySelectorAll('[data-search-position]').forEach(function(b){
+   b.addEventListener('click',function(){choose(b.getAttribute('data-search-position'));});
+ });
+ window.addEventListener('storage',function(e){
+   if(e.key===key)choose(e.newValue==='top'?'top':'bottom');
+ });
+ window.addEventListener('resize',schedule);
+ window.addEventListener('orientationchange',schedule);
+ if(window.visualViewport){
+   window.visualViewport.addEventListener('resize',schedule);
+   window.visualViewport.addEventListener('scroll',schedule);
+ }
+ if(input){
+   input.addEventListener('focus',schedule);
+   input.addEventListener('blur',function(){setTimeout(schedule,100);});
+ }
+ var dd=document.getElementById('mapSearchDropdown');
+ if(dd)new MutationObserver(function(){if(isBottom()&&dd.classList.contains('show'))schedule();}).observe(dd,{attributes:true,attributeFilter:['class']});
+ sync();schedule();
+})();
+</script>
+<script id="castleBottomCapsuleScript">
+(function(){
+ var root=document.documentElement;
+ var right=document.getElementById('bottomRight');
+ var controls=right && right.querySelector('.controls');
+ if(!controls)return;
+ var capsule=document.createElement('div');
+ capsule.id='bottomControlCapsule';
+ capsule.setAttribute('role','group');
+ capsule.setAttribute('aria-label','Map controls');
+ var ids=['northBtn','layersBtn','followBtn','drawBtn','inkQuickVisBtn','driverViewBtn'];
+ var records=[], active=false;
+ function sync(){
+   var want=root.getAttribute('data-search-pos')==='bottom' &&
+     !document.body.classList.contains('navigating') &&
+     !document.body.classList.contains('driver-view');
+   if(want===active){
+     if(active){
+       var d=document.getElementById('driverViewBtn');
+       if(d && d.parentNode!==capsule)capsule.appendChild(d);
+     }
+     return;
+   }
+   active=want;
+   if(active){
+     right.insertBefore(capsule,controls);
+     records=[];
+     ids.forEach(function(id){
+       var el=document.getElementById(id);
+       if(!el || !el.parentNode)return;
+       // The compass normally sits in the top toolbar outside navigation.
+       if(id==='northBtn' && el.parentNode!==controls)return;
+       var mark=document.createComment('castle-control-'+id);
+       el.parentNode.insertBefore(mark,el);
+       records.push({el:el,mark:mark});
+       capsule.appendChild(el);
+     });
+   }else{
+     records.forEach(function(r){
+       if(r.mark.parentNode){
+         if(r.el.parentNode===capsule)r.mark.parentNode.insertBefore(r.el,r.mark);
+         r.mark.parentNode.removeChild(r.mark);
+       }
+     });
+     records=[];
+     if(capsule.parentNode)capsule.parentNode.removeChild(capsule);
+   }
+ }
+ window.CastleBottomCapsule={
+   active:function(){return active;},
+   element:function(){return capsule;},
+   sync:sync
+ };
+
+ var stale=null;
+ function setMoving(on){
+   if(on){
+     if(root.getAttribute('data-bs-moving')!=='1')root.setAttribute('data-bs-moving','1');
+   }else if(root.hasAttribute('data-bs-moving')){
+     root.removeAttribute('data-bs-moving');
+   }
+ }
+ window.CastleBottomSpeed=function(speed){
+   clearTimeout(stale);
+   var moving=typeof speed==='number' && isFinite(speed) && speed*2.23694>=3;
+   setMoving(moving);
+   if(moving)stale=setTimeout(function(){setMoving(false);},20000);
+ };
+ try{
+   geolocate.on('error',function(){clearTimeout(stale);setMoving(false);});
+ }catch(e){}
+ new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
+ new MutationObserver(sync).observe(root,{attributes:true,attributeFilter:['data-search-pos']});
+ sync();
+})();
+</script>
+
+<style id="castleSideBarStyle">
+/* Bottom mode side bar: one round button opens a slim frosted panel. Bottom mode only. */
+#bsSideBtn, #bsSidePanel { display: none; }
+html[data-search-pos="bottom"] {
+ --bs-side-bottom: calc(var(--bs-bottom) + var(--bs-bar) + 11px);
+}
+html[data-search-pos="bottom"] body.navigating { --bs-side-bottom: calc(var(--trip-height, 56px) + 12px); }
+html[data-search-pos="bottom"] body:not(.driver-view) #bsSideBtn {
+ position: fixed; right: var(--hud-right); bottom: var(--bs-side-bottom); z-index: 14;
+ width: 42px; height: 42px; padding: 0; margin: 0; border-radius: 50%;
+ display: inline-flex; align-items: center; justify-content: center;
+ background: rgba(251,245,232,.80); color: #2E2924; border: 1px solid rgba(46,41,36,.12);
+ box-shadow: 0 3px 16px rgba(46,41,36,.12);
+ -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%);
+ cursor: pointer; opacity: 1; visibility: visible;
+ transition: opacity .42s cubic-bezier(.22,1,.36,1), visibility .42s ease, transform .42s cubic-bezier(.22,1,.36,1), background .3s ease;
+}
+html[data-search-pos="bottom"] body.night:not(.driver-view) #bsSideBtn { background: rgba(22,17,13,.80); color: #EDE4D3; border-color: rgba(233,166,59,.22); box-shadow: 0 3px 16px rgba(0,0,0,.32); }
+html[data-search-pos="bottom"][data-color-theme]:not([data-color-theme="castle"]) body:not(.driver-view) #bsSideBtn { background: rgba(var(--cm-surface-rgb),.82); color: var(--cm-ink); border-color: rgba(var(--cm-ink-rgb),.14); }
+#bsSideBtn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+#bsSideBtn:active { transform: scale(.94); }
+#bsSideBtn:focus-visible { outline: 1px solid currentColor; outline-offset: 2px; }
+/* Hidden states for the button */
+html[data-search-pos="bottom"] body.bs-side-open #bsSideBtn,
+html[data-search-pos="bottom"] body.driver-view #bsSideBtn,
+html[data-search-pos="bottom"] body.draw-mode #bsSideBtn,
+html[data-search-pos="bottom"] body:has(#mapPlaceCard.show) #bsSideBtn,
+html[data-search-pos="bottom"] body:has(#pinSheet.open) #bsSideBtn,
+html[data-search-pos="bottom"] body:has(#routePanel.open) #bsSideBtn,
+html[data-search-pos="bottom"] body:has(#mainMenuPanel.open) #bsSideBtn,
+html[data-search-pos="bottom"] body:has(#cxExitsPanel:not(.hidden)) #bsSideBtn,
+html[data-search-pos="bottom"] body:has(#tripRecap:not(.hidden)) #bsSideBtn,
+html[data-search-pos="bottom"] body:has(#mapSearchDropdown.show) #bsSideBtn,
+html[data-search-pos="bottom"] body:has(#mapSearchInput:focus) #bsSideBtn,
+html[data-search-pos="bottom"] body.navigating:not(.bs-route-reveal) #bsSideBtn {
+ opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; transform: translateX(10px) scale(.9);
+}
+
+html[data-search-pos="bottom"] body:not(.driver-view) #bsSidePanel {
+ position: fixed; right: var(--hud-right); bottom: var(--bs-side-bottom); z-index: 15;
+ box-sizing: border-box; width: 118px; padding: 6px;
+ display: flex; flex-direction: column; gap: 2px;
+ border-radius: 22px; background: rgba(251,245,232,.84); color: #2E2924;
+ border: 1px solid rgba(46,41,36,.12); box-shadow: 0 10px 34px rgba(46,41,36,.18);
+ -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%);
+ font-family: var(--font-ui);
+ opacity: 0; visibility: hidden; pointer-events: none;
+ transform: translateX(calc(100% + 24px));
+ transition: transform .46s cubic-bezier(.22,1,.36,1), opacity .34s ease, visibility .46s ease, bottom .3s ease;
+ max-height: calc(100dvh - var(--bs-side-bottom) - 90px); overflow-y: auto; overscroll-behavior: contain;
+}
+html[data-search-pos="bottom"] body.bs-side-open:not(.driver-view) #bsSidePanel { opacity: 1; visibility: visible; pointer-events: auto; transform: none; }
+html[data-search-pos="bottom"] body.night #bsSidePanel { background: rgba(22,17,13,.84); color: #EDE4D3; border-color: rgba(233,166,59,.20); box-shadow: 0 10px 34px rgba(0,0,0,.45); }
+html[data-search-pos="bottom"][data-color-theme]:not([data-color-theme="castle"]) #bsSidePanel { background: rgba(var(--cm-surface-rgb),.86); color: var(--cm-ink); border-color: rgba(var(--cm-ink-rgb),.14); }
+#bsSidePanel .bs-tool { display: flex; align-items: center; gap: 9px; width: 100%; height: 40px; padding: 0 8px 0 6px; margin: 0; border: 0; border-radius: 16px; background: transparent; color: inherit; font: 400 12.5px/1 var(--font-ui); cursor: pointer; text-align: left; }
+#bsSidePanel .bs-tool .bs-ico { flex: none; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; }
+#bsSidePanel .bs-tool .bs-ico svg { width: 19px; height: 19px; }
+#bsSidePanel .bs-tool .bs-ico svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#bsSidePanel .bs-tool:active, #bsSidePanel .bs-toggle:active { background: rgba(128,110,90,.12); }
+#bsSidePanel .bs-tool[aria-pressed="true"] { color: #A62B22; }
+body.night #bsSidePanel .bs-tool[aria-pressed="true"] { color: #FFC24A; }
+#bsSidePanel .bs-div { height: 1px; margin: 4px 8px; background: rgba(46,41,36,.13); }
+body.night #bsSidePanel .bs-div { background: rgba(237,228,211,.14); }
+#bsSidePanel .bs-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; border-radius: 14px; background: rgba(46,41,36,.06); }
+body.night #bsSidePanel .bs-seg { background: rgba(237,228,211,.07); }
+#bsSidePanel .bs-seg button { height: 28px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: inherit; font: 400 10.5px/1 var(--font-ui); cursor: pointer; opacity: .75; }
+#bsSidePanel .bs-seg button[aria-checked="true"] { background: rgba(251,245,232,.95); opacity: 1; box-shadow: 0 1px 4px rgba(46,41,36,.14); }
+body.night #bsSidePanel .bs-seg button[aria-checked="true"] { background: rgba(70,56,40,.95); }
+#bsSidePanel .bs-toggle { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; height: 34px; padding: 0 6px 0 9px; margin: 0; border: 0; border-radius: 14px; background: transparent; color: inherit; font: 400 12px/1.1 var(--font-ui); cursor: pointer; text-align: left; }
+#bsSidePanel .bs-toggle .bs-sw { flex: none; position: relative; width: 28px; height: 17px; border-radius: 9px; background: rgba(46,41,36,.18); transition: background .3s ease; }
+body.night #bsSidePanel .bs-toggle .bs-sw { background: rgba(237,228,211,.20); }
+#bsSidePanel .bs-toggle .bs-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .3s cubic-bezier(.22,1,.36,1); }
+#bsSidePanel .bs-toggle[aria-checked="true"] .bs-sw { background: #A62B22; }
+body.night #bsSidePanel .bs-toggle[aria-checked="true"] .bs-sw { background: #E9A63B; }
+#bsSidePanel .bs-toggle[aria-checked="true"] .bs-sw::after { transform: translateX(11px); }
+#bsSidePanel button:focus-visible { outline: 1px solid currentColor; outline-offset: -2px; }
+#bsSidePanel .bs-tool[hidden] { display: none; }
+
+/* Browsing in bottom mode: the old capsule and loose controls give way to the side bar. */
+html[data-search-pos="bottom"] body:not(.driver-view) #bottomHud #bottomControlCapsule { display: none !important; }
+html[data-search-pos="bottom"] body:not(.navigating):not(.driver-view) #bottomHud #recenterBtn { right: calc(var(--hud-right) + 42px + 8px); }
+html[data-search-pos="bottom"] body.bs-side-open:not(.driver-view) #bottomHud #recenterBtn,
+html[data-search-pos="bottom"] body.bs-side-open:not(.driver-view) #bottomHud #scaleBox,
+html[data-search-pos="bottom"] body.bs-side-open #bottomHud #hudAttribution { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+
+/* Routing in bottom mode: clean map, slim turn banner on top, slim arrival line at the bottom. */
+html[data-search-pos="bottom"] body.navigating #topHud #mapSearchWrap #mapSearchBar,
+html[data-search-pos="bottom"] body.navigating #topHud #mapSearchWrap #mapSearchDropdown { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #bottomHud #bottomRight .controls { display: none !important; }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #bottomHud #recenterBtn { display: none !important; }
+/* Clean map while routed: the pencil lives in the side bar. */
+html[data-search-pos="bottom"] body.navigating:not(.driver-view):not(.draw-mode) #bottomHud #drawBtn,
+html[data-search-pos="bottom"] body.navigating:not(.driver-view):not(.draw-mode) #bottomHud #inkQuickVisBtn { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #turnBanner { padding-top: 6px; padding-bottom: 7px; }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip {
+ position: fixed; margin: 0;
+ left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px);
+ bottom: max(10px, env(safe-area-inset-bottom, 0px));
+ grid-template-columns: auto auto auto auto; gap: 12px; align-items: center;
+ padding: 5px 6px 5px 14px; border: 1px solid rgba(46,41,36,.10); border-radius: 20px;
+ background: rgba(251,245,232,.84); box-shadow: 0 3px 16px rgba(46,41,36,.10);
+ -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%);
+}
+html[data-search-pos="bottom"] body.night.navigating:not(.driver-view) #tripStrip { background: rgba(22,17,13,.84); border-color: rgba(233,166,59,.18); }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip #tripMenuSlot { display: none; }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip .trip-stat,
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip #tripEtaSlot { flex-direction: row; gap: 4px; padding: 0; }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip .trip-stat b,
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip #etaBox { font-size: 13px; font-weight: 400; }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip .trip-stat span { display: none; }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip #etaBox::after { display: none; }
+html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip #endNavBtn { min-width: 0; height: 28px; padding: 0 10px; border-radius: 14px; font-size: 10px; }
+@media (prefers-reduced-motion: reduce) {
+ #bsSideBtn, #bsSidePanel { transition: none !important; }
+}
+</style>
+<script id="castleSideBarScript">
+(function(){
+ var root=document.documentElement, body=document.body;
+ function bottom(){return root.getAttribute('data-search-pos')==='bottom';}
+ function nav(){return body.classList.contains('navigating');}
+ var btn=document.createElement('button');
+ btn.id='bsSideBtn'; btn.type='button'; btn.title='Tools and map views';
+ btn.setAttribute('aria-label','Tools and map views'); btn.setAttribute('aria-expanded','false'); btn.setAttribute('aria-controls','bsSidePanel');
+ btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4.5" width="16" height="15" rx="3.5"/><path d="M14.5 4.5v15"/><path d="M17 9h.01M17 12h.01M17 15h.01"/></svg>';
+ var panel=document.createElement('div');
+ panel.id='bsSidePanel'; panel.setAttribute('role','dialog'); panel.setAttribute('aria-label','Tools and map views');
+ function icon(id){var e=document.getElementById(id);var s=e&&e.querySelector('svg');return s?s.outerHTML:'';}
+ panel.innerHTML=
+  '<button type="button" class="bs-tool" data-bs="pencil"><span class="bs-ico">'+icon('drawBtn')+'</span><span>Pencil</span></button>'+
+  '<button type="button" class="bs-tool" data-bs="cockpit"><span class="bs-ico">'+icon('driverViewBtn')+'</span><span>Cockpit</span></button>'+
+  '<button type="button" class="bs-tool" data-bs="locate"><span class="bs-ico">'+icon('followBtn')+'</span><span>Locate</span></button>'+
+  '<div class="bs-div"></div>'+
+  '<div class="bs-seg" role="radiogroup" aria-label="Day, night or auto">'+
+   '<button type="button" role="radio" data-bs-theme="day">Day</button><button type="button" role="radio" data-bs-theme="night">Night</button><button type="button" role="radio" data-bs-theme="auto">Auto</button></div>'+
+  '<button type="button" class="bs-toggle" role="switch" data-bs-layer="traffic"><span>Traffic</span><span class="bs-sw"></span></button>'+
+  '<button type="button" class="bs-toggle" role="switch" data-bs-layer="satellite"><span>Satellite</span><span class="bs-sw"></span></button>'+
+  '<button type="button" class="bs-toggle" role="switch" data-bs-layer="radar"><span>Weather radar</span><span class="bs-sw"></span></button>';
+ body.appendChild(panel); body.appendChild(btn);
+
+ var hideTimer=null, open=false;
+ function revealed(){return body.classList.contains('bs-route-reveal');}
+ function setReveal(on){
+  body.classList.toggle('bs-route-reveal',!!on);
+  clearTimeout(hideTimer);
+  if(on && nav() && !open) hideTimer=setTimeout(function(){ if(!open) body.classList.remove('bs-route-reveal'); },4000);
+ }
+ function syncPanel(){
+  var mode='auto'; try{ mode=getThemeMode(); }catch(e){}
+  panel.querySelectorAll('[data-bs-theme]').forEach(function(b){ b.setAttribute('aria-checked', b.getAttribute('data-bs-theme')===mode?'true':'false'); });
+  var st={}; try{ st=window.cmLayers?window.cmLayers.state():{}; }catch(e){}
+  panel.querySelectorAll('[data-bs-layer]').forEach(function(b){ b.setAttribute('aria-checked', st[b.getAttribute('data-bs-layer')]?'true':'false'); });
+  var ck=panel.querySelector('[data-bs="cockpit"]');
+  var d=document.getElementById('driverViewBtn');
+  var avail=false;
+  if(d){ var cs=getComputedStyle(d); avail = cs.display!=='none' || !!d.closest('#bottomControlCapsule') || body.classList.contains('navigating') || body.classList.contains('dv-cruise-ready'); }
+  ck.hidden=!avail;
+  var loc=panel.querySelector('[data-bs="locate"] span:last-child');
+  if(loc) loc.textContent = nav() ? 'Recenter' : 'Locate';
+ }
+ function setOpen(v){
+  v=!!v && bottom();
+  if(v===open) return;
+  open=v;
+  body.classList.toggle('bs-side-open',open);
+  btn.setAttribute('aria-expanded',open?'true':'false');
+  if(open){ syncPanel(); clearTimeout(hideTimer); if(nav()) body.classList.add('bs-route-reveal'); }
+  else if(nav()) setReveal(true);
+ }
+ btn.addEventListener('click',function(e){ e.stopPropagation(); if(open) setOpen(false); else setOpen(true); });
+ panel.addEventListener('click',function(e){
+  e.stopPropagation();
+  var t=e.target.closest('button'); if(!t) return;
+  var th=t.getAttribute('data-bs-theme');
+  if(th){ try{ chooseThemeMode(th); }catch(err){} syncPanel(); return; }
+  var ly=t.getAttribute('data-bs-layer');
+  if(ly){ var chip=document.querySelector('#layersChips .layers-chip[data-layer="'+ly+'"]'); if(chip) chip.click(); setTimeout(syncPanel,60); return; }
+  var a=t.getAttribute('data-bs');
+  if(a==='pencil'){ setOpen(false); var p=document.getElementById('drawBtn'); if(p) p.click(); }
+  else if(a==='cockpit'){ setOpen(false); var c=document.getElementById('driverViewBtn'); if(c) c.click(); }
+  else if(a==='locate'){
+   setOpen(false);
+   if(nav()){ try{ resumeNavigation(800); }catch(err){} }
+   else { var f=document.getElementById('followBtn'); if(f) f.click(); }
+  }
+ });
+ // Tap outside closes. During routing, a map tap reveals the button (or hides it again).
+ document.addEventListener('pointerdown',function(e){
+  if(!bottom()) return;
+  if(panel.contains(e.target) || btn.contains(e.target)) return;
+  if(open){ setOpen(false); e.__bsClosed=true; return; }
+ },true);
+ function hookMap(){
+  if(typeof map==='undefined' || !map || !map.on){ setTimeout(hookMap,300); return; }
+  map.on('click',function(e){
+   if(!bottom() || !nav() || open) return;
+   var tgt=e.originalEvent && e.originalEvent.target;
+   if(tgt && tgt.closest && tgt.closest('button, #bsSidePanel, #tripStrip, #turnBanner, a')) return;
+   setReveal(!revealed());
+  });
+  map.on('movestart',function(e){ if(bottom() && nav() && revealed() && !open && e.originalEvent) setReveal(true); });
+ }
+ hookMap();
+ function modeChanged(){
+  if(!bottom()){ setOpen(false); if(revealed()||body.classList.contains('bs-side-open')) body.classList.remove('bs-route-reveal','bs-side-open'); open=false; }
+  if(!nav()){ clearTimeout(hideTimer); if(revealed()) body.classList.remove('bs-route-reveal'); }
+  if(open) syncPanel();
+ }
+ new MutationObserver(modeChanged).observe(body,{attributes:true,attributeFilter:['class']});
+ new MutationObserver(modeChanged).observe(root,{attributes:true,attributeFilter:['data-search-pos']});
+ new MutationObserver(function(){ if(open) syncPanel(); }).observe(body,{attributes:true,attributeFilter:['class']});
+ window.CastleSideBar={open:function(){setOpen(true);},close:function(){setOpen(false);},reveal:setReveal,isOpen:function(){return open;}};
+})();
+</script>
+
 </body>
 </html>
