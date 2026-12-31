@@ -34838,12 +34838,12 @@ window.CastleCrew={open:open,close:close,get:function(){return clone(active||DEF
     var m = /rotate\(([-\d.e]+)deg\)/.exec(t);
     return m ? parseFloat(m[1]) : 0;
   }
-  function applyShown() { if (layer) layer.style.transform = 'rotate(' + shown.toFixed(2) + 'deg)'; }
+  function applyShown() { if (layer) layer.style.transform = 'rotate(' + (((shown % 360) + 360) % 360 > 180 ? ((shown % 360) + 360) % 360 - 360 : ((shown % 360) + 360) % 360).toFixed(2) + 'deg)'; }
   function delta(a, b) { return ((b - a + 540) % 360) - 180; }
   function step(now) {
     raf = 0;
     if (!layer || shown === null) return;
-    var dt = Math.min(64, now - lastT); lastT = now;
+    var dt = Math.max(0, Math.min(250, now - lastT)); lastT = now;
     var d = delta(shown, target);
     if (Math.abs(d) < 0.08) { shown = target; applyShown(); return; }
     shown = shown + d * (1 - Math.exp(-dt / 85));
