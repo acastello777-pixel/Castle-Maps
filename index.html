@@ -32684,6 +32684,66 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
     return pick;
   }
 
+
+  // ---------- v57b: footprint coverage and castle styles ----------
+  var STYLE_KEY = 'castle_maps_home_castle_style_v1';
+  var STYLES = ['auto', 'keep', 'fortress', 'tower', 'palace'];
+  function stylePref() {
+    try {
+      var v = String(localStorage.getItem(STYLE_KEY) || 'auto').toLowerCase();
+      return STYLES.indexOf(v) >= 0 ? v : 'auto';
+    } catch (e) { return 'auto'; }
+  }
+  function ringArea(r) {
+    var a = 0;
+    for (var i = 0; i < r.length - 1; i++) a += r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1];
+    return Math.abs(a) / 2;
+  }
+  function shapeInfo(foot, box) {
+    var fa = ringArea(foot.ring);
+    var obbA = Math.max(1, box.w * box.d);
+    var fill = fa / obbA;
+    var aspect = box.w / Math.max(1, box.d);
+    var irregular = fill < 0.8 && foot.how !== 'default';
+    var auto;
+    if (irregular || obbA > 650) auto = 'fortress';
+    else if (aspect >= 1.7) auto = 'palace';
+    else if (obbA < 170 || box.d < 9) auto = 'tower';
+    else auto = 'keep';
+    return { area: Math.round(fa), obbArea: Math.round(obbA), fill: +fill.toFixed(2), aspect: +aspect.toFixed(2), irregular: irregular, auto: auto };
+  }
+  // Offset a ring outward by dist meters (works for convex and concave corners).
+  function offsetRing(ring, dist) {
+    var r = ring.slice();
+    if (r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1]) r.pop();
+    var n = r.length;
+    if (n < 3) return ring;
+    var a2 = 0;
+    for (var i = 0; i < n; i++) { var p = r[i], q = r[(i + 1) % n]; a2 += p[0] * q[1] - q[0] * p[1]; }
+    var ccw = a2 > 0;
+    var lines = [];
+    for (i = 0; i < n; i++) {
+      var a = r[i], b = r[(i + 1) % n];
+      var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1e-9;
+      // outward normal: right of direction for CCW rings, left for CW
+      var nx = ccw ? dy / len : -dy / len, ny = ccw ? -dx / len : dx / len;
+      lines.push({ px: a[0] + nx * dist, py: a[1] + ny * dist, dx: dx / len, dy: dy / len });
+    }
+    var out = [];
+    for (i = 0; i < n; i++) {
+      var l1 = lines[(i - 1 + n) % n], l2 = lines[i];
+      var den = l1.dx * l2.dy - l1.dy * l2.dx;
+      var v = r[i];
+      if (Math.abs(den) < 1e-6) { out.push([l2.px, l2.py]); continue; }
+      var t = ((l2.px - l1.px) * l2.dy - (l2.py - l1.py) * l2.dx) / den;
+      var x = l1.px + l1.dx * t, y = l1.py + l1.dy * t;
+      // Guard against spikes at very sharp corners.
+      if (Math.hypot(x - v[0], y - v[1]) > dist * 4) { x = v[0] + (x - v[0]) * (dist * 4) / Math.hypot(x - v[0], y - v[1]); y = v[1] + (y - v[1]) * (dist * 4) / Math.hypot(x - v[0], y - v[1]); }
+      out.push([x, y]);
+    }
+    out.push(out[0]);
+    return out;
+  }
   // ---------- build the castle ----------
   function buildCastle(home, foot) {
     var box = obb(foot.ring);
@@ -32702,17 +32762,46 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
       if (top - base < 0.05) return;
       feats.push({ type: 'Feature', properties: { kind: kind, base: +base.toFixed(2), top: +top.toFixed(2) }, geometry: { type: 'Polygon', coordinates: coords } });
     }
-    var hw = Math.max(5.5, box.w / 2 + 0.5), hd = Math.max(4.5, box.d / 2 + 0.5);
+    var shape = shapeInfo(foot, box);
+    var pref = stylePref();
+    var style = pref === 'auto' ? shape.auto : pref;
+    var pad = 0.6;
+    var hw = Math.max(5.5, box.w / 2 + pad), hd = Math.max(4.5, box.d / 2 + pad);
     var houseTop = Math.max(foot.h, foot.base + 2.5);
+    var coverTop = houseTop + 0.45;
+    // Cover the real outline (plus a small margin) so L-shaped and irregular houses never poke out,
+    // whichever style is chosen. The style is built on top of this base.
+    function addCover() {
+      if (foot.how === 'default') return;
+      var ring = offsetRing(foot.ring, 0.7).map(ll);
+      add('court', [ring], 0, coverTop);
+    }
+    function finish(extra) {
+      addCover();
+      var meta = { how: foot.how, w: +(hw * 2).toFixed(1), d: +(hd * 2).toFixed(1), houseTop: houseTop, gate: gate, parts: feats.length,
+        style: style, pref: pref, auto: shape.auto, fill: shape.fill, aspect: shape.aspect, irregular: shape.irregular };
+      if (extra) for (var kk in extra) meta[kk] = extra[kk];
+      return { type: 'FeatureCollection', features: feats, meta: meta };
+    }
+    var gate = pickGate(home, box, hw, hd);
+    if (style === 'tower' || style === 'palace') {
+      buildAltStyle(style, { add: add, rect: rect, hw: hw, hd: hd, houseTop: houseTop, coverTop: coverTop, gate: gate, box: box });
+      return finish();
+    }
     var wallH = Math.max(6.5, houseTop + 1.4);
     var towerH = wallH + 3.4;
     var keepH = wallH + 6.2;
     var merH = 1.0;
     var ts = Math.max(1.5, Math.min(2.6, Math.min(hw, hd) * 0.27)); // tower half-size
     var wt = Math.max(1.0, Math.min(1.7, Math.min(hw, hd) * 0.16)); // wall thickness
+    if (style === 'fortress') {
+      // Fortress: heavier corner towers, thicker walls, a lower broad keep.
+      ts = Math.max(2.2, Math.min(4.2, Math.min(hw, hd) * 0.36));
+      wt = Math.max(1.6, Math.min(2.8, Math.min(hw, hd) * 0.24));
+      towerH = wallH + 4.2;
+      keepH = wallH + 5.2;
+    }
 
-    // Street-facing side for the gate: side whose middle is closest to a road.
-    var gate = pickGate(home, box, hw, hd);
 
     // Solid core: hides the house and forms the raised courtyard.
     var courtTop = houseTop + 0.45;
@@ -32786,7 +32875,93 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
     var fl = Math.max(1.8, Math.min(3.2, ku * 0.9));
     add('flag', rect(0.1, -0.09, 0.1 + fl, 0.09), poleTop - 1.35, poleTop - 0.1);
 
-    return { type: 'FeatureCollection', features: feats, meta: { how: foot.how, w: +(hw * 2).toFixed(1), d: +(hd * 2).toFixed(1), houseTop: houseTop, gate: gate, parts: feats.length } };
+    return finish();
+  }
+
+
+
+  // Tower and Palace styles. Both stand on the covering base, so the house stays hidden.
+  function buildAltStyle(style, g) {
+    var add = g.add, rect = g.rect, hw = g.hw, hd = g.hd;
+    var houseTop = g.houseTop, coverTop = g.coverTop, gate = g.gate;
+    var merH = 1.0;
+    function merlonsAround(u0, v0, u1, v1, top, size) {
+      var m = size || 0.8;
+      var pts = [];
+      var wu = u1 - u0, wv = v1 - v0;
+      var nu = Math.max(2, Math.round(wu / 1.9)), nv = Math.max(2, Math.round(wv / 1.9));
+      for (var i = 0; i <= nu; i++) {
+        var u = u0 + wu * i / nu;
+        pts.push([u, v0 + m / 2], [u, v1 - m / 2]);
+      }
+      for (var j = 1; j < nv; j++) {
+        var v = v0 + wv * j / nv;
+        pts.push([u0 + m / 2, v], [u1 - m / 2, v]);
+      }
+      pts.forEach(function(q) { add('merlon', rect(q[0] - m / 2, q[1] - m / 2, q[0] + m / 2, q[1] + m / 2), top, top + merH); });
+    }
+    function gateOn(base) {
+      var gw = 1.3;
+      var top = base + 3.2;
+      if (gate === 'S') add('gate', rect(-gw, -hd - 0.12, gw, -hd + 0.35), 0, top);
+      else if (gate === 'N') add('gate', rect(-gw, hd - 0.35, gw, hd + 0.12), 0, top);
+      else if (gate === 'W') add('gate', rect(-hw - 0.12, -gw, -hw + 0.35, gw), 0, top);
+      else add('gate', rect(hw - 0.35, -gw, hw + 0.12, gw), 0, top);
+    }
+    if (style === 'tower') {
+      // Low crenellated base over the whole lot, one tall slim tower in the middle.
+      var baseH = Math.max(coverTop + 1.6, houseTop + 2.0);
+      add('wall', rect(-hw, -hd, hw, hd), 0, baseH);
+      add('band', rect(-hw - 0.08, -hd - 0.08, hw + 0.08, hd + 0.08), baseH - 0.9, baseH - 0.55);
+      merlonsAround(-hw, -hd, hw, hd, baseH, 0.8);
+      gateOn(0);
+      var tr = Math.max(2.4, Math.min(4.2, Math.min(hw, hd) * 0.48));
+      var towerTop = baseH + Math.max(9, Math.min(hw, hd) * 1.3);
+      add('tower', rect(-tr, -tr, tr, tr), 0, towerTop);
+      // slightly wider crown
+      add('keep', rect(-tr - 0.35, -tr - 0.35, tr + 0.35, tr + 0.35), towerTop - 1.6, towerTop);
+      add('band', rect(-tr - 0.43, -tr - 0.43, tr + 0.43, tr + 0.43), towerTop - 1.9, towerTop - 1.55);
+      merlonsAround(-tr - 0.35, -tr - 0.35, tr + 0.35, tr + 0.35, towerTop, 0.75);
+      var poleTop = towerTop + 4.0;
+      add('pole', rect(-0.14, -0.14, 0.14, 0.14), towerTop, poleTop);
+      add('flag', rect(0.1, -0.09, 0.1 + Math.max(1.8, tr * 0.9), 0.09), poleTop - 1.3, poleTop - 0.1);
+      return;
+    }
+    // Palace: long hall along the long axis with several slim spires.
+    var wallH = Math.max(coverTop + 1.8, houseTop + 2.2);
+    var wt = Math.max(1.0, Math.min(1.6, hd * 0.18));
+    add('court', rect(-hw + wt * 0.5, -hd + wt * 0.5, hw - wt * 0.5, hd - wt * 0.5), 0, coverTop);
+    add('wall', rect(-hw, -hd, hw, -hd + wt), 0, wallH);
+    add('wall', rect(-hw, hd - wt, hw, hd), 0, wallH);
+    add('wall', rect(-hw, -hd, -hw + wt, hd), 0, wallH);
+    add('wall', rect(hw - wt, -hd, hw, hd), 0, wallH);
+    [[-hd, -hd + wt], [hd - wt, hd]].forEach(function(v) {});
+    add('band', rect(-hw - 0.08, -hd - 0.08, hw + 0.08, -hd + 0.12), wallH - 1.1, wallH - 0.75);
+    add('band', rect(-hw - 0.08, hd - 0.12, hw + 0.08, hd + 0.08), wallH - 1.1, wallH - 0.75);
+    merlonsAround(-hw, -hd, hw, hd, wallH, 0.75);
+    gateOn(0);
+    var hallU = Math.max(3, hw - 1.2), hallV = Math.max(2.2, hd * 0.5);
+    var hallH = wallH + 3.2;
+    add('keep', rect(-hallU, -hallV, hallU, hallV), 0, hallH);
+    add('band', rect(-hallU - 0.08, -hallV - 0.08, hallU + 0.08, hallV + 0.08), hallH - 1.0, hallH - 0.65);
+    var n = Math.max(3, Math.min(5, Math.round(hallU / 4) + 1));
+    if (n % 2 === 0) n += 1;
+    var sr = Math.max(1.1, Math.min(1.9, hallV * 0.42));
+    for (var i = 0; i < n; i++) {
+      var u = n === 1 ? 0 : -hallU + sr + (2 * (hallU - sr)) * i / (n - 1);
+      var mid = i === (n - 1) / 2;
+      var top = hallH + (mid ? 6.5 : 4.2);
+      add('tower', rect(u - sr, -sr, u + sr, sr), hallH - 0.2, top);
+      add('band', rect(u - sr - 0.08, -sr - 0.08, u + sr + 0.08, sr + 0.08), top - 0.9, top - 0.55);
+      // spire cap: a smaller block on top reads as a pointed roof from the map angles
+      add('merlon', rect(u - sr * 0.55, -sr * 0.55, u + sr * 0.55, sr * 0.55), top, top + 1.3);
+      add('merlon', rect(u - sr * 0.22, -sr * 0.22, u + sr * 0.22, sr * 0.22), top + 1.3, top + 2.4);
+      if (mid) {
+        var poleTop = top + 5.4;
+        add('pole', rect(u - 0.12, -0.12, u + 0.12, 0.12), top + 2.4, poleTop);
+        add('flag', rect(u + 0.1, -0.09, u + 0.1 + 2.2, 0.09), poleTop - 1.25, poleTop - 0.1);
+      }
+    }
   }
 
   function pickGate(home, box, hw, hd) {
@@ -32951,7 +33126,7 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
       var data = buildCastle(home, st.foot);
       if (!data) return;
       ensureLayers(data);
-      var dk = hk + '|' + st.foot.how + '|' + data.features.length + '|' + JSON.stringify(data.features[0].geometry.coordinates[0][0]);
+      var dk = hk + '|' + stylePref() + '|' + st.foot.how + '|' + data.features.length + '|' + JSON.stringify(data.features[0].geometry.coordinates[0][0]);
       if (dk !== st.dataKey) {
         st.dataKey = dk;
         map.getSource(SRC).setData(data);
@@ -32987,7 +33162,7 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
     var vis = !!getHome() && !!map.getLayer(LYR) && map.getZoom() >= 15 && map.getPitch() > 20;
     setPinHidden(vis);
   });
-  window.addEventListener('storage', function(e) { if (!e.key || e.key === 'castle_maps_favorites_v1') schedule(30); });
+  window.addEventListener('storage', function(e) { if (!e.key || e.key === 'castle_maps_favorites_v1' || e.key === STYLE_KEY) schedule(30); });
   new MutationObserver(function() { schedule(60); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   new MutationObserver(function() { schedule(60); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-color-theme', 'class', 'style'] });
   function mapReadySafe() { try { return typeof mapReady !== 'undefined' && mapReady; } catch (e) { return false; } }
@@ -32999,15 +33174,103 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
     if (hk !== st.homeKey || (h && !map.getLayer(LYR) && buildingsShown()) || (!h && map.getLayer(LYR))) schedule(0);
   }, 1200);
 
+
+  // ---------- castle style picker (menu + Home place card) ----------
+  var STYLE_LABELS = { auto: 'Auto', keep: 'Keep', fortress: 'Fortress', tower: 'Tower', palace: 'Palace' };
+  var PREVIEW = {
+    auto: '<path d="M6 26V12h3v3h3v-3h3v14"/><path d="M17 26V9h3v3h3V9h3v17"/><path d="M4 26h28"/><path d="M21.5 9V4l5 1.6-5 1.6"/>',
+    keep: '<path d="M9 26V10h3v3h4v-3h4v3h3v-3h3v16"/><path d="M6 26h24"/><path d="M16 10V4l5 1.6-5 1.6"/>',
+    fortress: '<path d="M3 26V13h3v2.5h3V13h2v13"/><path d="M25 26V13h2v2.5h3V13h3v13"/><path d="M11 26V17h10v9"/><path d="M2 26h32"/><path d="M6 13V6h3v2h2V6h3v7" opacity=".0"/>',
+    tower: '<path d="M12 26V8h3v2.5h2V8h2v2.5h2V8h3v18"/><path d="M8 26h20"/><path d="M17 8V3l5 1.6-5 1.6"/>',
+    palace: '<path d="M4 26V16h24v10"/><path d="M7 16V9l2.5-4L12 9v7"/><path d="M14 16V7l2-5 2 5v9"/><path d="M20 16V9l2.5-4L25 9v7"/><path d="M2 26h28"/>'
+  };
+  function chipsHtml(group) {
+    return STYLES.map(function(sv) {
+      return '<button type="button" class="hc3-chip" role="radio" aria-checked="false" data-hc3-style="' + sv + '" data-hc3-group="' + group + '">' +
+        '<svg viewBox="0 0 34 30" aria-hidden="true">' + PREVIEW[sv] + '</svg><span>' + STYLE_LABELS[sv] + '</span></button>';
+    }).join('');
+  }
+  function syncChips() {
+    var pref = stylePref();
+    document.querySelectorAll('[data-hc3-style]').forEach(function(b) {
+      var on = b.getAttribute('data-hc3-style') === pref;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    var note = document.getElementById('hc3MenuNote');
+    if (note) {
+      var auto = st.meta && st.meta.auto;
+      note.textContent = pref === 'auto' ? ('Picks the castle that fits your home' + (auto ? ' · now ' + STYLE_LABELS[auto] : '')) : 'Your chosen castle style';
+    }
+  }
+  function setStylePref(v) {
+    if (STYLES.indexOf(v) < 0) v = 'auto';
+    try { localStorage.setItem(STYLE_KEY, v); } catch (e) {}
+    st.dataKey = '';
+    syncChips();
+    schedule(0);
+  }
+  function onChipClick(e) {
+    var b = e.target.closest('[data-hc3-style]');
+    if (!b) return;
+    e.stopPropagation();
+    setStylePref(b.getAttribute('data-hc3-style'));
+  }
+  function buildMenuPicker() {
+    if (document.getElementById('homeCastleStyleSection')) return;
+    var anchor = document.getElementById('displaySection');
+    if (!anchor) return;
+    var sec = document.createElement('section');
+    sec.id = 'homeCastleStyleSection';
+    sec.setAttribute('aria-labelledby', 'homeCastleStyleHeading');
+    sec.innerHTML = '<h3 id="homeCastleStyleHeading" class="main-menu-heading">Home castle</h3>' +
+      '<div class="hc3-row"><div class="sheet-toggle-copy"><span class="sheet-toggle-title">Castle style</span><span class="sheet-toggle-sub" id="hc3MenuNote">Picks the castle that fits your home</span></div></div>' +
+      '<div class="hc3-chips" role="radiogroup" aria-labelledby="homeCastleStyleHeading">' + chipsHtml('menu') + '</div>';
+    anchor.insertAdjacentElement('afterend', sec);
+    sec.addEventListener('click', onChipClick);
+  }
+  function isHomePlace(card) {
+    var home = getHome();
+    if (!home || !card) return false;
+    var btn = card.querySelector('[data-hw-set="home"]');
+    return !!btn && /✓/.test(btn.textContent || '');
+  }
+  function syncCardPicker() {
+    var card = document.getElementById('mapPlaceCard');
+    if (!card) return;
+    var row = card.querySelector('.mpc-hw-actions');
+    var existing = card.querySelector('.hc3-card');
+    var show = !!row && card.classList.contains('show') && isHomePlace(card);
+    if (!show) { if (existing) existing.remove(); return; }
+    if (existing) { syncChips(); return; }
+    var box = document.createElement('div');
+    box.className = 'hc3-card';
+    box.innerHTML = '<div class="hc3-card-label">Castle style</div><div class="hc3-chips" role="radiogroup" aria-label="Castle style">' + chipsHtml('card') + '</div>';
+    row.insertAdjacentElement('afterend', box);
+    box.addEventListener('click', onChipClick);
+    syncChips();
+  }
+  function initPicker() {
+    buildMenuPicker();
+    syncChips();
+    var card = document.getElementById('mapPlaceCard');
+    if (card) new MutationObserver(function() { syncCardPicker(); }).observe(card, { attributes: true, childList: true, subtree: true, attributeFilter: ['class'] });
+    document.addEventListener('click', function() { setTimeout(syncCardPicker, 60); }, true);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initPicker);
+  else initPicker();
   window.CastleHome3D = {
     refresh: function() { schedule(0); },
+    setStyle: function(v) { setStylePref(v); },
+    getStyle: function() { return stylePref(); },
     state: function() {
       return {
         home: getHome(), how: st.foot && st.foot.how, meta: st.meta || null,
         layer: !!map.getLayer(LYR), source: !!map.getSource(SRC),
         parts: map.getSource(SRC) ? (st.meta && st.meta.parts) : 0,
         pinHidden: st.hidden, palette: palette(),
-        buildingFilter: map.getLayer('3d-buildings') ? map.getFilter('3d-buildings') : null
+        buildingFilter: map.getLayer('3d-buildings') ? map.getFilter('3d-buildings') : null,
+        style: st.meta && st.meta.style, pref: stylePref(), auto: st.meta && st.meta.auto
       };
     }
   };
@@ -33017,5 +33280,28 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
 body.castle3d-visible #map .maplibregl-marker.hcm-home { opacity: 0 !important; pointer-events: none !important; }
 </style>
 
+<style id="homeCastleStylePickerStyle">
+#homeCastleStyleSection { margin-top: 14px; }
+#homeCastleStyleSection .hc3-row { margin: 6px 0 8px; }
+.hc3-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 1px 0 2px; }
+.hc3-chips::-webkit-scrollbar { display: none; }
+.hc3-chip {
+  flex: 1 0 auto; min-width: 58px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 6px 5px; border-radius: 12px; cursor: pointer;
+  border: 1px solid rgba(46, 41, 36, .14); background: rgba(255, 255, 255, .35);
+  color: #4A433B; font: 300 11.5px var(--font-ui, inherit); letter-spacing: .02em;
+  -webkit-tap-highlight-color: transparent;
+}
+.hc3-chip svg { width: 30px; height: 26px; fill: none; stroke: #A62B22; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.hc3-chip.active { border-color: #A62B22; background: rgba(166, 43, 34, .08); color: #2E2924; }
+.hc3-card { margin-top: 10px; }
+.hc3-card-label { font: 300 12px var(--font-ui, inherit); letter-spacing: .04em; opacity: .7; margin: 0 0 6px 2px; }
+body.night .hc3-chip { border-color: rgba(255, 194, 74, .18); background: rgba(255, 255, 255, .03); color: #D8CCB4; }
+body.night .hc3-chip svg { stroke: #FFC24A; }
+body.night .hc3-chip.active { border-color: #FFC24A; background: rgba(255, 194, 74, .10); color: #F3E8D0; }
+html[data-color-theme]:not([data-color-theme="castle"]) .hc3-chip { border-color: rgba(var(--cm-ink-rgb, 46, 41, 36), .14); color: var(--cm-ink, #4A433B); }
+html[data-color-theme]:not([data-color-theme="castle"]) .hc3-chip svg { stroke: var(--cm-accent, #A62B22); }
+html[data-color-theme]:not([data-color-theme="castle"]) .hc3-chip.active { border-color: var(--cm-accent, #A62B22); background: rgba(var(--cm-accent-rgb, 166, 43, 34), .10); }
+</style>
 </body>
 </html>
