@@ -5978,7 +5978,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
       // Fit the full width and reserve the lower portion for the title.
       caption.style.left='50%';
       caption.style.width='';
-      const safeBottom=parseFloat(getComputedStyle(document.getElementById('camp-safe-probe')).paddingBottom)||0;
+      const safeProbe=document.getElementById('camp-safe-probe');const safeBottom=safeProbe?(parseFloat(getComputedStyle(safeProbe).paddingBottom)||0):0;
       const bottomMargin=Math.max(12,H*.025,safeBottom);
       const captionSpace=caption.offsetHeight+bottomMargin;
       const contentTop=70,contentBottom=608;
@@ -6000,7 +6000,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
   wideReady=true;layoutScene();
   window.addEventListener('resize',layoutScene);
   document.addEventListener('DOMContentLoaded',()=>{if(screen.isConnected)layoutScene();});
-  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(layoutScene);
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(screen.isConnected)layoutScene();});
 
   function finish(){cancelAnimationFrame(raf);raf=0;render(DURATION);}
   function stopAnimation(){cancelAnimationFrame(raf);raf=0;window.removeEventListener('resize',layoutScene);}
