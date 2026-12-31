@@ -6960,7 +6960,7 @@ CastleSplash.play();
         <div class="main-menu-voice">
                 <button id="voiceBtn" type="button" class="sheet-ctrl-btn" onclick="cycleVoiceMode()">
                   <svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
-                  <span id="voiceBtnLabel">Voice: Off</span>
+                  <span id="voiceBtnLabel">Chimes: Off</span>
                 </button>
         </div>
       </section>
@@ -7943,7 +7943,7 @@ CastleSplash.play();
 
     var mapReady = false, hasInitialFix = false, routeFitting = false, userCoords = null;
     var currentHeading = null, currentMph = 0, activeRoute = null, routeCoordsLine = null, routeStartsNearUser = true, isFollowing = false;
-    var routeSteps = [], stepIndex = 0, voiceMode = 'off', lastSpokenKey = '', offRouteTicks = 0, isRerouting = false;
+    var routeSteps = [], stepIndex = 0, voiceMode = 'off', offRouteTicks = 0, isRerouting = false;
     var freeDotMarker = null, freeDotSvg = null, fixedCenterDot = document.getElementById('fixedCenterDot'), etaBox = document.getElementById('etaBox');
     var pendingPin = null, pendingPinMarker = null;
     var routeAlternatives = [], activeAltIndex = 0, currentSpeedLimitMph = null, lastSpeedLimitQuery = 0;
@@ -12595,50 +12595,234 @@ CastleSplash.play();
       return best <= 25 ? pt : [lon, lat];
     }
 
-    function playChime() {
+    // BEGIN CASTLE CHIME SYNTHESIS
+    function synthesizeCastleChime(kind, sampleRate) {
+      // Each note: frequency (Hz), start (s), duration (s). Notes are sequential.
+      var defs = {
+        'before-turn': { level: 0.14, notes: [[587.33, 0, 0.82]] },
+        'at-turn': { level: 0.15, notes: [[739.99, 0, 0.30], [739.99, 0.32, 0.60]] },
+        'arrival': { level: 0.145, notes: [[587.33, 0, 0.25], [739.99, 0.26, 0.25], [880, 0.52, 0.88]] },
+        'reroute': { level: 0.045, notes: [[440, 0, 0.28], [392, 0.28, 0.34]] }
+      };
+      var def = defs[kind];
+      if (!def) return null;
+      var last = def.notes[def.notes.length - 1];
+      var out = new Float32Array(Math.ceil((last[1] + last[2]) * sampleRate));
+      for (var n = 0; n < def.notes.length; n++) {
+        var f = def.notes[n][0], start = Math.round(def.notes[n][1] * sampleRate);
+        var count = Math.floor(def.notes[n][2] * sampleRate);
+        for (var i = 0; i < count && start + i < out.length; i++) {
+          var t = i / sampleRate, dur = (count - 1) / sampleRate;
+          var attack = t < 0.024 ? 0.5 - 0.5 * Math.cos(Math.PI * t / 0.024) : 1;
+          var tail = t > dur * 0.55 ? 0.5 + 0.5 * Math.cos(Math.PI * (t - dur * 0.55) / (dur * 0.45)) : 1;
+          var decay = Math.exp(-Math.max(0, t - 0.024) * 2.6);
+          var w = 2 * Math.PI * f * t;
+          var tone = Math.sin(w) + 0.13 * Math.sin(2 * w) * Math.exp(-t * 5) + 0.035 * Math.sin(3 * w) * Math.exp(-t * 9);
+          out[start + i] += def.level * attack * tail * decay * tone / 1.165;
+        }
+      }
+      out[0] = 0; out[out.length - 1] = 0;
+      return out;
+    }
+    // END CASTLE CHIME SYNTHESIS
+
+    var chimeCtx = null, chimeCurrent = null, chimeQueue = [], chimeTimer = null, chimeIdleTimer = null;
+    var chimeBuffers = {}, chimeBlockedUntil = 0;
+
+    function unlockChimes() {
       try {
-        var AudioCtx = window.AudioContext || window.webkitAudioContext; if (!AudioCtx) return;
-        var actx = new AudioCtx(), osc = actx.createOscillator(), gain = actx.createGain();
-        osc.type = 'sine'; osc.frequency.setValueAtTime(520, actx.currentTime); osc.frequency.setValueAtTime(660, actx.currentTime + 0.12);
-        gain.gain.setValueAtTime(0.08, actx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.35);
-        osc.connect(gain); gain.connect(actx.destination); osc.start(); osc.stop(actx.currentTime + 0.36);
+        if (voiceMode === 'off') return null;
+        if (!chimeCtx || chimeCtx.state === 'closed') {
+          var AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          chimeCtx = new AudioCtx();
+          chimeBuffers = {};
+          chimeBlockedUntil = 0;
+        }
+        if (chimeCtx.state === 'suspended' || chimeCtx.state === 'interrupted') {
+          var p = chimeCtx.resume();
+          if (p && p.catch) p.catch(function() {});
+        }
+        return chimeCtx;
+      } catch (e) { return null; }
+    }
+    function idleChimes() {
+      clearTimeout(chimeIdleTimer);
+      chimeIdleTimer = setTimeout(function() {
+        chimeIdleTimer = null;
+        if (chimeCtx && !chimeCurrent && !chimeQueue.length && chimeCtx.state === 'running') {
+          try { var p = chimeCtx.suspend(); if (p && p.catch) p.catch(function() {}); } catch (e) {}
+        }
+      }, 15000);
+    }
+    function pumpChimes() {
+      clearTimeout(chimeTimer); chimeTimer = null;
+      if (voiceMode === 'off') { chimeQueue = []; return; }
+      if (!chimeCtx) return;
+      var ctx = chimeCtx;
+      if (chimeCurrent) return;
+      if (ctx.state !== 'running') return;
+      if (ctx.currentTime < chimeBlockedUntil) {
+        chimeTimer = setTimeout(pumpChimes, Math.max(20, (chimeBlockedUntil - ctx.currentTime) * 1000 + 10));
+        return;
+      }
+      var item = null;
+      while (chimeQueue.length) {
+        var next = chimeQueue.shift();
+        if (Date.now() - next.at <= 4000) { item = next; break; }
+      }
+      if (!item) return;
+      try {
+        var rate = ctx.sampleRate;
+        var buffer = chimeBuffers[item.kind];
+        if (!buffer) {
+          var data = synthesizeCastleChime(item.kind, rate);
+          buffer = ctx.createBuffer(1, data.length, rate);
+          buffer.getChannelData(0).set(data);
+          chimeBuffers[item.kind] = buffer;
+        }
+        var source = ctx.createBufferSource(), gain = ctx.createGain();
+        source.buffer = buffer;
+        gain.gain.setValueAtTime(1, ctx.currentTime);
+        source.connect(gain); gain.connect(ctx.destination);
+        var current = { source: source, gain: gain, kind: item.kind, timer: null };
+        chimeCurrent = current;
+        clearTimeout(chimeIdleTimer);
+        var begin = ctx.currentTime + 0.02;
+        current.end = begin + buffer.duration + 0.12;
+        var finished = false;
+        current.finish = function() {
+          if (finished) return;
+          if (ctx.state === 'running' && ctx.currentTime < current.end - 0.015 && chimeCurrent === current) {
+            clearTimeout(current.timer);
+            current.timer = setTimeout(current.finish, Math.max(20, (current.end - ctx.currentTime) * 1000 + 5));
+            return;
+          }
+          if (ctx.state !== 'running' && ctx.state !== 'closed' && chimeCurrent === current && !current.muted) {
+            clearTimeout(current.timer);
+            current.timer = setTimeout(current.finish, 150);
+            return;
+          }
+          finished = true;
+          clearTimeout(current.timer);
+          try { source.disconnect(); gain.disconnect(); } catch (e) {}
+          if (chimeCurrent === current) chimeCurrent = null;
+          if (chimeQueue.length) pumpChimes(); else idleChimes();
+        };
+        source.start(begin);
+        source.stop(begin + buffer.duration);
+        current.timer = setTimeout(function() {
+          // Small silent gap separates consecutive chimes.
+          current.finish();
+        }, (buffer.duration + 0.14) * 1000);
+      } catch (e) {
+        chimeCurrent = null;
+        chimeQueue = [];
+      }
+    }
+    function playChime(kind) {
+      try {
+        if (voiceMode === 'off') return;
+        kind = kind || 'before-turn';
+        var ctx = unlockChimes();
+        if (!ctx) return;
+        if (kind === 'reroute') {
+          chimeQueue = chimeQueue.filter(function(q) { return q.kind === 'arrival'; });
+        } else if (kind === 'arrival' || kind === 'at-turn') {
+          chimeQueue = chimeQueue.filter(function(q) { return q.kind !== 'before-turn'; });
+        }
+        for (var i = 0; i < chimeQueue.length; i++) if (chimeQueue[i].kind === kind) return;
+        if (kind === 'reroute' && chimeCurrent && chimeCurrent.kind === 'reroute') return;
+        chimeQueue.push({ kind: kind, at: Date.now() });
+        while (chimeQueue.length > 2) chimeQueue.shift();
+        if (ctx.state === 'running') pumpChimes();
+        else {
+          var p = ctx.resume();
+          if (p && p.then) p.then(pumpChimes, function() {});
+        }
       } catch (e) {}
     }
+    function stopChimes(keepArrival) {
+      chimeQueue = [];
+      clearTimeout(chimeTimer); chimeTimer = null;
+      var current = chimeCurrent;
+      if (!current || !chimeCtx) return;
+      if (keepArrival && current.kind === 'arrival') return;
+      try {
+        var ctx = chimeCtx, t = ctx.currentTime;
+        current.gain.gain.cancelScheduledValues(t);
+        current.gain.gain.setValueAtTime(current.gain.gain.value, t);
+        current.gain.gain.linearRampToValueAtTime(0, t + 0.05);
+        current.source.stop(t + 0.06);
+        current.end = Math.min(current.end, t + 0.12);
+        clearTimeout(current.timer);
+        current.muted = ctx.state !== 'running';
+        if (current.muted) {
+          // A suspended context cannot fade; leave the stopped source silent.
+          chimeCurrent = null;
+          try { current.source.disconnect(); current.gain.disconnect(); } catch (e2) {}
+          current.muted = true;
+          current.finish();
+          return;
+        }
+        current.timer = setTimeout(current.finish, 130);
+      } catch (e) {}
+    }
+    ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(function(evt) {
+      document.addEventListener(evt, function() {
+        if (voiceMode === 'off') return;
+        var ctx = unlockChimes();
+        if (!ctx) return;
+        if (ctx.state === 'running') { if (chimeQueue.length) pumpChimes(); }
+        if (!chimeCurrent && !chimeQueue.length) idleChimes();
+      }, { capture: true, passive: true });
+    });
+
     var VOICE_KEY = 'castle_maps_voice_mode_v1';
+    var CHIMES_KEY = 'castle_maps_chimes_v1';
     function syncVoiceUi() {
       var btn = document.getElementById('voiceBtn');
       var lbl = document.getElementById('voiceBtnLabel');
-      var txt = voiceMode === 'off' ? 'Voice: Off' : (voiceMode === 'chime' ? 'Voice: Chime' : 'Voice: On');
+      var on = voiceMode !== 'off';
+      var txt = on ? 'Chimes: On' : 'Chimes: Off';
       if (lbl) lbl.textContent = txt; else if (btn) btn.textContent = txt;
-      if (btn) btn.classList.toggle('on', voiceMode !== 'off');
+      if (btn) {
+        btn.classList.toggle('on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
     }
-    try { var savedVoice = localStorage.getItem(VOICE_KEY); if (savedVoice === 'chime' || savedVoice === 'tts') voiceMode = savedVoice; } catch (e) {}
+    try {
+      var savedChimes = localStorage.getItem(CHIMES_KEY);
+      if (savedChimes === 'on' || savedChimes === 'off') {
+        voiceMode = savedChimes === 'on' ? 'chime' : 'off';
+      } else {
+        var savedVoice = localStorage.getItem(VOICE_KEY);
+        voiceMode = (savedVoice === 'chime' || savedVoice === 'tts') ? 'chime' : 'off';
+        if (savedVoice !== null) {
+          localStorage.setItem(CHIMES_KEY, voiceMode === 'off' ? 'off' : 'on');
+          localStorage.removeItem(VOICE_KEY);
+        }
+      }
+    } catch (e) {}
     syncVoiceUi();
     function cycleVoiceMode() {
-      voiceMode = voiceMode === 'off' ? 'chime' : (voiceMode === 'chime' ? 'tts' : 'off');
-      try { localStorage.setItem(VOICE_KEY, voiceMode); } catch (e) {}
-      if (voiceMode !== 'tts' && 'speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+      voiceMode = voiceMode === 'off' ? 'chime' : 'off';
+      try {
+        localStorage.setItem(CHIMES_KEY, voiceMode === 'off' ? 'off' : 'on');
+        localStorage.removeItem(VOICE_KEY);
+      } catch (e) {}
       syncVoiceUi();
-      if (voiceMode === 'chime') playChime(); else if (voiceMode === 'tts' && routeSteps[stepIndex]) updateTurnBanner();
-    }
-    function speakStep(step, force) {
-      if (voiceMode === 'off' || !step) return;
-      var key = stepIndex + ':' + step.label;
-      if (!force && key === lastSpokenKey) return;
-      lastSpokenKey = key;
-      if (voiceMode === 'chime') { playChime(); return; }
-      if ('speechSynthesis' in window) {
-        try { window.speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(step.spoken); u.rate = 1.02; window.speechSynthesis.speak(u); } catch (e) {}
-      }
+      if (voiceMode === 'off') stopChimes(false);
+      else { unlockChimes(); playChime('before-turn'); }
     }
     function formatDistShort(meters) { var ft = meters * 3.28084; return ft < 950 ? Math.max(50, Math.round(ft / 50) * 50) + ' FT' : (meters / 1609.344).toFixed(1) + ' MI'; }
     function maneuverMeta(m, road) {
       var t = (m && m.type) || '', mod = (m && m.modifier) || '', r = road ? ' onto ' + road : '';
-      if (t === 'arrive') return { arrow: '◉', action: 'Arrive', spoken: 'Arriving at destination' };
-      if (t === 'depart') return { arrow: '↑', action: 'Head' + (road ? ' on ' + road : ''), spoken: 'Head' + (road ? ' on ' + road : '') };
-      if (mod.indexOf('left') !== -1) return { arrow: '←', action: 'Turn left' + r, spoken: 'Turn left' + r };
-      if (mod.indexOf('right') !== -1) return { arrow: '→', action: 'Turn right' + r, spoken: 'Turn right' + r };
-      return { arrow: '↑', action: 'Continue' + (road ? ' on ' + road : ''), spoken: 'Continue' + (road ? ' on ' + road : '') };
+      if (t === 'arrive') return { arrow: '◉', action: 'Arrive' };
+      if (t === 'depart') return { arrow: '↑', action: 'Head' + (road ? ' on ' + road : '') };
+      if (mod.indexOf('left') !== -1) return { arrow: '←', action: 'Turn left' + r };
+      if (mod.indexOf('right') !== -1) return { arrow: '→', action: 'Turn right' + r };
+      return { arrow: '↑', action: 'Continue' + (road ? ' on ' + road : '') };
     }
     function formatHighwayRef(raw) {
       if (!raw) return '';
@@ -12689,7 +12873,7 @@ CastleSplash.play();
           var meta = maneuverMeta(s.maneuver, road);
           var lanes = (s.intersections && s.intersections[0] && s.intersections[0].lanes) || [];
           var stepIdx = leg.steps.indexOf(s), approach = stepIdx > 0 ? leg.steps[stepIdx - 1] : null;
-          out.push({ road: road, lon: loc[0], lat: loc[1], arrow: meta.arrow, label: meta.action, spoken: meta.spoken, type: s.maneuver.type, lanes: lanes,
+          out.push({ road: road, lon: loc[0], lat: loc[1], arrow: meta.arrow, label: meta.action, type: s.maneuver.type, lanes: lanes,
             modifier: s.maneuver.modifier || '',
             approachRoad: approach ? formatRoadLabel(approach.ref, approach.name) : '',
             approachSpeed: approach && approach.duration > 0 ? approach.distance / approach.duration : 0 });
@@ -13456,7 +13640,7 @@ CastleSplash.play();
       if (!activeRoute || activeRoute !== reroute.route || !userCoords || routeCalcPending) { resetReroute(); return; }
       var seq = ++reroute.seq, token = routeCalcToken, old = activeRoute;
       isRerouting = true; offRouteTicks = 0;
-      if (reroute.state !== 'retry') reroute.state = 'pending';
+      if (reroute.state !== 'retry') { reroute.state = 'pending'; playChime('reroute'); }
       showRerouteBanner();
       try {
         var coords = [{ lon: userCoords.lon, lat: userCoords.lat }], labels = ['Current location'];
@@ -17468,6 +17652,7 @@ CastleSplash.play();
 
     function clearRoute() {
       resetReroute();
+      stopChimes(true);
       clearManualManeuverZoom();
       maneuverZoom.speed = null;
       routeCalcToken++; routeCalcPending = false; routeEditRetry = false;
@@ -17476,7 +17661,7 @@ CastleSplash.play();
       if (stopDragState) { stopDragState = null; document.body.style.userSelect = ''; }
       pendingRouteStops = null; offRouteTicks = 0;
       if (typeof cancelAutoRecenterCountdown === 'function') cancelAutoRecenterCountdown(true);
-      activeRoute = null; routeCoordsLine = null; routeStartsNearUser = true; routeSteps = []; stepIndex = 0; lastSpokenKey = '';
+      activeRoute = null; routeCoordsLine = null; routeStartsNearUser = true; routeSteps = []; stepIndex = 0;
       nextStopView = { key: null, final: false, active: false, seconds: 0, miles: 0 };
       setNextStopCaption('', '');
       stopsDirty = false;
@@ -17623,7 +17808,7 @@ CastleSplash.play();
           return { label: stop.label, lon: stop.lon, lat: stop.lat, reached: !!stop.reached };
         });
       }
-      routeSteps = parseRouteSteps(route.legs); stepIndex = 0; lastSpokenKey = '';
+      routeSteps = parseRouteSteps(route.legs); stepIndex = 0;
       stopsDirty = false;
       resetRouteTrim(false);
       syncRouteTraffic(true);
@@ -24031,7 +24216,7 @@ CastleSplash.play();
     })();
 
 
-    /* ---------- Road trip tools: exits, range, offline maps, calm voice, recap ---------- */
+    /* ---------- Road trip tools: exits, range, offline maps, navigation chimes, recap ---------- */
     var CX_MI = 1609.344;
     var CX_TRIP_KEY = 'castle_maps_active_trip_v1';
     var CX_HISTORY_KEY = 'castle_maps_trip_history_v1';
@@ -25276,7 +25461,7 @@ CastleSplash.play();
     }
 
 
-    /* Calm voice guidance */
+    /* Calm chime guidance */
     function cxVoiceSilent(step) {
       if (!step) return true;
       var t = step.type || '', mod = step.modifier;
@@ -25295,7 +25480,7 @@ CastleSplash.play();
       return false;
     }
     function cxVoiceRecord(step) {
-      var store = cxTrip ? (cxTrip.voice || (cxTrip.voice = {})) : cxVoice;
+      var store = cxTrip ? (cxTrip.chimes || (cxTrip.chimes = {})) : cxVoice;
       var action = step.type === 'arrive' ? 'arrive' : (step.arrow || '') + ':' + (step.type || '');
       var keys = Object.keys(store);
       for (var i = 0; i < keys.length; i++) {
@@ -25306,57 +25491,36 @@ CastleSplash.play();
       store[key] = { lon: step.lon, lat: step.lat, action: action, early: false, now: false };
       return store[key];
     }
-    function cxVoiceDistance(meters) {
-      var mi = meters / CX_MI;
-      if (mi >= 1.75) {
-        var rounded = Math.round(mi);
-        return rounded + (rounded === 1 ? ' mile' : ' miles');
-      }
-      if (mi >= 0.9) return '1 mile';
-      if (mi >= 0.4) return 'half a mile';
-      if (mi >= 0.2) return 'a quarter mile';
-      return Math.max(100, Math.round(meters * 3.28084 / 100) * 100) + ' feet';
-    }
     function cxVoiceUpdate(step, straightDist, progress, g) {
       if (voiceMode === 'off' || !step || cxVoiceSilent(step)) return;
       if (cxTrip && cxTrip.completed) return;
       if (progress && progress.offRoute > 100) return;
       var d = straightDist;
       if (progress && g && g.positions[stepIndex] != null) d = Math.max(0, g.positions[stepIndex] - progress.along);
-      var highway = cxIsHighway(step);
-      var early = (highway ? 2 : 0.5) * CX_MI;
-      var speed = Math.max(0, currentMph || 0) / 2.23694;
-      // The turn banner advances at 35 m, so announce the maneuver before reaching that point.
-      var now = highway ? Math.max(180, Math.min(350, speed * 8)) : Math.max(70, Math.min(140, speed * 6));
+      if (typeof d !== 'number' || !isFinite(d)) return;
+      var mph = Math.max(0, currentMph || 0);
+      var speed = mph / 2.23694;
+      // 300–500 ft in town; give earlier notice as speed rises and on highways.
+      var feet;
+      if (mph <= 35) feet = 300 + 200 * Math.max(0, Math.min(1, (mph - 15) / 20));
+      else feet = Math.min(1800, 500 + (mph - 35) * 32);
+      var highway = cxIsHighway(step) || mph >= 50;
+      if (highway) feet = Math.max(feet, Math.min(1800, 800 + mph * 10));
+      var early = feet * 0.3048;
+      var now = highway ? Math.max(65, Math.min(180, speed * 4.5)) : Math.max(25, Math.min(45, speed * 3));
+      var finalArrival = step.type === 'arrive' && stepIndex === routeSteps.length - 1;
+      if (finalArrival) {
+        if (cxTrip && cxTrip.arrivalChime) return;
+        now = 35;
+      }
       if (d > early) return;
       var rec = cxVoiceRecord(step), phase = d <= now ? 'now' : 'early';
       if (rec.now || (phase === 'early' && rec.early)) return;
       if (phase === 'now') { rec.now = true; rec.early = true; }
       else rec.early = true;
+      if (finalArrival && phase === 'now' && cxTrip) cxTrip.arrivalChime = true;
       cxSaveTrip(true);
-
-      if (voiceMode === 'chime') { playChime(); return; }
-      var instruction = String(step.spoken || step.label || '').replace(/\s+·\s+/g, ', ');
-      var text;
-      if (step.type === 'arrive') {
-        var finalStep = stepIndex === routeSteps.length - 1;
-        var whVoice = false;
-        try { whVoice = finalStep && !!(window.CastleWelcomeHome && window.CastleWelcomeHome.isHomeArrival(cxTrip)); } catch (eWH3) {}
-        text = phase === 'now' ? (finalStep ? (whVoice ? 'Welcome home' : 'You are arriving at your destination') : 'You are arriving at your stop') :
-          'In ' + cxVoiceDistance(d) + ', ' + (finalStep ? 'you will reach your destination' : 'you will reach your stop');
-      } else if (phase === 'now') {
-        text = instruction.charAt(0).toUpperCase() + instruction.slice(1) + ' now';
-      } else {
-        text = 'In ' + cxVoiceDistance(d) + ', ' + instruction.charAt(0).toLowerCase() + instruction.slice(1);
-      }
-      if ('speechSynthesis' in window) {
-        try {
-          var synth = window.speechSynthesis;
-          if (phase === 'now' && (synth.speaking || synth.pending)) synth.cancel();
-          var u = new SpeechSynthesisUtterance(text); u.rate = 0.98;
-          synth.speak(u);
-        } catch (e) {}
-      }
+      playChime(phase === 'early' ? 'before-turn' : (step.type === 'arrive' ? 'arrival' : 'at-turn'));
     }
 
     /* Trip recording and recap */
@@ -25563,7 +25727,8 @@ CastleSplash.play();
       // End navigation the same way the End button does, then keep the recap visible.
       if (typeof clearRoute === 'function') clearRoute();
       if (typeof syncHud === 'function') syncHud();
-      if (whHome) { try { window.CastleWelcomeHome.show({ miles: miles, driveSec: t.driveSec, speak: true }); } catch (eWH2) { cxShow('tripRecap', true); } }
+      if (!t.arrivalChime) { t.arrivalChime = true; cxSaveTrip(true); playChime('arrival'); }
+      if (whHome) { try { window.CastleWelcomeHome.show({ miles: miles, driveSec: t.driveSec }); } catch (eWH2) { cxShow('tripRecap', true); } }
       else cxShow('tripRecap', true);
     }
     function cxShowRecap(r, historical) {
@@ -33406,13 +33571,6 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
     if (isFinite(o.miles) && o.miles > 0.05) parts.push((o.miles < 10 ? o.miles.toFixed(1) : String(Math.round(o.miles))) + ' mi');
     return parts.join(' · ');
   }
-  function speak() {
-    try {
-      if (typeof voiceMode === 'undefined' || voiceMode !== 'tts' || !('speechSynthesis' in window)) return;
-      var u = new SpeechSynthesisUtterance('Welcome home'); u.rate = 0.98;
-      window.speechSynthesis.speak(u);
-    } catch (e) {}
-  }
   function hide() {
     if (!visible) return;
     visible = false;
@@ -33435,7 +33593,6 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
     root.setAttribute('aria-hidden', 'false');
     visible = true;
     count++;
-    if (opts.speak) speak();
     hideTimer = setTimeout(hide, opts.hold || HOLD_MS);
   }
   root.addEventListener('click', function(e) { e.stopPropagation(); hide(); });
