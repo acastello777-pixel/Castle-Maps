@@ -272,7 +272,11 @@
     safetyCheckAt: 0,
     pausedForSafety: false,
     // Camera
-    cameraMode: 'north', // 'north' | 'car'
+    cameraMode: 'car', // 'car' (chase) | 'north' (top-down)
+    camOffset: 0,
+    bearingVelocity: 0,
+    savedBuildings: null,
+    buildingCheckAt: 0,
     camBearing: 0,
     camPitch: 0,
     camZoom: 17.8,
@@ -317,7 +321,8 @@
       center: [c.lng, c.lat],
       zoom: m.getZoom(),
       pitch: m.getPitch(),
-      bearing: m.getBearing()
+      bearing: m.getBearing(),
+      padding: m.getPadding ? m.getPadding() : { top: 0, bottom: 0, left: 0, right: 0 }
     };
     st.savedHandlers = {};
     for (var i = 0; i < HANDLERS.length; i++) {
@@ -329,6 +334,75 @@
       }
     }
   }
+
+  var GAME_BUILDINGS = 'castle-drive-buildings';
+  function ensureGameBuildings(m, now, force) {
+    if (!force && now - st.buildingCheckAt < 700) return;
+    st.buildingCheckAt = now;
+    try {
+      var night = isNightMode();
+      var id = '3d-buildings';
+      if (!m.getLayer(id)) {
+        id = GAME_BUILDINGS;
+        if (!m.getLayer(id)) {
+          var style = m.getStyle();
+          var src = style && style.sources ? Object.keys(style.sources).find(function(k) { return style.sources[k].type === 'vector'; }) : null;
+          if (!src) return;
+          m.addLayer({ id: id, type: 'fill-extrusion', source: src, 'source-layer': 'building', minzoom: 14,
+            paint: { 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], ['get', 'height'], 10] } });
+        }
+      }
+      if (!st.savedBuildings || st.savedBuildings.id !== id) {
+        st.savedBuildings = {
+          id: id, added: id === GAME_BUILDINGS,
+          visibility: m.getLayoutProperty(id, 'visibility'),
+          color: m.getPaintProperty(id, 'fill-extrusion-color'),
+          opacity: m.getPaintProperty(id, 'fill-extrusion-opacity'),
+          night: night, theme: document.documentElement.getAttribute('data-color-theme')
+        };
+      }
+      var theme = document.documentElement.getAttribute('data-color-theme');
+      if (st.savedBuildings.night !== night || st.savedBuildings.theme !== theme) {
+        var current = m.getPaintProperty(id, 'fill-extrusion-color');
+        if (current !== st.savedBuildings.appliedColor) st.savedBuildings.color = current;
+        var currentOpacity = m.getPaintProperty(id, 'fill-extrusion-opacity');
+        if (currentOpacity !== st.savedBuildings.appliedOpacity) st.savedBuildings.opacity = currentOpacity;
+        st.savedBuildings.night = night;
+        st.savedBuildings.theme = theme;
+      }
+      if (m.getLayoutProperty(id, 'visibility') === 'none') m.setLayoutProperty(id, 'visibility', 'visible');
+      var color = night ? '#51402D' : '#D8CEBC';
+      var opacity = 0.94;
+      if (m.getPaintProperty(id, 'fill-extrusion-color') !== color) m.setPaintProperty(id, 'fill-extrusion-color', color);
+      if (m.getPaintProperty(id, 'fill-extrusion-opacity') !== opacity) m.setPaintProperty(id, 'fill-extrusion-opacity', opacity);
+      st.savedBuildings.appliedColor = color;
+      st.savedBuildings.appliedOpacity = opacity;
+    } catch (e) {}
+  }
+  function restoreGameBuildings(m) {
+    var b = st.savedBuildings;
+    st.savedBuildings = null;
+    if (!b) return;
+    try {
+      if (!m.getLayer(b.id)) return;
+      if (b.added) { m.removeLayer(b.id); return; }
+      m.setLayoutProperty(b.id, 'visibility', b.visibility === undefined ? null : b.visibility);
+      if (m.getPaintProperty(b.id, 'fill-extrusion-color') === b.appliedColor) m.setPaintProperty(b.id, 'fill-extrusion-color', b.color === undefined ? null : b.color);
+      if (m.getPaintProperty(b.id, 'fill-extrusion-opacity') === b.appliedOpacity) m.setPaintProperty(b.id, 'fill-extrusion-opacity', b.opacity === undefined ? null : b.opacity);
+    } catch (e) {}
+  }
+
+  function chooseCamera(mode) {
+    st.cameraMode = mode === 'north' || mode === 'top' ? 'north' : 'car';
+    var b = st.camBtn;
+    if (!b) return;
+    b.textContent = st.cameraMode === 'north' ? 'N' : '↑';
+    b.classList.toggle('active', st.cameraMode === 'car');
+    var label = st.cameraMode === 'car' ? 'Chase view. Switch to top-down' : 'Top-down view. Switch to chase view';
+    b.title = label;
+    b.setAttribute('aria-label', label);
+  }
+  function toggleCamera() { chooseCamera(st.cameraMode === 'north' ? 'car' : 'north'); }
 
   function setMapInteraction(m, allowPanZoom) {
     for (var i = 0; i < HANDLERS.length; i++) {
@@ -342,6 +416,8 @@
   }
 
   function restoreMapState(m) {
+    restoreGameBuildings(m);
+    try { m.stop(); } catch (e) {}
     if (st.savedHandlers) {
       for (var i = 0; i < HANDLERS.length; i++) {
         var h = HANDLERS[i];
@@ -357,7 +433,8 @@
           center: st.savedCamera.center,
           zoom: st.savedCamera.zoom,
           pitch: st.savedCamera.pitch,
-          bearing: st.savedCamera.bearing
+          bearing: st.savedCamera.bearing,
+          padding: st.savedCamera.padding
         });
       } catch (e) {}
     }
@@ -379,7 +456,7 @@
       '    <button type="button" class="cd-btn" id="cdTeleBtn" title="Drop anywhere" aria-label="Drop car anywhere">',
       '      <svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 5.4 8 12 8 12s8-6.6 8-12a8 8 0 0 0-8-8z"/></svg>',
       '    </button>',
-      '    <button type="button" class="cd-btn" id="cdCamBtn" title="Toggle North-up / Car-up" aria-label="Camera orientation">N</button>',
+      '    <button type="button" class="cd-btn" id="cdCamBtn" title="Toggle chase / top-down view" aria-label="Camera orientation">N</button>',
       '    <button type="button" class="cd-btn cd-exit" id="cdExitBtn" title="Exit game" aria-label="Exit driving game">&times;</button>',
       '  </div>',
       '</div>',
@@ -441,7 +518,6 @@
     if (st.phase !== 'intro') return;
     st.phase = 'drive';
     st.introT = st.introDur;
-    st.camZoom = 17.8;
     if (st.overlay) {
       st.overlay.classList.remove('cd-intro');
       st.overlay.classList.add('cd-controls-on');
@@ -462,7 +538,8 @@
       st.overlay.classList.add('cd-picking');
     }
     if (st.teleBtn) st.teleBtn.classList.add('active');
-    try { m.easeTo({ zoom: Math.min(m.getZoom(), 14.5), pitch: 0, duration: 350 }); } catch (e) {}
+    st.camOffset = 0; st.camPitch = 0; st.camBearing = 0; st.bearingVelocity = 0;
+    try { m.easeTo({ zoom: Math.min(m.getZoom(), 14.5), pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 350 }); } catch (e) {}
   }
 
   function exitPickMode(confirmDrop) {
@@ -478,6 +555,7 @@
       st.coinSpawnAt = 0;
       st.headlightBlink = 0.6;
     }
+    try { m.stop(); } catch (e) {}
     setMapInteraction(m, false);
     if (st.pickResults) st.pickResults.innerHTML = '';
     if (st.pickInput) st.pickInput.value = '';
@@ -537,10 +615,7 @@
     });
     st.camBtn.addEventListener('click', function(e) {
       e.stopPropagation();
-      st.cameraMode = st.cameraMode === 'north' ? 'car' : 'north';
-      st.camBtn.textContent = st.cameraMode === 'north' ? 'N' : '↑';
-      st.camBtn.classList.toggle('active', st.cameraMode === 'car');
-    });
+      toggleCamera(); });
     st.teleBtn.addEventListener('click', function(e) {
       e.stopPropagation();
       if (st.phase === 'pick') exitPickMode(false);
@@ -634,11 +709,7 @@
       return;
     }
     if (e.key === 'c' || e.key === 'C') {
-      st.cameraMode = st.cameraMode === 'north' ? 'car' : 'north';
-      if (st.camBtn) {
-        st.camBtn.textContent = st.cameraMode === 'north' ? 'N' : '↑';
-        st.camBtn.classList.toggle('active', st.cameraMode === 'car');
-      }
+      toggleCamera();
       return;
     }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === ' ') {
@@ -662,7 +733,8 @@
     st.envCheckAt = now;
     try {
       var w = window.innerWidth, h = window.innerHeight;
-      var cx = w / 2, cy = h / 2;
+      var carPt = m.project([st.lng, st.lat]);
+      var cx = carPt.x, cy = carPt.y;
       var feats = m.queryRenderedFeatures([[cx - 8, cy - 8], [cx + 8, cy + 8]]);
       if (feats && feats.length > 0) {
         var foundRoad = false;
@@ -888,17 +960,7 @@
 
     if (st.headlightBlink > 0) st.headlightBlink = Math.max(0, st.headlightBlink - dt);
 
-    // Smooth camera bearing & pitch
-    var targetBearing = st.cameraMode === 'car' ? (st.heading * 180 / Math.PI) : 0;
-    var bDiff = ((targetBearing - st.camBearing + 540) % 360) - 180;
-    st.camBearing += bDiff * (1 - Math.exp(-dt * 6.5));
-
-    var targetPitch = st.hasTerrain ? clamp(12 + Math.abs(st.grade) * 38, 10, 26) : 0;
-    st.camPitch += (targetPitch - st.camPitch) * (1 - Math.exp(-dt * 4));
-
-    // Slight dynamic zoom out at higher speed for better look-ahead
-    var targetZoom = 17.85 - clamp(Math.abs(st.speed) / 26.5, 0, 1) * 0.55;
-    st.camZoom += (targetZoom - st.camZoom) * (1 - Math.exp(-dt * 3.5));
+    updateCamera(st.cameraDt || dt, m, now);
 
     if (st.speedEl) st.speedEl.textContent = String(Math.round(Math.abs(st.speed) * 2.23694));
 
@@ -907,13 +969,50 @@
     spawnCoins(m, now);
   }
 
+  function cameraTargets() {
+    var chase = st.cameraMode === 'car';
+    var speedPart = clamp(Math.abs(st.speed) / 30, 0, 1);
+    return {
+      bearing: chase ? st.heading * 180 / Math.PI : 0,
+      pitch: chase ? 57 + (st.hasTerrain ? clamp(Math.abs(st.grade) * 12, 0, 3) : 0) :
+        (st.hasTerrain ? clamp(12 + Math.abs(st.grade) * 38, 10, 26) : 0),
+      zoom: chase ? 17.5 - speedPart * 0.35 : 17.85 - speedPart * 0.55,
+      offset: chase ? 1 : 0
+    };
+  }
+  function updateCamera(dt, m, now) {
+    var target = cameraTargets();
+    // Critically damped follow: shortest turn, continuous angular velocity.
+    var diff = ((target.bearing - st.camBearing + 540) % 360) - 180;
+    var omega = 5.0;
+    var c = st.bearingVelocity - omega * diff;
+    var decay = Math.exp(-omega * dt);
+    var nextDiff = (diff + c * dt) * decay;
+    st.bearingVelocity = (st.bearingVelocity - omega * c * dt) * decay;
+    st.camBearing += diff - nextDiff;
+    st.camBearing = ((st.camBearing + 540) % 360) - 180;
+    if (Math.abs(nextDiff) < 0.005 && Math.abs(st.bearingVelocity) < 0.005) {
+      st.camBearing = target.bearing;
+      st.bearingVelocity = 0;
+    }
+    var ease = 1 - Math.exp(-dt * 5.5);
+    st.camPitch += (target.pitch - st.camPitch) * ease;
+    st.camZoom += (target.zoom - st.camZoom) * (1 - Math.exp(-dt * 3.5));
+    st.camOffset += (target.offset - st.camOffset) * ease;
+    if (Math.abs(target.pitch - st.camPitch) < 0.01) st.camPitch = target.pitch;
+    if (Math.abs(target.offset - st.camOffset) < 0.001) st.camOffset = target.offset;
+    syncCamera(m);
+  }
+
   function syncCamera(m) {
     try {
+      var height = m.getContainer ? m.getContainer().clientHeight : window.innerHeight;
       m.jumpTo({
         center: [st.lng, st.lat],
         zoom: st.camZoom,
         pitch: st.camPitch,
-        bearing: st.camBearing
+        bearing: st.camBearing,
+        padding: { top: height * 0.40 * st.camOffset, bottom: 0, left: 0, right: 0 }
       });
     } catch (e) {}
   }
@@ -1137,7 +1236,8 @@
       return;
     }
 
-    var cx = w / 2, cy = h / 2;
+    var projectedCar = m.project([st.lng, st.lat]);
+    var cx = projectedCar.x, cy = projectedCar.y;
     var camRad = st.camBearing * Math.PI / 180;
     var carScreenAngle = st.heading - camRad;
     var night = isNightMode();
@@ -1262,7 +1362,10 @@
     var m = getMap();
     if (!m) { close(false); return; }
 
-    var dt = st.lastTs ? clamp((now - st.lastTs) / 1000, 0.001, 0.06) : 0.016;
+    var rawDt = st.lastTs ? Math.max(0.001, (now - st.lastTs) / 1000) : 0.016;
+    var dt = Math.min(rawDt, 0.1);
+    st.cameraDt = Math.min(rawDt, 0.25);
+    ensureGameBuildings(m, now, false);
     st.lastTs = now;
 
     // FPS tracking
@@ -1277,9 +1380,15 @@
     if (st.phase === 'intro') {
       if (!st.introStartTs) st.introStartTs = now;
       st.introT = (now - st.introStartTs) / 1000;
-      // Gently ease zoom from 18.45 to 17.85 during intro
-      var p = clamp(st.introT / st.introDur, 0, 1);
-      st.camZoom = 18.45 - p * 0.60;
+      // Keep boarding overhead and readable, then ease down behind the car.
+      var ip = clamp((st.introT - 2.20) / 0.45, 0, 1);
+      ip = ip * ip * (3 - 2 * ip);
+      var it = cameraTargets();
+      st.camZoom = 18.45 + (it.zoom - 18.45) * ip;
+      st.camPitch = it.pitch * ip * 0.65;
+      st.camOffset = it.offset * ip * 0.65;
+      var introDiff = ((it.bearing - st.camBearing + 540) % 360) - 180;
+      if (ip > 0) st.camBearing += introDiff * (1 - Math.exp(-dt * 8));
       syncCamera(m);
       if (st.introT >= st.introDur) {
         finishIntro();
@@ -1313,6 +1422,7 @@
     try { if (typeof window.closeRoutePanel === 'function') window.closeRoutePanel(); } catch (e) {}
     try { if (typeof window.dismissSplash === 'function') window.dismissSplash(true); } catch (e) {}
 
+    try { m.stop(); } catch (e) {} 
     saveMapState(m);
 
     // Starting location: opts > userCoords > map center
@@ -1333,10 +1443,13 @@
     st.speed = 0; st.vx = 0; st.vy = 0; st.steerVisual = 0; st.braking = false;
     st.onRoad = true; st.grade = 0; st.hasTerrain = false; st.envCheckAt = 0;
     st.safetyCheckAt = 0; st.pausedForSafety = false;
-    st.cameraMode = opts.cameraMode === 'car' ? 'car' : 'north';
+    st.cameraMode = opts.cameraMode === 'north' ? 'north' : 'car';
     st.camBearing = st.cameraMode === 'car' ? (st.heading * 180 / Math.PI) : 0;
     st.camPitch = 0;
-    st.camZoom = opts.skipIntro ? 17.85 : 18.45;
+    st.camZoom = opts.skipIntro ? (st.cameraMode === 'car' ? 17.5 : 17.85) : 18.45;
+    st.camOffset = opts.skipIntro && st.cameraMode === 'car' ? 1 : 0;
+    st.camPitch = st.camOffset ? 57 : 0;
+    st.bearingVelocity = 0;
     st.introT = 0;
     st.introStartTs = 0;
     st.headlightBlink = 0;
@@ -1353,11 +1466,11 @@
     st.fps = 0; st.fpsFrames = 0; st.fpsAccum = 0;
 
     document.body.classList.add('castle-drive-active');
+    st.savedBuildings = null;
+    ensureGameBuildings(m, performance.now(), true);
     buildDom();
-    if (st.camBtn) {
-      st.camBtn.textContent = st.cameraMode === 'north' ? 'N' : '↑';
-      st.camBtn.classList.toggle('active', st.cameraMode === 'car');
-    }
+    chooseCamera(st.cameraMode);
+    
 
     setMapInteraction(m, false);
     syncCamera(m);
@@ -1427,11 +1540,8 @@
     cancelPick: function() { exitPickMode(false); },
     setInput: function(inp) { st.extInput = inp || null; },
     setCameraMode: function(mode) {
-      st.cameraMode = mode === 'car' ? 'car' : 'north';
-      if (st.camBtn) {
-        st.camBtn.textContent = st.cameraMode === 'north' ? 'N' : '↑';
-        st.camBtn.classList.toggle('active', st.cameraMode === 'car');
-      }
+      chooseCamera(mode);
+      
     },
     state: function() {
       return {
