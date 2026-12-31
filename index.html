@@ -34807,19 +34807,28 @@ var center=map.getCenter(), tr=map.transform;
 
     function canvas(w,h){var c=document.createElement('canvas');c.width=w*2;c.height=h*2;var g=c.getContext('2d');g.scale(2,2);return {c:c,g:g};}
     function blob(g,x,y,rx,ry,color,alpha){
-      g.save();g.translate(x,y);g.scale(rx,ry);
-      var grad=g.createRadialGradient(0,0,0,0,0,1);
+      g.save();g.translate(x,y);g.scale(rx/100,ry/100);
+      var grad=g.createRadialGradient(0,0,0,0,0,100);
       grad.addColorStop(0,'rgba('+color+','+alpha+')');
-      grad.addColorStop(.45,'rgba('+color+','+(alpha*.65)+')');
+      grad.addColorStop(.35,'rgba('+color+','+(alpha*.78)+')');
+      grad.addColorStop(.7,'rgba('+color+','+(alpha*.28)+')');
       grad.addColorStop(1,'rgba('+color+',0)');
-      g.fillStyle=grad;g.fillRect(-1,-1,2,2);g.restore();
+      g.fillStyle=grad;g.fillRect(-100,-100,200,200);g.restore();
     }
     function cloudSprite(night){
       var s=canvas(320,150),g=s.g;
-      var puffs=[[70,88,58,29],[112,69,60,41],[164,54,66,45],[215,72,60,36],[253,89,51,25],[151,91,110,35],[190,87,70,33]];
-      puffs.forEach(function(p){blob(g,p[0],p[1]+9,p[2],p[3],night?'12,9,7':'133,111,80',night?.30:.20);});
-      puffs.forEach(function(p){blob(g,p[0],p[1],p[2]*.86,p[3]*.86,night?'184,157,119':'255,253,246',night?.43:.88);});
-      puffs.slice(1,4).forEach(function(p){blob(g,p[0],p[1]-10,p[2]*.60,p[3]*.60,night?'223,190,139':'255,255,252',night?.30:.85);});
+      var puffs=[[78,88,58,29],[112,69,60,41],[164,54,66,43],[215,72,60,36],[248,89,51,25],[151,91,110,35],[190,87,70,33]];
+      puffs.forEach(function(p){blob(g,p[0],p[1]+9,p[2],p[3],night?'12,9,7':'133,111,80',night?.30:.22);});
+      puffs.forEach(function(p){blob(g,p[0],p[1],p[2]*.86,p[3]*.86,night?'164,143,116':'255,253,246',night?.40:.88);});
+      puffs.slice(1,4).forEach(function(p){blob(g,p[0],p[1]-10,p[2]*.60,p[3]*.60,night?'210,180,136':'255,255,252',night?.25:.85);});
+      // Keep every edge of the pre-rendered cloud completely transparent.
+      var mask=canvas(320,150).c,mg=mask.getContext('2d');
+      mg.setTransform(2,0,0,2,0,0);
+      mg.translate(160,75);mg.scale(1.6,.75);
+      var edge=mg.createRadialGradient(0,0,0,0,0,100);
+      edge.addColorStop(0,'rgba(0,0,0,1)');edge.addColorStop(.75,'rgba(0,0,0,1)');edge.addColorStop(1,'rgba(0,0,0,0)');
+      mg.fillStyle=edge;mg.fillRect(-100,-100,200,200);
+      g.globalCompositeOperation='destination-in';g.drawImage(mask,0,0,320,150);g.globalCompositeOperation='source-over';
       return s.c.toDataURL('image/png');
     }
     function planeSprite(night){
@@ -34841,8 +34850,8 @@ var center=map.getCenter(), tr=map.transform;
       var s=canvas(164,4),g=s.g,grad=g.createLinearGradient(0,0,164,0);
       var col=night?'233,190,121':'112,96,73';
       grad.addColorStop(0,'rgba('+col+',0)');
-      grad.addColorStop(.65,'rgba('+col+','+(night?'.30':'.25')+')');
-      grad.addColorStop(1,'rgba('+col+','+(night?'.65':'.48')+')');
+      grad.addColorStop(.65,'rgba('+col+','+(night?'.40':'.40')+')');
+      grad.addColorStop(1,'rgba('+col+','+(night?'.75':'.70')+')');
       g.fillStyle=grad;g.fillRect(0,1,164,2);
       return s.c.toDataURL('image/png');
     }
