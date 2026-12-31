@@ -32554,5 +32554,464 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
 })();
 </script>
 
+
+<script>
+/* ===== v57: 3D castle at the saved Home (replaces the 3D house) ===== */
+(function initHomeCastle3D() {
+  if (typeof map === 'undefined' || !map) return;
+  var SRC = 'castle-home-3d', LYR = 'castle-home-3d';
+  var KY = 111320;
+  var st = { homeKey: '', foot: null, footKey: '', dataKey: '', hidden: false, queued: false, tries: 0, lastData: null };
+
+  function kx(lat) { return 111320 * Math.cos(lat * Math.PI / 180); }
+  function getHome() {
+    try { if (window.CastleHomeCastle && window.CastleHomeCastle.getHome) return window.CastleHomeCastle.getHome(); } catch (e) {}
+    try {
+      var raw = JSON.parse(localStorage.getItem('castle_maps_favorites_v1') || 'null');
+      if (raw && raw.home && isFinite(Number(raw.home.lat)) && isFinite(Number(raw.home.lon))) return { lat: Number(raw.home.lat), lon: Number(raw.home.lon) };
+    } catch (e2) {}
+    return null;
+  }
+
+  // ---------- geometry helpers (local meters) ----------
+  function polysOf(g) {
+    if (!g) return [];
+    if (g.type === 'Polygon') return [g.coordinates];
+    if (g.type === 'MultiPolygon') return g.coordinates;
+    return [];
+  }
+  function inRing(pt, ring) {
+    var x = pt[0], y = pt[1], inside = false;
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      var xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-12) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+  function inPoly(pt, poly) {
+    if (!poly.length || !inRing(pt, poly[0])) return false;
+    for (var h = 1; h < poly.length; h++) if (inRing(pt, poly[h])) return false;
+    return true;
+  }
+  function segDist(p, a, b) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+    var t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+    return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+  }
+  function polyDist(pt, poly) {
+    if (inPoly(pt, poly)) return 0;
+    var d = Infinity, r = poly[0] || [];
+    for (var i = 0; i < r.length - 1; i++) d = Math.min(d, segDist(pt, r[i], r[i + 1]));
+    return d;
+  }
+  function area(ring) {
+    var a = 0;
+    for (var i = 0; i < ring.length - 1; i++) a += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
+    return Math.abs(a) / 2;
+  }
+  function hull(pts) {
+    pts = pts.slice().sort(function(a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    var cr = function(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); };
+    var lo = [], up = [], i;
+    for (i = 0; i < pts.length; i++) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], pts[i]) <= 0) lo.pop(); lo.push(pts[i]); }
+    for (i = pts.length - 1; i >= 0; i--) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], pts[i]) <= 0) up.pop(); up.push(pts[i]); }
+    lo.pop(); up.pop();
+    return lo.concat(up);
+  }
+  // Minimum-area oriented bounding box via rotating calipers on the hull edges.
+  function obb(pts) {
+    var h = hull(pts), best = null;
+    for (var i = 0; i < h.length; i++) {
+      var a = h[i], b = h[(i + 1) % h.length];
+      var ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      var c = Math.cos(-ang), s = Math.sin(-ang);
+      var minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
+      h.forEach(function(p) {
+        var x = p[0] * c - p[1] * s, y = p[0] * s + p[1] * c;
+        minx = Math.min(minx, x); maxx = Math.max(maxx, x); miny = Math.min(miny, y); maxy = Math.max(maxy, y);
+      });
+      var ar = (maxx - minx) * (maxy - miny);
+      if (!best || ar < best.ar) best = { ar: ar, ang: ang, minx: minx, maxx: maxx, miny: miny, maxy: maxy };
+    }
+    if (!best) return null;
+    var c2 = Math.cos(best.ang), s2 = Math.sin(best.ang);
+    var cx = (best.minx + best.maxx) / 2, cy = (best.miny + best.maxy) / 2;
+    var w = best.maxx - best.minx, d = best.maxy - best.miny, ang2 = best.ang;
+    // Center back in local meters uses the edge angle the box was measured in.
+    var wx = cx * c2 - cy * s2, wy = cx * s2 + cy * c2;
+    // u axis along the longer side
+    if (d > w) { var t = w; w = d; d = t; ang2 += Math.PI / 2; }
+    return { cx: wx, cy: wy, ang: ang2, w: w, d: d };
+  }
+
+  // ---------- find the house ----------
+  function findFootprint(home) {
+    if (!map.getLayer('3d-buildings')) return { pending: true };
+    var srcId = map.getLayer('3d-buildings').source;
+    var feats = [];
+    try { feats = map.querySourceFeatures(srcId, { sourceLayer: 'building' }); } catch (e) { feats = []; }
+    if (!feats.length) { try { feats = map.queryRenderedFeatures({ layers: ['3d-buildings'] }); } catch (e2) {} }
+    if (!feats.length) return { pending: true };
+    var k = kx(home.lat), P = [0, 0];
+    var toM = function(c) { return [(c[0] - home.lon) * k, (c[1] - home.lat) * KY]; };
+    var seen = {}, bestIn = null, bestNear = null;
+    feats.forEach(function(f) {
+      polysOf(f.geometry).forEach(function(poly) {
+        var m = poly.map(function(r) { return r.map(toM); });
+        if (!m.length || m[0].length < 4) return;
+        var key = m[0][0][0].toFixed(1) + ',' + m[0][0][1].toFixed(1) + ',' + m[0].length;
+        if (seen[key]) return;
+        seen[key] = 1;
+        var hgt = Number(f.properties && (f.properties.render_height != null ? f.properties.render_height : f.properties.height));
+        if (!isFinite(hgt) || hgt <= 0) hgt = 5;
+        var base = Number(f.properties && f.properties.render_min_height) || 0;
+        var cand = { ring: m[0], h: hgt, base: base, id: f.id, a: area(m[0]) };
+        if (inPoly(P, m)) {
+          // Prefer the smallest containing footprint (a house rather than a block outline).
+          if (!bestIn || cand.a < bestIn.a) bestIn = cand;
+        } else {
+          var dd = polyDist(P, m);
+          if (dd <= 25 && (!bestNear || dd < bestNear.d)) { cand.d = dd; bestNear = cand; }
+        }
+      });
+    });
+    var pick = bestIn || bestNear;
+    if (!pick) return { ring: [[-7, -6], [7, -6], [7, 6], [-7, 6], [-7, -6]], h: 5, base: 0, how: 'default' };
+    pick.how = bestIn ? 'contains' : 'nearest';
+    return pick;
+  }
+
+  // ---------- build the castle ----------
+  function buildCastle(home, foot) {
+    var box = obb(foot.ring);
+    if (!box) return null;
+    var feats = [];
+    var ca = Math.cos(box.ang), sa = Math.sin(box.ang);
+    var k = kx(home.lat);
+    function world(u, v) { return [box.cx + u * ca - v * sa, box.cy + u * sa + v * ca]; }
+    function ll(p) { return [home.lon + p[0] / k, home.lat + p[1] / KY]; }
+    function rect(u0, v0, u1, v1) {
+      var pts = [world(u0, v0), world(u1, v0), world(u1, v1), world(u0, v1)].map(ll);
+      pts.push(pts[0]);
+      return [pts];
+    }
+    function add(kind, coords, base, top) {
+      if (top - base < 0.05) return;
+      feats.push({ type: 'Feature', properties: { kind: kind, base: +base.toFixed(2), top: +top.toFixed(2) }, geometry: { type: 'Polygon', coordinates: coords } });
+    }
+    var hw = Math.max(5.5, box.w / 2 + 0.5), hd = Math.max(4.5, box.d / 2 + 0.5);
+    var houseTop = Math.max(foot.h, foot.base + 2.5);
+    var wallH = Math.max(6.5, houseTop + 1.4);
+    var towerH = wallH + 3.4;
+    var keepH = wallH + 6.2;
+    var merH = 1.0;
+    var ts = Math.max(1.5, Math.min(2.6, Math.min(hw, hd) * 0.27)); // tower half-size
+    var wt = Math.max(1.0, Math.min(1.7, Math.min(hw, hd) * 0.16)); // wall thickness
+
+    // Street-facing side for the gate: side whose middle is closest to a road.
+    var gate = pickGate(home, box, hw, hd);
+
+    // Solid core: hides the house and forms the raised courtyard.
+    var courtTop = houseTop + 0.45;
+    add('court', rect(-hw + wt * 0.5, -hd + wt * 0.5, hw - wt * 0.5, hd - wt * 0.5), 0, courtTop);
+
+    // Curtain walls between the corner towers.
+    var sides = [
+      { n: 'S', a0: -hw + ts, a1: hw - ts, horiz: true, sign: -1 },
+      { n: 'N', a0: -hw + ts, a1: hw - ts, horiz: true, sign: 1 },
+      { n: 'W', a0: -hd + ts, a1: hd - ts, horiz: false, sign: -1 },
+      { n: 'E', a0: -hd + ts, a1: hd - ts, horiz: false, sign: 1 }
+    ];
+    function sideRect(sd, a0, a1, o0, o1) {
+      if (sd.horiz) { var v0 = sd.sign < 0 ? -hd + o0 : hd - o1, v1 = sd.sign < 0 ? -hd + o1 : hd - o0; return rect(a0, v0, a1, v1); }
+      var u0 = sd.sign < 0 ? -hw + o0 : hw - o1, u1 = sd.sign < 0 ? -hw + o1 : hw - o0;
+      return rect(u0, a0, u1, a1);
+    }
+    sides.forEach(function(sd) {
+      if (sd.a1 - sd.a0 < 0.6) return;
+      add('wall', sideRect(sd, sd.a0, sd.a1, 0, wt), 0, wallH);
+      // accent band just under the parapet, slightly proud of the outer face
+      add('band', sideRect(sd, sd.a0, sd.a1, -0.08, 0.12), wallH - 1.25, wallH - 0.85);
+      // merlons along the outer edge
+      var len = sd.a1 - sd.a0, mw = 0.95, gap = 0.75;
+      var n = Math.max(1, Math.floor((len + gap) / (mw + gap)));
+      var step = len / n, w2 = Math.min(mw, step * 0.58);
+      for (var i = 0; i < n; i++) {
+        var c = sd.a0 + step * (i + 0.5);
+        if (sd.n === gate && Math.abs(c) < 1.9) continue;
+        add('merlon', sideRect(sd, c - w2 / 2, c + w2 / 2, 0, wt * 0.55), wallH, wallH + merH);
+      }
+      if (sd.n === gate) {
+        // Gate: darker arched-looking inset block on the outer face, with a small accent lintel.
+        var gw = Math.min(1.5, (sd.a1 - sd.a0) / 3);
+        add('gate', sideRect(sd, -gw, gw, -0.12, 0.35), 0, Math.min(wallH - 1.6, 3.6));
+        add('band', sideRect(sd, -gw - 0.35, gw + 0.35, -0.14, 0.3), Math.min(wallH - 1.6, 3.6), Math.min(wallH - 1.6, 3.6) + 0.45);
+      }
+    });
+
+    // Corner towers with crenellations.
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function(cn) {
+      var cu = cn[0] * (hw - ts + 0.35), cv = cn[1] * (hd - ts + 0.35);
+      add('tower', rect(cu - ts, cv - ts, cu + ts, cv + ts), 0, towerH);
+      add('band', rect(cu - ts - 0.08, cv - ts - 0.08, cu + ts + 0.08, cv + ts + 0.08), towerH - 1.35, towerH - 0.95);
+      var m = Math.min(0.95, ts * 0.62);
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function(q) {
+        var mu = cu + q[0] * (ts - m / 2), mv = cv + q[1] * (ts - m / 2);
+        add('merlon', rect(mu - m / 2, mv - m / 2, mu + m / 2, mv + m / 2), towerH, towerH + merH + 0.15);
+      });
+      // one merlon mid-side on each face
+      [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(function(q) {
+        var mu = cu + q[0] * (ts - m / 2), mv = cv + q[1] * (ts - m / 2);
+        add('merlon', rect(mu - m / 2, mv - m / 2, mu + m / 2, mv + m / 2), towerH, towerH + merH + 0.15);
+      });
+    });
+
+    // Central keep.
+    var ku = Math.max(2.2, Math.min(hw * 0.42, hw - ts - 0.6)), kv = Math.max(2.0, Math.min(hd * 0.46, hd - ts - 0.6));
+    add('keep', rect(-ku, -kv, ku, kv), 0, keepH);
+    add('band', rect(-ku - 0.08, -kv - 0.08, ku + 0.08, kv + 0.08), keepH - 1.4, keepH - 1.0);
+    var km = 0.9;
+    [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]].forEach(function(q) {
+      if (q[0] === 0 && Math.abs(ku) < 2.2) return;
+      if (q[1] === 0 && Math.abs(kv) < 2.2) return;
+      var mu = q[0] * (ku - km / 2), mv = q[1] * (kv - km / 2);
+      add('merlon', rect(mu - km / 2, mv - km / 2, mu + km / 2, mv + km / 2), keepH, keepH + merH + 0.1);
+    });
+    // Flag pole and pennant.
+    var poleTop = keepH + 4.2;
+    add('pole', rect(-0.14, -0.14, 0.14, 0.14), keepH, poleTop);
+    var fl = Math.max(1.8, Math.min(3.2, ku * 0.9));
+    add('flag', rect(0.1, -0.09, 0.1 + fl, 0.09), poleTop - 1.35, poleTop - 0.1);
+
+    return { type: 'FeatureCollection', features: feats, meta: { how: foot.how, w: +(hw * 2).toFixed(1), d: +(hd * 2).toFixed(1), houseTop: houseTop, gate: gate, parts: feats.length } };
+  }
+
+  function pickGate(home, box, hw, hd) {
+    var roads = [];
+    try {
+      var style = map.getStyle();
+      var srcId = map.getLayer('3d-buildings') && map.getLayer('3d-buildings').source;
+      if (srcId) roads = map.querySourceFeatures(srcId, { sourceLayer: 'transportation' });
+    } catch (e) {}
+    var k = kx(home.lat);
+    var ca = Math.cos(box.ang), sa = Math.sin(box.ang);
+    var mids = {
+      S: [0, -hd], N: [0, hd], W: [-hw, 0], E: [hw, 0]
+    };
+    var best = 'S', bestD = Infinity;
+    Object.keys(mids).forEach(function(n) {
+      var u = mids[n][0], v = mids[n][1];
+      var p = [box.cx + u * ca - v * sa, box.cy + u * sa + v * ca];
+      var d = Infinity;
+      roads.forEach(function(f) {
+        var cls = f.properties && (f.properties.class || '');
+        if (/ferry|path|rail|transit/.test(cls)) return;
+        var g = f.geometry; if (!g) return;
+        var lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+        lines.forEach(function(ln) {
+          for (var i = 0; i < ln.length - 1; i++) {
+            var a = [(ln[i][0] - home.lon) * k, (ln[i][1] - home.lat) * KY];
+            var b = [(ln[i + 1][0] - home.lon) * k, (ln[i + 1][1] - home.lat) * KY];
+            d = Math.min(d, segDist(p, a, b));
+          }
+        });
+      });
+      if (d < bestD) { bestD = d; best = n; }
+    });
+    return best;
+  }
+
+  // ---------- colors ----------
+  function hex2rgb(h) {
+    h = String(h || '').trim();
+    var m = h.match(/^rgba?\(([^)]+)\)/);
+    if (m) return m[1].split(',').slice(0, 3).map(Number);
+    h = h.replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    return [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0];
+  }
+  function rgb2hex(c) { return '#' + c.map(function(v) { v = Math.max(0, Math.min(255, Math.round(v))); return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
+  function mix(a, b, t) { var x = hex2rgb(a), y = hex2rgb(b); return rgb2hex([0, 1, 2].map(function(i) { return x[i] + (y[i] - x[i]) * t; })); }
+  function palette() {
+    var night = document.body.classList.contains('night');
+    var theme = 'castle';
+    try { if (typeof getColorTheme === 'function') theme = getColorTheme(); } catch (e) {}
+    var bldg = '#DFD8CC';
+    try { var pc = map.getPaintProperty('3d-buildings', 'fill-extrusion-color'); if (typeof pc === 'string') bldg = pc; } catch (e2) {}
+    var accent;
+    if (theme === 'castle') accent = night ? '#FFC24A' : '#A62B22';
+    else {
+      accent = getComputedStyle(document.documentElement).getPropertyValue('--cm-accent').trim() || (night ? '#FFC24A' : '#A62B22');
+    }
+    var stone, tower, keep, court, merlon, gate, pole;
+    if (!night) {
+      stone = mix(bldg, '#E9CFA6', 0.22);
+      tower = mix(stone, '#FFFFFF', 0.10);
+      keep = mix(stone, '#FFFFFF', 0.18);
+      court = mix(stone, '#6B5A45', 0.16);
+      merlon = mix(stone, '#FFFFFF', 0.26);
+      gate = mix(stone, '#3A2A1E', 0.62);
+      pole = mix(stone, '#3A2A1E', 0.45);
+    } else {
+      stone = mix(bldg, '#6B5640', 0.30);
+      tower = mix(stone, '#E8D3AE', 0.10);
+      keep = mix(stone, '#E8D3AE', 0.16);
+      court = mix(stone, '#000000', 0.22);
+      merlon = mix(stone, '#E8D3AE', 0.22);
+      gate = mix(stone, '#000000', 0.55);
+      pole = mix(stone, '#E8D3AE', 0.35);
+    }
+    return { stone: stone, tower: tower, keep: keep, court: court, merlon: merlon, gate: gate, pole: pole, band: accent, flag: accent, night: night, theme: theme };
+  }
+  function colorExpr(p) {
+    return ['match', ['get', 'kind'],
+      'tower', p.tower, 'keep', p.keep, 'court', p.court, 'merlon', p.merlon,
+      'gate', p.gate, 'band', p.band, 'flag', p.flag, 'pole', p.pole, p.stone];
+  }
+
+  // ---------- layer management ----------
+  function buildingsShown() {
+    if (!map.getLayer('3d-buildings')) return false;
+    try { if (map.getLayoutProperty('3d-buildings', 'visibility') === 'none') return false; } catch (e) {}
+    if (document.body.classList.contains('driver-view')) return false;
+    return true;
+  }
+  function beforeId() {
+    var layers = map.getStyle().layers || [];
+    var idx = layers.findIndex(function(l) { return l.id === '3d-buildings'; });
+    for (var i = idx + 1; i < layers.length; i++) if (layers[i].type === 'symbol') return layers[i].id;
+    return undefined;
+  }
+  function ensureLayers(data) {
+    if (!map.getSource(SRC)) map.addSource(SRC, { type: 'geojson', data: data });
+    if (!map.getLayer(LYR)) {
+      var p = palette();
+      map.addLayer({
+        id: LYR, type: 'fill-extrusion', source: SRC, minzoom: 14,
+        paint: {
+          'fill-extrusion-color': colorExpr(p),
+          'fill-extrusion-base': ['get', 'base'],
+          'fill-extrusion-height': ['get', 'top'],
+          'fill-extrusion-opacity': 1,
+          'fill-extrusion-vertical-gradient': true
+        }
+      }, beforeId());
+      st.dataKey = '';
+    }
+  }
+  function removeLayers() {
+    try { if (map.getLayer(LYR)) map.removeLayer(LYR); } catch (e) {}
+    try { if (map.getSource(SRC)) map.removeSource(SRC); } catch (e2) {}
+    st.dataKey = '';
+  }
+  function applyColors() {
+    if (!map.getLayer(LYR)) return;
+    var p = palette();
+    var key = JSON.stringify(p);
+    if (key === st.colorKey) return;
+    st.colorKey = key;
+    map.setPaintProperty(LYR, 'fill-extrusion-color', colorExpr(p));
+  }
+  function setPinHidden(on) {
+    if (st.hidden === on) return;
+    st.hidden = on;
+    document.body.classList.toggle('castle3d-visible', on);
+  }
+
+  function update() {
+    st.queued = false;
+    try {
+      if (!map.isStyleLoaded && !map.getStyle()) return;
+      var home = getHome();
+      if (!home || !buildingsShown()) {
+        if (map.getLayer(LYR) || map.getSource(SRC)) removeLayers();
+        st.homeKey = home ? home.lat + ',' + home.lon : '';
+        if (!home) { st.foot = null; st.footKey = ''; }
+        setPinHidden(false);
+        return;
+      }
+      var hk = home.lat.toFixed(6) + ',' + home.lon.toFixed(6);
+      if (hk !== st.homeKey) { st.homeKey = hk; st.foot = null; st.footKey = ''; st.tries = 0; }
+      if (!st.foot || st.foot.pending || st.foot.how === 'default') {
+        var f = findFootprint(home);
+        // A default footprint found before the building tiles arrived is retried until the real house shows up.
+        if (st.foot && st.foot.how === 'default' && (f.pending || f.how === 'default')) f = st.foot;
+        if (f.pending) {
+          // Tiles not loaded yet; sourcedata will call again. Fall back to a default footprint after a while.
+          st.tries++;
+          if (st.tries < 40) { schedule(600); return; }
+          f = { ring: [[-7, -6], [7, -6], [7, 6], [-7, 6], [-7, -6]], h: 5, base: 0, how: 'default' };
+        }
+        st.foot = f;
+      }
+      var data = buildCastle(home, st.foot);
+      if (!data) return;
+      ensureLayers(data);
+      var dk = hk + '|' + st.foot.how + '|' + data.features.length + '|' + JSON.stringify(data.features[0].geometry.coordinates[0][0]);
+      if (dk !== st.dataKey) {
+        st.dataKey = dk;
+        map.getSource(SRC).setData(data);
+        st.meta = data.meta;
+      }
+      applyColors();
+      var vis = map.getZoom() >= 15 && map.getPitch() > 20;
+      setPinHidden(vis && !!map.getLayer(LYR));
+    } catch (err) {
+      console.warn('Home castle 3D update failed', err);
+    }
+  }
+  function schedule(ms) {
+    if (st.queued) return;
+    st.queued = true;
+    setTimeout(function() { update(); }, ms || 0);
+  }
+
+  map.on('load', function() { schedule(50); });
+  map.on('styledata', function() { if (mapReadySafe() && getHome()) schedule(80); });
+  map.on('sourcedata', function(e) {
+    if (!e || e.sourceDataType === 'metadata') return;
+    if (!getHome()) return;
+    if (st.foot && !st.foot.pending && st.foot.how !== 'default' && map.getLayer(LYR)) return;
+    schedule(120);
+  });
+  map.on('moveend', function() { if (getHome()) schedule(60); });
+  map.on('pitch', function() {
+    var vis = !!getHome() && !!map.getLayer(LYR) && map.getZoom() >= 15 && map.getPitch() > 20;
+    setPinHidden(vis);
+  });
+  map.on('zoom', function() {
+    var vis = !!getHome() && !!map.getLayer(LYR) && map.getZoom() >= 15 && map.getPitch() > 20;
+    setPinHidden(vis);
+  });
+  window.addEventListener('storage', function(e) { if (!e.key || e.key === 'castle_maps_favorites_v1') schedule(30); });
+  new MutationObserver(function() { schedule(60); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(function() { schedule(60); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-color-theme', 'class', 'style'] });
+  function mapReadySafe() { try { return typeof mapReady !== 'undefined' && mapReady; } catch (e) { return false; } }
+
+  // Home can change in this tab without a storage event; check cheaply.
+  setInterval(function() {
+    var h = getHome();
+    var hk = h ? h.lat.toFixed(6) + ',' + h.lon.toFixed(6) : '';
+    if (hk !== st.homeKey || (h && !map.getLayer(LYR) && buildingsShown()) || (!h && map.getLayer(LYR))) schedule(0);
+  }, 1200);
+
+  window.CastleHome3D = {
+    refresh: function() { schedule(0); },
+    state: function() {
+      return {
+        home: getHome(), how: st.foot && st.foot.how, meta: st.meta || null,
+        layer: !!map.getLayer(LYR), source: !!map.getSource(SRC),
+        parts: map.getSource(SRC) ? (st.meta && st.meta.parts) : 0,
+        pinHidden: st.hidden, palette: palette(),
+        buildingFilter: map.getLayer('3d-buildings') ? map.getFilter('3d-buildings') : null
+      };
+    }
+  };
+})();
+</script>
+<style id="homeCastle3DStyle">
+body.castle3d-visible #map .maplibregl-marker.hcm-home { opacity: 0 !important; pointer-events: none !important; transition: opacity 180ms ease; }
+</style>
+
 </body>
 </html>
