@@ -33676,6 +33676,7 @@ body.night #crewSheet .crew-foot .crew-save{color:#1B1713}
 #crewSheet .crew-row.stack{flex-direction:column;align-items:stretch;gap:6px}
 #crewSheet .crew-row.stack .crew-opts{justify-content:flex-start}
 .crew-habit{pointer-events:none}
+[data-crew-pose-hide]{display:none!important}
 .crew-strum{transform-box:view-box;transform-origin:-23px -82px;animation:crewStrum 1.6s ease-in-out infinite}
 @keyframes crewStrum{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
 .crew-mstick{transform-box:view-box;transform-origin:20px -101px;animation:crewRoast 4.2s ease-in-out infinite}
@@ -34373,7 +34374,7 @@ function plusPersonArt(root,p,slot,idx){
    // Night cuddle keeps its shared blanket and arms; settled people hold their own props.
    var cuddle=!!(root.closest&&root.closest('#camp-cuddle'));
    // Sit upright when occupied with a prop at night.
-   if(!cuddle&&par.getAttribute('transform')==='rotate(-10 0 -32) translate(0 32)'){
+   if(!cuddle&&p.habit&&par.getAttribute('transform')==='rotate(-10 0 -32) translate(0 32)'){
     par.setAttribute('data-crew-pose-tf',par.getAttribute('transform'));
     par.setAttribute('transform','translate(0 32)');
    }
