@@ -28513,7 +28513,7 @@ CastleSplash.play();
 
     window.CastleMapFx = {
       refresh: refresh,
-      flyBirds: function () { startBirds(performance.now()); syncLoop(); },
+      flyBirds: function () { if (media.matches || lowBattery) return; startBirds(performance.now()); syncLoop(); },
       flash: function () { if (flags.storm) doFlash(); },
       status: function () {
         return { state: state, flags: flags, forced: forced, enabled: enabled, lowBattery: lowBattery, moving: moving,
