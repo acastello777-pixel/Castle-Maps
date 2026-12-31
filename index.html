@@ -16518,6 +16518,215 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       map.addLayer({ id: '3d-buildings', source: src, 'source-layer': 'building', type: 'fill-extrusion', minzoom: 14, paint: { 'fill-extrusion-color': '#DFD8CC', 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], ['get', 'height'], 10], 'fill-extrusion-opacity': 0.85 } }, labelId);
       apply3DBuildingTheme();
     }
+    // Zoom blank fix. MapLibre 4.7 keeps a tile that is being replaced for the symbol
+    // cross-fade (holdingForFade) but refuses to draw it, and deletes it when the fade ends
+    // (300 ms). Zooming out fast from z16 asks for the same z14 tiles again at a lower
+    // overscale, then for z13/z12/z11 tiles; the old tiles get the fade hold while those are
+    // still loading, and once the zoom-out spans more than maxUnderzooming (3) levels they
+    // are not retained as children either. Nothing is drawn, so the map shows only the
+    // background for ~300 ms (Alex's recording: blank cream at ~2.5 s).
+    // Fix: draw a fade-held tile only while nothing renderable covers its area, and when its
+    // fade ends before anything covers it, keep it (still held, so hidden from normal logic)
+    // until a loaded tile covers it. Normal cross-fades are unchanged.
+    (function keepTilesVisibleWhileFading() {
+      function related(a, b) {
+        var ac = a.tileID.canonical, bc = b.tileID.canonical;
+        if (ac.z === bc.z) return ac.x === bc.x && ac.y === bc.y;
+        if (ac.z < bc.z) return (bc.x >> (bc.z - ac.z)) === ac.x && (bc.y >> (bc.z - ac.z)) === ac.y;
+        return (ac.x >> (ac.z - bc.z)) === bc.x && (ac.y >> (ac.z - bc.z)) === bc.y;
+      }
+      function inView(tile) {
+        try {
+          var b = map.getBounds(), c = tile.tileID.canonical, n = Math.pow(2, c.z);
+          var w = (c.x / n) * 360 - 180, e = ((c.x + 1) / n) * 360 - 180;
+          var lat = function(yy) { var m = Math.PI - 2 * Math.PI * yy / n; return 180 / Math.PI * Math.atan(0.5 * (Math.exp(m) - Math.exp(-m))); };
+          var north = lat(c.y), south = lat(c.y + 1);
+          // Pad the view so tiles just outside still bridge a moving edge.
+          var pw = (b.getEast() - b.getWest()) * 0.5, ph = (b.getNorth() - b.getSouth()) * 0.5;
+          return e >= b.getWest() - pw && w <= b.getEast() + pw && north >= b.getSouth() - ph && south <= b.getNorth() + ph;
+        } catch (err) { return true; }
+      }
+      var fills = typeof WeakMap === 'function' ? new WeakMap() : null;
+      if (!fills) return;
+      var installed = typeof WeakSet === 'function' ? new WeakSet() : null;
+      function install(sc) {
+        if (!sc || (installed && installed.has(sc)) || !sc._tiles) return;
+        var proto = Object.getPrototypeOf(sc);
+        if (!proto || typeof proto.getRenderableIds !== 'function') return;
+        if (installed) installed.add(sc);
+        var orig = proto.getRenderableIds;
+        function drawnTiles() {
+          var out = [], ids = orig.call(sc, false);
+          for (var i = 0; i < ids.length; i++) { var t = sc._tiles[ids[i]]; if (t && t.hasData()) out.push(t); }
+          return out;
+        }
+        function coveredByAny(tile, drawn) {
+          for (var j = 0; j < drawn.length; j++) if (drawn[j] !== tile && related(drawn[j], tile)) return true;
+          return false;
+        }
+        if (!proto.__castleFadeGapFill) {
+          proto.__castleFadeGapFill = true;
+          proto.getRenderableIds = function(sorted) {
+            var ids = orig.call(this, sorted);
+            var fill = fills.get(this);
+            if (!fill) return ids;
+            try { ids = fill(ids); } catch (e) {}
+            return ids;
+          };
+        }
+        var gapFill = function(ids) {
+          var tiles = sc._tiles, held = [];
+          for (var k in tiles) {
+            var t = tiles[k];
+            if (t && t.holdingForFade() && t.hasData() && inView(t)) held.push(k);
+          }
+          if (!held.length) return ids;
+          var drawn = ids.map(function(id) { return tiles[id]; }).filter(function(t) { return t && t.hasData(); });
+          var add = [];
+          for (var i = 0; i < held.length; i++) {
+            var h = tiles[held[i]];
+            if (ids.indexOf(held[i]) !== -1) continue;
+            if (h.__castleKept) {
+              // A parked tile: drop it once something covers it or it is far from the view.
+              if (coveredByAny(h, drawn) || Math.abs(h.tileID.overscaledZ - map.transform.zoom) > 6) {
+                h.__castleKept = false;
+                h.clearFadeHold();
+                sc._removeTile(held[i]);
+                continue;
+              }
+            }
+            if (!coveredByAny(h, drawn)) { add.push(held[i]); drawn.push(h); }
+          }
+          return add.length ? ids.concat(add) : ids;
+        };
+        fills.set(sc, gapFill);
+        if (typeof sc._removeTile === 'function') {
+          var origRemove = sc._removeTile;
+          sc._removeTile = function(key) {
+            try {
+              var t = this._tiles[key];
+              if (t && t.hasData() && t.holdingForFade() && (t.__castleKept || t.symbolFadeFinished())) {
+                var drawn = drawnTiles();
+                if (inView(t) && !coveredByAny(t, drawn)) {
+                  t.__castleKept = true;
+                  if (!t.holdingForFade()) t.setHoldDuration(1e9);
+                  else t.setHoldDuration(1e9);
+                  return;
+                }
+                t.__castleKept = false;
+              }
+            } catch (e) {}
+            return origRemove.call(this, key);
+          };
+        }
+      }
+      function installAll() {
+        try {
+          var caches = map.style && (map.style.sourceCaches || map.style._sourceCaches);
+          if (!caches) return;
+          for (var id in caches) install(caches[id]);
+        } catch (e) {}
+      }
+      // Prefetch parent tiles (3 to 5 zoom levels out) around the view while the map is idle,
+      // and park them in the tile cache. A fast zoom-out then finds the lower-zoom tiles
+      // already loaded, so the area outside the old view fills in immediately instead of
+      // staying blank until the network answers.
+      var prefetchTimer = null, prefetching = false;
+      function prefetchParents() {
+        prefetchTimer = null;
+        try {
+          if (map.isMoving() || document.hidden) return;
+          var caches = map.style && map.style.sourceCaches;
+          if (!caches) return;
+          for (var sid in caches) {
+            var sc = caches[sid];
+            if (!sc || !sc._cache || typeof sc.getVisibleCoordinates !== 'function' || !sc._source) continue;
+            if (sc._source.type !== 'vector' && sc._source.type !== 'raster') continue;
+            var vis = sc.getVisibleCoordinates();
+            if (!vis.length) continue;
+            var z0 = vis[0].overscaledZ;
+            if (z0 < 9) continue;
+            var jobs = [];
+            for (var dz = 3; dz <= 5; dz++) {
+              var z = z0 - dz;
+              if (z < 0) break;
+              var seen = {}, xs = [], ys = [];
+              for (var i = 0; i < vis.length; i++) {
+                var c = vis[i].canonical, sh = c.z - z;
+                var px = sh > 0 ? c.x >> sh : c.x << -sh, py = sh > 0 ? c.y >> sh : c.y << -sh;
+                xs.push(px); ys.push(py);
+              }
+              var x0 = Math.min.apply(null, xs) - 1, x1 = Math.max.apply(null, xs) + 1;
+              var y0 = Math.min.apply(null, ys) - 1, y1 = Math.max.apply(null, ys) + 1;
+              var n = Math.pow(2, z);
+              for (var x = x0; x <= x1; x++) for (var y = y0; y <= y1; y++) {
+                if (y < 0 || y >= n) continue;
+                var xx = ((x % n) + n) % n;
+                jobs.push({ z: z, x: xx, y: y, base: vis[0] });
+              }
+            }
+            runJobs(sc, jobs);
+          }
+        } catch (e) {}
+      }
+      function hasTile(sc, key) {
+        if (sc._tiles[key]) return true;
+        var d = sc._cache && sc._cache.data && sc._cache.data[key];
+        return !!(d && d.length);
+      }
+      function runJobs(sc, jobs) {
+        if (prefetching) return;
+        prefetching = true;
+        var idx = 0;
+        function next() {
+          try {
+            if (map.isMoving()) { prefetching = false; schedulePrefetch(800); return; }
+            if (idx >= jobs.length) { prefetching = false; return; }
+            var j = jobs[idx++];
+            var tid = makeId(j.base, j.z, j.x, j.y);
+            if (!tid || hasTile(sc, tid.key)) { next(); return; }
+            sc._addTile(tid);
+            var tries = 0;
+            (function wait() {
+              var t = sc._tiles[tid.key];
+              if ((!t || t.hasData() || t.state === 'errored') || ++tries > 60) {
+                // Let the next source update park it in the cache.
+                setTimeout(next, 30);
+              } else setTimeout(wait, 50);
+            })();
+          } catch (e) { prefetching = false; }
+        }
+        next();
+      }
+      function makeId(base, z, x, y) {
+        // Build an OverscaledTileID by scaling a visible one to z and offsetting x/y.
+        var c = base.canonical;
+        var scaled = base.scaledTo(z);
+        if (scaled.canonical.x === x && scaled.canonical.y === y) return scaled;
+        var dx = x - scaled.canonical.x, dy = y - scaled.canonical.y;
+        // OverscaledTileID has no public offset; use children of a coarser tile when possible.
+        var up = 0, probe = scaled;
+        while ((dx !== 0 || dy !== 0) && up < 6) {
+          up++;
+          var coarse = base.scaledTo(z - up);
+          if (!coarse || !coarse.children) break;
+          var kids = coarse.children(z);
+          for (var k = 0; k < kids.length; k++) if (kids[k].canonical.x === x && kids[k].canonical.y === y && kids[k].wrap === scaled.wrap) return kids[k];
+          dx = 0; dy = 0;
+        }
+        return null;
+      }
+      function schedulePrefetch(ms) {
+        if (prefetchTimer) clearTimeout(prefetchTimer);
+        prefetchTimer = setTimeout(prefetchParents, ms || 600);
+      }
+      map.on('idle', function() { schedulePrefetch(400); });
+      map.on('moveend', function() { schedulePrefetch(700); });
+      map.on('styledata', installAll);
+      map.on('sourcedata', installAll);
+      installAll();
+    })();
+
     map.on('load', function() {
       mapReady = true; map.resize(); ensure3DBuildings(); checkAutoNight(); applyMapTheme(); updateScaleBar();
       initTrafficLayer();
