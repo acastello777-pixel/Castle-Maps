@@ -550,6 +550,8 @@
       st.coins = [];
       st.coinSpawnAt = 0;
       st.headlightBlink = 0.6;
+      st.steerSmooth = 0;
+      snapCarToRoad(m, true);
     }
     try { m.stop(); } catch (e) {}
     setMapInteraction(m, false);
@@ -923,6 +925,162 @@
     }
   }
 
+  /* ---- Streets only: local road corridors from the vector tiles ---- */
+  var ROAD_WIDTH = { motorway: 14, trunk: 12, primary: 10, secondary: 9, tertiary: 8, minor: 7, residential: 7,
+    unclassified: 7, living_street: 6.5, service: 5.5, road: 7, busway: 7 };
+  var roads = { segs: [], refLng: null, refLat: null, kx: 1, at: 0, ready: false, count: 0, curbHits: 0, bumpAt: 0 };
+
+  function roadSourceId(m) {
+    var l = m.getLayer('3d-buildings') || m.getLayer(GAME_BUILDINGS);
+    if (l && l.source) return l.source;
+    try {
+      var st2 = m.getStyle();
+      var k = st2 && st2.sources ? Object.keys(st2.sources).find(function(s) { return st2.sources[s].type === 'vector'; }) : null;
+      return k || null;
+    } catch (e) { return null; }
+  }
+
+  function refreshRoads(m, now, force) {
+    if (!force && now - roads.at < 450) return;
+    roads.at = now;
+    var src = roadSourceId(m);
+    if (!src) return;
+    var feats;
+    try { feats = m.querySourceFeatures(src, { sourceLayer: 'transportation' }); } catch (e) { return; }
+    if (!feats || !feats.length) return;
+    var cosLat = Math.max(0.15, Math.cos(st.lat * Math.PI / 180));
+    var kx = 111320 * cosLat, ky = 111320;
+    var segs = [], seen = {};
+    for (var i = 0; i < feats.length; i++) {
+      var ft = feats[i], g = ft.geometry, pr = ft.properties || {};
+      if (!g) continue;
+      var cls = pr['class'] || '';
+      var hw = ROAD_WIDTH[cls];
+      if (!hw) continue;
+      var lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+      for (var j = 0; j < lines.length; j++) {
+        var ln = lines[j];
+        for (var k = 0; k < ln.length - 1; k++) {
+          var p = ln[k], q = ln[k + 1];
+          var ax = (p[0] - st.lng) * kx, ay = (p[1] - st.lat) * ky;
+          var bx = (q[0] - st.lng) * kx, by = (q[1] - st.lat) * ky;
+          if (Math.min(ax, bx) > 700 || Math.max(ax, bx) < -700 || Math.min(ay, by) > 700 || Math.max(ay, by) < -700) continue;
+          var key = Math.round(ax * 2) + ',' + Math.round(ay * 2) + ',' + Math.round(bx * 2) + ',' + Math.round(by * 2);
+          if (seen[key]) continue;
+          seen[key] = 1;
+          segs.push({ ax: ax, ay: ay, bx: bx, by: by, hw: hw, cls: cls });
+        }
+      }
+    }
+    if (!segs.length) return;
+    roads.segs = segs;
+    roads.refLng = st.lng; roads.refLat = st.lat; roads.kx = kx;
+    roads.ready = true;
+    roads.count = segs.length;
+  }
+
+  function toLocal(lng, lat) {
+    return [(lng - roads.refLng) * roads.kx, (lat - roads.refLat) * 111320];
+  }
+  function fromLocal(x, y) {
+    return [wrapLng(roads.refLng + x / roads.kx), clamp(roads.refLat + y / 111320, -82, 82)];
+  }
+
+  function nearestSeg(x, y, maxDist) {
+    var best = null;
+    var lim = maxDist || 400;
+    for (var i = 0; i < roads.segs.length; i++) {
+      var s = roads.segs[i];
+      if (x < Math.min(s.ax, s.bx) - lim || x > Math.max(s.ax, s.bx) + lim || y < Math.min(s.ay, s.by) - lim || y > Math.max(s.ay, s.by) + lim) continue;
+      var dx = s.bx - s.ax, dy = s.by - s.ay, l2 = dx * dx + dy * dy;
+      var u = l2 > 0 ? clamp(((x - s.ax) * dx + (y - s.ay) * dy) / l2, 0, 1) : 0;
+      var px = s.ax + u * dx, py = s.ay + u * dy;
+      var d = Math.hypot(x - px, y - py);
+      if (!best || d - s.hw / 2 < best.d - best.s.hw / 2) best = { d: d, px: px, py: py, s: s, u: u };
+    }
+    return best;
+  }
+  function onRoadAt(x, y) {
+    for (var i = 0; i < roads.segs.length; i++) {
+      var s = roads.segs[i];
+      var r = s.hw / 2 + 0.15;
+      if (x < Math.min(s.ax, s.bx) - r || x > Math.max(s.ax, s.bx) + r || y < Math.min(s.ay, s.by) - r || y > Math.max(s.ay, s.by) + r) continue;
+      var dx = s.bx - s.ax, dy = s.by - s.ay, l2 = dx * dx + dy * dy;
+      var u = l2 > 0 ? clamp(((x - s.ax) * dx + (y - s.ay) * dy) / l2, 0, 1) : 0;
+      var ddx = x - s.ax - u * dx, ddy = y - s.ay - u * dy;
+      if (ddx * ddx + ddy * ddy <= r * r) return true;
+    }
+    return false;
+  }
+  function snapLocal(x, y) {
+    var n = nearestSeg(x, y, 3000);
+    if (!n) return null;
+    return { x: n.px, y: n.py, d: n.d, heading: Math.atan2(n.s.bx - n.s.ax, n.s.by - n.s.ay), cls: n.s.cls };
+  }
+  function snapCarToRoad(m, alignHeading) {
+    refreshRoads(m, performance.now(), true);
+    if (!roads.ready) { st.pendingSnap = true; st.pendingSnapHeading = alignHeading; return false; }
+    var p = toLocal(st.lng, st.lat);
+    var s = snapLocal(p[0], p[1]);
+    if (!s) return false;
+    var ll = fromLocal(s.x, s.y);
+    st.lng = ll[0]; st.lat = ll[1];
+    if (alignHeading) {
+      var h1 = s.heading, h2 = normAngle(s.heading + Math.PI);
+      st.heading = Math.abs(normAngle(h1 - st.heading)) <= Math.abs(normAngle(h2 - st.heading)) ? h1 : h2;
+      if (st.cameraMode === 'car') st.camBearing = st.heading * 180 / Math.PI;
+      st.bearingVelocity = 0;
+    }
+    st.pendingSnap = false;
+    st.speed = 0; st.vx = 0; st.vy = 0;
+    return true;
+  }
+
+  function constrainToRoads(x0, y0, x1, y1) {
+    if (onRoadAt(x1, y1)) return [x1, y1, false];
+    if (!onRoadAt(x0, y0)) {
+      var n = nearestSeg(x0, y0, 3000);
+      if (!n) return [x0, y0, false];
+      var r = n.s.hw / 2;
+      if (n.d <= r + 0.15) return [x0, y0, false];
+      var frac = (n.d - r) / n.d;
+      return [x0 + (n.px - x0) * frac, y0 + (n.py - y0) * frac, false];
+    }
+    var lo = 0, hi = 1;
+    for (var i = 0; i < 9; i++) {
+      var mid = (lo + hi) / 2;
+      if (onRoadAt(x0 + (x1 - x0) * mid, y0 + (y1 - y0) * mid)) lo = mid; else hi = mid;
+    }
+    var cx = x0 + (x1 - x0) * lo, cy = y0 + (y1 - y0) * lo;
+    var rx = (x1 - x0) * (1 - lo), ry = (y1 - y0) * (1 - lo);
+    var bestX = cx, bestY = cy, bestLen = 0;
+    var tries = [[cx + rx, cy], [cx, cy + ry]];
+    for (var k = 0; k < tries.length; k++) {
+      var tx = tries[k][0], ty = tries[k][1];
+      var l2 = 0, h2 = 1;
+      if (onRoadAt(tx, ty)) l2 = 1;
+      else {
+        for (var q = 0; q < 6; q++) {
+          var m2 = (l2 + h2) / 2;
+          if (onRoadAt(cx + (tx - cx) * m2, cy + (ty - cy) * m2)) l2 = m2; else h2 = m2;
+        }
+      }
+      var sx = cx + (tx - cx) * l2, sy = cy + (ty - cy) * l2;
+      var sl = Math.hypot(sx - cx, sy - cy);
+      if (sl > bestLen) { bestLen = sl; bestX = sx; bestY = sy; }
+    }
+    return [bestX, bestY, true];
+  }
+
+  function steerCurve(x) {
+    var dz = 0.12;
+    var a = Math.abs(x);
+    if (a <= dz) return 0;
+    var n = (a - dz) / (1 - dz);
+    var e = 0.35 * n + 0.65 * n * n * n;
+    return (x < 0 ? -1 : 1) * e;
+  }
+
   function stepPhysics(dt, m, now) {
     var gas = 0, brake = 0, steer = 0, handbrake = false;
     var k = st.keys;
@@ -944,37 +1102,40 @@
     if (st.stick.active) {
       var sdx = st.stick.dx, sdy = st.stick.dy;
       var smag = Math.hypot(sdx, sdy);
-      if (smag > 0.12) {
-        if (st.cameraMode === 'north') {
-          // 360-degree intuitive bird's-eye stick: car turns smoothly toward stick vector!
-          var targetHeading = Math.atan2(sdx, -sdy);
-          var diff = normAngle(targetHeading - st.heading);
-          steer = clamp(diff * 2.1, -1, 1);
-          if (!st.pedal.brake) {
-            gas = Math.max(gas, clamp((smag - 0.1) / 0.85, 0, 1));
-          }
-        } else {
-          // Car-up mode: X steers, Y up = gas, Y down = brake/reverse
-          steer = clamp(sdx * 1.25, -1, 1);
-          if (sdy < -0.15) gas = Math.max(gas, clamp((-sdy - 0.15) / 0.8, 0, 1));
-          else if (sdy > 0.25) brake = Math.max(brake, clamp((sdy - 0.25) / 0.7, 0, 1));
-        }
+      if (st.cameraMode === 'north') {
+        if (Math.abs(sdx) > 0.12) steer = clamp(steer + sdx, -1, 1);
+        var fwd = sdx * Math.sin(st.heading) + (-sdy) * Math.cos(st.heading);
+        if (!st.pedal.brake && smag > 0.18 && fwd > 0.1) gas = Math.max(gas, clamp(fwd, 0, 1));
+        else if (smag > 0.3 && fwd < -0.35) brake = Math.max(brake, clamp(-fwd, 0, 1));
+      } else {
+        steer = clamp(steer + sdx, -1, 1);
+        if (sdy < -0.15) gas = Math.max(gas, clamp((-sdy - 0.15) / 0.8, 0, 1));
+        else if (sdy > 0.25) brake = Math.max(brake, clamp((sdy - 0.25) / 0.7, 0, 1));
       }
     }
+
+    var steerTarget = steerCurve(steer);
+    var steerRate = 3.2;
+    var sStep = steerRate * dt;
+    if (steerTarget === 0) sStep *= 1.8;
+    st.steerSmooth += clamp(steerTarget - st.steerSmooth, -sStep, sStep);
+    if (Math.abs(st.steerSmooth) < 0.002 && steerTarget === 0) st.steerSmooth = 0;
+    steer = st.steerSmooth;
 
     if (st.cameraMode === 'car' && st.pedal.brake) gas = 0;
     st.braking = brake > 0.1 || handbrake;
     st.steerVisual += (steer - st.steerVisual) * Math.min(1, dt * 12);
 
     var handling = vehicle();
-    var maxFwd = (st.onRoad ? 26.5 : 10.5) * handling.speed; // ~59 mph on road, ~23 mph off-road
-    var maxRev = -7.5;
-    var accel = (st.onRoad ? 19.0 : 11.0) * handling.accel;
-    var brakeDecel = 27.0 * (.65 + .35 * handling.grip);
-    var drag = st.onRoad ? 0.55 : 2.2;
+    var maxFwd = 29.0 * handling.speed; // coupe ~65 mph
+    var maxRev = -5.0;
+    var accel = 8.6 * handling.accel; // coupe 0-60 mph in ~5-6 s
+    var brakeDecel = 9.5 * (.65 + .35 * handling.grip);
+    var drag = 0.12;
 
     if (gas > 0) {
-      st.speed += gas * accel * dt;
+      var headroom = clamp(1 - Math.max(0, st.speed) / maxFwd, 0, 1);
+      st.speed += gas * accel * (0.35 + 0.65 * Math.sqrt(headroom)) * dt * (st.speed < 0 ? 1.6 : 1);
     }
     if (brake > 0) {
       if (st.speed > 0.8) st.speed = Math.max(0, st.speed - brake * brakeDecel * dt);
@@ -994,23 +1155,26 @@
     if (Math.abs(st.speed) < 0.06 && gas === 0 && brake === 0) st.speed = 0;
     st.speed = clamp(st.speed, maxRev, maxFwd);
 
-    // Steering rate scales cleanly with speed
-    var speedFactor = clamp(Math.abs(st.speed) / 5.5, 0, 1);
+    // Yaw rate: ~60 deg/s at low speed tapering to ~15 deg/s at 60 mph.
+    var mphNow = Math.abs(st.speed) * 2.23694;
+    var yawDeg = mphNow <= 15 ? 60 - (mphNow / 15) * 10 : Math.max(12, 50 - ((mphNow - 15) / 45) * 35);
+    var speedFactor = clamp(Math.abs(st.speed) / 1.6, 0, 1);
     var dirSign = st.speed >= -0.05 ? 1 : -1;
-    var turnRate = (handbrake ? 3.4 : 2.65) * handling.turn * speedFactor * dirSign;
-    st.heading = normAngle(st.heading + steer * turnRate * dt);
+    var turnRate = (yawDeg * Math.PI / 180) * (handbrake ? 1.25 : 1) * handling.turn * speedFactor * dirSign;
+    st.yawRate = steer * turnRate;
+    st.heading = normAngle(st.heading + st.yawRate * dt);
 
     // Arcade drift velocity blend
     var targetVx = Math.sin(st.heading) * st.speed;
     var targetVy = Math.cos(st.heading) * st.speed;
-    var grip = (handbrake ? 2.4 : (st.onRoad ? 6.8 : 4.2)) * handling.grip;
+    var grip = (handbrake ? 2.4 : 7.5) * handling.grip;
     var blend = 1 - Math.exp(-grip * dt);
     st.vx += (targetVx - st.vx) * blend;
     st.vy += (targetVy - st.vy) * blend;
 
     // Lateral slip for subtle tire marks
     var slip = Math.abs(st.vx * Math.cos(st.heading) - st.vy * Math.sin(st.heading));
-    if (slip > 3.2 && Math.abs(st.speed) > 7 && st.onRoad) {
+    if (slip > 3.2 && Math.abs(st.speed) > 7) {
       st.skids.push({ lng: st.lng, lat: st.lat, heading: st.heading, alpha: 0.42 });
       if (st.skids.length > 65) st.skids.shift();
     }
@@ -1019,10 +1183,37 @@
       if (st.skids[s].alpha <= 0) st.skids.splice(s, 1);
     }
 
-    // Move car in world coordinates (no boundaries — free roam anywhere on Earth!)
+    // Move car in world coordinates: 1 deg lat = 111,320 m; 1 deg lng = 111,320 m * cos(lat).
     var cosLat = Math.max(0.15, Math.cos(st.lat * Math.PI / 180));
-    st.lng = wrapLng(st.lng + (st.vx * dt) / (111320 * cosLat));
-    st.lat = clamp(st.lat + (st.vy * dt) / 111320, -82, 82);
+    var nextLng = wrapLng(st.lng + (st.vx * dt) / (111320 * cosLat));
+    var nextLat = clamp(st.lat + (st.vy * dt) / 111320, -82, 82);
+
+    // Streets only.
+    refreshRoads(m, now, false);
+    st.curbHit = false;
+    if (!roads.ready) {
+      st.speed = 0; st.vx = 0; st.vy = 0;
+    } else {
+      if (st.pendingSnap) snapCarToRoad(m, st.pendingSnapHeading);
+      var p0 = toLocal(st.lng, st.lat), p1 = toLocal(nextLng, nextLat);
+      var res = constrainToRoads(p0[0], p0[1], p1[0], p1[1]);
+      if (res[2]) {
+        st.curbHit = true;
+        roads.curbHits++;
+        roads.bumpAt = now;
+        var movedX = res[0] - p0[0], movedY = res[1] - p0[1];
+        var wantLen = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+        var gotLen = Math.hypot(movedX, movedY);
+        var keep = wantLen > 0.0001 ? clamp(gotLen / wantLen, 0, 1) : 0;
+        var factor = 0.35 + 0.6 * keep;
+        st.speed *= factor;
+        st.vx = dt > 0 ? movedX / dt : 0;
+        st.vy = dt > 0 ? movedY / dt : 0;
+        if (Math.abs(st.speed) < 0.3 && keep < 0.2) { st.speed = 0; st.vx = 0; st.vy = 0; }
+      }
+      var ll = fromLocal(res[0], res[1]);
+      st.lng = ll[0]; st.lat = ll[1];
+    }
 
     // Collect coins
     for (var i = st.coins.length - 1; i >= 0; i--) {
@@ -1054,12 +1245,12 @@
 
   function cameraTargets() {
     var chase = st.cameraMode === 'car';
-    var speedPart = clamp(Math.abs(st.speed) / 30, 0, 1);
+    var speedPart = clamp(Math.abs(st.speed) / 29, 0, 1);
     return {
       bearing: chase ? st.heading * 180 / Math.PI : 0,
-      pitch: chase ? 57 + (st.hasTerrain ? clamp(Math.abs(st.grade) * 12, 0, 3) : 0) :
+      pitch: chase ? 55 + speedPart * 4 + (st.hasTerrain ? clamp(Math.abs(st.grade) * 12, 0, 3) : 0) :
         (st.hasTerrain ? clamp(12 + Math.abs(st.grade) * 38, 10, 26) : 0),
-      zoom: chase ? 17.5 - speedPart * 0.35 : 17.85 - speedPart * 0.55,
+      zoom: chase ? 18.9 - speedPart * 0.45 : 18.6 - speedPart * 0.5,
       offset: chase ? 1 : 0
     };
   }
@@ -1104,11 +1295,11 @@
   /* ---- Garage: five lightweight vehicles drawn by the same renderer ---- */
   var CAR_KEY = 'castle_maps_game_car_v1';
   var CARS = {
-    coupe:       { name: 'Sports coupe', note: 'Quick and agile', w: 22, h: 44, z: 6, cab: 6, front: -10, back: 12, speed: 1, accel: 1, turn: 1, grip: 1 },
-    suv:         { name: 'SUV', note: 'Stable and sure-footed', w: 25, h: 48, z: 10, cab: 10, front: -12, back: 20, speed: .91, accel: .78, turn: .88, grip: 1.12 },
-    pickup:      { name: 'Pickup truck', note: 'Heavy, slower to turn', w: 26, h: 53, z: 10, cab: 10, front: -12, back: 3, speed: .80, accel: .62, turn: .74, grip: .92 },
-    muscle:      { name: 'Muscle car', note: 'Fast and playful in corners', w: 25, h: 49, z: 7, cab: 6, front: -3, back: 15, speed: 1.17, accel: 1.12, turn: .91, grip: .57 },
-    convertible: { name: 'Classic convertible', note: 'Light and nimble', w: 22, h: 46, z: 6, cab: 4, front: -8, back: 13, speed: .94, accel: .91, turn: 1.10, grip: .88 }
+    coupe:       { len: 4.5, wid: 1.9, name: 'Sports coupe', note: 'Quick and agile', w: 22, h: 44, z: 6, cab: 6, front: -10, back: 12, speed: 1, accel: 1, turn: 1, grip: 1 },
+    suv:         { len: 4.9, wid: 2.0, name: 'SUV', note: 'Stable and sure-footed', w: 25, h: 48, z: 10, cab: 10, front: -12, back: 20, speed: .91, accel: .78, turn: .88, grip: 1.12 },
+    pickup:      { len: 5.5, wid: 2.05, name: 'Pickup truck', note: 'Heavy, slower to turn', w: 26, h: 53, z: 10, cab: 10, front: -12, back: 3, speed: .80, accel: .62, turn: .74, grip: .92 },
+    muscle:      { len: 4.8, wid: 1.95, name: 'Muscle car', note: 'Fast and playful in corners', w: 25, h: 49, z: 7, cab: 6, front: -3, back: 15, speed: 1.17, accel: 1.12, turn: .91, grip: .57 },
+    convertible: { len: 4.6, wid: 1.85, name: 'Classic convertible', note: 'Light and nimble', w: 22, h: 46, z: 6, cab: 4, front: -8, back: 13, speed: .94, accel: .91, turn: 1.10, grip: .88 }
   };
   var PAINTS = [
     { id: 'auto', name: 'Match theme' },
@@ -1458,6 +1649,25 @@
     ctx.restore();
   }
 
+  // Screen pixels per ground meter across the view (not foreshortened by pitch).
+  function pxPerMeter(m) {
+    try {
+      var b = m.getBearing() * Math.PI / 180;
+      var east = Math.cos(b), north = -Math.sin(b);
+      var dist = 10;
+      var cosLat = Math.max(0.15, Math.cos(st.lat * Math.PI / 180));
+      var a = m.project([st.lng, st.lat]);
+      var c = m.project([st.lng + east * dist / (111320 * cosLat), st.lat + north * dist / 111320]);
+      var px = Math.hypot(c.x - a.x, c.y - a.y) / dist;
+      if (isFinite(px) && px > 0.01) return px;
+    } catch (e) {}
+    return 40075016.686 * Math.cos(st.lat * Math.PI / 180) / (512 * Math.pow(2, m.getZoom()));
+  }
+  function carScale(m) {
+    var v = vehicle();
+    return (v.len * pxPerMeter(m)) / v.h;
+  }
+
   function drawCar(ctx,cx,cy,angleRad,doorOpenAmt,blinkPower) {
     var m=getMap();
     var chase=st.cameraMode==='car';
@@ -1465,10 +1675,10 @@
     var t=clamp(pitch/57,0,1);
     var v=vehicle();
     var night=isNightMode();
-    var scale=1+(.7*t);
-    if(st.cameraMode==='car') scale=1.55+(.15*t);
-    else if(t>0) scale=1+(.7*t);
-    if(st.cameraMode==='north' && t===0 && st.phase==='intro') scale=1.25;
+    var scale = m ? carScale(m) : 0.6;
+    st.carScale = scale;
+    st.carLengthPx = v.h * scale;
+    st.pxPerM = m ? pxPerMeter(m) : 0;
     // Chase sprite stays aligned with the screen while the camera follows.
     var angle=chase?(1-t)*angleRad:angleRad;
 
@@ -1515,6 +1725,26 @@
     var camRad = st.camBearing * Math.PI / 180;
     var carScreenAngle = st.heading - camRad;
     var night = isNightMode();
+
+    // Faint speed streaks at high speed.
+    var streakAmt = clamp((Math.abs(st.speed) * 2.23694 - 32) / 30, 0, 1);
+    if (streakAmt > 0.02 && st.phase === 'drive') {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(carScreenAngle);
+      var seed = Math.floor(now / 45);
+      for (var si = 0; si < 10; si++) {
+        var rnd = ((seed * 9301 + si * 49297) % 233280) / 233280;
+        var rnd2 = ((seed * 233 + si * 7919 + 17) % 1000) / 1000;
+        var sx = (si % 2 ? 1 : -1) * (34 + rnd * 120);
+        var sy = -160 + rnd2 * 300 + ((now / 6) % 60);
+        var sl = 26 + streakAmt * 46;
+        ctx.strokeStyle = night ? 'rgba(255,236,190,' + (0.16 * streakAmt).toFixed(3) + ')' : 'rgba(60,50,40,' + (0.14 * streakAmt).toFixed(3) + ')';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, sy + sl); ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // Tire drift marks
     if (st.skids.length > 0) {
@@ -1604,7 +1834,8 @@
         ctx.translate(cx, cy);
         ctx.rotate(carScreenAngle);
         var introScale = 1.55;
-        ctx.scale(introScale * vehicle().w / 22, introScale);
+        var figScale = introScale * ((m && st.carScale) ? st.carScale / 1.55 : 1);
+        ctx.scale(figScale * vehicle().w / 22, figScale);
         if (t < 1.10) {
           var wp = t / 1.10;
           var eased = wp < 0.5 ? 2 * wp * wp : 1 - Math.pow(-2 * wp + 2, 2) / 2;
@@ -1775,7 +2006,8 @@
     st.heading = typeof opts.heading === 'number' ? opts.heading : 0;
     st.alignStart = typeof opts.heading !== 'number';
     st.alignCheckAt = 0;
-    st.speed = 0; st.vx = 0; st.vy = 0; st.steerVisual = 0; st.braking = false;
+    st.speed = 0; st.vx = 0; st.vy = 0; st.steerVisual = 0; st.braking = false; st.steerSmooth = 0; st.yawRate = 0;
+    roads.ready = false; roads.segs = []; roads.at = 0; roads.curbHits = 0; st.pendingSnap = true; st.pendingSnapHeading = typeof opts.heading !== 'number';
     st.onRoad = true; st.grade = 0; st.hasTerrain = false; st.envCheckAt = 0;
     st.safetyCheckAt = 0; st.pausedForSafety = false;
     st.cameraMode = opts.cameraMode === 'north' ? 'north' : 'car';
@@ -1888,7 +2120,17 @@
         lat: st.lat,
         heading: st.heading,
         speedMph: Math.round(Math.abs(st.speed) * 2.23694),
-        onRoad: st.onRoad,
+        onRoad: roads.ready ? (function(){ var p = toLocal(st.lng, st.lat); return onRoadAt(p[0], p[1]); })() : null,
+        roadsReady: roads.ready,
+        roadSegments: roads.count,
+        curbHits: roads.curbHits,
+        curbHit: !!st.curbHit,
+        steerSmooth: st.steerSmooth || 0,
+        yawRateDeg: (st.yawRate || 0) * 180 / Math.PI,
+        carLengthPx: st.carLengthPx || 0,
+        carLengthM: vehicle().len,
+        pxPerM: st.pxPerM || 0,
+        speedMps: st.speed,
         grade: st.grade,
         hasTerrain: st.hasTerrain,
         score: st.score,
