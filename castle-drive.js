@@ -672,19 +672,23 @@
     '  { name: "thr", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },',
     '  { name: "load", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },',
     '  { name: "lvl", defaultValue: 0, minValue: 0, maxValue: 2, automationRate: "k-rate" },',
-    '  { name: "crackle", defaultValue: 0, minValue: 0, maxValue: 2, automationRate: "k-rate" }',
+    '  { name: "crackle", defaultValue: 0, minValue: 0, maxValue: 2, automationRate: "k-rate" },',
+    '  { name: "shiftFx", defaultValue: 0, minValue: 0, maxValue: 100000, automationRate: "k-rate" }',
     ' ]; }',
     ' constructor() { super(); this.cyc = 0; this.p = null; this.rpm = 700; this.thr = 0; this.load = 0; this.lvl = 0; this.shift = 0;',
     '  this.until = 0; this.cyl = 0; this.env = 0; this.ph = 0; this.exc = 0; this.jit = 1; this.y1 = [0,0]; this.y2 = [0,0]; this.lp = 0;',
+    '  this.fxLast = 0; this.fxT = 10; this.fxDir = 0; this.fxPh = 0; this.fxLp = 0; this.fxEnv = 0;',
     '  this.crack = 0; this.crackleAmt = 0; this.wph = 0; this.rnd = 12345; this.dc = 0; this.dcx = 0; this.out = 0;',
     '  this.port.onmessage = (e) => { const d = e.data; if (d.profile) this.p = d.profile; if (d.rpm !== undefined) this.rpm = d.rpm;',
     '   if (d.thr !== undefined) this.thr = d.thr; if (d.load !== undefined) this.load = d.load; if (d.lvl !== undefined) this.lvl = d.lvl;',
-    '   if (d.shift !== undefined) this.shift = d.shift; if (d.crackle !== undefined) this.crackleAmt = d.crackle; }; }',
+    '   if (d.shift !== undefined) this.shift = d.shift; if (d.shiftFx !== undefined) this.trigger(d.shiftFx); if (d.crackle !== undefined) this.crackleAmt = d.crackle; }; }',
+    ' trigger(v) { if (v !== this.fxLast) { this.fxLast = v; const dir = v % 4; if (dir) { this.fxDir = dir; this.fxT = 0; this.fxPh = 0; } } }',
     ' rand() { this.rnd = (this.rnd * 16807) % 2147483647; return this.rnd / 2147483647; }',
     ' process(inputs, outputs, parameters) {',
     '  if (parameters && parameters.rpm) { this.rpm = parameters.rpm[0]; this.thr = parameters.thr[0]; this.load = parameters.load[0]; this.lvl = parameters.lvl[0]; this.crackleAmt = parameters.crackle[0]; }',
     '  const o = outputs[0][0]; if (!o) return true; const P = this.p; if (!P) { o.fill(0); return true; }',
     '  const sr = sampleRate;',
+    '  if (parameters && parameters.shiftFx) this.trigger(parameters.shiftFx[0]);',
     '  const w1 = 2 * Math.PI * P.r1 / sr, w2 = 2 * Math.PI * P.r2 / sr;',
     '  const dec = Math.exp(-1 / (P.decay * sr * (1.25 - 0.5 * this.load)));',
     '  const lpA = 1 - Math.exp(-2 * Math.PI * (700 + 5200 * P.bright * (0.35 + 0.65 * this.load)) / sr);',
@@ -738,8 +742,28 @@
     '   s = Math.tanh(s * drive) / norm;',
     '   // DC blocker',
     '   const y = s - this.dcx + 0.995 * this.dc; this.dcx = s; this.dc = y;',
+    '   if (this.fxT < 0.30 && P.box) {',
+    '    const B = P.box, ft = this.fxT;',
+    '    if (this.fxDir === 1 && ft < B.cut) {',
+    '     const dip = B.dip * Math.sin(Math.PI * ft / B.cut);',
+    '     const fa = 1 - Math.exp(-6.283185 * (9000 - 7400 * dip) / sr);',
+    '     this.fxLp += fa * (y - this.fxLp);',
+    '     y = this.fxLp * (1 - dip);',
+    '    } else this.fxLp = y;',
+    '    const dur = B.fx === "burble" ? 0.26 : B.fx === "thunk" ? 0.14 : 0.09;',
+    '    if (ft < dur) {',
+    '     const q = ft / dur, env = Math.min(1, ft / 0.004) * (1 - q) * (1 - q);',
+    '     let tr = 0;',
+    '     if (B.fx === "chirp") { this.fxPh += 6.283185 * (620 - 300 * q) / sr; tr = Math.sin(this.fxPh) + 0.25 * Math.sin(this.fxPh * 2); }',
+    '     else if (B.fx === "crack") { this.fxPh += 6.283185 * 115 / sr; tr = n * 0.9 + 0.45 * Math.sin(this.fxPh); }',
+    '     else if (B.fx === "thunk") { this.fxPh += 6.283185 * (B.dip < 0.3 ? 90 : 72 - 25 * q) / sr; tr = Math.sin(this.fxPh) + 0.25 * n; }',
+    '     else if (B.fx === "burble") { this.fxPh += 6.283185 * 48 / sr; tr = (Math.sin(this.fxPh) + 0.5 * Math.sin(this.fxPh * 2)) * (0.6 + 0.4 * Math.sin(ft * 95)); }',
+    '     y += tr * env * B.fxAmt * (this.fxDir === 1 ? 1 : 0.35);',
+    '    }',
+    '    this.fxT += 1 / sr;',
+    '   } else this.fxLp = y;',
     '   this.out += 0.002 * (this.lvl - this.out);',
-    '   o[i] = y * this.out * 0.36;',
+    '   o[i] = Math.max(-1, Math.min(1, y)) * this.out * 0.36;',
     '  }',
     '  if (outputs[0][1]) outputs[0][1].set(o);',
     '  return true;',
@@ -756,7 +780,7 @@
   function setupEngineNode(ctx) {
     if (eng.ready || eng.loading || eng.failed || !snd.eng) return;
     var attach = function(node, kind) {
-      eng.node = node; eng.kind = kind; eng.ready = true;
+      eng.node = node; eng.kind = kind; eng.ready = true; eng.sentFx = eng.fx;
       try { node.connect(snd.eng.gain); } catch (e) {}
       // Retire the old dull tones.
       try { snd.eng.o1.stop(); snd.eng.o2.stop(); } catch (e) {}
@@ -796,7 +820,7 @@
     var v = f(sr);
     return { set: function(d) { v.set(d); }, process: function(out) { v.process([], [[out]]); } };
   }
-  var engMsg = { rpm: 700, thr: 0, load: 0, lvl: 0, crackle: 0 };
+  var engMsg = { rpm: 700, thr: 0, load: 0, lvl: 0, crackle: 0, shiftFx: 0 };
   function postEngine(d) {
     if (!eng.node) return;
     try { eng.node.port.postMessage(d); } catch (e) {}
@@ -812,8 +836,14 @@
         ps.get('load').value = load;
         ps.get('lvl').value = lvl;
         ps.get('crackle').value = crackle;
+        if (eng.sentFx !== eng.fx) {
+          var fxParam = ps.get('shiftFx');
+          fxParam.value = eng.fx;
+          eng.sentFx = eng.fx;
+        }
       } else {
         engMsg.rpm = rpm; engMsg.thr = thr; engMsg.load = load; engMsg.lvl = lvl; engMsg.crackle = crackle;
+        engMsg.shiftFx = eng.fx;
         eng.node.port.postMessage(engMsg);
       }
     } catch (e) {}
