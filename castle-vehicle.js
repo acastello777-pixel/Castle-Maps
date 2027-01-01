@@ -128,8 +128,13 @@
     motion.lastFix = { lon: f.lon, lat: f.lat, time: now, speed: f.speed };
     var r = tracker.fix(f);
     var movingNow = r.moving || r.added > 0 || (f.speed !== null && f.speed >= 1.5);
-    if (movingNow) { motion.stillSince = null; hideStationPrompt(); }
-    else if (!motion.stillSince) motion.stillSince = now;
+    if (movingNow) { motion.stillSince = null; clearTimeout(stationTimer); stationTimer = null; hideStationPrompt(); }
+    else if (!motion.stillSince) {
+      motion.stillSince = now;
+      // One timer per stop; nothing runs while idle otherwise.
+      clearTimeout(stationTimer);
+      stationTimer = setTimeout(function () { stationTimer = null; checkStationStop(); }, 91000);
+    }
     if (r.added > 0) {
       setUsedM(usedM() + r.added);
       save(); syncLegacyOdo();
@@ -644,7 +649,6 @@
     el.querySelector('.cv-pill-x').onclick = function () { lowState.dismissed = true; hideLow(); };
     el.classList.add('cv-show'); lowState.shown = true; placePills();
     chimeIfOn();
-    showRing({ fit: false, holdMs: 12000 });
     stationsAhead().then(function (r) {
       if (!lowState.shown) return;
       var list = r.list.filter(function (s) { return r.mode === 'route' ? s.along <= remainingMi() * MI : s.dist <= remainingMi() * MI; });
@@ -708,6 +712,7 @@
 
   /* ---------------- gas station stop prompt ---------------- */
   var stationPrompt = { shown: false, checking: false };
+  var stationTimer = null;
   function checkStationStop() {
     if (stationPrompt.shown || stationPrompt.checking || !motion.stillSince || !motion.lastFix) return;
     var still = Date.now() - motion.stillSince;
@@ -794,22 +799,30 @@
       if (++tries < 60) setTimeout(wait, 500);
     })();
   }
+  function syncFromInputs() {
+    var mpgEl = $('mpgInput'), rangeEl = $('rangeInput');
+    if (!isEv() && mpgEl && rangeEl) {
+      var m = num(mpgEl.value, S.mpg), r = num(rangeEl.value, S.range);
+      if (m !== S.mpg || r !== S.range) { S.mpg = m; S.range = r; save(); renderAll(); }
+    }
+  }
+  var tripQueued = false;
+  function queueTripFuel() {
+    if (tripQueued) return;
+    tripQueued = true;
+    setTimeout(function () { tripQueued = false; syncFromInputs(); renderTripFuel(); placePills(); }, 250);
+  }
   function watchRoute() {
-    setInterval(function () {
-      renderTripFuel();
-      placePills();
-      checkStationStop();
-      // Legacy reset from elsewhere (e.g. old refuel) while in gas mode.
-      try {
-        if (!isEv() && typeof cxFuelOdo !== 'undefined' && cxFuelOdo && cxFuelOdo.meters === 0 && S.gasUsedM > 0 && cxFuelOdo.saved === 0) { S.gasUsedM = 0; save(); renderAll(); }
-      } catch (e) {}
-      // Inputs may be restored from a saved trip after load.
-      var mpgEl = $('mpgInput'), rangeEl = $('rangeInput');
-      if (!isEv() && mpgEl && rangeEl) {
-        var m = num(mpgEl.value, S.mpg), r = num(rangeEl.value, S.range);
-        if (m !== S.mpg || r !== S.range) { S.mpg = m; S.range = r; save(); renderAll(); }
-      }
-    }, 1500);
+    // No polling: react to the trip summary being rewritten (route set, progress, cleared).
+    try {
+      var sum = $('tripSummary');
+      if (sum && window.MutationObserver) new MutationObserver(queueTripFuel).observe(sum, { childList: true, characterData: true, subtree: true });
+    } catch (e) {}
+    try {
+      var menu = $('mainMenuPanel');
+      if (menu && window.MutationObserver) new MutationObserver(function () { syncFromInputs(); renderAll(); }).observe(menu, { attributes: true, attributeFilter: ['aria-hidden', 'class'] });
+    } catch (e) {}
+    window.addEventListener('resize', function () { if (lowState.shown || stationPrompt.shown) placePills(); });
     try {
       new MutationObserver(function () { if (ring.visible) applyRingPaint(true); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     } catch (e) {}
@@ -837,7 +850,7 @@
     showLow: showLow, checkLow: checkLow, stationsAhead: stationsAhead,
     tripFuelInfo: tripFuelInfo, renderTripFuel: renderTripFuel,
     lookupFuelPrice: lookupFuelPrice, ttState: ttState,
-    showStationPrompt: showStationPrompt, addStationStop: addStationStop,
+    showStationPrompt: showStationPrompt, checkStationStop: checkStationStop, addStationStop: addStationStop,
     _motion: motion, haversine: hav
   };
 
