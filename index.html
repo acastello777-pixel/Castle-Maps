@@ -37754,6 +37754,7 @@ function buildSheet(){
  sheet.querySelector('.crew-shuffle').onclick=function(){draft=shuffleCrew();tab={p:0,t:0};renderSheet();};
  sheet.querySelector('.crew-reset').onclick=function(){draft=clone(DEFAULT);draft.stock=true;tab={p:0,t:0};renderSheet();};
  sheet.querySelector('.crew-save').onclick=function(){
+  if(!draft.stock)draft.people.forEach(function(person){genderPerson(person);});
   try{ if(draft.stock)localStorage.removeItem(KEY); else localStorage.setItem(KEY,JSON.stringify({v:1,people:draft.people,pets:draft.pets})); }catch(e){}
   saved=draft.stock?null:clone(draft);
   close();
