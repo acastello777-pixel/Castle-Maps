@@ -31,9 +31,9 @@
     cameraCornerLook: 0.14,      // rad subtle look-into-corner yaw anticipation from steer/yawRate
     cameraSideSwing: 0.78,       // m lateral camera offset opposite slide so car flank & apex read clearly
     cameraBaseFovPortrait: 78,   // deg base vertical FOV in portrait
-    cameraSpeedFovPortrait: 18,  // deg strong speed-based FOV widen in portrait (78 -> 96 deg)
+    cameraSpeedFovPortrait: 15,  // deg strong speed-based FOV widen in portrait (78 -> 96 deg)
     cameraBaseFovLandscape: 56,  // deg base vertical FOV in landscape
-    cameraSpeedFovLandscape: 18, // deg strong speed-based FOV widen in landscape (56 -> 74 deg)
+    cameraSpeedFovLandscape: 16, // deg strong speed-based FOV widen in landscape (56 -> 74 deg)
     // --- Chassis suspension tunables ---
     bodyRollStrength: 0.145,     // rad (~8.3 deg) Z-axis chassis tilt away from cornering
     bodyRollDriftBonus: 0.055    // rad extra Z-axis tilt leaning into a sustained drift
@@ -786,7 +786,7 @@
   var bestEl = null;
   var surfEl = null;
   var stageBtnEl = null, stageMenuEl = null, stageMenuOpen = false;
-  var resetBtnEl = null, resetVeilEl = null;
+  var resetBtnEl = null, resetVeilEl = null, lastResetVis = false;
   var carPhys = null;
 
   var st = {
@@ -1383,7 +1383,7 @@
     if (resetBtnEl && resetBtnEl.parentNode) resetBtnEl.parentNode.removeChild(resetBtnEl);
     if (resetVeilEl && resetVeilEl.parentNode) resetVeilEl.parentNode.removeChild(resetVeilEl);
     hudEl = null; cityBtnEl = null; stageBtnEl = null; stageMenuEl = null; stageMenuOpen = false;
-    resetBtnEl = null; resetVeilEl = null;
+    resetBtnEl = null; resetVeilEl = null; lastResetVis = false;
     unmountDriftHud3();
     lapEl = null; timerEl = null; bestEl = null; surfEl = null;
   }
@@ -1397,7 +1397,7 @@
     setHudText(timerEl, fmtTime(st.lapTime));
     setHudText(bestEl, fmtTime(st.bestLap));
     setHudText(surfEl, st.airborne ? 'AIR' : (SURFACES[st.surface] ? SURFACES[st.surface].label : 'GRAVEL'));
-    if (resetBtnEl) resetBtnEl.classList.toggle('visible', !!st.resetVisible);
+    var rv = !!st.resetVisible; if (resetBtnEl && rv !== lastResetVis) { lastResetVis = rv; resetBtnEl.classList.toggle('visible', rv); }
     syncDriftHud3();
   }
 
@@ -2257,8 +2257,8 @@
     var postBld=makeBuilder(T);
     postBld.add(box,activeStage.id==='montecarlo'?'#e8e3d5':'#8c6b48',0,.68,0,.20,1.36,.20);
     postBld.add(box,activeStage.id==='montecarlo'?'#cf4436':'#efe6d2',0,1.16,0,.24,.28,.24);
-    postBld.add(cone,'#557042',.48,.26,.22,.34,.56,.34,.18,.4,-.14);
-    postBld.add(cone,'#647e4c',-.42,.22,-.26,.28,.48,.28,-.15,1.2,.16);
+    var tuftCone=new T.ConeGeometry(1,1,3,1);
+    postBld.add(tuftCone,'#587344',.44,.24,.18,.34,.52,.34,.14,.4,-.12);
     stageColliders = [];
     var placements={tree:[],broadleaf:[],rock:[],hay:[],tire:[],post:[]};
     function place(kind,x,y,scale,rot,hint) {
@@ -2297,8 +2297,8 @@
         place(kk,smp.x+smp.nx*side*distance,smp.y+smp.ny*side*distance,
           isTreeKind ? (1.15 + rng() * 1.05) : kk === 'rock' ? (.65 + rng() * 1.15) : 1,
           kk==='hay'||kk==='tire'?-Math.atan2(smp.ty,smp.tx):rng()*Math.PI*2,i);
-        if (i % 2 === 0 && smp.surface !== 'water') {
-          var postDist = TRACK_HALF_W + 0.72 + (side > 0 ? 0.16 : 0);
+        if (i % 3 === 0 && smp.surface !== 'water') {
+          var postDist = TRACK_HALF_W + 0.78 + (side > 0 ? 0.16 : 0);
           place('post', smp.x + smp.nx * side * postDist, smp.y + smp.ny * side * postDist, 1, -Math.atan2(smp.ty, smp.tx), i);
         }
       }
