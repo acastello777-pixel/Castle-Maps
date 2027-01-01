@@ -12,6 +12,20 @@
   var TRACK_HALF_W = 11.5; // 23 m wide rally stage (generous for drifts)
   var SHOULDER_W = 4.8; // outer barrier at 16.3 m from centerline
 
+  // =========================================================================
+  // EASY-TO-TUNE RALLY HANDLING, CAMERA & BODY-ROLL CONSTANTS
+  // Core physics values live at the top of castle-carphysics.js (TUNING);
+  // override any key below to customize rally-stage feel, camera lag & roll.
+  // =========================================================================
+  var RALLY_HANDLING = {
+    cameraFollowLag: 0.28,       // s chase camera rotational lag during a drift (shows slip angle)
+    cameraGripFollow: 8.5,       // 1/s chase camera rotational follow rate in normal grip
+    cameraDriftSlipTrack: 0.85,  // 0..1 how strongly camera tracks velocity vector during a slide
+    cameraGripSlipTrack: 0.45,   // 0..1 subtle velocity tracking in normal grip
+    bodyRollStrength: 0.125,     // rad (~7.2 deg) Z-axis chassis tilt when cornering
+    bodyRollDriftBonus: 0.045    // rad extra Z-axis tilt leaning into a sustained drift
+  };
+
   // Exposed car definition (compatible with future car/sound hooks)
   var CAR_DEF = {
     id: 'rally',
@@ -957,7 +971,7 @@
     var ground=!st.airborne&&forward>6;
     var sliding=ground&&angle<75&&angle>(drift.active&&drift.fadeTime<=.4?5.5:8);
     var waterSplash = !st.airborne && st.surface === 'water' && speed > 6;
-    var smokeSlide = ground && (sliding || (st.handbrake && speed > 7));
+    var smokeSlide = ground && (sliding || st.drifting || (st.handbrake && speed > 7));
     if (smokeSlide || waterSplash) {
       var rate = waterSplash ? 34 : 27;
       smokeAccum += dt * rate * (smokeLimit() / MAX_SMOKE);
@@ -1539,7 +1553,11 @@
       var right = elevation(st.x + rx * .85, st.y + ry * .85, st.trackIdx, true);
       var left = elevation(st.x - rx * .85, st.y - ry * .85, st.trackIdx, true);
       pitchTarget = Math.atan2(front - rear, 2.7) + acceleration * .0018;
-      rollTarget = Math.atan2(right - left, 1.7) + st.steer * clamp(st.speed / 25, 0, 1) * .065;
+      var rollStr = (carPhys && carPhys.config && carPhys.config.bodyRollStrength !== undefined) ? carPhys.config.bodyRollStrength : RALLY_HANDLING.bodyRollStrength;
+      var rollDrift = (carPhys && carPhys.config && carPhys.config.bodyRollDriftBonus !== undefined) ? carPhys.config.bodyRollDriftBonus : RALLY_HANDLING.bodyRollDriftBonus;
+      var steerRoll = st.steer * clamp(st.speed / 22, 0, 1) * rollStr;
+      var driftRoll = (st.driftDir || 0) * (st.driftBlend || 0) * clamp((st.driftAngleDeg || 0) / 30, 0, 1.2) * rollDrift;
+      rollTarget = Math.atan2(right - left, 1.7) + clamp(steerRoll + driftRoll, -(rollStr + rollDrift), rollStr + rollDrift);
       if (st.surface === 'gravel' || st.surface === 'mud' || st.surface === 'offtrack') {
         var rough = st.surface === 'gravel' ? .009 : .018;
         pitchTarget += Math.sin(st.lapTime * 31) * rough * clamp(st.speed / 20, 0, 1);
@@ -1560,14 +1578,23 @@
   function updateCamera3(dt) {
     st.camX = st.x;
     st.camY = st.y;
+    var dBlend = st.driftBlend || 0;
     var target = st.heading;
     var fwd = st.vx * Math.sin(st.heading) - st.vy * Math.cos(st.heading);
     if (st.speed > 5 && fwd > 2) {
       var slip = wrapAngle(Math.atan2(st.vx, -st.vy) - st.heading);
-      if (Math.abs(slip) < 1.25) target += slip * .7;
+      if (Math.abs(slip) < 1.35) {
+        // Track velocity vector more strongly during a drift so the sideways slip angle reads clearly
+        var slipWeight = lerp(RALLY_HANDLING.cameraGripSlipTrack, RALLY_HANDLING.cameraDriftSlipTrack, dBlend);
+        target += slip * slipWeight;
+      }
     }
+    var camLag = (carPhys && carPhys.config && carPhys.config.cameraFollowLag) || RALLY_HANDLING.cameraFollowLag;
+    var gripFollow = (carPhys && carPhys.config && carPhys.config.cameraGripFollow) || RALLY_HANDLING.cameraGripFollow;
+    var driftFollow = 1 / Math.max(0.08, camLag);
+    var followRate = lerp(gripFollow, driftFollow, dBlend);
     var diff = wrapAngle(target - st.camAngle);
-    st.camAngle = wrapAngle(st.camAngle + diff * (1 - Math.exp(-7.5 * dt)));
+    st.camAngle = wrapAngle(st.camAngle + diff * (1 - Math.exp(-followRate * dt)));
 
     var sp = clamp((st.speed - 5) / 49, 0, 1);
     st.camSpeed += (sp - st.camSpeed) * (1 - Math.exp(-3.2 * dt));
@@ -2994,6 +3021,7 @@ var shadowBase=new Float32Array(shadowAttr.array);
       st.steer = ps.steer; st.braking = ps.braking; st.handbrake = ps.handbrake;
       st.accelLong = ps.accelLong; st.accelLat = ps.accelLat;
       st.drifting = ps.drifting; st.driftDir = ps.driftDir;
+      st.driftBlend = ps.driftBlend; st.slipAngle = ps.slipAngle;
       st.counterSteer = ps.counterSteer; st.driftAngleDeg = ps.driftAngleDeg;
     } else {
       st.x += st.vx * dt; st.y += st.vy * dt; st.speed = Math.hypot(st.vx, st.vy);
@@ -3733,7 +3761,10 @@ var shadowBase=new Float32Array(shadowAttr.array);
         drifting: st.drifting,
         driftDir: st.driftDir,
         counterSteer: st.counterSteer,
-        driftAngleDeg: st.driftAngleDeg
+        driftBlend: st.driftBlend || 0,
+        slipAngle: st.slipAngle || 0,
+        driftAngleDeg: st.driftAngleDeg,
+        camAngle: st.camAngle
       };
     }
   };

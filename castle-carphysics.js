@@ -1,22 +1,23 @@
 /* Castle Maps — Reusable Arcade Drift & Car Physics Module (castle-carphysics.js)
  *
- * Zero-allocation arcade-rally slip-angle physics with counter-steer drift assist
- * and angle stabilization (Art of Rally / Forza Horizon style, tuned for touch & keys).
+ * Snappy, Art of Rally-inspired low-poly arcade rally physics with:
+ *   - Thumbstick deadzone, asymmetric input lerping & speed-sensitive steering
+ *   - 2-button drift initiation (BRK tap + hard steer, or full-lock high-speed flick)
+ *   - Angular separation between visual heading and velocity vector
+ *   - Counter-steer drift assist & anti-spin balance for holding wide slides
+ *   - Smooth velocity-to-heading snap-back with subtle exit speed boost
+ *   - Zero per-frame allocations (all state mutated in place)
+ *
  * Shared by CastleRally (rally stages) and CastleDrive (3D free-roam).
  *
  * STABLE PUBLIC API (window.CastleCarPhysics, also CommonJS module.exports):
- *   CastleCarPhysics.VERSION                   -> '1.0.0'
+ *   CastleCarPhysics.VERSION                   -> '2.0.0'
+ *   CastleCarPhysics.TUNING                    -> grouped top-level tuning constants
  *   CastleCarPhysics.SURFACES                  -> preset map: gravel, tarmac, water, offtrack, city, wet, snow
- *   CastleCarPhysics.DEFAULT_CONFIG            -> default car tuning parameters
+ *   CastleCarPhysics.DEFAULT_CONFIG            -> alias of TUNING (back-compatible)
  *   CastleCarPhysics.create(config?)           -> CarInstance { step, reset, state, config }
  *   CastleCarPhysics.createState(init?)        -> plain State object
  *   CastleCarPhysics.step(state, dt, input, surface, config?) -> state (in-place, zero GC)
- *
- * CarInstance:
- *   car.step(dt, input, surface) -> state
- *   car.reset(init?)             -> state
- *   car.state                    -> live State object
- *   car.config                   -> merged config object
  *
  * Coordinate convention:
  *   +x = East, +y = South, heading = 0 is North (0, -1), heading = +PI/2 is East (+1, 0).
@@ -24,20 +25,83 @@
  *
  * Input:   { steer: -1..1, gas: 0..1, brake: 0..1, handbrake: boolean }
  * Surface: preset name string OR { grip, driftGrip, drag, maxSpeed, driftBias?, slipDrag?, splashDrag?, label? }
- *
- * State output fields:
- *   x, y, vx, vy, heading, yawRate, speed (m/s), speedMph,
- *   vFwd, vLat, steer (smoothed -1..1), rawSteer (-1..1),
- *   slipAngle (rad, signed), driftAngleDeg (deg, >= 0),
- *   drifting (bool), driftDir (-1|0|1), driftBlend (0..1), counterSteer (0..1),
- *   braking (bool), handbrake (bool), airborne (bool),
- *   accelLong (m/s^2), accelLat (m/s^2), wheelSpin (0..1),
- *   surface (string), waterSplashTimer (s)
  */
 (function(root) {
   'use strict';
 
-  var VERSION = '1.0.0';
+  var VERSION = '2.0.0';
+  var DEG2RAD = Math.PI / 180;
+  var RAD2DEG = 180 / Math.PI;
+  var MPS_TO_MPH = 2.23694;
+
+  // =========================================================================
+  // EASY-TO-TUNE PHYSICS & HANDLING CONSTANTS
+  // Adjust these values to dial in how snappy, grippy, or slidey the car feels.
+  // =========================================================================
+  var TUNING = {
+    // --- Speed & Power ---
+    maxSpeed: 71.5264,              // m/s absolute top speed cap (160 mph)
+    maxSpeedScale: 1.0,             // multiplier on surface.maxSpeed
+    acceleration: 27.0,             // m/s^2 launch acceleration
+    reverseAccel: 13.0,             // m/s^2 reverse acceleration
+    brakeDecel: 34.0,               // m/s^2 normal straight-line braking deceleration
+    handbrakeDecel: 9.0,            // m/s^2 keyboard handbrake longitudinal scrub
+    maxReverseSpeed: 15.0,          // m/s max reverse speed
+
+    // --- Thumbstick Steering ---
+    steerDeadzone: 0.08,            // resting-thumb deadzone (0..1) to prevent jitter
+    steerLerpIn: 11.5,              // 1/s turn-in smoothing rate
+    steerLerpOut: 16.5,             // 1/s return-to-center & counter-steer smoothing rate
+    turnSpeed: 2.35,                // rad/s base grip yaw rate
+    highSpeedSteerFade: 0.020,      // reduces twitchiness on high-speed straights (120+ mph)
+    minHighSpeedSteer: 0.42,        // floor on speed-sensitive steering scale
+
+    // --- Grip & Gravel Drift Angles ---
+    normalGrip: 6.4,                // 1/s baseline normal lateral tire grip (per-surface overrides)
+    driftGrip: 2.15,                // 1/s baseline drift lateral tire grip (lower = wider slide)
+    driftSlipAngle: 30.0,           // deg target slip angle during a balanced drift
+    driftDeepSlipAngle: 38.0,       // deg target slip angle when steering deeper into corner
+    driftCounterSlipAngle: 26.0,    // deg steady slip angle while holding counter-steer
+    driftMaxSafeAngle: 52.0,        // deg anti-spin soft ceiling (prevents 180 deg spin-outs)
+
+    // --- 2-Button Drift Initiation (GAS + BRK) ---
+    driftMinSpeed: 12.0,            // m/s (~27 mph) min forward speed to initiate a drift
+    driftHoldMinSpeed: 6.5,         // m/s (~15 mph) below this speed, drift exits cleanly
+    driftBrakeSteerThreshold: 0.60, // |steer| > 0.60 + BRK tap/hold kicks the rear out
+    driftFlickSteerThreshold: 0.85, // |steer| > 0.85 at high speed triggers Scandinavian flick
+    driftFlickMinSpeed: 22.0,       // m/s (~49 mph on gravel) min speed for full-lock flick drift
+    driftBrakeDecel: 4.2,           // m/s^2 light speed scrub during BRK-drift (keeps >80% speed)
+    driftEntryKick: 2.45,           // rad/s yaw kick on drift entry to step the rear out immediately
+    driftEntryLatFrac: 0.16,        // fraction of speed rotated into initial rear step-out on BRK entry
+
+    // --- Drift Assist, Counter-Steer & Exit Boost ---
+    driftAssistStrength: 7.2,       // proportional drift-angle stabilizer gain
+    driftAssistDamping: 1.85,       // derivative damping gain (smooth, zero wobble)
+    driftTurnAuthority: 1.85,       // corner carving authority while sliding
+    driftThrottleKick: 3.4,         // sideways rear drive on throttle during gravel/loose slides
+    driftExitSnapGrip: 8.5,         // 1/s velocity-to-heading alignment rate when straightening stick
+    driftExitBoost: 2.6,            // m/s subtle forward speed boost on clean drift exit
+    driftExitBoostTime: 0.35,       // s duration of exit speed boost
+
+    // --- Chase Camera & Body Roll (read by castle-rally.js) ---
+    cameraFollowLag: 0.28,          // s chase camera angular lag during a drift (shows slip angle)
+    cameraGripFollow: 8.5,          // 1/s chase camera angular follow rate in normal grip
+    bodyRollStrength: 0.125,        // rad (~7.2 deg) Z-axis chassis tilt when turning
+    bodyRollDriftBonus: 0.045,      // rad extra Z-axis tilt leaning into a sustained drift
+
+    // --- Airborne ---
+    airDrag: 0.055,                 // aerodynamic drag while airborne
+    airYawDamp: 1.9,                // yaw damping while airborne
+
+    // --- Legacy aliases (kept for compatibility with existing configs) ---
+    accel: 27.0,
+    baseYawRate: 2.35,
+    steerRateIn: 11.5,
+    steerRateOut: 16.5,
+    driftEntrySpeed: 12.0,
+    driftKp: 7.2,
+    driftKd: 1.85
+  };
 
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
   function lerp(a, b, t) { return a + (b - a) * t; }
@@ -48,50 +112,35 @@
   }
 
   var SURFACES = {
-    gravel:   { id: 'gravel',   grip: 6.2,  driftGrip: 2.35, drag: 0.19, maxSpeed: 58, driftBias: 1.00, slipDrag: 0.18, splashDrag: 0,    label: 'GRAVEL' },
-    tarmac:   { id: 'tarmac',   grip: 10.6, driftGrip: 3.60, drag: 0.14, maxSpeed: 64, driftBias: 0.78, slipDrag: 0.22, splashDrag: 0,    label: 'TARMAC' },
-    water:    { id: 'water',    grip: 4.8,  driftGrip: 2.25, drag: 0.24, maxSpeed: 54, driftBias: 1.05, slipDrag: 0.22, splashDrag: 0.28, label: 'WATER'  },
-    offtrack: { id: 'offtrack', grip: 3.8,  driftGrip: 1.95, drag: 0.62, maxSpeed: 36, driftBias: 1.10, slipDrag: 0.30, splashDrag: 0,    label: 'ROUGH'  },
-    city:     { id: 'city',     grip: 9.8,  driftGrip: 3.35, drag: 0.15, maxSpeed: 72, driftBias: 0.85, slipDrag: 0.20, splashDrag: 0,    label: 'ROAD'   },
-    wet:      { id: 'wet',      grip: 7.0,  driftGrip: 2.55, drag: 0.18, maxSpeed: 60, driftBias: 1.05, slipDrag: 0.18, splashDrag: 0.04, label: 'WET'    },
-    snow:     { id: 'snow',     grip: 4.4,  driftGrip: 1.85, drag: 0.22, maxSpeed: 52, driftBias: 1.18, slipDrag: 0.16, splashDrag: 0,    label: 'SNOW'   }
+    gravel:   { id: 'gravel',   grip: 6.4,  driftGrip: 2.15, drag: 0.19, maxSpeed: 58,      driftBias: 1.00, slipDrag: 0.12, splashDrag: 0,    label: 'GRAVEL' },
+    tarmac:   { id: 'tarmac',   grip: 10.6, driftGrip: 3.35, drag: 0.14, maxSpeed: 64,      driftBias: 0.80, slipDrag: 0.15, splashDrag: 0,    label: 'TARMAC' },
+    water:    { id: 'water',    grip: 4.8,  driftGrip: 2.10, drag: 0.24, maxSpeed: 54,      driftBias: 1.05, slipDrag: 0.18, splashDrag: 0.28, label: 'WATER'  },
+    offtrack: { id: 'offtrack', grip: 3.8,  driftGrip: 1.85, drag: 0.62, maxSpeed: 36,      driftBias: 1.10, slipDrag: 0.26, splashDrag: 0,    label: 'ROUGH'  },
+    city:     { id: 'city',     grip: 9.8,  driftGrip: 3.20, drag: 0.15, maxSpeed: 71.5264, driftBias: 0.85, slipDrag: 0.14, splashDrag: 0,    label: 'ROAD'   },
+    wet:      { id: 'wet',      grip: 7.0,  driftGrip: 2.40, drag: 0.18, maxSpeed: 60,      driftBias: 1.05, slipDrag: 0.14, splashDrag: 0.04, label: 'WET'    },
+    snow:     { id: 'snow',     grip: 4.4,  driftGrip: 1.80, drag: 0.22, maxSpeed: 52,      driftBias: 1.18, slipDrag: 0.12, splashDrag: 0,    label: 'SNOW'   }
   };
 
-  var DEFAULT_CONFIG = {
-    accel: 27.0,              // m/s^2 launch acceleration
-    reverseAccel: 13.0,       // m/s^2 reverse acceleration
-    brakeDecel: 34.0,         // m/s^2 footbrake deceleration
-    handbrakeDecel: 11.5,     // m/s^2 handbrake longitudinal scrub
-    maxReverseSpeed: 15.0,    // m/s
-    maxSpeedScale: 1.0,       // multiplier on surface.maxSpeed
-    steerRateIn: 11.5,        // rad-equiv/s touch-friendly turn-in smoothing
-    steerRateOut: 16.0,       // rad-equiv/s crisp centering & counter-steer response
-    baseYawRate: 2.35,        // rad/s peak grip yaw rate
-    highSpeedSteerFade: 0.013,// reduces twitchiness smoothly at high speed
-    driftEntrySpeed: 10.5,    // m/s minimum forward speed to initiate drift
-    driftHoldMinSpeed: 6.5,   // m/s below this drift exits cleanly
-    driftTargetSteerIn: 0.68, // rad (~39 deg) target drift angle when steering into corner
-    driftTargetNeutral: 0.40, // rad (~23 deg) target drift angle on throttle neutral
-    driftTargetCounter: 0.34, // rad (~19.5 deg) held angle at mid counter-steer
-    driftMaxSafeAngle: 0.90,  // rad (~51.5 deg) soft ceiling before anti-spin kicks in
-    driftKp: 6.4,             // angle stabilizer proportional gain
-    driftKd: 1.65,            // angle stabilizer damping gain
-    driftTurnAuthority: 1.95, // how strongly drift angle carves the corner trajectory
-    driftThrottleKick: 4.4,   // extra tail-out drive on throttle in loose surfaces
-    airDrag: 0.055,           // aerodynamic drag while airborne
-    airYawDamp: 1.9           // yaw damping while airborne
-  };
+  var DEFAULT_CONFIG = TUNING;
 
   function mergeConfig(cfg) {
     var out = {};
     var k;
-    for (k in DEFAULT_CONFIG) {
-      if (Object.prototype.hasOwnProperty.call(DEFAULT_CONFIG, k)) out[k] = DEFAULT_CONFIG[k];
+    for (k in TUNING) {
+      if (Object.prototype.hasOwnProperty.call(TUNING, k)) out[k] = TUNING[k];
     }
     if (cfg) {
       for (k in cfg) {
         if (Object.prototype.hasOwnProperty.call(cfg, k) && cfg[k] !== undefined) out[k] = cfg[k];
       }
+      // Sync legacy aliases if caller passed old names
+      if (cfg.accel !== undefined && cfg.acceleration === undefined) out.acceleration = cfg.accel;
+      if (cfg.baseYawRate !== undefined && cfg.turnSpeed === undefined) out.turnSpeed = cfg.baseYawRate;
+      if (cfg.steerRateIn !== undefined && cfg.steerLerpIn === undefined) out.steerLerpIn = cfg.steerRateIn;
+      if (cfg.steerRateOut !== undefined && cfg.steerLerpOut === undefined) out.steerLerpOut = cfg.steerRateOut;
+      if (cfg.driftEntrySpeed !== undefined && cfg.driftMinSpeed === undefined) out.driftMinSpeed = cfg.driftEntrySpeed;
+      if (cfg.driftKp !== undefined && cfg.driftAssistStrength === undefined) out.driftAssistStrength = cfg.driftKp;
+      if (cfg.driftKd !== undefined && cfg.driftAssistDamping === undefined) out.driftAssistDamping = cfg.driftKd;
     }
     return out;
   }
@@ -134,7 +183,10 @@
       _prevAlpha: 0,
       _prevVFwd: 0,
       _prevVLat: 0,
-      _exitCooldown: 0
+      _exitCooldown: 0,
+      _exitSnapTimer: 0,
+      _exitBoostTimer: 0,
+      _peakDriftDeg: 0
     };
     if (init) applyInit(s, init);
     return s;
@@ -148,7 +200,7 @@
     s.heading = init.heading || 0;
     s.yawRate = init.yawRate || 0;
     s.speed = Math.hypot(s.vx, s.vy);
-    s.speedMph = s.speed * 2.23694;
+    s.speedMph = s.speed * MPS_TO_MPH;
     var fx = Math.sin(s.heading), fy = -Math.cos(s.heading);
     var rx = Math.cos(s.heading), ry = Math.sin(s.heading);
     s.vFwd = s.vx * fx + s.vy * fy;
@@ -174,18 +226,27 @@
     s._prevVFwd = s.vFwd;
     s._prevVLat = s.vLat;
     s._exitCooldown = 0;
+    s._exitSnapTimer = 0;
+    s._exitBoostTimer = 0;
+    s._peakDriftDeg = 0;
     return s;
   }
 
   function step(s, dt, inp, surface, cfg) {
     if (dt <= 0) return s;
-    var C = cfg || DEFAULT_CONFIG;
+    var C = cfg || TUNING;
     var surf = resolveSurface(surface);
     var surfId = surf.id || (typeof surface === 'string' ? surface : 'gravel');
     var prevSurfId = s._prevSurface;
     s.surface = surfId;
 
-    var rawSteer = clamp((inp && inp.steer) || 0, -1, 1);
+    // --- 1. Thumbstick input with deadzone & asymmetric smoothing ---
+    var inSteer = clamp((inp && inp.steer) || 0, -1, 1);
+    var dz = C.steerDeadzone || 0;
+    var rawSteer = 0;
+    if (Math.abs(inSteer) > dz) {
+      rawSteer = (inSteer - Math.sign(inSteer) * dz) / (1 - dz);
+    }
     var gas = clamp((inp && inp.gas) || 0, 0, 1);
     var brake = clamp((inp && inp.brake) || 0, 0, 1);
     var handbrake = !!(inp && inp.handbrake);
@@ -193,11 +254,11 @@
     s.braking = brake > 0.05 || handbrake;
     s.handbrake = handbrake;
 
-    // Asymmetric touch-friendly steering smoothing:
-    // crisp when returning toward center or counter-steering, smooth on turn-in.
+    // Smooth turn-in, crisp centering & counter-steer
     var steeringAway = (Math.abs(rawSteer) < Math.abs(s.steer)) || (rawSteer * s.steer < 0);
-    var steerRate = steeringAway ? C.steerRateOut : C.steerRateIn;
+    var steerRate = steeringAway ? C.steerLerpOut : C.steerLerpIn;
     s.steer += (rawSteer - s.steer) * (1 - Math.exp(-steerRate * dt));
+    if (Math.abs(rawSteer) === 0 && Math.abs(s.steer) < 0.002) s.steer = 0;
     var steer = s.steer;
 
     // Forward & right unit vectors
@@ -211,19 +272,17 @@
     var prevVFwd = vFwd;
     var prevVLat = vLat;
 
-    // Water splash brief drag impulse (~12% momentary speed scrub on entry, not a bog-down)
+    // Water splash brief drag impulse (~12% momentary speed scrub on entry)
     if (surf.splashDrag && surf.splashDrag > 0 && prevSurfId !== surfId && !s.airborne) {
       s.waterSplashTimer = 0.42;
       var entryScrub = 1 - surf.splashDrag * 0.45;
       vFwd *= entryScrub;
       vLat *= entryScrub;
     }
-    if (s.waterSplashTimer > 0) {
-      s.waterSplashTimer = Math.max(0, s.waterSplashTimer - dt);
-    }
-    if (s._exitCooldown > 0) {
-      s._exitCooldown = Math.max(0, s._exitCooldown - dt);
-    }
+    if (s.waterSplashTimer > 0) s.waterSplashTimer = Math.max(0, s.waterSplashTimer - dt);
+    if (s._exitCooldown > 0) s._exitCooldown = Math.max(0, s._exitCooldown - dt);
+    if (s._exitSnapTimer > 0) s._exitSnapTimer = Math.max(0, s._exitSnapTimer - dt);
+    if (s._exitBoostTimer > 0) s._exitBoostTimer = Math.max(0, s._exitBoostTimer - dt);
     s._prevSurface = surfId;
 
     if (s.airborne) {
@@ -235,7 +294,7 @@
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       s.speed = Math.hypot(s.vx, s.vy);
-      s.speedMph = s.speed * 2.23694;
+      s.speedMph = s.speed * MPS_TO_MPH;
       fx = Math.sin(s.heading); fy = -Math.cos(s.heading);
       rx = Math.cos(s.heading); ry = Math.sin(s.heading);
       s.vFwd = s.vx * fx + s.vy * fy;
@@ -247,197 +306,228 @@
       return s;
     }
 
-    var maxSpd = (surf.maxSpeed || 58) * C.maxSpeedScale;
+    var maxSpd = Math.min(C.maxSpeed, (surf.maxSpeed || 58) * C.maxSpeedScale);
     var driftBias = surf.driftBias !== undefined ? surf.driftBias : 1.0;
 
-    // --- 1. Longitudinal forces (gas, brake, handbrake, rolling/splash drag) ---
+    // --- 2. 2-Button Drift Initiation & Exit Evaluation ---
+    var absFwd = Math.abs(vFwd);
+    var totalSpdBefore = Math.hypot(vFwd, vLat);
+    var slipAngle = Math.atan2(vLat, Math.max(absFwd, 2.0)); // right drift -> vLat < 0 -> slipAngle < 0
+    var absSteerIn = Math.abs(inSteer);
+
+    var wantsBrakeDrift = brake > 0.15 && absSteerIn > C.driftBrakeSteerThreshold && vFwd > C.driftMinSpeed;
+    var wantsHandbrakeDrift = handbrake && vFwd > C.driftMinSpeed * 0.8 && (absSteerIn > 0.12 || s.driftDir !== 0);
+    var flickMin = C.driftFlickMinSpeed / clamp(driftBias, 0.75, 1.2);
+    var wantsFlickDrift = absSteerIn > C.driftFlickSteerThreshold && vFwd > flickMin && brake < 0.15;
+
+    var wasDrifting = s.driftDir !== 0;
+    var justEnteredDrift = false;
+    var inDrift = false;
+
+    if (vFwd > C.driftHoldMinSpeed) {
+      if (wasDrifting) {
+        var curAlpha = -slipAngle * s.driftDir;
+        var curDeg = curAlpha * RAD2DEG;
+        if (curDeg > s._peakDriftDeg) s._peakDriftDeg = curDeg;
+
+        // Straightening the joystick (releasing steer to center) cleanly exits the drift
+        var stickStraight = absSteerIn < 0.16 && brake < 0.15 && !handbrake;
+        if (stickStraight) {
+          s.driftDir = 0;
+          s._exitCooldown = 0.25;
+          s._exitSnapTimer = 0.55;
+          if (s._peakDriftDeg >= 12) {
+            s._exitBoostTimer = C.driftExitBoostTime;
+          }
+          s._peakDriftDeg = 0;
+          inDrift = false;
+        } else if (curAlpha < -0.18 && (steer * s.driftDir) < -0.3) {
+          // Clean S-curve transition into opposite-direction drift
+          s.driftDir = -s.driftDir;
+          s._peakDriftDeg = 0;
+          inDrift = true;
+        } else {
+          inDrift = true;
+        }
+      } else if (wantsHandbrakeDrift || wantsBrakeDrift || (s._exitCooldown <= 0 && wantsFlickDrift)) {
+        var initDir = inSteer !== 0 ? (inSteer > 0 ? 1 : -1) : (slipAngle < 0 ? 1 : -1);
+        s.driftDir = initDir;
+        s._peakDriftDeg = 0;
+        s._exitSnapTimer = 0;
+        s._exitBoostTimer = 0;
+        inDrift = true;
+        justEnteredDrift = true;
+      }
+    } else {
+      s.driftDir = 0;
+      s._peakDriftDeg = 0;
+    }
+
+    // Immediate rear-end kick on drift initiation (BRK tap or flick) without killing momentum
+    if (justEnteredDrift) {
+      var kickMul = (wantsBrakeDrift || wantsHandbrakeDrift) ? 1.0 : 0.72;
+      s.yawRate += s.driftDir * C.driftEntryKick * kickMul;
+      // Rotate a fraction of forward velocity into lateral slip while conserving total speed
+      var kickLat = -s.driftDir * totalSpdBefore * C.driftEntryLatFrac * kickMul;
+      if ((s.driftDir > 0 && vLat > kickLat) || (s.driftDir < 0 && vLat < kickLat)) {
+        vLat = kickLat;
+        vFwd = Math.sqrt(Math.max(1.0, totalSpdBefore * totalSpdBefore - vLat * vLat));
+      }
+    }
+
+    var targetBlend = inDrift ? 1 : 0;
+    var blendRate = inDrift ? 14.0 : 9.0;
+    s.driftBlend += (targetBlend - s.driftBlend) * (1 - Math.exp(-blendRate * dt));
+    if (s.driftBlend < 0.01 && !inDrift) s.driftBlend = 0;
+
+    // --- 3. Longitudinal forces (gas, drift-brake vs normal brake, exit boost, drag) ---
+    var isDriftBraking = brake > 0.15 && (wantsBrakeDrift || (inDrift && absSteerIn > 0.35));
     if (gas > 0) {
       var speedRatio = clamp(vFwd / maxSpd, 0, 1.25);
-      // Punchy torque curve that pulls strongly through mid-range
-      var torque = C.accel * (1 - 0.54 * speedRatio);
-      // Slightly less longitudinal push during deep drifts so car doesn't rocket sideways
-      var driftPush = 1 - s.driftBlend * 0.14;
+      var torque = C.acceleration * (1 - 0.54 * speedRatio);
+      var driftPush = 1 - s.driftBlend * 0.10;
       vFwd += gas * Math.max(3.2, torque) * driftPush * dt;
     }
     if (brake > 0) {
-      if (vFwd > 1.2) {
+      if (isDriftBraking) {
+        // Light speed scrub when tapping/holding BRK to kick out a drift (NOT a dead stop)
+        vFwd = Math.max(C.driftHoldMinSpeed, vFwd - brake * C.driftBrakeDecel * dt);
+      } else if (vFwd > 1.2) {
         vFwd = Math.max(0, vFwd - brake * C.brakeDecel * dt);
       } else {
         vFwd = Math.max(-C.maxReverseSpeed, vFwd - brake * C.reverseAccel * dt);
       }
     }
     if (handbrake && vFwd > 1.5) {
-      vFwd = Math.max(0, vFwd - C.handbrakeDecel * dt);
+      vFwd = Math.max(C.driftHoldMinSpeed, vFwd - C.handbrakeDecel * dt);
     }
 
-    // Rolling + brief splash drag
+    // Subtle exit speed boost when straightening out of a drift
+    if (s._exitBoostTimer > 0 && vFwd > 4) {
+      var boostAccel = C.driftExitBoost / Math.max(0.05, C.driftExitBoostTime);
+      vFwd = Math.min(maxSpd, vFwd + boostAccel * dt);
+    }
+
+    // Rolling + brief water splash drag
     var effDrag = (surf.drag || 0.19) + (s.waterSplashTimer > 0 && surf.splashDrag ? surf.splashDrag * 1.15 : 0);
     vFwd -= vFwd * effDrag * dt;
     if (Math.abs(vFwd) > maxSpd) {
-      vFwd += (Math.sign(vFwd) * maxSpd - vFwd) * (1 - Math.exp(-3.5 * dt));
+      vFwd += (Math.sign(vFwd) * maxSpd - vFwd) * (1 - Math.exp(-4.5 * dt));
     }
 
-    // --- 2. Slip angle & drift state evaluation ---
-    var absFwd = Math.abs(vFwd);
-    var slipAngle = Math.atan2(vLat, Math.max(absFwd, 2.0)); // right turn -> vLat < 0 -> slipAngle < 0
-    var absSlip = Math.abs(slipAngle);
-
-    // Speed-dependent steering authority
+    // --- 4. Speed-sensitive steering & Angular Separation (Heading vs Velocity) ---
+    absFwd = Math.abs(vFwd);
     var lowSpeedRamp = clamp(absFwd / 6.0, 0, 1);
-    var highSpeedScale = 1 / (1 + Math.max(0, absFwd - 14) * C.highSpeedSteerFade);
+    var highSpeedScale = Math.max(C.minHighSpeedSteer, 1 / (1 + Math.max(0, absFwd - 14) * C.highSpeedSteerFade));
     var dirSign = vFwd >= -0.4 ? 1 : -1;
 
-    // Determine whether we are initiating or sustaining a drift
-    var wantsHandbrakeDrift = handbrake && vFwd > C.driftEntrySpeed * 0.72 && (Math.abs(steer) > 0.10 || s.driftDir !== 0);
-    var wantsBrakeDrift = brake > 0.22 && Math.abs(steer) > 0.32 && vFwd > C.driftEntrySpeed * 1.15;
-    var flickSpeed = surfId === 'tarmac' || surfId === 'city' ? C.driftEntrySpeed * 2.15 : C.driftEntrySpeed * 1.45;
-    var wantsFlickDrift = Math.abs(steer) > 0.58 && vFwd > flickSpeed && gas > 0.25;
-    var hasDriftSlip = absSlip > 0.135 && vFwd > C.driftHoldMinSpeed;
-
-    var inDrift = false;
-    if (vFwd > C.driftHoldMinSpeed) {
-      if (s.driftDir !== 0) {
-        // Already drifting: stay in drift until angle unwinds cleanly or speed drops
-        var curAlpha = -slipAngle * s.driftDir;
-        var steerRelNow = steer * s.driftDir;
-        // Exit if angle is small and player isn't actively kicking tail out
-        if (curAlpha < 0.075 && !wantsHandbrakeDrift && steerRelNow <= 0.25) {
-          s.driftDir = 0;
-          s._exitCooldown = 0.22;
-          inDrift = false;
-        } else if (curAlpha < -0.14) {
-          // Transitioned cleanly into opposite-direction drift (Scandinavian flick / S-curve!)
-          s.driftDir = -s.driftDir;
-          inDrift = true;
-        } else {
-          inDrift = true;
-        }
-      } else if (wantsHandbrakeDrift || ((s._exitCooldown <= 0) && (wantsBrakeDrift || wantsFlickDrift || hasDriftSlip))) {
-        // Initiate drift in the direction of steer (or existing slip)
-        if (Math.abs(steer) > 0.12) {
-          s.driftDir = steer > 0 ? 1 : -1;
-          inDrift = true;
-        } else if (absSlip > 0.15) {
-          s.driftDir = slipAngle < 0 ? 1 : -1;
-          inDrift = true;
-        }
-      }
-    } else {
-      s.driftDir = 0;
-    }
-
-    var targetBlend = inDrift ? 1 : 0;
-    var blendRate = inDrift ? 10.5 : 7.0;
-    s.driftBlend += (targetBlend - s.driftBlend) * (1 - Math.exp(-blendRate * dt));
-    if (s.driftBlend < 0.01 && !inDrift) s.driftBlend = 0;
-
-    // --- 3. Yaw dynamics: Grip mode vs Assisted Drift mode ---
     var momentumX = fx * vFwd + rx * vLat;
     var momentumY = fy * vFwd + ry * vLat;
 
-    var gripYaw = steer * dirSign * lowSpeedRamp * highSpeedScale * C.baseYawRate;
+    var gripYaw = steer * dirSign * lowSpeedRamp * highSpeedScale * C.turnSpeed;
     var targetYaw = gripYaw;
     var counterSteerAmt = 0;
 
+    var baseGrip = surf.grip !== undefined ? surf.grip : C.normalGrip;
+    var dGrip = surf.driftGrip !== undefined ? surf.driftGrip : C.driftGrip;
+    var latGrip = lerp(baseGrip, dGrip, s.driftBlend);
+    if (handbrake) latGrip *= 0.65;
+
     if (s.driftDir !== 0 && s.driftBlend > 0.02) {
       var dDir = s.driftDir;
-      // Positive drift angle alpha (rad) in the current drift direction
+      slipAngle = Math.atan2(vLat, Math.max(absFwd, 2.0));
       var alpha = -slipAngle * dDir;
       var alphaRate = (alpha - s._prevAlpha) / dt;
       s._prevAlpha = alpha;
 
-      // steerRel > 0: steering deeper into the corner
-      // steerRel < 0: counter-steering to hold/control/exit the drift
+      // steerRel > 0: steering deeper into corner; steerRel < 0: counter-steering
       var steerRel = steer * dDir;
       counterSteerAmt = steerRel < 0 ? clamp(-steerRel, 0, 1) : 0;
 
-      // Compute target drift angle from player's steering & throttle:
-      // - Steering into corner (+1) -> deep dramatic angle (~39°, or ~46° with handbrake)
-      // - Neutral (0) on gas        -> natural mid-angle (~23°), off gas -> gently unwinds (~10°)
-      // - Mid counter-steer (-0.5)  -> holds a sweet controllable drift (~22°-28°)
-      // - Full counter-steer (-1.0) -> smoothly unwinds toward ~3° for clean straight exit
+      var midRad = C.driftSlipAngle * DEG2RAD * clamp(driftBias, 0.88, 1.12);
+      var deepRad = C.driftDeepSlipAngle * DEG2RAD * clamp(driftBias, 0.88, 1.14);
+      var counterRad = C.driftCounterSlipAngle * DEG2RAD * clamp(driftBias, 0.90, 1.10);
+      var maxSafeRad = C.driftMaxSafeAngle * DEG2RAD;
+
+      // Target slip angle:
+      // - Steering into turn (+1): deep dramatic slide (~38 deg)
+      // - Counter-steering (-0.1..-1.0): steady, wide controllable slide (~26-30 deg)
       var targetAlpha;
       if (steerRel >= 0) {
-        var baseNeu = lerp(0.18, C.driftTargetNeutral, clamp(gas + (handbrake ? 0.5 : 0), 0, 1));
-        var maxIn = C.driftTargetSteerIn * (handbrake ? 1.18 : 1.0) * clamp(driftBias, 0.85, 1.15);
-        targetAlpha = lerp(baseNeu, maxIn, steerRel);
+        targetAlpha = lerp(midRad, deepRad * (isDriftBraking || handbrake ? 1.08 : 1.0), steerRel);
       } else {
-        var cs = -steerRel; // 0..1 counter-steer magnitude
-        if (cs <= 0.65) {
-          // Counter-steer sweet spot: smoothly holds drift angle around 20°–30°!
-          var holdMid = lerp(0.16, C.driftTargetCounter * clamp(driftBias, 0.9, 1.12), clamp(gas * 0.85 + 0.25, 0, 1));
-          var neuA = lerp(0.18, C.driftTargetNeutral, clamp(gas, 0, 1));
-          targetAlpha = lerp(neuA, holdMid, cs / 0.65);
-        } else {
-          // Strong counter-steer (0.65..1.0): smoothly unwinds angle for crisp exit
-          var holdEdge = lerp(0.16, C.driftTargetCounter * clamp(driftBias, 0.9, 1.12), clamp(gas * 0.85 + 0.25, 0, 1));
-          var exitT = (cs - 0.65) / 0.35;
-          targetAlpha = lerp(holdEdge, 0.04, exitT);
-        }
+        targetAlpha = lerp(midRad, counterRad, counterSteerAmt);
       }
 
-      // Soft anti-spin ceiling: prevents accidental spin-outs unless severely overdone
-      if (alpha > C.driftMaxSafeAngle) {
-        targetAlpha = Math.min(targetAlpha, C.driftMaxSafeAngle - 0.08);
+      // Soft anti-spin ceiling prevents spinning past 90 deg (clamped around 52 deg)
+      if (alpha > maxSafeRad) {
+        targetAlpha = Math.min(targetAlpha, maxSafeRad - 0.08);
       }
 
-      // Trajectory curvature rate: while drifting at angle alpha, the car carves the corner in dDir
-      var speedNorm = clamp(absFwd / 36, 0.25, 1.15);
-      // Counter-steering widens the arc slightly; steering in tightens the arc
-      var arcMod = clamp(1.0 + steerRel * 0.34, 0.58, 1.38);
-      var cornerYaw = dDir * clamp(alpha, 0.05, 0.85) * C.driftTurnAuthority * speedNorm * arcMod;
+      // Corner carving rate: matches how fast velocity vector naturally turns under driftGrip,
+      // widened slightly when counter-steering and tightened when steering in.
+      var speedNorm = clamp(absFwd / 32, 0.30, 1.15);
+      var arcMod = clamp(1.0 + steerRel * 0.28, 0.68, 1.32);
+      var velTurnRate = dDir * (dGrip * Math.sin(clamp(alpha, 0.05, 1.05)) * 0.65 + clamp(alpha, 0.05, 0.85) * C.driftTurnAuthority * 0.55 * speedNorm) * arcMod;
 
-      // PD angle stabilizer keeps nose locked smoothly onto targetAlpha relative to velocity
+      // PD angle stabilizer holds visual heading cleanly at targetAlpha relative to velocity
       var angleErr = targetAlpha - alpha;
-      var stabYaw = dDir * (angleErr * C.driftKp - clamp(alphaRate, -6, 6) * C.driftKd);
+      var stabYaw = dDir * (angleErr * C.driftAssistStrength - clamp(alphaRate, -6, 6) * C.driftAssistDamping);
 
-      // Extra anti-spin restoring torque if angle pushes past safe ceiling
-      if (alpha > C.driftMaxSafeAngle) {
-        stabYaw -= dDir * (alpha - C.driftMaxSafeAngle) * 14.0;
+      // Strong anti-spin restoring torque past safe ceiling
+      if (alpha > maxSafeRad) {
+        stabYaw -= dDir * (alpha - maxSafeRad) * 16.0;
       }
 
-      var driftYaw = clamp(cornerYaw + stabYaw, -3.6, 3.6);
+      var driftYaw = clamp(velTurnRate + stabYaw, -3.8, 3.8);
       targetYaw = lerp(gripYaw, driftYaw, s.driftBlend);
     } else {
       s._prevAlpha = 0;
     }
 
-    s.yawRate += (targetYaw - s.yawRate) * (1 - Math.exp(-15.0 * dt));
+    s.yawRate += (targetYaw - s.yawRate) * (1 - Math.exp(-15.5 * dt));
     s.heading = wrapAngle(s.heading + s.yawRate * dt);
 
-    // --- 4. Re-project velocity onto new heading & apply lateral tire grip ---
+    // --- 5. Re-project velocity onto new heading & apply lateral tire grip ---
     fx = Math.sin(s.heading);
     fy = -Math.cos(s.heading);
     rx = Math.cos(s.heading);
     ry = Math.sin(s.heading);
 
-    // In grip mode, tires redirect momentum tightly; in drift mode, momentum carries sideways naturally
-    var momKeep = lerp(0.72, 0.94, s.driftBlend);
+    // Momentum carries sideways in drift; tires redirect tightly in grip
+    var momKeep = lerp(0.76, 0.96, s.driftBlend);
     vFwd = lerp(vFwd, momentumX * fx + momentumY * fy, momKeep);
     vLat = lerp(vLat, momentumX * rx + momentumY * ry, momKeep);
 
-    // Lateral tire force: lower during handbrake/drift so slides hold smoothly, high in grip
-    var baseGrip = surf.grip || 6.2;
-    var dGrip = surf.driftGrip || 2.35;
-    var latGrip = lerp(baseGrip, dGrip, s.driftBlend);
-    if (handbrake) latGrip *= 0.58;
-    // When full counter-steering to exit, gently boost grip so exit feels crisp
-    if (counterSteerAmt > 0.72) {
-      latGrip *= lerp(1.0, 1.45, (counterSteerAmt - 0.72) / 0.28);
+    if (s._exitSnapTimer > 0 && s.driftDir === 0) {
+      // Smoothly snap velocity vector back in line with heading WITHOUT losing kinetic speed
+      var preSnapSpd = Math.hypot(vFwd, vLat);
+      var snapMul = Math.exp(-C.driftExitSnapGrip * dt);
+      vLat *= snapMul;
+      var targetFwd = Math.sqrt(Math.max(0, preSnapSpd * preSnapSpd - vLat * vLat));
+      vFwd = vFwd >= 0 ? targetFwd : -targetFwd;
+    } else {
+      vLat *= Math.exp(-latGrip * dt);
     }
-    vLat *= Math.exp(-latGrip * dt);
 
-    // Subtle rally throttle-out kick when initiating/holding drift on gas
+    // Subtle rally throttle-out kick on loose surfaces while drifting on gas
     if (s.driftDir !== 0 && gas > 0.25 && vFwd > 10) {
-      var kickScale = (handbrake ? 1.35 : 1.0) * driftBias * (1 - counterSteerAmt * 0.65);
-      // Kick vLat in -driftDir (remember: right drift dDir=+1 has vLat < 0)
+      var kickScale = (isDriftBraking || handbrake ? 1.25 : 1.0) * driftBias * (1 - counterSteerAmt * 0.55);
       vLat -= s.driftDir * C.driftThrottleKick * gas * kickScale * dt;
     }
 
-    // Mild cornering scrub proportional to slip angle so speed feels physical without bogging down
+    // Mild slip drag so momentum is maintained through corners (no bog-down)
     var newSlip = Math.atan2(vLat, Math.max(Math.abs(vFwd), 2.0));
-    var slipDrag = surf.slipDrag !== undefined ? surf.slipDrag : 0.18;
+    var slipDrag = surf.slipDrag !== undefined ? surf.slipDrag : 0.12;
     vFwd *= Math.exp(-Math.abs(newSlip) * slipDrag * dt);
+
+    // Hard clamp total speed to maxSpd (never exceeds 160 mph)
+    var finalSpd = Math.hypot(vFwd, vLat);
+    if (finalSpd > maxSpd) {
+      var capScale = maxSpd / finalSpd;
+      vFwd *= capScale;
+      vLat *= capScale;
+    }
 
     // Reconstruct world velocity & integrate position
     s.vx = fx * vFwd + rx * vLat;
@@ -445,24 +535,23 @@
     s.x += s.vx * dt;
     s.y += s.vy * dt;
 
-    // --- 5. Output telemetry for rendering, camera, smoke & audio ---
+    // --- 6. Output telemetry for rendering, camera, body roll, smoke & audio ---
     s.vFwd = vFwd;
     s.vLat = vLat;
     s.speed = Math.hypot(s.vx, s.vy);
-    s.speedMph = s.speed * 2.23694;
+    s.speedMph = s.speed * MPS_TO_MPH;
     s.slipAngle = Math.atan2(vLat, Math.max(Math.abs(vFwd), 1.5));
-    s.driftAngleDeg = Math.abs(s.slipAngle) * (180 / Math.PI);
+    s.driftAngleDeg = Math.abs(s.slipAngle) * RAD2DEG;
     s.drifting = s.driftBlend > 0.35 && s.driftAngleDeg > 7.5 && vFwd > C.driftHoldMinSpeed;
     s.counterSteer = counterSteerAmt;
 
-    // Smoothed accelerations for camera lag, pitch, and body roll
     var rawAccLong = (vFwd - prevVFwd) / dt;
     var rawAccLat = (vLat - prevVLat) / dt + s.yawRate * vFwd;
     var accSmooth = 1 - Math.exp(-10 * dt);
     s.accelLong += (clamp(rawAccLong, -35, 35) - s.accelLong) * accSmooth;
     s.accelLat += (clamp(rawAccLat, -35, 35) - s.accelLat) * accSmooth;
 
-    s.wheelSpin = clamp((Math.abs(vLat) / 10) + (handbrake && s.speed > 5 ? 0.65 : 0) + (gas > 0.7 && s.drifting ? 0.3 : 0), 0, 1);
+    s.wheelSpin = clamp((Math.abs(vLat) / 10) + ((handbrake || isDriftBraking) && s.speed > 5 ? 0.65 : 0) + (gas > 0.7 && s.drifting ? 0.3 : 0), 0, 1);
 
     return s;
   }
@@ -480,6 +569,7 @@
 
   var api = {
     VERSION: VERSION,
+    TUNING: TUNING,
     SURFACES: SURFACES,
     DEFAULT_CONFIG: DEFAULT_CONFIG,
     create: create,
