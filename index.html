@@ -3841,7 +3841,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
 </script>
 </head>
 <body>
-  <div id="splashScreen" onclick="dismissSplash(true)">
+  <div id="splashScreen">
     <div class="splash-frame">
 <svg id="cm-emblem" class="splash-castle" viewBox="0 0 360 761" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A cowboy and his wife with two pitbulls beside a campfire and a canvas tent">
 <defs>
@@ -7298,6 +7298,19 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
         // Trigger the HUD observer; the splash remains hidden by the skip-intro CSS.
         requestAnimationFrame(function () { if (el.parentNode) el.parentNode.removeChild(el); });
         setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 100);
+        return;
+      }
+      // introfix: once the intro has finished, build the map while the finished scene stays on screen,
+      // then fade the splash as the map fades in. The map never starts while the intro is animating.
+      if (typeof castleMapPending !== 'undefined' && castleMapPending) {
+        try { castleStartPendingMap(); } catch (e) { console.warn('map start', e); }
+        var holdStart = Date.now();
+        var waitMap = function () {
+          var ready = window.CastleMapRevealStarted || Date.now() - holdStart > 8000;
+          if (!ready) { setTimeout(waitMap, 50); return; }
+          dismissSplash(immediate);
+        };
+        waitMap();
         return;
       }
       var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -14564,16 +14577,186 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       if (maplibregl.Popup) patch(maplibregl.Popup.prototype, true);
     })();
 
-  </script>
-  <script type="text/plain" id="castleDeferredMain" data-castle-after-splash="1">
-    var map = new maplibregl.Map({
+    function castleMakeMapStandIn() {
+      var standIn = {};
+      var containerEl = function () { return document.getElementById('map'); };
+      var queued = function (name) {
+        return function () {
+          var args = Array.prototype.slice.call(arguments);
+          if (castleMapReal) return castleMapReal[name].apply(castleMapReal, args);
+          castleMapQueue.push([name, args]);
+          return standIn;
+        };
+      };
+      ['on', 'once', 'off', 'addControl', 'removeControl', 'addLayer', 'addSource', 'setPaintProperty', 'setLayoutProperty'].forEach(function (n) { standIn[n] = queued(n); });
+      standIn.getContainer = containerEl;
+      standIn.getCanvasContainer = containerEl;
+      standIn.getCanvas = function () { return castleMapReal ? castleMapReal.getCanvas() : null; };
+      standIn.getCenter = function () {
+        if (castleMapReal) return castleMapReal.getCenter();
+        var c = castleMapPending.center;
+        return { lng: c[0], lat: c[1] };
+      };
+      standIn.getZoom = function () { return castleMapReal ? castleMapReal.getZoom() : castleMapPending.zoom; };
+      standIn.getBearing = function () { return castleMapReal ? castleMapReal.getBearing() : castleMapPending.bearing; };
+      standIn.getPitch = function () { return castleMapReal ? castleMapReal.getPitch() : castleMapPending.pitch; };
+      standIn.getPadding = function () { return castleMapReal ? castleMapReal.getPadding() : { top: 0, bottom: 0, left: 0, right: 0 }; };
+      standIn.loaded = function () { return castleMapReal ? castleMapReal.loaded() : false; };
+      standIn.isStyleLoaded = function () { return castleMapReal ? castleMapReal.isStyleLoaded() : false; };
+      standIn.getStyle = function () { return castleMapReal ? castleMapReal.getStyle() : { layers: [], sources: {} }; };
+      standIn.getLayer = function (id) { return castleMapReal ? castleMapReal.getLayer(id) : undefined; };
+      standIn.getSource = function (id) { return castleMapReal ? castleMapReal.getSource(id) : undefined; };
+      standIn.resize = function () { if (castleMapReal) castleMapReal.resize(); return standIn; };
+      standIn.castleStandIn = true;
+      return standIn;
+    }
+    // introfix: first reveal after the intro. Roads, land and terrain fade in, and the 3D buildings
+    // drop from the sky and settle with a staggered ease-out. Runs once, only on the first load after the intro.
+    function castleScaleOpacity(base, u) {
+      // Multiply an opacity by u. Zoom curves must stay top-level, so scale their stops instead.
+      if (typeof base === 'number') return base * u;
+      if (Array.isArray(base) && (base[0] === 'interpolate' || base[0] === 'step') && Array.isArray(base[2]) && base[2][0] === 'zoom') {
+        var out = base.slice();
+        if (base[0] === 'step') out[2] = castleScaleOpacity(out[2], u);
+        for (var i = 4; i < out.length; i += 2) out[i] = castleScaleOpacity(out[i], u);
+        return out;
+      }
+      if (Array.isArray(base) && base[0] === 'step') {
+        var o2 = base.slice();
+        o2[2] = castleScaleOpacity(o2[2], u);
+        for (var j = 4; j < o2.length; j += 2) o2[j] = castleScaleOpacity(o2[j], u);
+        return o2;
+      }
+      return ['*', base, u];
+    }
+    var castleRevealDone = false;
+    function castleRevealMap() {
+      if (castleRevealDone || window.CastleSkipIntro) return;
+      castleRevealDone = true;
+      var reduced = false;
+      try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+      var m = map;
+      var FADE = 1000, DROP = 1500, LIFT = 140;
+      var saved = [];
+      var opacityProps = { background: ['background-opacity'], fill: ['fill-opacity'], line: ['line-opacity'], raster: ['raster-opacity'], 'fill-extrusion': ['fill-extrusion-opacity'], symbol: ['icon-opacity', 'text-opacity'], hillshade: ['hillshade-exaggeration'] };
+      function layersNow() { try { return (m.getStyle() && m.getStyle().layers) || []; } catch (e) { return []; } }
+      function hideGround() {
+        layersNow().forEach(function (l) {
+          if (l.id === '3d-buildings' || l.type === 'fill-extrusion') return;
+          (opacityProps[l.type] || []).forEach(function (prop) {
+            if (saved.some(function (s) { return s.id === l.id && s.prop === prop; })) return;
+            var orig;
+            try { orig = m.getPaintProperty(l.id, prop); } catch (e) { return; }
+            saved.push({ id: l.id, prop: prop, orig: orig });
+            try { m.setPaintProperty(l.id, prop, 0); } catch (e) {}
+          });
+        });
+      }
+      function setGround(u) {
+        saved.forEach(function (s) {
+          if (!m.getLayer(s.id)) return;
+          var base = s.orig === undefined || s.orig === null ? 1 : s.orig;
+          var v = u >= 1 ? (s.orig === undefined ? null : s.orig) : castleScaleOpacity(base, u);
+          try { m.setPaintProperty(s.id, s.prop, v); } catch (e) {}
+        });
+      }
+      var bSaved = null, dropping = false;
+      function prepBuildings() {
+        if (bSaved || !m.getLayer('3d-buildings')) return;
+        bSaved = {
+          h: m.getPaintProperty('3d-buildings', 'fill-extrusion-height'),
+          b: m.getPaintProperty('3d-buildings', 'fill-extrusion-base')
+        };
+        if (bSaved.h === undefined) bSaved.h = ['coalesce', ['get', 'render_height'], ['get', 'height'], 10];
+        setDrop(0);
+      }
+      function setDrop(t) {
+        if (!bSaved || !m.getLayer('3d-buildings')) return;
+        var H = bSaved.h;
+        var B = bSaved.b === undefined || bSaved.b === null ? 0 : bSaved.b;
+        // Per-building delay 0..0.45 from its id, progress over the remaining time, cubic ease-out.
+        var delay = ['*', 0.45, ['/', ['%', ['+', ['coalesce', ['id'], 0], ['*', ['coalesce', ['get', 'render_height'], ['get', 'height'], 3], 7]], 100], 100]];
+        var local = ['max', 0, ['min', 1, ['/', ['-', t, delay], 0.55]]];
+        var eased = ['-', 1, ['^', ['-', 1, local], 3]];
+        var lift = ['*', LIFT, ['-', 1, eased]];
+        try {
+          m.setPaintProperty('3d-buildings', 'fill-extrusion-base', ['+', B, lift]);
+          m.setPaintProperty('3d-buildings', 'fill-extrusion-height', ['+', H, lift]);
+        } catch (e) {}
+      }
+      function restoreBuildings() {
+        if (!bSaved || !m.getLayer('3d-buildings')) return;
+        try {
+          m.setPaintProperty('3d-buildings', 'fill-extrusion-height', bSaved.h);
+          m.setPaintProperty('3d-buildings', 'fill-extrusion-base', bSaved.b === undefined ? null : bSaved.b);
+        } catch (e) {}
+      }
+      hideGround();
+      prepBuildings();
+      var started = 0, finished = false;
+      function finish() {
+        if (finished) return;
+        finished = true;
+        setGround(1);
+        restoreBuildings();
+        window.CastleMapRevealDone = true;
+      }
+      function frame(now) {
+        if (finished) return;
+        if (!started) started = now;
+        hideGround();
+        prepBuildings();
+        var el = now - started;
+        var u = Math.min(1, el / FADE);
+        setGround(reduced ? 1 : 1 - Math.pow(1 - u, 2));
+        if (!reduced && bSaved) setDrop(Math.min(1, el / DROP));
+        if (el < (reduced ? FADE : DROP)) requestAnimationFrame(frame);
+        else finish();
+      }
+      function begin() {
+        if (started || finished) return;
+        window.CastleMapRevealStarted = true;
+        requestAnimationFrame(frame);
+      }
+      m.on('styledata', function () { if (!finished) { hideGround(); prepBuildings(); } });
+      if (m.loaded()) begin();
+      else m.once('idle', begin);
+      m.once('load', begin);
+      setTimeout(begin, 2500);
+      setTimeout(finish, 7000);
+    }
+    function castleStartPendingMap() {
+      if (!castleMapPending) return;
+      var opts = castleMapPending;
+      castleMapPending = null;
+      var real = new maplibregl.Map(opts);
+      castleMapReal = real;
+      var q = castleMapQueue;
+      castleMapQueue = [];
+      q.forEach(function (item) {
+        try { real[item[0]].apply(real, item[1]); } catch (e) { console.warn('map replay', item[0], e); }
+      });
+      map = real;
+      try { if (typeof bindMapTouchAndLongPress === 'function') bindMapTouchAndLongPress(); } catch (e) { console.warn('map touch bind', e); }
+      try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+      try { castleRevealMap(); } catch (e) { console.warn('map reveal', e); }
+    }
+    var map;
+    var castleMapPending = null, castleMapQueue = [], castleMapReal = null;
+    var castleMapOptions = {
       container: 'map', style: 'https://tiles.openfreemap.org/styles/positron',
       center: [initialCenter.lon, initialCenter.lat], zoom: 14, pitch: 60, bearing: -15,
       // Perf: very sharp phone screens (DPR 3-3.5) made the map draw ~2-3x more pixels than
       // needed. Cap at 2x: much lighter on the GPU, text still crisp.
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       attributionControl: { compact: true, customAttribution: '<a href="https://www.rainviewer.com/" target="_blank" rel="noopener">Weather data by RainViewer</a>' }, preserveDrawingBuffer: true
-    });
+    };
+    if (window.CastleSkipIntro || !window.CastleAfterSplash) {
+      map = new maplibregl.Map(castleMapOptions);
+    } else {
+      castleMapPending = castleMapOptions;
+      map = castleMakeMapStandIn();
+    }
     var internalCameraMove = false, isFollowAnimating = false;
     var isUserZooming = false, isUserGestureActive = false, hadMultiTouchInGesture = false;
     var activeMapTouches = 0, userZoomCommitTimer = null, gestureCommitDeadline = 0;
@@ -14666,9 +14849,12 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       if (isFollowing && userCoords && !routeFitting) followCamera(250);
     }
 
-    (function bindMapTouchAndLongPress() {
+    var castleTouchBound = false;
+    function bindMapTouchAndLongPress() {
+      if (castleTouchBound) return;
       var mc = map.getCanvas();
       if (!mc) return;
+      castleTouchBound = true;
 
       mc.addEventListener('touchstart', function(e) {
         lastTouchTime = Date.now();
@@ -14776,7 +14962,8 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       }, { passive: true });
 
       window.addEventListener('blur', resetAllGestureState);
-    })();
+    }
+    bindMapTouchAndLongPress();
 
     map.on('contextmenu', function(e) {
       if (e && e.originalEvent && e.originalEvent.preventDefault) e.originalEvent.preventDefault();
@@ -20303,7 +20490,9 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       if (isDrawing && currentStroke) renderLiveStroke();
     }
     window.addEventListener('resize', resizeCanvas);
-    resizeCanvas();
+    // introfix: sizing the drawing canvas is slow; keep it out of the intro animation.
+    if (!window.CastleSkipIntro && window.CastleAfterSplash && document.getElementById('splashScreen')) window.CastleAfterSplash(resizeCanvas);
+    else resizeCanvas();
     loadInkCache();
 
     function syncMapDragForDrawMode() {
@@ -29772,7 +29961,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       else initialTimer = setTimeout(refresh, 600); // v49: fetch early so the intro can use fresh rain status
     })();
   </script>
-  <script type="text/plain" data-castle-after-splash="1" id="castleMapFxScript">
+  <script id="castleMapFxScript">
   /* Live weather that touches the map itself (fog/haze, lightning, wind). v59: birds removed.
      Self-contained: reads the weather the pill already stores (castle_maps_weather_v1) and only
      changes style when the weather state changes. Exposes window.CastleMapFx. */
@@ -30206,7 +30395,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
     };
   })();
   </script>
-  <script type="text/plain" data-castle-after-splash="1">
+  <script>
     /* Subtle weather effects over the live map. */
     (function () {
       var canvas = document.getElementById('mapWeatherCanvas');
@@ -30426,7 +30615,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       sync();
     })();
   </script>
-  <script type="text/plain" data-castle-after-splash="1">
+  <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
       var VERSION = 'castle-maps-v65';
@@ -31038,7 +31227,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
     body.driver-view #driverView, #dvCabin.dv-moving, .dv-blink.on { animation: none; }
   }
   </style>
-  <script type="text/plain" data-castle-after-splash="1" id="driverViewScript">
+  <script id="driverViewScript">
 // ===== v41: Driver View =====
 var driverView = (function() {
   var KEY = 'castle_maps_driver_view_v1';
@@ -32118,7 +32307,7 @@ var driverView = (function() {
   #dvFx88 { position: absolute; transform: translate(-50%, -78%); font: 400 28px var(--font-ui); line-height: 1; color: #2F7FC4; text-shadow: 0 0 8px rgba(95,184,255,.8); pointer-events: none !important; }
   body.night #dvFx88 { color: #D6EEFF; text-shadow: 0 0 10px rgba(95,184,255,.95); }
   </style>
-  <script type="text/plain" data-castle-after-splash="1" id="driverFxScript">
+  <script id="driverFxScript">
 // ===== Driver View windshield effects: weather and the 88 mph surprise =====
 (function() {
   var dv = window.driverView, root = document.getElementById('driverView');
@@ -33218,7 +33407,7 @@ var CastleOdometer = (function() {
     }
   }
 </style>
-<script type="text/plain" data-castle-after-splash="1" id="castleTourScript">
+<script id="castleTourScript">
 (function () {
   var KEY = 'castle_maps_tour_v1';
   var root = null, spot = null, card = null, probe = null;
@@ -33842,7 +34031,7 @@ var CastleOdometer = (function() {
     #castleWhatsNew, #castleWhatsNew .wn-card { transition: none; transform: none; }
   }
 </style>
-<script type="text/plain" data-castle-after-splash="1" id="castleWhatsNewScript">
+<script id="castleWhatsNewScript">
 (function () {
   'use strict';
   // Update this list for each release. The version itself comes from the app.
@@ -34953,7 +35142,7 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
 try { localStorage.removeItem('castle_maps_home_castle_style_v1'); } catch (e) {}
 </script>
 
-<script type="text/plain" data-castle-after-splash="1">
+<script>
   // Quick layers: faint button above the location arrow opens the compact bottom strip.
   (function () {
     var btn = document.getElementById('layersBtn');
@@ -36721,7 +36910,7 @@ window.CastleScene={key:KEY,defaults:clone(DEF),get:function(){return clone(save
 })();
 </script>
 
-<script type="text/plain" data-castle-after-splash="1" id="castleElevationScript">
+<script id="castleElevationScript">
 /* Castle Maps: current elevation in the weather / sunrise / sunset pill. */
 (function () {
   var pill = document.getElementById('sunBox');
@@ -36956,7 +37145,7 @@ window.CastleScene={key:KEY,defaults:clone(DEF),get:function(){return clone(save
   }
 </style>
 
-  <script type="text/plain" data-castle-after-splash="1" id="castleSkipIntroToggleScript">
+  <script id="castleSkipIntroToggleScript">
   (function () {
     var fs = document.getElementById('fsBtn');
     var anchor = fs && fs.closest('#displaySection .sheet-toggle-row');
@@ -37499,7 +37688,7 @@ window.CastleScene={key:KEY,defaults:clone(DEF),get:function(){return clone(save
     }
 </style>
 
-  <script type="text/plain" data-castle-after-splash="1" id="castleSkyScript">
+  <script id="castleSkyScript">
   (function () {
     'use strict';
     var SCALE_KEY='castle_maps_scale_mode_v1', SKY_KEY='castle_maps_sky_life_v1';
@@ -37922,7 +38111,7 @@ var center=map.getCenter(), tr=map.transform;
   })();
   </script>
   <!-- ===== Map builder (lazy-loaded) ===== -->
-  <script type="text/plain" data-castle-after-splash="1">
+  <script>
   (function() {
     var cbLoading = false, cbQueue = [];
     function loadCastleBuilder(cb) {
@@ -38434,7 +38623,7 @@ html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip #end
  #bsSideBtn, #bsSidePanel { transition: none !important; }
 }
 </style>
-<script type="text/plain" data-castle-after-splash="1" id="castleSideBarScript">
+<script id="castleSideBarScript">
 (function(){
  var root=document.documentElement, body=document.body;
  function bottom(){return root.getAttribute('data-search-pos')==='bottom';}
@@ -38533,25 +38722,13 @@ html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip #end
 })();
 </script>
 
-<script id="castleAfterSplashScripts">
-/* introfix: the map (MapLibre setup and first render) and the scripts that use it run only after the
-   launch splash has finished, so they cannot stall the intro animation. Scripts run in document order. */
+<script id="castleStartMapAfterSplash">
+/* introfix: create the real map once the launch splash is gone. */
 (function () {
-  function run() {
-    var list = document.querySelectorAll('script[data-castle-after-splash="1"]');
-    for (var i = 0; i < list.length; i++) {
-      var src = list[i];
-      if (src.getAttribute('data-castle-ran')) continue;
-      src.setAttribute('data-castle-ran', '1');
-      var s = document.createElement('script');
-      if (src.id) s.id = src.id;
-      s.text = src.textContent;
-      src.parentNode.insertBefore(s, src.nextSibling);
-    }
-    window.CastleMapScriptsRan = true;
-  }
-  if (window.CastleSkipIntro || !window.CastleAfterSplash) run();
-  else window.CastleAfterSplash(run);
+  function go() { try { if (typeof castleStartPendingMap === 'function') castleStartPendingMap(); } catch (e) { console.warn('map start', e); } }
+  // With the intro playing, dismissSplash starts the map after the intro and holds the splash until it is ready.
+  if (window.CastleSkipIntro || !window.CastleAfterSplash) go();
+  else window.CastleAfterSplash(go);
 })();
 </script>
 </body>
