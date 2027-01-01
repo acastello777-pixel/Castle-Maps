@@ -2737,31 +2737,79 @@
     }
     return gwCache.kind;
   }
+  // ---- Soft glass rain -------------------------------------------------------
+  // Cached per-pixel lens sprites. Warm cockpit highlights, transparent body,
+  // no stroked outlines. Teardrops point upward; their tails fade to nothing.
+  var GW_TRAILS = 96;
+  gw.clusters = [];
+  for (var gwc = 0; gwc < 12; gwc++) gw.clusters.push({ x: 0, y: 0, left: 0 });
+  gw.trails = []; gw.trailHead = 0;
+  for (var gwt = 0; gwt < GW_TRAILS; gwt++) gw.trails.push({ on: false, x0: 0, y0: 0, x1: 0, y1: 0, age: 0, life: 1, alpha: 0, width: 1 });
+
+  function gwRainSprite(night, shape) {
+    var tear = shape === 3, residual = shape === 4;
+    var c = document.createElement('canvas');
+    var W = tear || residual ? 32 : 48, H = tear || residual ? 128 : 48;
+    c.width = W; c.height = H;
+    var x = c.getContext('2d'), img = x.createImageData(W, H), px = img.data;
+    var light = night ? [255, 239, 211] : [255, 255, 250];
+    var dark = night ? [12, 10, 8] : [60, 44, 32];
+    var rx = shape === 1 ? 17 : 22, ry = shape === 1 ? 22 : shape === 2 ? 18 : 22;
+    for (var y = 0; y < H; y++) {
+      for (var xx = 0; xx < W; xx++) {
+        var u, v, r, cover, fade = 1;
+        if (tear || residual) {
+          var cy = 16, rad = 14;
+          var half;
+          if (y + 0.5 <= cy) {
+            var yy = (y + 0.5 - cy) / rad;
+            half = rad * Math.sqrt(Math.max(0, 1 - yy * yy));
+            v = yy;
+          } else {
+            var t = (y + 0.5 - cy) / (H - 2 - cy);
+            half = t >= 1 ? 0 : rad * Math.pow(1 - t, residual ? 1.0 : 1.65);
+            v = Math.min(1, t * 2);
+            fade = Math.pow(Math.max(0, 1 - t), residual ? 1.25 : (night ? 1.45 : 0.9));
+          }
+          var dist = Math.abs(xx + 0.5 - W / 2);
+          cover = clamp(half - dist + 0.7, 0, 1);
+          u = clamp((xx + 0.5 - W / 2) / Math.max(0.5, half), -1.2, 1.2);
+          r = y + 0.5 <= cy ? Math.sqrt(u * u + v * v) : Math.abs(u);
+        } else {
+          u = (xx + 0.5 - W / 2) / rx;
+          v = (y + 0.5 - H / 2) / ry;
+          r = Math.sqrt(u * u + v * v);
+          cover = clamp((1 - r) * 10, 0, 1);
+        }
+        if (cover <= 0) continue;
+        var edge = clamp((r - 0.35) / 0.65, 0, 1);
+        var shadow = (0.10 + 0.90 * edge) * (0.28 + 0.72 * clamp(0.55 - 0.65 * v, 0, 1)) * (night ? 0.42 : 0.86);
+        var hu = (u + 0.30) / 0.34, hv = (v + 0.34) / 0.28;
+        var hi = Math.exp(-1.7 * (hu * hu + hv * hv)) * (night ? 0.88 : 0.96);
+        var cu = (u - 0.12) / 0.52, cv2 = (v - 0.57) / 0.25;
+        var caustic = Math.exp(-1.6 * (cu * cu + cv2 * cv2)) * (night ? 0.55 : 0.28);
+        var bright = Math.min(0.96, hi + caustic + (night ? 0.30 + (tear || residual ? 0.16 : 0) : 0));
+        var aDark = shadow, aLight = bright;
+        var a = aLight + aDark * (1 - aLight);
+        var o = (y * W + xx) * 4;
+        if (!night) a = aDark + aLight * (1 - aDark);
+        for (var ch = 0; ch < 3; ch++) {
+          px[o + ch] = a <= 0 ? 0 : night
+            ? (light[ch] * aLight + dark[ch] * aDark * (1 - aLight)) / a
+            : (dark[ch] * aDark + light[ch] * aLight * (1 - aDark)) / a;
+        }
+        px[o + 3] = Math.round(255 * a * cover * fade);
+      }
+    }
+    x.putImageData(img, 0, 0);
+    return c;
+  }
+
   function gwSprite(kind, night) {
     var c = document.createElement('canvas'); c.width = 64; c.height = 64;
     var x = c.getContext('2d'), TAU = Math.PI * 2;
     if (kind === 'drop') {
-      // Glass bead: soft lens body, darker rim, bright highlight (cockpit drop style).
-      x.beginPath(); x.ellipse(32, 32, 13, 15, 0, 0, TAU);
-      if (night) {
-        var g = x.createRadialGradient(32, 34, 2, 32, 32, 16);
-        g.addColorStop(0, 'rgba(255,236,200,.42)'); g.addColorStop(0.7, 'rgba(255,222,165,.30)'); g.addColorStop(1, 'rgba(255,210,140,.16)');
-        x.fillStyle = g; x.fill();
-        x.lineWidth = 2.6; x.strokeStyle = 'rgba(255,240,215,.88)'; x.stroke();
-        // shaded lower rim gives the bead a glassy, lens-like depth
-        x.beginPath(); x.ellipse(32, 32, 12, 14, 0, 0.25, Math.PI - 0.25);
-        x.lineWidth = 2.2; x.strokeStyle = 'rgba(40,30,20,.45)'; x.stroke();
-        x.fillStyle = 'rgba(255,240,205,.95)';
-      } else {
-        var g2 = x.createRadialGradient(30, 30, 2, 32, 32, 16);
-        g2.addColorStop(0, 'rgba(255,255,255,.80)'); g2.addColorStop(1, 'rgba(225,218,205,.50)');
-        x.fillStyle = g2; x.fill();
-        x.lineWidth = 3.2; x.strokeStyle = 'rgba(52,38,28,.82)'; x.stroke();
-        x.beginPath(); x.ellipse(32, 32, 11.5, 13.5, 0, 0.2, Math.PI - 0.2);
-        x.lineWidth = 2.4; x.strokeStyle = 'rgba(120,60,46,.40)'; x.stroke();
-        x.fillStyle = '#FFFFFF';
-      }
-      x.beginPath(); x.arc(27, 26.5, 3.4, 0, TAU); x.fill();
+      return gwRainSprite(night, 0);
     } else if (kind === 'flake') {
       var rg = x.createRadialGradient(32, 32, 1, 32, 32, 22);
       if (night) { rg.addColorStop(0, 'rgba(250,238,212,.95)'); rg.addColorStop(.45, 'rgba(245,228,196,.55)'); rg.addColorStop(1, 'rgba(245,228,196,0)'); }
@@ -2780,7 +2828,7 @@
     var night = isNightMode();
     if (gw.night === night && gw.sprites.drop) return;
     gw.night = night;
-    gw.sprites = { drop: gwSprite('drop', night), flake: gwSprite('flake', night), mist: gwSprite('mist', night) };
+    gw.sprites = { drop: gwSprite('drop', night), drop2: gwRainSprite(night, 1), drop3: gwRainSprite(night, 2), tear: gwRainSprite(night, 3), trail: gwRainSprite(night, 4), flake: gwSprite('flake', night), mist: gwSprite('mist', night) };
   }
   function gwEnsureCanvas() {
     if (gw.canvas && gw.canvas.isConnected) return true;
@@ -2804,7 +2852,8 @@
   }
   var GW_MAX = 160;
   function gwPrealloc() {
-    while (gw.pool.length + gw.drops.length < GW_MAX) gw.pool.push({ kind: '', x: 0, y: 0, s: 0, age: 0, life: 0, trail: 0, phase: 0, slide: false, vx: 0, vy: 0 });
+    while (gw.pool.length + gw.drops.length < GW_MAX) gw.pool.push({ kind: '', x: 0, y: 0, s: 0, age: 0, life: 0, trail: 0, phase: 0, slide: false, vx: 0, vy: 0,
+      alpha: 1, variant: 0, runner: false, dead: false, tx: 0, ty: 0, wait: 0 });
     for (var i = gw.drops.length; i < GW_MAX; i++) gw.drops[i] = null;
     gw.drops.length = 0;
   }
@@ -2815,18 +2864,61 @@
     if (!d) return;
     var storm = kind === 'storm';
     d.kind = kind;
-    d.x = -10 + gwRnd() * (w + 20);
-    d.y = -10 + gwRnd() * (h + 20);
-    var big = gwRnd();
-    d.s = kind === 'snow' ? 3.4 + big * big * 6 : (3.0 + big * big * 5.0) * (storm ? 1.15 : 1);
     d.age = age || 0;
-    d.life = kind === 'snow' ? 5 + gwRnd() * 4 : 2.2 + gwRnd() * 3.2;
-    d.trail = 0; d.phase = gwRnd() * 6.28; d.slide = gwRnd() < 0.45;
-    d.vx = 0; d.vy = 0;
+    d.trail = 0; d.phase = gwRnd() * 6.28;
+    d.vx = 0; d.vy = 0; d.dead = false;
+    d.alpha = 1; d.variant = 0; d.runner = false; d.wait = 0;
+    var big = gwRnd();
+    if (kind === 'snow') {
+      d.x = -10 + gwRnd() * (w + 20);
+      d.y = -10 + gwRnd() * (h + 20);
+      d.s = 3.4 + big * big * 6;
+      d.life = 5 + gwRnd() * 4;
+      d.slide = gwRnd() < 0.45;
+    } else {
+      // Several random clusters remain active at once, with scattered drops between them.
+      if (gwRnd() < 0.72) {
+        var cl = gw.clusters[Math.floor(gwRnd() * gw.clusters.length)];
+        if (cl.left <= 0) {
+          cl.x = gwRnd() * w;
+          cl.y = gwRnd() * h;
+          cl.left = 3 + Math.floor(gwRnd() * 6);
+        }
+        var gx = gwRnd() + gwRnd() - 1, gy = gwRnd() + gwRnd() - 1;
+        d.x = clamp(cl.x + gx * 42, 0, w);
+        d.y = clamp(cl.y + gy * 55, 0, h);
+        cl.left--;
+      } else {
+        d.x = gwRnd() * w;
+        d.y = gwRnd() * h;
+      }
+      d.runner = gwRnd() < (storm ? 0.09 : 0.075);
+      d.s = d.runner ? 6.8 + big * 1.0 : 2 + 5.6 * Math.pow(big, 1.15);
+      d.alpha = 0.55 + gwRnd() * 0.45;
+      d.variant = Math.floor(gwRnd() * 3);
+      d.life = d.runner ? 3.5 + gwRnd() * 2.3 : 3.2 + gwRnd() * 3.8;
+      d.wait = d.runner ? 0.35 + gwRnd() * 0.8 : gwRnd() * 0.22;
+      d.slide = d.runner;
+    }
+    d.tx = d.x; d.ty = d.y;
     gw.drops.push(d);
+  }
+  function gwLeaveTrail(d, force) {
+    var dx = d.x - d.tx, dy = d.y - d.ty;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 3) return;
+    if (!force && len < 16) return;
+    var t = gw.trails[gw.trailHead];
+    gw.trailHead = (gw.trailHead + 1) % GW_TRAILS;
+    t.on = true; t.x0 = d.tx; t.y0 = d.ty; t.x1 = d.x; t.y1 = d.y;
+    t.age = 0; t.life = 0.85 + (d.phase / 6.28) * 0.35;
+    t.alpha = 0.55 * d.alpha; t.width = Math.max(1.2, d.s * 0.28);
+    d.tx = d.x; d.ty = d.y;
   }
   function gwReset() {
     for (var i = 0; i < gw.drops.length; i++) gw.pool.push(gw.drops[i]);
+    for (i = 0; i < gw.trails.length; i++) gw.trails[i].on = false;
+    for (i = 0; i < gw.clusters.length; i++) gw.clusters[i].left = 0;
     gw.drops.length = 0; gw.spawn = 0; gw.t = 0; gw.drift = 0; gw.flash = 0; gw.flashAt = 6 + gwRnd() * 5;
     gw.mist = [];
     for (var j = 0; j < 7; j++) gw.mist.push({ x: gwRnd(), y: gwRnd(), r: 0.35 + gwRnd() * 0.45, p: gwRnd() * 6.28, v: 0.4 + gwRnd() * 0.6 });
@@ -2840,53 +2932,90 @@
     return gwFwd;
   }
   function gwStep(dt, kind) {
-    var w = gw.w, h = gw.h, i;
+    var w = gw.w, h = gw.h, i, j;
     var mph = Math.abs(st.speed) * 2.23694;
     var k = clamp(mph / 160, 0, 1);
     var area = (w * h) / (412 * 915);
     var snow = kind === 'snow', fog = kind === 'fog';
     gw.t += dt;
     if (fog) { gw.drift = Math.min(1, gw.drift + dt); return; }
-    // Sparse when stopped, a little more as speed drives drops onto the glass.
-    var rate = snow ? 7 + 16 * k : (kind === 'storm' ? 11 : 7) + (kind === 'storm' ? 26 : 18) * k;
-    var cap = Math.round((snow ? 34 + 40 * k : (kind === 'storm' ? 46 : 34) + (kind === 'storm' ? 50 : 40) * k) * Math.max(0.6, area));
+    // Sparse when stopped, more drops as speed drives them onto the glass.
+    var rate = snow ? 7 + 16 * k : (kind === 'storm' ? 24 : 15) + (kind === 'storm' ? 80 : 48) * k + (kind === 'rain' ? 30 * k * k : 0);
+    var cap = Math.round((snow ? 34 + 40 * k : (kind === 'storm' ? 115 : 85) + (kind === 'storm' ? 45 : 55) * k) * Math.max(0.6, area));
     gw.spawn += rate * Math.max(0.6, area) * dt;
     if (cap > GW_MAX) cap = GW_MAX;
     while (gw.spawn >= 1) { gw.spawn -= 1; if (gw.drops.length < cap) gwAddDrop(kind, 0); }
     var f = gwForward();
-    var bx = f.x, by = f.y; // like the cockpit windshield, airflow drags drops up the screen (forward); reverse flips it
-    var keep = 0;
+    var bx = f.x, by = f.y; // like the cockpit windshield, airflow carries drops forward; reverse flips it
+    var steer = clamp(st.steerSmooth || 0, -1, 1);
+    for (i = 0; i < gw.trails.length; i++) {
+      var tr = gw.trails[i];
+      if (tr.on) { tr.age += dt; if (tr.age >= tr.life) tr.on = false; }
+    }
     for (i = 0; i < gw.drops.length; i++) {
       var d = gw.drops[i];
       d.age += dt;
-      var alive = d.age < d.life;
+      d.dead = d.age >= d.life;
       if (snow) {
-        // Snowflakes fall gently onto and past the screen, swaying; speed brushes them back.
+        // Snowflakes fall gently onto and past the screen, swaying; speed brushes them with the wind.
         var sv = 230 * k * k;
         d.vx = bx * sv; d.vy = by * sv + (16 + d.s * 3) * (1 - 0.6 * k);
         d.x += d.vx * dt + Math.sin(d.age * 1.3 + d.phase) * 7 * (1 - k) * dt;
         d.y += d.vy * dt;
         d.trail = Math.min(40, 46 * k);
       } else if (k < 0.06) {
-        // Stopped: beads sit on the glass; bigger ones slowly creep down.
-        if (d.slide && d.age > 0.8) {
-          var mv = (10 + d.s * 3) * dt;
-          d.y += mv; d.trail = Math.min(22, d.trail + mv * 0.8);
-          d.vx = 0; d.vy = 1;
+        // Stopped: most beads cling to the glass; only occasional larger drops slide down.
+        if (d.runner && d.age > d.wait) {
+          d.vx = Math.sin(d.age * 1.4 + d.phase) * 2;
+          d.vy = 13 + d.s * 2.2;
+          d.x += d.vx * dt; d.y += d.vy * dt;
+          d.trail = Math.min(1, d.trail + dt * 2);
+        } else {
+          d.vx = 0; d.vy = 0;
+          d.trail = Math.max(0, d.trail - dt * 3);
         }
-      } else {
-        // Moving: airflow drags the bead backward, faster and with longer streaks as speed rises.
-        var sp = 12 + 620 * Math.pow(k, 1.35) * (0.75 + 0.25 * d.s / 4);
-        var wob = Math.sin(d.age * 5 + d.phase) * 0.10 * k; // slight sideways wander, like real rivulets
-        var cs = Math.cos(wob), sn = Math.sin(wob);
-        d.vx = (bx * cs - by * sn) * sp; d.vy = (bx * sn + by * cs) * sp;
-        if (kind === 'storm') { d.x += gw.wind * dt; d.vx = d.vx * 0.8 + gw.wind * 0.6; } // storm wind pushes drops sideways
+      } else if (d.age > d.wait || k > 0.5) {
+        // Airflow fans drops outward as speed rises; turning shifts them to the outside.
+        var speedK = Math.sqrt(k);
+        var sp = (15 + 310 * Math.pow(k, 1.2)) * (0.65 + 0.35 * d.s / 8) * (d.runner ? 1.25 : 1);
+        var side = clamp((d.x / Math.max(1, w) - 0.5) * 2, -1, 1);
+        var a = side * (0.10 + 0.55 * speedK) - steer * (0.30 + 0.40 * speedK);
+        if (kind === 'storm') a += gw.wind / 150;
+        var cs = Math.cos(a), sn = Math.sin(a);
+        var txv = (bx * cs - by * sn) * sp, tyv = (bx * sn + by * cs) * sp;
+        if (!d.vx && !d.vy) { d.vx = txv; d.vy = tyv; }
+        else {
+          var ease = Math.min(1, dt * 10);
+          d.vx += (txv - d.vx) * ease; d.vy += (tyv - d.vy) * ease;
+        }
         d.x += d.vx * dt; d.y += d.vy * dt;
-        d.trail = Math.min(16 + 150 * k, d.trail + sp * dt * 0.9);
-        d.life = Math.max(d.life, d.age + 0.6);
+        d.trail = Math.min(1, d.trail + dt * 4);
       }
-      if (d.x < -40 || d.x > w + 40 || d.y < -40 || d.y > h + 40) alive = false;
-      if (alive) gw.drops[keep++] = d; else gw.pool.push(d);
+      if (d.x < -40 || d.x > w + 40 || d.y < -40 || d.y > h + 40) d.dead = true;
+      if (!snow && d.runner && !d.dead && (d.vx || d.vy)) {
+        gwLeaveTrail(d, false);
+        // A sliding larger drop absorbs nearby small beads.
+        for (j = 0; j < gw.drops.length; j++) {
+          var o = gw.drops[j];
+          if (o === d || o.dead || o.runner) continue;
+          var mx = o.x - d.x, my = o.y - d.y, reach = (d.s + o.s) * 0.65 + 1;
+          if (mx > reach || mx < -reach || my > reach || my < -reach) continue;
+          if (mx * mx + my * my <= reach * reach) {
+            o.dead = true;
+            d.s = Math.min(8, Math.sqrt(d.s * d.s + o.s * o.s));
+            d.alpha = Math.min(1, d.alpha + 0.06);
+          }
+        }
+      }
+    }
+    var keep = 0;
+    for (i = 0; i < gw.drops.length; i++) {
+      var q = gw.drops[i];
+      if (!q.dead) gw.drops[keep++] = q;
+      else {
+        if (!snow && q.runner) gwLeaveTrail(q, true);
+        gw.pool.push(q);
+      }
     }
     gw.drops.length = keep;
     if (kind === 'storm') {
@@ -2898,11 +3027,16 @@
       }
     }
   }
-  var gwTrailNight = [], gwTrailDay = [];
-  for (var gwi = 0; gwi <= 10; gwi++) {
-    gwTrailNight.push('rgba(255,214,150,' + (0.22 + 0.26 * gwi / 10).toFixed(3) + ')');
-    gwTrailDay.push('rgba(80,60,46,' + (0.20 + 0.18 * gwi / 10).toFixed(3) + ')');
+  function gwDrawTrail(ctx, x0, y0, x1, y1, width, alpha) {
+    var dx = x1 - x0, dy = y1 - y0, len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 1 || alpha <= 0.005) return;
+    var ux = dx / len, uy = dy / len, dpr = gw.dpr;
+    ctx.globalAlpha = alpha;
+    ctx.setTransform(-uy * dpr, ux * dpr, -ux * dpr, -uy * dpr, x1 * dpr, y1 * dpr);
+    ctx.drawImage(gw.sprites.trail, -width, -len * 16 / 112, width * 2, len * 128 / 112);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
+
   function gwDraw(kind) {
     var ctx = gw.ctx, w = gw.w, h = gw.h, dpr = gw.dpr, i;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -2939,29 +3073,15 @@
       return;
     }
     var snow = kind === 'snow';
-    var kb = Math.round(k * 10);
-    // Faint wet-glass tint so beads read on bright day maps; very light.
+    // Very light wet-glass tint.
     if (!snow) {
       ctx.fillStyle = night ? 'rgba(8,6,4,.06)' : 'rgba(90,78,66,.045)';
       ctx.fillRect(0, 0, w, h);
     }
     if (!snow) {
-      // Trails behind beads, pointing back toward where the drop came from.
-      ctx.beginPath();
-      var any = false;
-      for (i = 0; i < gw.drops.length; i++) {
-        var d = gw.drops[i];
-        if (d.trail > 2 && d.age > 0.15) {
-          var n = Math.sqrt(d.vx * d.vx + d.vy * d.vy) || 1;
-          var tx = d.x - d.vx / n * d.trail, ty = d.y - d.vy / n * d.trail;
-          ctx.moveTo(d.x, d.y); ctx.lineTo(tx, ty); any = true;
-        }
-      }
-      if (any) {
-        ctx.lineCap = 'round';
-        ctx.lineWidth = 1.3 + 0.6 * k;
-        ctx.strokeStyle = (night ? gwTrailNight : gwTrailDay)[kb];
-        ctx.stroke();
+      for (i = 0; i < gw.trails.length; i++) {
+        var tr = gw.trails[i];
+        if (tr.on) gwDrawTrail(ctx, tr.x0, tr.y0, tr.x1, tr.y1, tr.width, tr.alpha * (1 - tr.age / tr.life));
       }
     } else if (k > 0.25) {
       ctx.beginPath();
@@ -2976,31 +3096,39 @@
     }
     for (i = 0; i < gw.drops.length; i++) {
       var e = gw.drops[i];
-      var fadeIn = Math.min(1, e.age / 0.10);
+      var fadeIn = Math.min(1, e.age / 0.14);
       var fadeOut = Math.min(1, (e.life - e.age) / 0.7);
       var al = Math.max(0, Math.min(fadeIn, fadeOut));
-      // Impact: the drop lands as a small splat that settles into a bead.
-      if (!snow && e.age < 0.22) {
-        var q = e.age / 0.22;
-        var rr = e.s * (2.2 + 3.2 * q);
-        ctx.globalAlpha = (1 - q) * 0.55;
-        ctx.strokeStyle = night ? 'rgba(255,220,160,.8)' : 'rgba(80,60,46,.55)';
-        ctx.lineWidth = 1.1;
-        ctx.beginPath(); ctx.arc(e.x, e.y, rr, 0, Math.PI * 2); ctx.stroke();
+      if (snow) {
+        var sz = e.s * 3.4;
+        ctx.globalAlpha = al * 0.85;
+        ctx.drawImage(gw.sprites.flake, e.x - sz / 2, e.y - sz / 2, sz, sz);
+        continue;
       }
-      var pop = e.age < 0.16 ? 1.45 - (e.age / 0.16) * 0.45 : 1;
-      // Beads stretch slightly along their motion at speed.
-      var stretch = snow ? 1 : 1 + 0.55 * k;
-      var sz = e.s * (snow ? 3.4 : 4.8) * pop;
-      ctx.globalAlpha = al * (snow ? 0.85 : 0.95);
-      if (stretch !== 1 && (e.vx || e.vy)) {
-        var ang = Math.atan2(e.vy, e.vx) + Math.PI / 2;
-        ctx.save();
-        ctx.translate(e.x, e.y); ctx.rotate(ang);
-        ctx.drawImage(gw.sprites.drop, -sz / 2, -sz * stretch / 2, sz, sz * stretch);
-        ctx.restore();
+      al *= e.alpha;
+      var vn = Math.sqrt(e.vx * e.vx + e.vy * e.vy);
+      if (e.runner && (e.tx !== e.x || e.ty !== e.y)) gwDrawTrail(ctx, e.tx, e.ty, e.x, e.y, Math.max(1.2, e.s * 0.28), al * 0.55);
+      if (vn > 0.01 && e.trail > 0.01) {
+        // One continuous teardrop: rounded leading edge, tail tapering into nothing.
+        var ux = e.vx / vn, uy = e.vy / vn;
+        var motion = e.trail * (k >= 0.06 ? Math.min(1, 0.35 + Math.sqrt(k) * 0.85) : 0.35);
+        var width = Math.max(2, e.s * (1 - 0.20 * motion));
+        var length = e.s + motion * (e.s * 0.6 + (k >= 0.06 ? 4 + 17 * k : 2) * (0.55 + 0.45 * e.s / 8));
+        var sw = width * 32 / 28;
+        var head = sw * 16 / 32;
+        var sh = (length - head) * 128 / 112;
+        ctx.globalAlpha = al;
+        ctx.setTransform(-uy * dpr, ux * dpr, -ux * dpr, -uy * dpr, e.x * dpr, e.y * dpr);
+        ctx.drawImage(gw.sprites.tear, -sw / 2, -head, sw, sh);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       } else {
-        ctx.drawImage(snow ? gw.sprites.flake : gw.sprites.drop, e.x - sz / 2, e.y - sz / 2, sz, sz);
+        // Soft settling impact, without a splash ring.
+        var imp = e.age < 0.14 ? 1 - e.age / 0.14 : 0;
+        var bw = Math.min(8, e.s * (1 + 0.10 * imp)) * 48 / 44;
+        var bh = e.s * (1 - 0.10 * imp) * 48 / 44;
+        ctx.globalAlpha = al;
+        ctx.drawImage(e.variant === 1 ? gw.sprites.drop2 : e.variant === 2 ? gw.sprites.drop3 : gw.sprites.drop,
+          e.x - bw / 2, e.y - bh / 2, bw, bh);
       }
     }
     ctx.globalAlpha = 1;
@@ -3030,7 +3158,7 @@
     if (gw.kind !== kind) {
       gw.kind = kind; gwReset();
       // Prime a few settled drops so weather is visible right away.
-      var n = kind === 'fog' ? 0 : 8;
+      var n = kind === 'fog' ? 0 : kind === 'snow' ? 8 : 36;
       for (var i = 0; i < n; i++) gwAddDrop(kind, 0.5 + gwRnd() * 1.5);
     }
     gwStep(dt, kind);
