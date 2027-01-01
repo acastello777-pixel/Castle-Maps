@@ -18792,25 +18792,29 @@ else CastleSplash.play();
           var ideal = map.transform.coveringTiles({ tileSize: src.tileSize || 512, minzoom: src.minzoom, maxzoom: src.maxzoom, roundZoom: src.roundZoom !== false });
           var have = [];
           var loadingByCanon = Object.create(null);
+          var erroredByCanon = Object.create(null);
           for (var k in sc._tiles) {
             var t = sc._tiles[k];
             if (!t || !t.tileID) continue;
             if (t.hasData()) have.push(t.tileID.canonical);
+            var tc = t.tileID.canonical;
+            var ck = tc.z + '/' + tc.x + '/' + tc.y;
             if (t.state === 'loading' || t.state === 'reloading') {
-              var tc = t.tileID.canonical;
-              var ck = tc.z + '/' + tc.x + '/' + tc.y;
               if (!loadingByCanon[ck]) loadingByCanon[ck] = [];
               loadingByCanon[ck].push(k);
+            } else if (t.state === 'errored') {
+              erroredByCanon[ck] = true;
             }
           }
           var missingNotLoading = 0;
           var activeLoadingKeys = Object.create(null);
           var stuckLoadingKeys = [];
           for (var i = 0; i < ideal.length; i++) {
-            var c = ideal[i].canonical, ok = false;
+            var c = ideal[i].canonical, ck2 = c.z + '/' + c.x + '/' + c.y;
+            if (erroredByCanon[ck2]) { missingNotLoading++; continue; }
+            var ok = false;
             for (var j = 0; j < have.length && !ok; j++) ok = coveredBy(c, have[j]);
             if (ok) continue;
-            var ck2 = c.z + '/' + c.x + '/' + c.y;
             var inFlight = loadingByCanon[ck2];
             if (inFlight && inFlight.length) {
               activeLoadingKeys[ck2] = true;
