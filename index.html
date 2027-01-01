@@ -33829,6 +33829,7 @@ var CastleOdometer = (function() {
     { icon: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', text: 'Bottom search + side bar: traffic, satellite, radar' },
     { icon: '<path d="m4 5 5-2 6 2 5-2v16l-5 2-6-2-5 2zM9 3v16m6-14v16"/>', text: 'Draw your own map style with Map builder' },
     { icon: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><path d="m9.5 11 5-3-2 5.5-1-1.5z"/>', text: 'Location icon: arrow, car, Harley or paper plane' },
+    { icon: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5M8 11h6"/>', text: 'Smaller location icon when you zoom out' },
     { icon: '<path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2.5-5 .1 2 1 3 2 3 1-2 1-5 .5-8z"/><path d="m5 21 14-2M5 19l14 2"/>', text: 'New campfire scenes: beach, desert and more' },
     { icon: '<circle cx="9" cy="8" r="3"/><path d="M3.5 20v-2a5.5 5.5 0 0 1 11 0v2"/><circle cx="17" cy="10" r="2.4"/><path d="M17 15a4 4 0 0 1 4 4v1"/>', text: 'New crew outfits, hats and personalities' },
     { icon: '<path d="M6 17h12l-2-3V10a4 4 0 0 0-8 0v4zM10 20a2 2 0 0 0 4 0M12 4V3"/>', text: 'Gentle chimes instead of voice directions' },
@@ -37062,7 +37063,7 @@ window.CastleScene={key:KEY,defaults:clone(DEF),get:function(){return clone(save
 
 <!-- CastleUserIcon: custom location icon (COD-97). Self-contained; the default arrow is left untouched. -->
 <style id="castleUserIconStyle">
-  .ui-user-icon { position: absolute; left: 50%; top: 50%; width: 46.8px; height: 46.8px; margin: -23.4px 0 0 -23.4px; display: block; pointer-events: none; z-index: 1; transform-origin: 50% 50%; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.32)); will-change: transform; }
+  .ui-user-icon { position: absolute; left: 50%; top: 50%; width: 46.8px; height: 46.8px; margin: -23.4px 0 0 -23.4px; display: block; pointer-events: none; z-index: 1; transform-origin: 50% 50%; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.32)); }
   .ui-user-icon > svg { width: 100%; height: 100%; display: block; }
   .nav-chevron-wrap.ui-custom > .nav-chevron-svg { visibility: hidden; }
   body.night .ui-user-icon { filter: drop-shadow(0 0 5px rgba(233,166,59,0.55)) drop-shadow(0 2px 5px rgba(0,0,0,0.85)); }
@@ -37092,6 +37093,20 @@ window.CastleScene={key:KEY,defaults:clone(DEF),get:function(){return clone(save
   .ui-paint[data-paint="auto"] span { background: linear-gradient(135deg, #8E352D 0 50%, #E9A63B 50% 100%); }
   .ui-paint[aria-checked="true"] { border-color: #8E352D; box-shadow: 0 0 0 1px #8E352D; }
   body.night .ui-paint[aria-checked="true"] { border-color: #E9A63B; box-shadow: 0 0 0 1px #E9A63B; }
+  /* Zoom-based sizing uses independent transform properties; heading rotation stays untouched. */
+  #map .nav-chevron-wrap.maplibregl-marker > .ui-user-icon,
+  #map .nav-chevron-wrap.maplibregl-marker > .nav-chevron-svg { scale: var(--ui-zoom-scale, 1); transform-origin: 50% 50%; }
+  #map .nav-chevron-wrap.maplibregl-marker > .ui-user-icon > svg { shape-rendering: geometricPrecision; }
+  .maplibregl-user-location-accuracy-circle { scale: var(--ui-halo-scale, 1); }
+  #map .maplibregl-marker.hcm-home > .hcm-art {
+    translate: 0 var(--ui-home-y, 0px);
+    transition: transform 160ms ease, translate 140ms ease, opacity 140ms ease;
+  }
+  #map .maplibregl-marker.hcm-home.ui-overlap-faded > .hcm-art { opacity: .45; }
+  #map .maplibregl-marker.ui-overlap-faded:not(.hcm-home) { filter: opacity(.45); }
+  @media (prefers-reduced-motion: reduce) {
+    #map .maplibregl-marker.hcm-home > .hcm-art { transition: none !important; }
+  }
   @media (prefers-reduced-motion: reduce) { .ui-prev, .ui-model svg, .ui-car-opts { transition: none; } }
 </style>
 <script id="castleUserIconScript">
@@ -37331,10 +37346,263 @@ window.CastleScene={key:KEY,defaults:clone(DEF),get:function(){return clone(save
       }
       if (typeof ensureUserArrow === 'function' && !ensureUserArrow.__ui) {
         var oe = ensureUserArrow;
-        var we = function () { var r = oe.apply(this, arguments); syncMarker(true); return r; };
+        var we = function () { var r = oe.apply(this, arguments); syncMarker(true); hookZoomSize(); syncZoomSize(!scaleStarted); return r; };
         we.__ui = true; ensureUserArrow = we;
       }
     } catch (e) {}
+  }
+
+  // ---- zoom-based size and separation from nearby markers ----
+  // Full size at street level; a monotone cubic curve keeps the slope continuous between stops.
+  var SIZE_STOPS = [[7, .37], [10, .50], [13, .77], [15, 1]];
+  var SIZE_SLOPES = (function () {
+    var d = [], m = [0];
+    for (var i = 0; i < SIZE_STOPS.length - 1; i++) d.push((SIZE_STOPS[i + 1][1] - SIZE_STOPS[i][1]) / (SIZE_STOPS[i + 1][0] - SIZE_STOPS[i][0]));
+    for (var j = 1; j < SIZE_STOPS.length - 1; j++) m.push(2 * d[j - 1] * d[j] / (d[j - 1] + d[j]));
+    m.push(0);
+    return m;
+  })();
+  function sizeForZoom(z) {
+    var a = SIZE_STOPS;
+    if (!isFinite(z)) return 1;
+    if (z <= a[0][0]) return a[0][1];
+    if (z >= a[a.length - 1][0]) return 1;
+    for (var i = 0; i < a.length - 1; i++) {
+      if (z <= a[i + 1][0]) {
+        var h = a[i + 1][0] - a[i][0], t = (z - a[i][0]) / h, t2 = t * t, t3 = t2 * t;
+        return (2 * t3 - 3 * t2 + 1) * a[i][1] + (t3 - 2 * t2 + t) * h * SIZE_SLOPES[i] +
+          (-2 * t3 + 3 * t2) * a[i + 1][1] + (t3 - t2) * h * SIZE_SLOPES[i + 1];
+      }
+    }
+    return 1;
+  }
+
+  var zoomScale = 1, scaleTarget = 1, scaleRaf = 0, scaleTime = 0, scaleStarted = false;
+  var watchedMarkers = [], watchedSet = new Set(), markerSizes = new WeakMap();
+  var zoomHooked = false;
+
+  function ownsMarkerSize() {
+    var c = document.body.classList;
+    return c.contains('navigating') || c.contains('driver-view') || c.contains('castle-drive-active');
+  }
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+  function smooth01(v) { v = clamp01(v); return v * v * (3 - 2 * v); }
+
+  var markerResize = null;
+  try {
+    markerResize = new ResizeObserver(function (entries) {
+      entries.forEach(function (e) {
+        var b = e.borderBoxSize && (e.borderBoxSize[0] || e.borderBoxSize);
+        if (b && typeof b.inlineSize === 'number') markerSizes.set(e.target, { w: b.inlineSize, h: b.blockSize });
+        else markerSizes.set(e.target, { w: e.target.offsetWidth, h: e.target.offsetHeight });
+      });
+      separateMarkers(true);
+    });
+  } catch (e) {}
+
+  var savedFilters = new Map();
+  function resetSeparation(m) { setFade(m, false); var art = m.querySelector(':scope > .hcm-art'); if (art) art.style.removeProperty('--ui-home-y'); }
+
+  function setFade(m, on) {
+    if (on === m.classList.contains('ui-overlap-faded')) return;
+    if (!on) {
+      m.classList.remove('ui-overlap-faded');
+      if (savedFilters.has(m)) {
+        var old = savedFilters.get(m);
+        if (old.value) m.style.setProperty('filter', old.value, old.priority);
+        else m.style.removeProperty('filter');
+        savedFilters.delete(m);
+      }
+      return;
+    }
+    if (!m.classList.contains('hcm-home')) {
+      // Keep any existing shadow or outline while fading the marker.
+      var current = getComputedStyle(m).filter;
+      if (current && current !== 'none') {
+        savedFilters.set(m, { value: m.style.getPropertyValue('filter'), priority: m.style.getPropertyPriority('filter') });
+        m.style.setProperty('filter', 'opacity(.45) ' + current);
+      }
+    }
+    m.classList.add('ui-overlap-faded');
+  }
+
+  function refreshWatchedMarkers() {
+    if (typeof map === 'undefined' || !map) return;
+    var parent = map.getCanvasContainer();
+    var next = Array.prototype.filter.call(parent.children, function (e) { return e.classList.contains('maplibregl-marker'); });
+    var set = new Set(next);
+    watchedMarkers.forEach(function (e) {
+      if (!set.has(e)) {
+        resetSeparation(e);
+        if (markerResize) markerResize.unobserve(e);
+      }
+    });
+    next.forEach(function (e) {
+      if (!watchedSet.has(e) && markerResize) markerResize.observe(e);
+    });
+    watchedMarkers = next; watchedSet = set;
+    lastSeparation = '';
+  }
+
+  // MapLibre stores each marker's position and anchor in its inline transform.
+  // Parsing that avoids reading layout during every frame of a pinch or pan.
+  var MARKER_POS = /translate\(\s*([-\d.]+)(px|%)?,\s*([-\d.]+)(px|%)?\s*\)/g;
+  var posCache = new WeakMap();
+  function markerPosition(e) {
+    var tf = e.style.transform, c = posCache.get(e);
+    if (c && c.tf === tf) return c;
+    MARKER_POS.lastIndex = 0;
+    var a = MARKER_POS.exec(tf), b = MARKER_POS.exec(tf);
+    if (!a || !b) return null;
+    c = { tf: tf, ax: parseFloat(a[1]) / 100, ay: parseFloat(a[3]) / 100, x: parseFloat(b[1]), y: parseFloat(b[3]) };
+    posCache.set(e, c);
+    return c;
+  }
+
+  function isHiddenMarker(m) {
+    var c = m.classList;
+    return m.style.display === 'none' || m.style.visibility === 'hidden' || m.style.opacity === '0' ||
+      c.contains('hcm-duplicate') || c.contains('route-pin-passed') || c.contains('hcm-low-zoom');
+  }
+
+  var lastSeparation = '';
+  function separationKey() {
+    var user = markerEl();
+    var k = [user ? user.style.transform : '', user ? user.style.display + user.style.visibility + user.style.opacity : '',
+      zoomScale, state.icon, ownsMarkerSize(), map.getZoom(), watchedMarkers.length].join('|');
+    for (var i = 0; i < watchedMarkers.length; i++) {
+      var m = watchedMarkers[i];
+      k += '|' + m.className.replace(' ui-overlap-faded','').replace('ui-overlap-faded','') + ':' + m.style.transform + ':' +
+        m.style.display + ':' + m.style.visibility + ':' + m.style.opacity + ':' + m.childElementCount;
+    }
+    return k;
+  }
+
+  function separateMarkers(force) {
+    if (typeof map === 'undefined' || !map) return;
+    if (ownsMarkerSize() && lastSeparation === 'own' && force !== true) return;
+    var key = separationKey();
+    if (force !== true && key === lastSeparation) return;
+    var user = markerEl();
+    var up = user ? markerPosition(user) : null;
+    var active = !!(user && up && user.isConnected && !ownsMarkerSize() && !isHiddenMarker(user));
+    var z = map.getZoom();
+    // Approximate the visible artwork rather than the transparent box around it.
+    var custom = state.icon !== 'arrow';
+    var rx = (custom ? (state.icon === 'car' ? 15 : 18) : 12) * zoomScale;
+    var ry = (custom ? 20 : 13.5) * zoomScale;
+    var radius = Math.max(rx, ry);
+    for (var i = 0; i < watchedMarkers.length; i++) {
+      var m = watchedMarkers[i];
+      if (m === user || m.classList.contains('maplibregl-user-location-dot') || m.classList.contains('maplibregl-user-location-accuracy-circle')) continue;
+      var home = m.classList.contains('hcm-home');
+      var art = home ? m.querySelector(':scope > .hcm-art') : null;
+      var lift = 0, fade = false;
+      if (active && !isHiddenMarker(m)) {
+        var pos = markerPosition(m), size = markerSizes.get(m);
+        if (home) size = { w: 32, h: 38 };
+        if (pos && size && size.w > 0 && size.h > 0) {
+          var cx = pos.x - up.x, cy = pos.y - up.y;
+          var left = cx + pos.ax * size.w, top = cy + pos.ay * size.h;
+          var right = left + size.w, bottom = top + size.h;
+          if (home) {
+            var hs = z <= 14 ? .94 : z >= 18 ? 1.1 : .94 + (z - 14) * .04;
+            if (m.classList.contains('selected')) hs *= 1.06;
+            left = cx - 14 * hs; right = cx + 14 * hs;
+            top = bottom - 27 * hs;
+          }
+          var ox = Math.min(right, radius) - Math.max(left, -radius);
+          var oy = Math.min(bottom, ry) - Math.max(top, -ry);
+          if (home && art) {
+            // Lift the castle only as far as needed to sit just above the location icon.
+            // Ease in as it approaches horizontally, and ease out if the castle is below the user.
+            var half = 14 * (z <= 14 ? .94 : z >= 18 ? 1.1 : .94 + (z - 14) * .04);
+            var horizontal = 1 - smooth01((Math.abs(cx) - (rx + half - 3)) / 6);
+            var needed = Math.max(0, bottom + ry + 3);
+            var below = 1 - smooth01((bottom - (ry + 12)) / 24);
+            lift = -needed * horizontal * below;
+            if (ox > 0 && oy > 0 && (1 - below) > .5 && horizontal > .2) fade = true;
+            // Near the top of the screen there may be no room to lift the castle.
+            if (lift < 0 && up.y + top + lift < 4) { lift = 0; fade = ox > 0 && oy > 0; }
+            if (Math.abs(lift) < .05) lift = 0;
+          } else {
+            // Other markers keep their exact positions and remain tappable.
+            fade = ox > 1 && oy > 1 && size.w <= 160 && size.h <= 160;
+          }
+        }
+      }
+      if (home && art) {
+        var val = lift ? lift.toFixed(2) + 'px' : '';
+        if (art.style.getPropertyValue('--ui-home-y') !== val) {
+          if (val) art.style.setProperty('--ui-home-y', val);
+          else art.style.removeProperty('--ui-home-y');
+        }
+      }
+      setFade(m, fade);
+    }
+    lastSeparation = ownsMarkerSize() ? 'own' : separationKey();
+  }
+
+  function paintScale() {
+    var el = markerEl();
+    if (!el) return;
+    var v = Math.abs(zoomScale - 1) < .0005 ? '' : zoomScale.toFixed(4);
+    if (el.style.getPropertyValue('--ui-zoom-scale') !== v) {
+      if (v) el.style.setProperty('--ui-zoom-scale', v);
+      else el.style.removeProperty('--ui-zoom-scale');
+    }
+    // The built-in accuracy circle is geographic already; soften it only slightly when zoomed out.
+    // Castle Maps currently keeps this native circle hidden.
+    var halo = v ? (.65 + .35 * zoomScale).toFixed(4) : '';
+    for (var i = 0; i < watchedMarkers.length; i++) {
+      var m = watchedMarkers[i];
+      if (m.classList.contains('maplibregl-user-location-accuracy-circle') && m.style.getPropertyValue('--ui-halo-scale') !== halo) {
+        if (halo) m.style.setProperty('--ui-halo-scale', halo);
+        else m.style.removeProperty('--ui-halo-scale');
+      }
+    }
+    separateMarkers();
+  }
+
+  function animateScale(now) {
+    scaleRaf = 0;
+    var dt = Math.max(0, now - scaleTime);
+    scaleTime = now;
+    zoomScale += (scaleTarget - zoomScale) * (1 - Math.exp(-dt / 55));
+    if (Math.abs(scaleTarget - zoomScale) < .001 || reduced) zoomScale = scaleTarget;
+    paintScale();
+    if (zoomScale !== scaleTarget) scaleRaf = requestAnimationFrame(animateScale);
+  }
+
+  function syncZoomSize(snap) {
+    if (typeof map === 'undefined' || !map || !markerEl()) return;
+    var own = ownsMarkerSize();
+    scaleTarget = own ? 1 : sizeForZoom(map.getZoom());
+    if (!scaleStarted || snap === true || reduced) {
+      if (scaleRaf) { cancelAnimationFrame(scaleRaf); scaleRaf = 0; }
+      scaleStarted = true;
+      zoomScale = scaleTarget;
+      paintScale();
+      return;
+    }
+    if (Math.abs(scaleTarget - zoomScale) >= .001) {
+      if (!scaleRaf) { scaleTime = performance.now(); scaleRaf = requestAnimationFrame(animateScale); }
+    } else if (!scaleRaf && zoomScale !== scaleTarget) {
+      zoomScale = scaleTarget;
+      paintScale();
+    }
+    separateMarkers();
+  }
+
+  function hookZoomSize() {
+    if (zoomHooked || typeof map === 'undefined' || !map) return;
+    zoomHooked = true;
+    map.on('zoom', function () { syncZoomSize(false); });
+    map.on('render', function () { syncZoomSize(false); });
+    map.on('idle', function () { syncZoomSize(false); });
+    var mo = new MutationObserver(function () { refreshWatchedMarkers(); syncZoomSize(false); });
+    mo.observe(map.getCanvasContainer(), { childList: true });
+    refreshWatchedMarkers();
   }
 
   // ---- menu ----
@@ -37411,21 +37679,22 @@ window.CastleScene={key:KEY,defaults:clone(DEF),get:function(){return clone(save
   }
 
   function init() {
-    hook(); buildMenu(); syncMarker(true);
+    hook(); hookZoomSize(); buildMenu(); syncMarker(true); syncZoomSize(true);
     // Theme / night changes recolor "Match theme" and the themed icons. Cheap: only runs on class/attribute flips.
-    var mo = new MutationObserver(function () { syncMarker(true); refreshMenu(); });
+    var mo = new MutationObserver(function () { syncMarker(true); refreshMenu(); syncZoomSize(false); });
     mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-color-theme'] });
     // The marker can be created before hooks if timing differs; a light check on the next frames covers it.
     var tries = 0;
-    (function wait() { hook(); syncMarker(true); if (!markerEl() && tries++ < 40) setTimeout(wait, 500); })();
+    (function wait() { hook(); hookZoomSize(); syncMarker(true); syncZoomSize(!scaleStarted); if (!markerEl() && tries++ < 40) setTimeout(wait, 500); })();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
   window.CastleUserIcon = {
     get: function () { return { icon: state.icon, car: state.car, paint: state.paint }; },
     set: set, key: KEY,
-    debug: function () { return { layer: !!layer, shown: shown, target: target, animating: !!raf }; }
+    debug: function () { return { layer: !!layer, shown: shown, target: target, animating: !!raf, scale: zoomScale, targetScale: scaleTarget, scaling: !!scaleRaf }; },
+    sizeForZoom: sizeForZoom
   };
 })();
 </script>
