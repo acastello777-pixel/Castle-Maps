@@ -646,15 +646,25 @@
   // cyl/stroke set the firing rate (rpm/60*cyl/2 for 4-stroke, rpm/60 for a 2-stroke single).
   // pattern = per-cylinder firing interval multipliers (cross-plane V8 is uneven); lope = idle lope depth.
   var ENGINE_PROFILES = {
-    sports:  { cyl: 6, stroke: 4, pattern: [1.0, 0.92, 1.08, 1.0, 0.92, 1.08], idle: 850, red: 7800, decay: 0.011, body: 88, r1: 165, r2: 390, bright: 0.85, drive: 2.4, lope: 0.10, noise: 0.14, crackle: 0.4, whine: 0, lvl: 0.85, tone: 0.32, h1: 0.55, h2: 0.35, h3: 0.30, half: 0.55, quarter: 0.10, gears: [3.9, 2.5, 1.8, 1.4, 1.12, 0.92] }, // flat-6 wail, slightly throaty boxer beat
-    monster: { cyl: 8, stroke: 4, pattern: [1.0, 0.86, 1.14, 1.0, 0.86, 1.14, 1.0, 1.0], idle: 600, red: 5200, decay: 0.030, body: 42, r1: 68, r2: 150, bright: 0.35, drive: 3.0, lope: 0.35, noise: 0.12, crackle: 0.3, whine: 0.16, lvl: 1.0, tone: 0.34, h1: 0.75, h2: 0.25, h3: 0.10, half: 0.70, quarter: 0.55, gears: [3.4, 2.1, 1.4, 1.0, 0.8] },
+    sports:  { cyl: 6, stroke: 4, pattern: [1.0, 0.92, 1.08, 1.0, 0.92, 1.08], idle: 850, red: 7800, decay: 0.011, body: 88, r1: 165, r2: 390, bright: 0.85, drive: 2.4, lope: 0.10, noise: 0.14, crackle: 0.4, whine: 0, lvl: 0.85, tone: 0.32, h1: 0.55, h2: 0.35, h3: 0.30, half: 0.55, quarter: 0.10, gears: [6.912, 5.008, 3.629, 2.629, 1.905, 1.38, 1] }, // flat-6 wail, slightly throaty boxer beat
+    monster: { cyl: 8, stroke: 4, pattern: [1.0, 0.86, 1.14, 1.0, 0.86, 1.14, 1.0, 1.0], idle: 600, red: 5200, decay: 0.030, body: 42, r1: 68, r2: 150, bright: 0.35, drive: 3.0, lope: 0.35, noise: 0.12, crackle: 0.3, whine: 0.16, lvl: 1.0, tone: 0.34, h1: 0.75, h2: 0.25, h3: 0.10, half: 0.70, quarter: 0.55, gears: [4.8, 2.85, 1.69, 1] },
     kart:    { cyl: 1, stroke: 2, pattern: [1], idle: 1800, red: 12500, decay: 0.006, body: 160, r1: 420, r2: 1150, bright: 1.0, drive: 2.6, lope: 0.0, noise: 0.18, crackle: 0.15, whine: 0, lvl: 0.8, tone: 0.42, h1: 0.75, h2: 0.15, h3: 0.55, half: 0.0, quarter: 0.20, gears: [1] },
-    race:    { cyl: 12, stroke: 4, pattern: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], idle: 1100, red: 9000, decay: 0.006, body: 150, r1: 330, r2: 820, bright: 1.0, drive: 2.1, lope: 0.0, noise: 0.13, crackle: 0.9, whine: 0, lvl: 0.9, tone: 0.40, h1: 0.80, h2: 0.48, h3: 0.22, half: 0.10, quarter: 0.0, gears: [3.4, 2.5, 1.95, 1.6, 1.35, 1.15, 1.0] }, // naturally aspirated V12 shriek, sharp lift-off crackle
-    classic: { cyl: 8, stroke: 4, pattern: [1.0, 0.94, 1.06, 1.0, 0.94, 1.06, 1.0, 1.0], idle: 650, red: 6000, decay: 0.018, body: 60, r1: 105, r2: 240, bright: 0.5, drive: 1.7, lope: 0.14, noise: 0.06, crackle: 0.15, whine: 0, lvl: 0.8, tone: 0.28, h1: 0.65, h2: 0.20, h3: 0.05, half: 0.45, quarter: 0.25, gears: [3.6, 2.2, 1.5, 1.1, 0.85] },
-    muscle:  { cyl: 8, stroke: 4, pattern: [1.0, 0.76, 1.24, 1.0, 0.76, 1.24, 1.0, 1.0], idle: 720, red: 6500, decay: 0.022, body: 55, r1: 88, r2: 230, bright: 0.7, drive: 3.8, lope: 0.6, noise: 0.12, crackle: 1.0, whine: 0, lvl: 1.05, tone: 0.34, h1: 0.65, h2: 0.40, h3: 0.22, half: 0.80, quarter: 0.60, gears: [2.9, 2.0, 1.45, 1.1] }
+    race:    { cyl: 12, stroke: 4, pattern: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], idle: 1100, red: 9000, decay: 0.006, body: 150, r1: 330, r2: 820, bright: 1.0, drive: 2.1, lope: 0.0, noise: 0.13, crackle: 0.9, whine: 0, lvl: 0.9, tone: 0.40, h1: 0.80, h2: 0.48, h3: 0.22, half: 0.10, quarter: 0.0, gears: [6.4, 4.697, 3.447, 2.53, 1.857, 1.363, 1] }, // naturally aspirated V12 shriek, sharp lift-off crackle
+    classic: { cyl: 8, stroke: 4, pattern: [1.0, 0.94, 1.06, 1.0, 0.94, 1.06, 1.0, 1.0], idle: 650, red: 6000, decay: 0.018, body: 60, r1: 105, r2: 240, bright: 0.5, drive: 1.7, lope: 0.14, noise: 0.06, crackle: 0.15, whine: 0, lvl: 0.8, tone: 0.28, h1: 0.65, h2: 0.20, h3: 0.05, half: 0.45, quarter: 0.25, gears: [5.8, 3.72, 2.39, 1.54, 1] },
+    muscle:  { cyl: 8, stroke: 4, pattern: [1.0, 0.76, 1.24, 1.0, 0.76, 1.24, 1.0, 1.0], idle: 720, red: 6500, decay: 0.022, body: 55, r1: 88, r2: 230, bright: 0.7, drive: 3.8, lope: 0.6, noise: 0.12, crackle: 1.0, whine: 0, lvl: 1.05, tone: 0.34, h1: 0.65, h2: 0.40, h3: 0.22, half: 0.80, quarter: 0.60, gears: [4.2, 2.60, 1.61, 1] }
   };
   // v65 ids: coupe (Sports coupe), convertible (Classic convertible), muscle; suv/pickup borrow the nearest voice.
   var ENGINE_CAR_MAP = { sports: 'sports', coupe: 'sports', monster: 'monster', suv: 'monster', pickup: 'monster', kart: 'kart', race: 'race', classic: 'classic', convertible: 'classic', muscle: 'muscle' };
+  // Gearbox character. Cut times are in seconds; only sporty cars pop on lift-off.
+  var ENGINE_GEARBOXES = {
+    sports:  { light: 0.49, full: 0.965, cut: 0.075, dip: 0.55, drop: 38, track: 20, gap: 0.18, blip: 0.065, fx: 'chirp', fxAmt: 0.16, pops: true },
+    race:    { light: 0.52, full: 0.975, cut: 0.060, dip: 0.65, drop: 55, track: 25, gap: 0.13, blip: 0.085, fx: 'crack', fxAmt: 0.30, pops: true },
+    classic: { light: 0.36, full: 0.940, cut: 0.110, dip: 0.18, drop: 13, track: 10, gap: 0.38, blip: 0.025, fx: 'thunk', fxAmt: 0.035, pops: false },
+    muscle:  { light: 0.45, full: 0.960, cut: 0.150, dip: 0.48, drop: 6.5, track: 14, gap: 0.48, blip: 0.070, fx: 'burble', fxAmt: 0.22, pops: true },
+    monster: { light: 0.40, full: 0.950, cut: 0.135, dip: 0.42, drop: 11, track: 10, gap: 0.40, blip: 0.035, fx: 'thunk', fxAmt: 0.27, pops: false },
+    kart:    { light: 0.50, full: 0.970, cut: 0.060, dip: 0, drop: 20, track: 16, gap: 0.20, blip: 0, fx: 'none', fxAmt: 0, pops: false }
+  };
+  for (var eb in ENGINE_GEARBOXES) ENGINE_PROFILES[eb].box = ENGINE_GEARBOXES[eb];
   var ENGINE_WORKLET_SRC = [
     'class CastleEngine extends AudioWorkletProcessor {',
     ' static get parameterDescriptors() { return [',
@@ -738,7 +748,8 @@
     'registerProcessor("castle-engine", CastleEngine);'
   ].join('\n');
 
-  var eng = { node: null, kind: '', ready: false, loading: false, failed: false, gear: 0, rpm: 700, shiftT: 0, prevThr: 0, crackle: 0, liftT: 0, car: '' };
+  var eng = { node: null, kind: '', ready: false, loading: false, failed: false, gear: 0, rpm: 700, shiftT: 0, prevThr: 0, crackle: 0, liftT: 0, car: '',
+    shiftDir: 0, shiftAge: 10, cool: 0, thrSm: 0, slipHold: 0, fx: 0, fxSeq: 0, prevMph: 0, seed: 7919, popAt: 0, popT: 0, popsLeft: 0 };
 
   function engineProfile() { return ENGINE_PROFILES[ENGINE_CAR_MAP[garage.car] || 'sports']; }
 
@@ -808,29 +819,109 @@
     } catch (e) {}
   }
 
-  function gearBound(i, n) { return 160 * (i + 1) / n * (i < n - 1 ? 0.92 : 1.0) + (i === 0 ? 4 : 0); }
-  // Simulated gearbox: rpm climbs within a gear, drops with a short bark on each upshift.
-  function engineRpm(mph, thr, dt, P) {
-    var g = P.gears, n = g.length;
-    if (eng.car !== garage.car) { eng.car = garage.car; eng.gear = 0; eng.shiftT = 0; postEngine({ profile: P }); }
-    var gear = eng.gear;
-    while (gear < n - 1 && mph > gearBound(gear, n) + 1.5) gear++;
-    while (gear > 0 && mph < gearBound(gear - 1, n) - 3) gear--;
-    if (gear > eng.gear && mph > 3) { eng.shiftT = 0.22; }
-    eng.gear = gear;
-    var lo = gear === 0 ? 0 : gearBound(gear - 1, n);
-    var hi = gearBound(gear, n);
-    var frac = clamp((mph - lo) / Math.max(1, hi - lo), 0, 1);
-    var rpm;
-    if (mph < 1) rpm = P.idle + thr * (P.red - P.idle) * 0.62; // standing rev
-    else rpm = (gear === 0 ? P.idle + 300 : P.red * 0.36) + frac * (P.red * (thr > 0.05 ? 0.58 : 0.46) - (gear === 0 ? P.idle : P.red * 0.36));
-    if (eng.shiftT > 0) {
-      eng.shiftT -= dt;
-      var q = clamp(eng.shiftT / 0.22, 0, 1);
-      rpm *= 1 - 0.22 * Math.sin(q * Math.PI); // rpm dip during the shift
+  function engineRpm(mph, thr, dt, P, slipping, braking, top) {
+    var g = P.gears, n = g.length, B = P.box;
+    var scale = P.red / ((top || 160) * 1.08);
+    eng.shiftAge += dt;
+    if (eng.shiftT > 0) eng.shiftT = Math.max(0, eng.shiftT - dt);
+    if (eng.cool > 0) eng.cool -= dt;
+    eng.thrSm += (thr - eng.thrSm) * Math.min(1, dt * (thr > eng.thrSm ? 7 : 2.2));
+    var up = P.red * (B.light + (B.full - B.light) * eng.thrSm);
+    var gear = eng.gear, old = gear;
+
+    if (eng.car !== garage.car) {
+      eng.car = garage.car;
+      gear = 0;
+      // Match the current road speed silently when changing cars or starting audio.
+      while (gear < n - 1 && mph * scale * g[gear] > P.red * 0.78) gear++;
+      eng.gear = gear; old = gear;
+      eng.shiftT = 0; eng.shiftDir = 0; eng.shiftAge = 10; eng.cool = 0;
+      eng.liftT = 0; eng.popsLeft = 0; eng.popT = 0;
+      postEngine({ profile: P });
     }
-    eng.rpm += (rpm - eng.rpm) * Math.min(1, dt * 9);
+
+    if (slipping) eng.slipHold = 0.18;
+    else if (eng.slipHold > 0) eng.slipHold = Math.max(0, eng.slipHold - dt);
+
+    if (n === 1) {
+      gear = 0;
+    } else if (mph < 2) {
+      gear = 0;
+    } else if (eng.cool <= 0) {
+      var coupled = mph * scale * g[gear];
+      var holding = eng.slipHold > 0;
+      if (gear < n - 1 && (coupled >= P.red || (!holding && thr > 0.08 && coupled >= up))) {
+        // During a drift or wheelspin, only shift to keep the engine below the limiter.
+        gear++;
+      } else if (gear > 0 && !holding) {
+        var lower = mph * scale * g[gear - 1];
+        var down = up * (braking ? 0.70 : (thr < 0.08 ? 0.64 : 0.57));
+        if (lower < down) gear--;
+      }
+      if (gear !== eng.gear) {
+        eng.shiftDir = gear > eng.gear ? 1 : -1;
+        eng.shiftAge = 0;
+        eng.shiftT = B.cut;
+        eng.cool = B.gap;
+        eng.fxSeq = eng.fxSeq >= 20000 ? 1 : eng.fxSeq + 1;
+        eng.fx = eng.fxSeq * 4 + (eng.shiftDir > 0 ? 1 : 2);
+      }
+    }
+    eng.gear = gear;
+
+    var rpm;
+    if (n === 1) {
+      rpm = mph < 1 ? P.idle + thr * (P.red - P.idle) * 0.35 : P.idle + (P.red - P.idle) * clamp(mph / (top || 160), 0, 1);
+    } else if (mph < 1) {
+      rpm = P.idle + thr * (P.red - P.idle) * 0.62; // standing rev
+    } else {
+      rpm = mph * scale * g[gear];
+      if (gear === 0) rpm = Math.max(rpm, P.idle + (P.red - P.idle) * (0.04 + 0.18 * thr));
+      rpm = clamp(rpm, P.idle, P.red * 1.02);
+    }
+    if (slipping && mph >= 1) rpm = Math.min(P.red, rpm + (P.red - P.idle) * 0.06 * thr);
+
+    var rate = B.track;
+    if (eng.shiftDir > 0 && eng.shiftAge < Math.max(B.cut, B.gap * 0.85) && rpm < eng.rpm) rate = B.drop;
+    else if (eng.shiftDir < 0 && eng.shiftAge < 0.18) rate = Math.max(rate, 28);
+    eng.rpm += (rpm - eng.rpm) * Math.min(1, dt * rate);
+
+    if (eng.shiftDir < 0 && eng.shiftAge < 0.22) {
+      // Quick rev-matching blip is layered over the tracked rpm.
+      return Math.min(P.red, eng.rpm + P.red * B.blip * Math.sin(Math.PI * eng.shiftAge / 0.22));
+    }
     return eng.rpm;
+  }
+
+  // Occasional, short exhaust pops after lifting off, on the sporty cars only.
+  function engineCrackle(thr, mph, dt, P) {
+    eng.seed = (eng.seed * 16807) % 2147483647;
+    if (eng.prevThr > 0.5 && thr < 0.1 && (mph > 25 || eng.rpm > P.idle * 1.8)) {
+      eng.seed = (eng.seed * 16807) % 2147483647;
+      var chance = eng.seed / 2147483647;
+      if (P.box.pops && chance < 0.72) {
+        eng.liftT = 1.2;
+        eng.popsLeft = chance < 0.30 ? 3 : 2;
+        eng.popAt = 0.08 + chance * 0.12;
+        eng.popT = 0;
+      }
+    }
+    eng.prevThr = thr;
+    if (!P.box.pops) { eng.liftT = 0; eng.popsLeft = 0; eng.popT = 0; return 0; }
+    if (thr >= 0.1) {
+      eng.liftT = 0; eng.popsLeft = 0; eng.popT = 0; return 0;
+    }
+    if (eng.liftT > 0) eng.liftT -= dt;
+    if (eng.popT > 0) eng.popT -= dt;
+    if (eng.popsLeft > 0) {
+      eng.popAt -= dt;
+      if (eng.popAt <= 0) {
+        eng.popT = 0.055;
+        eng.popsLeft--;
+        eng.popAt = 0.20 + (eng.seed / 2147483647) * 0.18;
+      }
+    }
+    return eng.popT > 0 && eng.liftT > 0 ? P.crackle : 0;
   }
 
   function ensureAudio() {
@@ -904,17 +995,26 @@
         var thr = clamp(st.gasNow || 0, 0, 1);
         var dtS = snd.lastUpd ? Math.min(0.1, Math.max(0.005, (now - snd.lastUpd) / 1000)) : 0.016;
         snd.lastUpd = now;
-        var rpm = engineRpm(mph, thr, dtS, P);
+        var slip = Math.abs((st.vx || 0) * Math.cos(st.heading) - (st.vy || 0) * Math.sin(st.heading));
+        var slipping = !!(st.drifting || st.wheelspin) || (mph > 11 && (slip > 3.2 || (st.keys && st.keys[' '])));
+        // Sporty cars can spin their wheels just as they launch at full throttle.
+        if (!slipping && P.box.pops && mph > 2 && mph < 12 && thr > 0.92 && eng.gear === 0) slipping = vehicle().grip < 0.8;
+        var top = vehicle().speed * 160;
+        var rpm = engineRpm(mph, thr, dtS, P, !!slipping, !!st.braking, top);
         // Load: throttle plus speed; off-throttle at speed is overrun.
         var load = clamp(thr * 0.8 + 0.2 * mph / 160, 0, 1);
-        if (eng.prevThr > 0.5 && thr < 0.1 && (mph > 25 || eng.rpm > P.idle * 1.8)) eng.liftT = 1.1;
-        eng.prevThr = thr;
-        if (eng.liftT > 0) eng.liftT -= dtS;
-        var crackle = eng.liftT > 0 && thr < 0.1 ? P.crackle * clamp(eng.liftT / 1.1, 0, 1) * clamp(eng.rpm / 2500, 0.3, 1) : 0;
-        var bark = eng.shiftT > 0 ? 1.15 : 1;
+        var soundThr = thr;
+        if (eng.shiftDir > 0 && eng.shiftAge < P.box.cut) {
+          var cut = 1 - P.box.dip * Math.sin(Math.PI * eng.shiftAge / P.box.cut);
+          load *= cut;
+        } else if (eng.shiftDir < 0 && eng.shiftAge < 0.18) {
+          soundThr = Math.max(soundThr, P.box.blip > 0.03 ? 0.65 : 0.25);
+          load = Math.max(load, soundThr * 0.65);
+        }
+        var crackle = engineCrackle(thr, mph, dtS, P);
         // Kept under the lo-fi radio: engine sits around the radio level, a bit louder on throttle.
-        var lvl = on ? P.lvl * (0.16 + 0.16 * load + 0.05 * mph / 160) * bark * (snd.radio ? 0.8 : 1) : 0;
-        sendEngine(rpm, thr, load, lvl, crackle);
+        var lvl = on ? P.lvl * (0.16 + 0.16 * load + 0.05 * mph / 160) * (snd.radio ? 0.8 : 1) : 0;
+        sendEngine(rpm, soundThr, load, lvl, crackle);
         ramp(snd.eng.gain.gain, eng.ready ? 1 : 0, 0.08);
       } else {
         // Fallback: original tones if neither engine synth could start.
