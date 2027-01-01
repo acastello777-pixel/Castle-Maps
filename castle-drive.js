@@ -4181,7 +4181,52 @@
     }
   }
 
+  // Test-only helpers: called on demand, never during the game loop.
+  function wallTestScenarios(kind) {
+    var out = [], me = wallLocal(st.lng, st.lat);
+    var list = walls.polys.map(function(po, i) {
+      return { i: i, d: Math.hypot(Math.max(po.minx - me[0], 0, me[0] - po.maxx), Math.max(po.miny - me[1], 0, me[1] - po.maxy)) + 0.001 * Math.hypot((po.minx + po.maxx) / 2 - me[0], (po.miny + po.maxy) / 2 - me[1]) };
+    }).filter(function(o) { return walls.polys[o.i].kind === kind && o.d < 450; });
+    list.sort(function(a, b) { return a.d - b.d; });
+    function ll(x, y) { return [wrapLng(walls.refLng + x / walls.kx), walls.refLat + y / 111320]; }
+    for (var n = 0; n < list.length && out.length < 4; n++) {
+      var po = walls.polys[list[n].i], ring = po.rings[0];
+      var found = false;
+      for (var j = 0; j < ring.length / 2 && !found; j++) {
+        var k2 = ((j + 1) % (ring.length / 2)) * 2;
+        var a = [ring[j * 2], ring[j * 2 + 1]], b = [ring[k2], ring[k2 + 1]];
+        var dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+        if (l < (kind === 'park' ? 3 : 12)) continue;
+        var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+        var nx = -dy / l, ny = dx / l;
+        if (!polyContains(po, mx + nx * 2, my + ny * 2)) { nx = -nx; ny = -ny; }
+        if (!polyContains(po, mx + nx * 2, my + ny * 2)) continue;
+        var ok = true;
+        for (var t = -14; t <= -2; t += 1) {
+          var q = ll(mx + nx * t, my + ny * t);
+          if (wallBlockedLL(q[0], q[1])) { ok = false; break; }
+        }
+        var inside = ll(mx + nx * 3, my + ny * 3);
+        if (!ok || !wallBlockedLL(inside[0], inside[1])) continue;
+        var start = ll(mx - nx * 14, my - ny * 14);
+        out.push({ lng: start[0], lat: start[1], heading: Math.atan2(nx, ny), edge: ll(mx, my), inside: inside });
+        found = true;
+      }
+    }
+    return out;
+  }
   window.CastleDrive = {
+    wallScenarios: wallTestScenarios,
+    placeForTest: function(lng, lat, heading) {
+      st.lng = lng; st.lat = lat; st.heading = heading;
+      st.speed = 0; st.vx = 0; st.vy = 0; st.steerSmooth = 0; st.yawRate = 0;
+      st.elev = 0; st.level = 0; st.elevInit = false; st.pendingSnap = false; st.reversing = false; st.onRamp = false;
+      st.driftAmt = 0; st.driftHold = 0;
+      st.camBearing = st.camFollow === 'fixed' ? 0 : heading * 180 / Math.PI;
+    },
+    roster: function() {
+      return Object.keys(CARS).map(function(k) { return { id: k, len: CARS[k].len, wid: CARS[k].wid, topMph: Math.round(160 * CARS[k].speed) }; });
+    },
     traffic: trafficDebug,
     walls: function() { return { count: walls.polys.length, hits: walls.hits, buildings: walls.polys.filter(function(p) { return p.kind === 'building'; }).length, parks: walls.polys.filter(function(p) { return p.kind === 'park'; }).length }; },
     wallAt: function(lng, lat) { return wallBlockedLL(lng, lat); },
@@ -4201,7 +4246,7 @@
       if (st.manual && st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; }
       if (!st.manual && st.open && !st.raf) { st.lastTs = 0; st.raf = requestAnimationFrame(loop); }
     },
-    stepManual: function(dt) {
+    stepManual: function(dt, skipRender) {
       var m = getMap();
       if (!m || !st.open) return;
       var now = performance.now();
@@ -4209,8 +4254,10 @@
         var n = Math.max(1, Math.round(dt * 120));
         try { for (var i = 0; i < n; i++) { st.deferCamera = true; stepPhysics(1 / 120, m, now); } } finally { st.deferCamera = false; }
       }
-      updateCamera(dt, m, now);
-      render(m, now);
+      if (!skipRender) {
+        updateCamera(dt, m, now);
+        render(m, now);
+      }
     },
     ramps: function() {
       var list = [];
