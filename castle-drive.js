@@ -3703,7 +3703,9 @@
       if (st.speed >= -0.05) st.reversing = false;
     }
     if (handbrake) {
-      st.speed *= Math.exp(-dt * 3.8);
+      // HB button / Space: mild speed scrub that never brings the car to a stop (floor ~15 mph).
+      var hbFloor = 6.7;
+      if (st.speed > hbFloor) st.speed = Math.max(hbFloor, st.speed - 6.0 * dt);
     }
 
     // Terrain grade gravity (0 when terrain is absent)
