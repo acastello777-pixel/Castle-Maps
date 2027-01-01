@@ -32601,25 +32601,25 @@ var driverView = (function() {
     var short = H < 560;
     var roof = short ? Math.max(s.t, 0) + 8 : (hudNavigating ? top + clamp(H * 0.032, 24, 34) + 14 : Math.max(s.t + 22, top + 6));
     var avail = floor - top;
-    // cockpit2: generous lower-third tan dash + wood wheel framing the gauges, open sky & road above
-    var dashH = short ? clamp(avail * 0.38, 92, 130) : clamp(Math.min(avail * 0.37, W * 0.69), 205, 296);
+    // Lower tan dash + wood wheel framing the gauges, leaving more of the road ahead visible
+    var dashH = short ? clamp(avail * 0.32, 84, 112) : clamp(Math.min(avail * 0.30, W * 0.54), 172, 240);
     // COD-59: wide screens (foldables opened, phones sideways) get a tall windshield and a slim dash band.
     var wide = W / H > 0.8;
     if (wide) {
       var glass = Math.min(H * 0.66, floor - roof - (H < 500 ? 88 : 132));
       var minBand = tr.height ? (H < 500 ? 116 : 152) : (H < 500 ? 88 : 128);
-      dashH = Math.max(floor - roof - glass, minBand);
+      dashH = Math.max(floor - roof - glass, minBand) * 0.88;
     }
     var dash = Math.round(floor - dashH);
     if (wide) dashH = floor - dash;
-    var carY = dash + 8;
+    var carY = dash + 4;
     var pad = clamp(Math.round(2 * carY - H), 0, Math.round(H * 0.8));
     var centerY = (pad + H) / 2;
     var fov = short ? 42 : 50;
     var focal = (H / 2) / Math.tan((fov / 2) * Math.PI / 180);
-    // cockpit2: lower driver's-eye camera — horizon near ~45-50% screen height, pitch 75-80 deg.
-    var wantH = clamp(H * 0.46, roof + (dash - roof) * (short ? 0.30 : 0.36), dash - (short ? 68 : 118));
-    var pitch = clamp(90 - Math.atan((centerY - wantH) / focal) * 180 / Math.PI, 75, 80);
+    // Raise the horizon to about one-third of the screen so the route reads clearly above the dash.
+    var wantH = clamp(H * 0.34, roof + (dash - roof) * (short ? 0.24 : 0.30), dash - (short ? 68 : 118));
+    var pitch = clamp(90 - Math.atan((centerY - wantH) / focal) * 180 / Math.PI, 69, 76);
     var horizon = centerY - focal * Math.tan((90 - pitch) * Math.PI / 180);
     return { wide: wide, W: W, H: H, s: s, top: top, floor: floor, roof: roof, dash: dash, dashH: dashH, pad: pad, pitch: f1(pitch), fov: fov, horizon: horizon, short: short };
   }
@@ -32680,7 +32680,7 @@ var driverView = (function() {
       '<clipPath id="dvClip"><rect x="0" y="0" width="' + W + '" height="' + (fl + 1) + '"/></clipPath>');
 
     // Wide, sleek windshield opening with ultra-slim edge trim (matches driver's-eye phone framing)
-    var crown = S ? 8 : 16 * u, base = d + crown;
+    var crown = S ? 8 : 11 * u, base = d + crown;
     var sl = L.s.l, sr = W - L.s.r;
     var it = (S ? 14 : 16) * u, ib = (S ? 8 : 8) * u, cr = 20 * u;
     var xl = sl + it, xr = sr - it, bl = sl * 0.4 + ib, br = W - L.s.r * 0.4 - ib;
@@ -32696,7 +32696,7 @@ var driverView = (function() {
     o.push('<path fill="none" stroke="rgba(16,18,22,0.42)" stroke-width="1.2" stroke-dasharray="1.5 3.5" d="' + P(['M', xl + cr, rf + 6 * u, 'Q', cx, rf - 1 * u, xr - cr, rf + 6 * u]) + '"/>');
     [16, 8].forEach(function(w) { o.push('<path class="dv-shade" style="stroke-width:' + f1(w * u) + (st.night ? ';stroke-opacity:.5' : ';stroke-opacity:.22') + '" d="' + glass + '"/>'); });
     // Subtle hood contour at base of windshield (also preserves #dvHood for weather/tests)
-    var hw = W * 0.42, hh = (S ? 10 : 20) * u;
+    var hw = W * 0.42, hh = (S ? 6 : 8) * u;
     o.push('<path id="dvHood" class="dv-hood" d="' + P(['M', cx - hw - 32 * u, base + 8, 'C', cx - hw, d - hh * 0.35, cx - hw * 0.76, d - hh, cx - hw * 0.42, d - hh, 'Q', cx, d - hh - 4 * u, cx + hw * 0.42, d - hh, 'C', cx + hw * 0.76, d - hh, cx + hw, d - hh * 0.35, cx + hw + 32 * u, base + 8]) + 'Z"/>');
     o.push('</g>');
 
@@ -33132,7 +33132,7 @@ var driverView = (function() {
     var off = this.centerPoint.y - this.height / 2;
     var base = Math.tan(Math.PI / 2 - this._pitch) * this.cameraToCenterDistance;
     // Ease the correction in over the last part of the tilt so the transition stays clean.
-    var w = clamp((this._pitch * 180 / Math.PI - 62) / 8, 0, 1);
+    var w = clamp((this._pitch * 180 / Math.PI - 60) / 8, 0, 1);
     return base * (0.85 + 0.07 * w) - off * w;
   }
   function lens(on) {
