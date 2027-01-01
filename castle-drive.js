@@ -2065,7 +2065,7 @@
     var bx = c.fwd ? e.b.x : e.a.x, by = c.fwd ? e.b.y : e.a.y;
     var dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1;
     dx /= l; dy /= l;
-    var off = c.lane;
+    var off = c.lane + (c.yieldOff || 0);
     var x = ax + dx * c.s + dy * off, y = ay + dy * c.s - dx * off;
     return [x, y, Math.atan2(dx, dy)];
   }
@@ -2125,7 +2125,7 @@
   }
   function trafficTake() {
     if (!traffic.pool) traffic.pool = [];
-    if (traffic.pool.length) return traffic.pool.pop();
+    if (traffic.pool.length) { var reused = traffic.pool.pop(); reused.yieldOff = 0; return reused; }
     return { e: null, fwd: true, s: 0, v: 0, prev: null, next: null, color: '#aaa', kind: 'coupe', cruiseMul: 1, braking: false, spin: 0, bumpT: 0, id: 0 };
   }
   function trafficDrop(i) {
@@ -2310,7 +2310,8 @@
     if (traffic.refLng !== roads.refLng || traffic.refLat !== roads.refLat || !traffic.edges) buildTrafficGraph();
     if (!traffic.edges) return;
     var t0 = performance.now();
-    if (now - traffic.spawnAt > 450) { traffic.spawnAt = now; trafficSpawnAhead(m); trafficSpawn(m); if (traffic.cars.length < 4) trafficSpawn(m); }
+    traffic.spawnClock = (traffic.spawnClock || 0) + dt;
+    if (!traffic.spawnAt || traffic.spawnClock >= 0.45) { traffic.spawnClock = 0; traffic.spawnAt = now || 1; trafficSpawnAhead(m); trafficSpawn(m); if (traffic.cars.length < 4) trafficSpawn(m); }
     var pp = trFromLL(st.lng, st.lat);
     var cars = traffic.cars;
     for (var i = cars.length - 1; i >= 0; i--) {
@@ -2378,23 +2379,54 @@
           c.lane = trLaneOffset(c.e);
         }
       }
+      // Make room for a fast player: ease toward the outer side of this lane.
+      var yx = Math.sin(c.heading), yy = Math.cos(c.heading);
+      var pdx = pp[0] - c.x, pdy = pp[1] - c.y;
+      var along = pdx * yx + pdy * yy, lateral = Math.abs(pdx * yy - pdy * yx);
+      var yieldTarget = 0;
+      if (dp < 110 && lateral < 3.5 && st.speed > 18 && trafficSameLevel(c)) {
+        var closing = -(pdx * (c.v * yx - st.vx) + pdy * (c.v * yy - st.vy));
+        if (dp < 8 || closing > 0) {
+          var maxOff = Math.max(c.lane, c.e.hw / 2 - 1.15);
+          yieldTarget = Math.min(1.6, maxOff - c.lane);
+        }
+      }
+      c.yieldOff = (c.yieldOff || 0) + (yieldTarget - (c.yieldOff || 0)) * (1 - Math.exp(-dt * 4));
       trSyncLL(c);
     }
     trafficCollide(dt, now, pp);
     traffic.ms = traffic.ms * 0.95 + (performance.now() - t0) * 0.05;
   }
+  var contact = { hit: false, depth: 0, nx: 0, ny: 0 };
+  function testCarAxis(ax, ay, dx, dy, px, py, pLen, pWid, cx, cy) {
+    var proj = dx * ax + dy * ay;
+    var rp = pLen * Math.abs(px * ax + py * ay) + pWid * Math.abs(py * ax - px * ay);
+    var rc = 2.2 * Math.abs(cx * ax + cy * ay) + 0.95 * Math.abs(cy * ax - cx * ay);
+    var depth = rp + rc - Math.abs(proj);
+    if (depth <= 0) { contact.hit = false; return; }
+    if (depth < contact.depth) {
+      var sign = proj < 0 ? -1 : 1;
+      contact.depth = depth; contact.nx = ax * sign; contact.ny = ay * sign;
+    }
+  }
   function trafficCollide(dt, now, pp) {
     var cars = traffic.cars;
     var fx = Math.sin(st.heading), fy = Math.cos(st.heading);
+    var v = vehicle();
     for (var i = 0; i < cars.length; i++) {
       var c = cars[i];
       var dx = pp[0] - c.x, dy = pp[1] - c.y;
       var d = Math.hypot(dx, dy);
-      if (d > 4.6 || d < 1e-4 || !trafficSameLevel(c)) continue;
-      // Oriented overlap check (cars are ~4.5 m long, ~1.9 m wide): use long/lat extents loosely.
-      var nx = dx / d, ny = dy / d;
-      var overlap = 4.6 - d;
-      // Push the player out gently.
+      if (d > 8 || d < 1e-4 || !trafficSameLevel(c)) continue;
+      var cx = Math.sin(c.heading), cy = Math.cos(c.heading);
+      contact.hit = true; contact.depth = 1e9;
+      testCarAxis(fx, fy, dx, dy, fx, fy, v.len / 2, v.wid / 2, cx, cy);
+      if (contact.hit) testCarAxis(fy, -fx, dx, dy, fx, fy, v.len / 2, v.wid / 2, cx, cy);
+      if (contact.hit) testCarAxis(cx, cy, dx, dy, fx, fy, v.len / 2, v.wid / 2, cx, cy);
+      if (contact.hit) testCarAxis(cy, -cx, dx, dy, fx, fy, v.len / 2, v.wid / 2, cx, cy);
+      if (!contact.hit) continue;
+      // Push the player out along the smallest overlap.
+      var nx = contact.nx, ny = contact.ny, overlap = contact.depth;
       var npx = pp[0] + nx * overlap, npy = pp[1] + ny * overlap;
       if (!wallBlockedAt(npx, npy) || !walls.grid) {
         var ll = trToLL(npx, npy);
@@ -4104,7 +4136,7 @@
     st.elevInit = true;
     st.elev = 0; st.level = 0; st.wxCheckAt = 0; st.wxKind = readGameWeatherSetting();
     st.brakeHeldT = 0; st.stoppedT = 0; st.hydroT = 0;
-    traffic.cars = []; traffic.edges = null; traffic.spawnAt = 0; traffic.bumps = 0;
+    traffic.cars = []; traffic.edges = null; traffic.spawnAt = 0; traffic.spawnClock = 0; traffic.seed = 12345; traffic.lastBumpAt = -1e9; traffic.bumps = 0;
     st.keys = {};
     st.stick = { active: false, id: null, dx: 0, dy: 0 };
     st.pedal = { gas: false, brake: false };
