@@ -401,7 +401,11 @@
   function loadGameWeather() {
     gwx.mode = 'auto'; gwx.kind = 'clear';
     try {
-      var v = JSON.parse(localStorage.getItem(GAME_WX_KEY) || 'null');
+      var raw = localStorage.getItem(GAME_WX_KEY);
+      if (!raw) return;
+      if (GAME_WX_KINDS.indexOf(raw) !== -1) { gwx.mode = 'manual'; gwx.kind = raw; return; }
+      var v = JSON.parse(raw);
+      if (typeof v === 'string' && GAME_WX_KINDS.indexOf(v) !== -1) { gwx.mode = 'manual'; gwx.kind = v; return; }
       if (v && typeof v === 'object') {
         if (v.mode === 'manual') gwx.mode = 'manual';
         if (GAME_WX_KINDS.indexOf(v.kind) !== -1) gwx.kind = v.kind;
@@ -1711,7 +1715,7 @@
     wrap.className = 'cd-time-wrap';
     wrap.innerHTML = '<div class="cd-time-label">Time of day</div><div class="cd-time-seg" role="radiogroup" aria-label="Time of day"></div>';
     var seg = wrap.querySelector('.cd-time-seg');
-    [['auto', 'Auto'], ['day', 'Day'], ['night', 'Night']].forEach(function(item) {
+    [['day', 'Day'], ['night', 'Night'], ['auto', 'Auto']].forEach(function(item) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'cd-time-opt';
@@ -1729,7 +1733,7 @@
   function refreshTimeControl() {
     if (!st.garageEl) return;
     st.garageEl.querySelectorAll('[data-time]').forEach(function(b) {
-      b.setAttribute('aria-checked', String(b.getAttribute('data-time') === gameTimeMode));
+      var on = b.getAttribute('data-time') === gameTimeMode; b.setAttribute('aria-checked', String(on)); b.setAttribute('aria-pressed', String(on));
     });
   }
   function buildRallyRow(panel) {
