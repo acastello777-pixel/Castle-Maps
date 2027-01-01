@@ -4213,7 +4213,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     boot.load = load;
     if (kind && !window.CastleSkipIntro) load('scene');
     // New Year's map fireworks (after the intro) also need the module when the intro is skipped.
-    else if (((m === 12 && d === 31) || (m === 1 && d === 1)) && dbg !== 'none') load('mapshow');
+    else if ((((m === 12 && d === 31) || (m === 1 && d === 1)) || dbg === 'newyear' || dbg === 'newyearseve') && dbg !== 'none') load('mapshow');
 
     // Birthday menu row (tiny; the editor itself lives in castle-holidays.js).
     function rowText() {
