@@ -2537,7 +2537,7 @@ var shadowBase=new Float32Array(shadowAttr.array);
       transparent:true,depthWrite:false,side:T.DoubleSide,
       uniforms:{fogColor:{value:scene.fog.color}},
       vertexShader:'attribute float alpha; varying float vAlpha; varying float vDepth; void main(){vAlpha=alpha;vec4 mv=modelViewMatrix*vec4(position,1.0);vDepth=-mv.z;gl_Position=projectionMatrix*mv;}',
-      fragmentShader:'varying float vAlpha; varying float vDepth; void main(){gl_FragColor=vec4(0.20,0.15,0.10,vAlpha*.55);}'
+      fragmentShader:'varying float vAlpha; varying float vDepth; void main(){gl_FragColor=vec4(0.22,0.17,0.12,vAlpha*.38);}'
     });
     var skidMesh=new T.Mesh(skidGeo,skidMat);skidMesh.frustumCulled=false;scene.add(skidMesh);
 
@@ -2956,7 +2956,7 @@ var shadowBase=new Float32Array(shadowAttr.array);
       var pdx=r.pp[p3]-r.camera.position.x,pdz=r.pp[p3+2]-r.camera.position.z;
       var pcam=Math.sqrt(pdx*pdx+pdz*pdz);
       var fadeOut=(1-t)*(1-t*.45);
-      r.palpha[pi]=fadeOut*(water?.98:(st.airborne?.22:.32))*Math.min(1,life*10+.15)*clamp((pcam-1.2)/2.8,0,1);
+      r.palpha[pi]=fadeOut*(water?.98:(st.airborne?.24:.44))*Math.min(1,life*10+.20)*clamp((pcam-1.2)/2.5,0,1);
     }
     for(var q=0;q<140;q++){
       var id=MAX_PARTICLES+q,j3=id*3;
@@ -3008,7 +3008,7 @@ var shadowBase=new Float32Array(shadowAttr.array);
       r.smokeMesh.setColorAt(smokeCount,r.smokeColors[puff.kind]);
       var cdx=puff.x-cam.position.x,cdy=puff.y-cam.position.y,cdz=puff.z-cam.position.z;
       var cameraDist=Math.sqrt(cdx*cdx+cdy*cdy+cdz*cdz);
-      r.smokeAlpha.array[smokeCount]=.62*Math.min(1,puff.life*12+.15)*(1-ptLife)*(1-ptLife*.35)*clamp((cameraDist-1.0)/1.8,0,1)*clamp(((puff.x-st.x)*fx+(puff.z-st.y)*fy+4.2)/2.2,0,1);
+      r.smokeAlpha.array[smokeCount]=.74*Math.min(1,puff.life*12+.20)*(1-ptLife)*(1-ptLife*.30)*clamp((cameraDist-1.0)/1.8,0,1)*clamp(((puff.x-st.x)*fx+(puff.z-st.y)*fy+4.5)/2.2,0,1);
       smokeCount++;
     }
     r.smokeMesh.count=smokeCount;r.smokeMesh.visible=smokeCount>0;
@@ -3179,8 +3179,9 @@ var shadowBase=new Float32Array(shadowAttr.array);
           st.skidAccum = 0;
           var rearX = st.x - fx * 1.45;
           var rearY = st.y - fy * 1.45;
-          spawnSkid(rearX - rx * 0.72, rearY - ry * 0.72, st.heading, st.surface, absLat / 10 + 0.25);
-          spawnSkid(rearX + rx * 0.72, rearY + ry * 0.72, st.heading, st.surface, absLat / 10 + 0.25);
+          var travelAngle = speedNow > 2 ? Math.atan2(st.vx, -st.vy) : st.heading;
+          spawnSkid(rearX - rx * 0.72, rearY - ry * 0.72, travelAngle, st.surface, absLat / 10 + 0.25);
+          spawnSkid(rearX + rx * 0.72, rearY + ry * 0.72, travelAngle, st.surface, absLat / 10 + 0.25);
         }
       }
       if (speedNow > 4) {
