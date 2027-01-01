@@ -33835,7 +33835,8 @@ var CastleOdometer = (function() {
     { icon: '<path d="m5 19 7-15 7 15-7-4z"/>', text: 'A steadier map that turns with your drive' },
     { icon: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M8 10.5h5m-2.5-2.5v5"/>', text: 'Smoother zoom, cleaner streets, better search' },
     { icon: '<path d="M4 20 10 8l3.5 6L16 10l4 10z"/><path d="M3 13h2m14-8h.01"/><circle cx="15" cy="5" r="2"/>', text: 'Height readout and sky life when zoomed out' },
-    { icon: '<path d="M12 3 20 6v5c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V6z"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/>', text: 'Safety & rules, plus an option to skip the intro' }
+    { icon: '<path d="M12 3 20 6v5c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V6z"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/>', text: 'Safety & rules, plus an option to skip the intro' },
+    { icon: '<path d="M4 6h16M4 12h16M4 18h10"/>', text: 'A tidier menu with settings grouped together' },
   ];
 
   var KEY = 'castle_maps_whatsnew_seen_v1';
@@ -38509,6 +38510,174 @@ html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip #end
  new MutationObserver(modeChanged).observe(root,{attributes:true,attributeFilter:['data-search-pos']});
  new MutationObserver(function(){ if(open) syncPanel(); }).observe(body,{attributes:true,attributeFilter:['class']});
  window.CastleSideBar={open:function(){setOpen(true);},close:function(){setOpen(false);},reveal:setReveal,isOpen:function(){return open;}};
+})();
+</script>
+
+<!-- Castle Maps: organized main menu. Moves existing controls after their initialization. -->
+<style id="castleMenuOrganizedStyle">
+  html body #mainMenuPanel.menu-organized:not(.theme-preview).open .main-menu-body {
+    gap: 26px;
+    animation: castleMenuFade .42s cubic-bezier(.22, 1, .36, 1) both;
+  }
+  @keyframes castleMenuFade { from { opacity: 0; } to { opacity: 1; } }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) .main-menu-section {
+    display: flex; flex-direction: column; gap: 0; flex: none; min-width: 0;
+  }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) .main-menu-section > .main-menu-heading {
+    margin: 0 0 8px; padding: 0 2px;
+    font-family: var(--font-ui); font-size: 10.5px; font-weight: 400;
+    line-height: 1.4; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--sheet-muted);
+  }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) .main-menu-section > .main-menu-heading + * {
+    border-top: 1px solid var(--sheet-hairline) !important;
+  }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) .main-menu-section > :not(.main-menu-heading):not(.hidden):not([hidden]) {
+    flex: none; box-sizing: border-box;
+    border-bottom: 1px solid var(--sheet-hairline) !important;
+    margin-top: 0; margin-bottom: 0;
+  }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) .main-menu-section .sheet-toggle-row {
+    background: transparent; border: 0; border-radius: 0;
+    padding: 11px 2px; min-height: 50px;
+  }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) .main-menu-section .sheet-toggle-copy { min-width: 0; }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) .main-menu-section .sheet-toggle-title {
+    font-size: 14px; font-weight: 300; letter-spacing: .005em; line-height: 1.35;
+  }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) .main-menu-section .sheet-toggle-sub {
+    font-size: 11.5px; font-weight: 300; line-height: 1.4;
+  }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) #crewMenuRow .crew-menu-go {
+    display: inline-flex; align-items: center; justify-content: flex-end;
+    opacity: .7; font-size: 18px; padding-right: 6px;
+  }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) .main-menu-section .btn-tag { display: none; }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) .main-menu-section #cxOfflineSettings {
+    background: transparent; border-width: 0; padding: 11px 2px; border-radius: 0;
+  }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) .main-menu-voice { padding: 0; }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) .main-menu-voice #voiceBtn {
+    background: transparent; border: 0; border-radius: 0;
+    justify-content: flex-start; padding: 11px 2px; min-height: 50px;
+    font-size: 14px; font-weight: 300;
+  }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) #vehicleSection {
+    display: flex; flex-direction: column; gap: 8px; padding: 12px 2px;
+  }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) #vehicleHeading {
+    margin: 0; padding: 0; font-size: 14px; font-weight: 300;
+    letter-spacing: .005em; text-transform: none; color: var(--sheet-ink);
+  }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) #menuAboutSection > :is(#castleFeedbackOpen, #castleTourReplay, #castleWhatsNewMenu) {
+    padding: 0 2px; min-height: 48px; font-size: 14px; font-weight: 300; border-top: 0;
+  }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) #castleSafety {
+    margin: 0; flex: none;
+  }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) #castleSafetyToggle {
+    padding: 0 2px; font-size: 14px; font-weight: 300;
+  }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) #castleSafetyBody > div > dl { padding: 2px 2px 12px; }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) .main-menu-section > :is(#castleAppVersion, #castleCopyright) {
+    border-bottom: 0 !important;
+  }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) .main-menu-section :is(button, [role="button"]) {
+    transition: opacity .32s cubic-bezier(.22, 1, .36, 1), background-color .32s ease, color .32s ease, border-color .32s ease;
+  }
+  html body #mainMenuPanel.menu-organized:not(.theme-preview) .main-menu-section :is(button, [role="button"]):active { opacity: .62; }
+  @media (prefers-reduced-motion: reduce) {
+    html body #mainMenuPanel.menu-organized:not(.theme-preview).open .main-menu-body { animation: none; }
+    html body #mainMenuPanel.menu-organized:not(.theme-preview) .main-menu-section :is(button, [role="button"]) { transition: none; }
+  }
+</style>
+<script id="castleMenuOrganizedScript">
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  function row(id) { var el = $(id); return el ? el.closest('.sheet-toggle-row') : null; }
+
+  function organize() {
+    var menu = $('mainMenuPanel');
+    if (!menu || menu.classList.contains('menu-organized')) return;
+    var body = menu.querySelector('.main-menu-body');
+    var display = $('displaySection');
+    if (!body || !display) return;
+
+    var old = [$('displaySection'), $('vehicleSection'), $('routeOptionsSection'), $('preferencesSection')].filter(Boolean);
+    function section(id, headingId, title) {
+      var sec = $(id);
+      if (!sec) { sec = document.createElement('section'); sec.id = id; }
+      var h = $(headingId);
+      if (!h) { h = document.createElement('h3'); h.id = headingId; h.className = 'main-menu-heading'; }
+      h.textContent = title;
+      sec.setAttribute('aria-labelledby', headingId);
+      sec.classList.add('main-menu-section');
+      if (sec.firstElementChild !== h) sec.insertBefore(h, sec.firstElementChild);
+      return sec;
+    }
+
+    var personal = section('menuPersonalSection', 'menuPersonalHeading', 'Make it yours');
+    var mapLook = section('displaySection', 'displayHeading', 'Map & look');
+    var driving = section('routeOptionsSection', 'routeOptionsHeading', 'Driving');
+    var screen = section('preferencesSection', 'preferencesHeading', 'Screen & layout');
+    var about = section('menuAboutSection', 'menuAboutHeading', 'About & safety');
+    var placed = new Set(old);
+    [personal, mapLook, driving, screen, about].forEach(function (s) {
+      placed.add(s); placed.add($(s.getAttribute('aria-labelledby')));
+    });
+
+    function put(sec, items) {
+      items.forEach(function (el) {
+        if (!el) return;
+        sec.appendChild(el);
+        placed.add(el);
+      });
+    }
+
+    put(personal, [$('mapBuilderMenuRow'), $('crewMenuRow'), $('userIconRow'), $('castleSkipIntroRow')]);
+    put(mapLook, [row('nightBtn'), $('colorThemeRow'), $('mapDetailsRow'), row('trafficBtn'), row('mapWeatherToggle'), $('skyLifeRow'), $('mapScaleRow')]);
+    put(driving, [row('avoidTrafficToggle'), row('avoidTollsToggle'), row('avoidHighwaysToggle'),
+      $('voiceBtn') && $('voiceBtn').closest('.main-menu-voice'), $('cxOfflineSettings'), $('vehicleSection')]);
+    put(screen, [$('searchPositionRow'), row('wakeBtn'), row('fsBtn')]);
+    put(about, [$('castleWhatsNewMenu'), $('castleTourReplay'), $('castleFeedbackOpen'), $('castleSafety'), $('castleAppVersion'), $('castleCopyright')]);
+
+    // Keep any controls added by other features rather than dropping them.
+    var fallback = new Map();
+    old.forEach(function (s) {
+      var target = s === display ? mapLook : s === $('preferencesSection') ? mapLook : driving;
+      if (s !== $('vehicleSection')) {
+        Array.prototype.forEach.call(s.children, function (el) { if (!placed.has(el)) fallback.set(el, target); });
+      }
+    });
+    Array.prototype.forEach.call(body.children, function (el) {
+      if (!placed.has(el) && old.indexOf(el) === -1) fallback.set(el, about);
+    });
+    fallback.forEach(function (target, el) {
+      if (el.parentElement === $('vehicleSection')) return;
+      // Keep unexpected footer controls above the version information.
+      if (target === about && $('castleAppVersion')) about.insertBefore(el, $('castleAppVersion'));
+      else target.appendChild(el);
+      placed.add(el);
+    });
+
+    [personal, mapLook, driving, screen, about].forEach(function (s) {
+      body.appendChild(s);
+    });
+
+    var crew = $('crewMenuRow');
+    if (crew) {
+      var title = crew.querySelector('.sheet-toggle-title');
+      var sub = crew.querySelector('.sheet-toggle-sub');
+      if (title) title.textContent = 'Crew builder';
+      if (sub) sub.textContent = 'People, pets and intro scenes';
+    }
+    menu.classList.add('menu-organized');
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', organize);
+  else organize();
+  window.addEventListener('load', organize);
 })();
 </script>
 
