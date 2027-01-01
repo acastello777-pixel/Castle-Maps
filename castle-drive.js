@@ -597,8 +597,166 @@
   }
   function noiseSource(ctx) { var s = ctx.createBufferSource(); s.buffer = noiseBuffer(ctx); s.loop = true; s.start(); return s; }
 
+
+  // ---- Engine voice: per-car synthesized engines (AudioWorklet, ScriptProcessor fallback) ----
+  // Pulse-train exhaust model: one pulse per cylinder firing, shaped by an exhaust resonance,
+  // driven through a waveshaper, with intake/mechanical noise. Muscle car = cross-plane V8.
+  // Keyed by the new roster ids. Existing v65 car ids are mapped onto it below.
+  // cyl/stroke set the firing rate (rpm/60*cyl/2 for 4-stroke, rpm/60 for a 2-stroke single).
+  // pattern = per-cylinder firing interval multipliers (cross-plane V8 is uneven); lope = idle lope depth.
+  var ENGINE_PROFILES = {
+    sports:  { cyl: 6, stroke: 4, pattern: [1.0, 0.92, 1.08, 1.0, 0.92, 1.08], idle: 850, red: 7800, decay: 0.011, body: 88, r1: 165, r2: 390, bright: 0.85, drive: 2.4, lope: 0.10, noise: 0.14, crackle: 0.4, whine: 0, lvl: 0.85, gears: [3.9, 2.5, 1.8, 1.4, 1.12, 0.92] }, // flat-6 wail, slightly throaty boxer beat
+    monster: { cyl: 8, stroke: 4, pattern: [1.0, 0.86, 1.14, 1.0, 0.86, 1.14, 1.0, 1.0], idle: 600, red: 5200, decay: 0.030, body: 42, r1: 68, r2: 150, bright: 0.35, drive: 3.0, lope: 0.35, noise: 0.12, crackle: 0.3, whine: 0.16, lvl: 1.0, gears: [3.4, 2.1, 1.4, 1.0, 0.8] },
+    kart:    { cyl: 1, stroke: 2, pattern: [1], idle: 1800, red: 12500, decay: 0.006, body: 160, r1: 420, r2: 1150, bright: 1.0, drive: 2.6, lope: 0.0, noise: 0.18, crackle: 0.15, whine: 0, lvl: 0.8, gears: [1] },
+    race:    { cyl: 12, stroke: 4, pattern: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], idle: 1100, red: 9000, decay: 0.006, body: 150, r1: 330, r2: 820, bright: 1.0, drive: 2.1, lope: 0.0, noise: 0.13, crackle: 0.9, whine: 0, lvl: 0.9, gears: [3.4, 2.5, 1.95, 1.6, 1.35, 1.15, 1.0] }, // naturally aspirated V12 shriek, sharp lift-off crackle
+    classic: { cyl: 8, stroke: 4, pattern: [1.0, 0.94, 1.06, 1.0, 0.94, 1.06, 1.0, 1.0], idle: 650, red: 6000, decay: 0.018, body: 60, r1: 105, r2: 240, bright: 0.5, drive: 1.7, lope: 0.14, noise: 0.06, crackle: 0.15, whine: 0, lvl: 0.8, gears: [3.6, 2.2, 1.5, 1.1, 0.85] },
+    muscle:  { cyl: 8, stroke: 4, pattern: [1.0, 0.76, 1.24, 1.0, 0.76, 1.24, 1.0, 1.0], idle: 720, red: 6500, decay: 0.022, body: 55, r1: 88, r2: 230, bright: 0.7, drive: 3.8, lope: 0.6, noise: 0.12, crackle: 1.0, whine: 0, lvl: 1.05, gears: [2.9, 2.0, 1.45, 1.1] }
+  };
+  // v65 ids: coupe (Sports coupe), convertible (Classic convertible), muscle; suv/pickup borrow the nearest voice.
+  var ENGINE_CAR_MAP = { sports: 'sports', coupe: 'sports', monster: 'monster', suv: 'monster', pickup: 'monster', kart: 'kart', race: 'race', classic: 'classic', convertible: 'classic', muscle: 'muscle' };
+  var ENGINE_WORKLET_SRC = [
+    'class CastleEngine extends AudioWorkletProcessor {',
+    ' constructor() { super(); this.p = null; this.rpm = 700; this.thr = 0; this.load = 0; this.lvl = 0; this.shift = 0;',
+    '  this.until = 0; this.cyl = 0; this.env = 0; this.ph = 0; this.exc = 0; this.jit = 1; this.y1 = [0,0]; this.y2 = [0,0]; this.lp = 0;',
+    '  this.crack = 0; this.crackleAmt = 0; this.wph = 0; this.rnd = 12345; this.dc = 0; this.dcx = 0; this.out = 0;',
+    '  this.port.onmessage = (e) => { const d = e.data; if (d.profile) this.p = d.profile; if (d.rpm !== undefined) this.rpm = d.rpm;',
+    '   if (d.thr !== undefined) this.thr = d.thr; if (d.load !== undefined) this.load = d.load; if (d.lvl !== undefined) this.lvl = d.lvl;',
+    '   if (d.shift !== undefined) this.shift = d.shift; if (d.crackle !== undefined) this.crackleAmt = d.crackle; }; }',
+    ' rand() { this.rnd = (this.rnd * 16807) % 2147483647; return this.rnd / 2147483647; }',
+    ' process(inputs, outputs) {',
+    '  const o = outputs[0][0]; if (!o) return true; const P = this.p; if (!P) { o.fill(0); return true; }',
+    '  const sr = sampleRate;',
+    '  const w1 = 2 * Math.PI * P.r1 / sr, w2 = 2 * Math.PI * P.r2 / sr;',
+    '  const dec = Math.exp(-1 / (P.decay * sr * (1.25 - 0.5 * this.load)));',
+    '  const lpA = 1 - Math.exp(-2 * Math.PI * (700 + 5200 * P.bright * (0.35 + 0.65 * this.load)) / sr);',
+    '  const drive = P.drive * (0.75 + 0.6 * this.load);',
+    '  const norm = Math.tanh(drive);',
+    '  for (let i = 0; i < o.length; i++) {',
+    '   if (this.until <= 0) {',
+    '    const fireHz = Math.max(1, this.rpm / 60 * P.cyl / (P.stroke === 2 ? 1 : 2));',
+    '    const pat = P.pattern[this.cyl % P.cyl];',
+    '    const jitter = 1 + (this.rand() - 0.5) * 0.05;',
+    '    this.until += sr / fireHz * pat * jitter;',
+    '    const ampJ = 1 + (this.rand() - 0.5) * 0.22;',
+    '    const lope = 1 - P.lope * 0.5 * (1 - Math.cos(2 * Math.PI * (this.cyl % P.cyl) / P.cyl)) * (this.rpm < 1600 ? 1 : 0.35);',
+    '    this.jit = ampJ * lope * (0.55 + 0.45 * this.load + 0.25 * (1 - this.thr));',
+    '    this.env = 1; this.exc = 1;',
+    '    this.cyl++;',
+    '   }',
+    '   this.until -= 1;',
+    '   // excitation: short pulse plus a little noise',
+    '   const n = this.rand() * 2 - 1;',
+    '   const ex = this.exc * (1 + 0.35 * n); this.exc *= 0.86;',
+    '   // two exhaust resonances (damped resonators)',
+    '   const r1 = ex + 2 * 0.992 * Math.cos(w1) * this.y1[0] - 0.984064 * this.y1[1];',
+    '   this.y1[1] = this.y1[0]; this.y1[0] = r1;',
+    '   const r2 = ex + 2 * 0.955 * Math.cos(w2) * this.y2[0] - 0.912025 * this.y2[1];',
+    '   this.y2[1] = this.y2[0]; this.y2[0] = r2;',
+    '   // body thump at half firing rate-ish, follows pulse envelope',
+    '   this.env *= dec;',
+    '   let s = (r1 * 0.020 + r2 * 0.012 * (0.4 + 0.6 * P.bright)) * this.jit;',
+    '   s += Math.sin(this.ph) * this.env * 0.35 * this.jit; this.ph += 2 * Math.PI * P.body / sr; if (this.ph > 6.2832) this.ph -= 6.2832;',
+    '   // intake / mechanical noise, louder on throttle',
+    '   this.lp += lpA * (n - this.lp);',
+    '   s += this.lp * P.noise * (0.25 + 0.75 * this.thr) * (0.5 + this.env);',
+    '   // overrun crackle and pops on lift-off',
+    '   if (this.crackleAmt > 0.01) {',
+    '    if (this.rand() < this.crackleAmt * 0.0016) this.crack = 0.6 + this.rand() * 0.9;',
+    '    if (this.crack > 0.001) { s += (n * 0.9 + r2 * 0.01) * this.crack * 0.5; this.crack *= 0.9965; }',
+    '   } else this.crack *= 0.99;',
+    '   // supercharger whine (monster truck): tone that rises with rpm, louder on throttle\n   if (P.whine) { this.wph += 2 * Math.PI * (this.rpm / 60 * 9.5) / sr; if (this.wph > 6.2832) this.wph -= 6.2832; s += (Math.sin(this.wph) + 0.35 * Math.sin(2 * this.wph)) * P.whine * (0.25 + 0.75 * this.thr) * Math.min(1, this.rpm / 2500); }',
+    '   // waveshaper distortion for harmonics and growl',
+    '   s = Math.tanh(s * drive) / norm;',
+    '   // DC blocker',
+    '   const y = s - this.dcx + 0.995 * this.dc; this.dcx = s; this.dc = y;',
+    '   this.out += 0.002 * (this.lvl - this.out);',
+    '   o[i] = y * this.out * 0.55;',
+    '  }',
+    '  if (outputs[0][1]) outputs[0][1].set(o);',
+    '  return true;',
+    ' }',
+    '}',
+    'registerProcessor("castle-engine", CastleEngine);'
+  ].join('\n');
+
+  var eng = { node: null, kind: '', ready: false, failed: false, gear: 0, rpm: 700, shiftT: 0, prevThr: 0, crackle: 0, liftT: 0, car: '' };
+
+  function engineProfile() { return ENGINE_PROFILES[ENGINE_CAR_MAP[garage.car] || 'sports']; }
+
+  function setupEngineNode(ctx) {
+    if (eng.ready || eng.failed || !snd.eng) return;
+    var attach = function(node, kind) {
+      eng.node = node; eng.kind = kind; eng.ready = true;
+      try { node.connect(snd.eng.gain); } catch (e) {}
+      // Retire the old dull tones.
+      try { snd.eng.o1.stop(); snd.eng.o2.stop(); } catch (e) {}
+      postEngine({ profile: engineProfile() });
+    };
+    try {
+      if (ctx.audioWorklet && window.AudioWorkletNode && window.Blob && window.URL) {
+        var url = URL.createObjectURL(new Blob([ENGINE_WORKLET_SRC], { type: 'application/javascript' }));
+        ctx.audioWorklet.addModule(url).then(function() {
+          try { attach(new AudioWorkletNode(ctx, 'castle-engine', { outputChannelCount: [1] }), 'worklet'); } catch (e) { fallback(); }
+          try { URL.revokeObjectURL(url); } catch (e) {}
+        }, fallback);
+        return;
+      }
+    } catch (e) {}
+    fallback();
+    function fallback() {
+      try {
+        if (!ctx.createScriptProcessor) { eng.failed = true; return; }
+        var sp = ctx.createScriptProcessor(1024, 1, 1);
+        var voice = makeEngineVoice(ctx.sampleRate);
+        sp.onaudioprocess = function(ev) { voice.process(ev.outputBuffer.getChannelData(0)); };
+        sp.port = { postMessage: function(d) { voice.set(d); } };
+        attach(sp, 'script');
+      } catch (e) { eng.failed = true; }
+    }
+  }
+  // Same synthesis as the worklet, for browsers without AudioWorklet.
+  function makeEngineVoice(sr) {
+    var src = ENGINE_WORKLET_SRC.replace(/^registerProcessor.*$/m, '').replace('class CastleEngine extends AudioWorkletProcessor', 'class CastleEngine').replace('super();', '')
+      .replace('this.port.onmessage = (e) => { const d = e.data;', 'this.set = (d) => {')
+      .replace(/sampleRate/g, 'SR');
+    var f = new Function('SR', src + '\nreturn new CastleEngine();');
+    var v = f(sr);
+    return { set: function(d) { v.set(d); }, process: function(out) { v.process([], [[out]]); } };
+  }
+  function postEngine(d) {
+    if (!eng.node) return;
+    try { if (eng.kind === 'worklet') eng.node.port.postMessage(d); else eng.node.port.postMessage(d); } catch (e) {}
+  }
+
+  // Simulated gearbox: rpm climbs within a gear, drops with a short bark on each upshift.
+  function engineRpm(mph, thr, dt, P) {
+    var g = P.gears, n = g.length;
+    if (eng.car !== garage.car) { eng.car = garage.car; eng.gear = 0; eng.shiftT = 0; postEngine({ profile: P }); }
+    var top = 160;
+    var bounds = [];
+    for (var i = 0; i < n; i++) bounds.push(top * (i + 1) / n * (i < n - 1 ? 0.92 : 1.0) + (i === 0 ? 4 : 0));
+    var gear = eng.gear;
+    while (gear < n - 1 && mph > bounds[gear] + 1.5) gear++;
+    while (gear > 0 && mph < bounds[gear - 1] - 3) gear--;
+    if (gear > eng.gear && mph > 3) { eng.shiftT = 0.22; }
+    eng.gear = gear;
+    var lo = gear === 0 ? 0 : bounds[gear - 1];
+    var hi = bounds[gear];
+    var frac = clamp((mph - lo) / Math.max(1, hi - lo), 0, 1);
+    var rpm;
+    if (mph < 1) rpm = P.idle + thr * 1700; // standing rev
+    else rpm = (gear === 0 ? P.idle + 300 : P.red * 0.36) + frac * (P.red * (thr > 0.05 ? 0.58 : 0.46) - (gear === 0 ? P.idle : P.red * 0.36));
+    if (eng.shiftT > 0) {
+      eng.shiftT -= dt;
+      var q = clamp(eng.shiftT / 0.22, 0, 1);
+      rpm *= 1 - 0.22 * Math.sin(q * Math.PI); // rpm dip during the shift
+    }
+    eng.rpm += (rpm - eng.rpm) * Math.min(1, dt * 9);
+    return eng.rpm;
+  }
+
   function ensureAudio() {
-    if (snd.ctx) { if (snd.ctx.state === 'suspended') { try { snd.ctx.resume(); } catch (e) {} } return snd.ctx; }
+    if (snd.ctx) { resumeAudio(); return snd.ctx; }
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     try {
@@ -618,6 +776,7 @@
       o1.connect(lp); o2.connect(o2g); o2g.connect(lp); lp.connect(eg); eg.connect(master);
       o1.start(); o2.start();
       snd.eng = { gain: eg, o1: o1, o2: o2, lp: lp };
+      setupEngineNode(ctx);
 
       // Rain: filtered noise, very gentle.
       var rg = ctx.createGain(); rg.gain.value = 0;
@@ -660,11 +819,29 @@
     var ctx = snd.ctx, active = st.open && !document.hidden;
     if (snd.eng) {
       var mph = Math.abs(st.speed) * 2.23694;
-      var lvl = (active && snd.engine && st.phase !== 'pick') ? 0.035 + 0.075 * clamp(mph / 160, 0, 1) : 0;
-      ramp(snd.eng.gain.gain, lvl, 0.12);
-      if (lvl > 0) {
-        var f = 38 + mph * 0.42;
-        try { snd.eng.o1.frequency.setTargetAtTime(f, ctx.currentTime, 0.15); snd.eng.o2.frequency.setTargetAtTime(f * 2.01, ctx.currentTime, 0.15); snd.eng.lp.frequency.setTargetAtTime(180 + mph * 2.2, ctx.currentTime, 0.2); } catch (e) {}
+      var on = active && snd.engine && st.phase !== 'pick';
+      var P = engineProfile();
+      if (!eng.ready && !eng.failed) setupEngineNode(ctx);
+      if (eng.ready) {
+        var thr = clamp(st.gasNow || 0, 0, 1);
+        var dtS = snd.lastUpd ? Math.min(0.1, Math.max(0.005, (now - snd.lastUpd) / 1000)) : 0.016;
+        snd.lastUpd = now;
+        var rpm = engineRpm(mph, thr, dtS, P);
+        // Load: throttle plus speed; off-throttle at speed is overrun.
+        var load = clamp(thr * 0.8 + 0.2 * mph / 160, 0, 1);
+        if (eng.prevThr > 0.5 && thr < 0.1 && (mph > 25 || eng.rpm > P.idle * 1.8)) eng.liftT = 1.1;
+        eng.prevThr = thr;
+        if (eng.liftT > 0) eng.liftT -= dtS;
+        var crackle = eng.liftT > 0 && thr < 0.1 ? P.crackle * clamp(eng.liftT / 1.1, 0, 1) * clamp(eng.rpm / 2500, 0.3, 1) : 0;
+        var bark = eng.shiftT > 0 ? 1.15 : 1;
+        // Kept under the lo-fi radio: engine sits around the radio level, a bit louder on throttle.
+        var lvl = on ? P.lvl * (0.16 + 0.16 * load + 0.05 * mph / 160) * bark * (snd.radio ? 0.8 : 1) : 0;
+        postEngine({ rpm: rpm, thr: thr, load: load, lvl: lvl, crackle: crackle });
+        ramp(snd.eng.gain.gain, eng.ready ? 1 : 0, 0.08);
+      } else {
+        // Fallback: original tones if neither engine synth could start.
+        var lvl0 = on ? 0.035 + 0.075 * clamp(mph / 160, 0, 1) : 0;
+        ramp(snd.eng.gain.gain, lvl0, 0.12);
       }
     }
     if (snd.rainN) ramp(snd.rainN.gain.gain, (active && snd.rain && snd.raining) ? 0.07 : 0, 0.6);
@@ -683,6 +860,27 @@
   }
   function soundWeather(raining) { snd.raining = !!raining; }
 
+  // The game script loads after the unlock taps, so a context created at open can start suspended.
+  // Resume it on the next touch or key press, and after the app comes back to the foreground.
+  function resumeAudio() {
+    var ctx = snd.ctx;
+    if (!ctx || !soundAny()) return;
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      try { var p = ctx.resume(); if (p && p.catch) p.catch(function() {}); } catch (e) {}
+    }
+  }
+  var audioGestureHooked = false;
+  function hookAudioGestures() {
+    if (audioGestureHooked) return;
+    audioGestureHooked = true;
+    var h = function() { if (st.open && snd.ctx) resumeAudio(); };
+    ['pointerdown', 'touchstart', 'mousedown', 'keydown'].forEach(function(ev) {
+      window.addEventListener(ev, h, { capture: true, passive: true });
+    });
+    document.addEventListener('visibilitychange', function() { if (!document.hidden && st.open) resumeAudio(); });
+    window.addEventListener('pageshow', function() { if (st.open) resumeAudio(); });
+  }
+
   function stopSound() {
     if (!snd.ctx) return;
     if (snd.eng) ramp(snd.eng.gain.gain, 0, 0.08);
@@ -696,7 +894,7 @@
     if (['engine', 'rain', 'radio'].indexOf(which) === -1) return;
     snd[which] = !!on;
     saveSoundPrefs();
-    if (snd[which]) ensureAudio();
+    if (snd[which]) { ensureAudio(); resumeAudio(); }
     updateSound(performance.now());
     refreshSoundToggles();
   }
@@ -1660,6 +1858,7 @@
 
     if (st.cameraMode === 'car' && st.pedal.brake) gas = 0;
     st.braking = brake > 0.1 || handbrake;
+    st.gasNow = gas;
     st.steerVisual += (steer - st.steerVisual) * Math.min(1, dt * 12);
 
     var handling = vehicle();
@@ -2367,6 +2566,291 @@
   }
 
 
+
+  // ---- Game screen weather: rain, snow and fog landing on the phone glass (like the cockpit windshield) ----
+  var gw = { canvas: null, ctx: null, kind: 'clear', drops: [], pool: [], mist: [], t: 0, spawn: 0, last: 0,
+    night: null, sprites: {}, w: 0, h: 0, dpr: 1, flash: 0, flashAt: 7, drift: 0, seed: 11, drawn: false };
+  function gwRnd() { gw.seed = (gw.seed * 16807) % 2147483647; return (gw.seed - 1) / 2147483646; }
+  function gwEnabled() {
+    try { if (localStorage.getItem('castle_maps_map_weather_v1') === 'false') return false; } catch (e) {}
+    return true;
+  }
+  function gwKind() {
+    if (!gwEnabled()) return 'clear';
+    var k = grReadWeather();
+    return (k === 'rain' || k === 'storm' || k === 'snow' || k === 'fog') ? k : 'clear';
+  }
+  function gwSprite(kind, night) {
+    var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    var x = c.getContext('2d'), TAU = Math.PI * 2;
+    if (kind === 'drop') {
+      // Glass bead: soft lens body, darker rim, bright highlight (cockpit drop style).
+      x.beginPath(); x.ellipse(32, 32, 13, 15, 0, 0, TAU);
+      if (night) {
+        var g = x.createRadialGradient(32, 34, 2, 32, 32, 16);
+        g.addColorStop(0, 'rgba(255,214,140,.30)'); g.addColorStop(1, 'rgba(255,200,120,.06)');
+        g.addColorStop(0.75, 'rgba(255,226,170,.22)');
+        x.fillStyle = g; x.fill();
+        x.lineWidth = 2.2; x.strokeStyle = 'rgba(255,236,205,.62)'; x.stroke();
+        // shaded lower rim gives the bead a glassy, lens-like depth
+        x.beginPath(); x.ellipse(32, 32, 12, 14, 0, 0.25, Math.PI - 0.25);
+        x.lineWidth = 2.2; x.strokeStyle = 'rgba(40,30,20,.45)'; x.stroke();
+        x.fillStyle = 'rgba(255,240,205,.95)';
+      } else {
+        var g2 = x.createRadialGradient(30, 30, 2, 32, 32, 16);
+        g2.addColorStop(0, 'rgba(255,255,255,.62)'); g2.addColorStop(1, 'rgba(210,200,185,.30)');
+        x.fillStyle = g2; x.fill();
+        x.lineWidth = 2.6; x.strokeStyle = 'rgba(70,52,40,.50)'; x.stroke();
+        x.beginPath(); x.ellipse(32, 32, 11.5, 13.5, 0, 0.2, Math.PI - 0.2);
+        x.lineWidth = 2.4; x.strokeStyle = 'rgba(120,60,46,.40)'; x.stroke();
+        x.fillStyle = '#FFFFFF';
+      }
+      x.beginPath(); x.arc(27, 26.5, 3.4, 0, TAU); x.fill();
+    } else if (kind === 'flake') {
+      var rg = x.createRadialGradient(32, 32, 1, 32, 32, 22);
+      if (night) { rg.addColorStop(0, 'rgba(250,238,212,.95)'); rg.addColorStop(.45, 'rgba(245,228,196,.55)'); rg.addColorStop(1, 'rgba(245,228,196,0)'); }
+      else { rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(.5, 'rgba(255,255,255,.75)'); rg.addColorStop(1, 'rgba(150,130,110,0)'); }
+      x.fillStyle = rg; x.fillRect(0, 0, 64, 64);
+      if (!night) { x.beginPath(); x.arc(32, 32, 12, 0, TAU); x.lineWidth = 2; x.strokeStyle = 'rgba(120,98,80,.28)'; x.stroke(); }
+    } else if (kind === 'mist') {
+      var mg = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      var col = night ? '214,196,160' : '236,230,218';
+      mg.addColorStop(0, 'rgba(' + col + ',.55)'); mg.addColorStop(.6, 'rgba(' + col + ',.22)'); mg.addColorStop(1, 'rgba(' + col + ',0)');
+      x.fillStyle = mg; x.fillRect(0, 0, 64, 64);
+    }
+    return c;
+  }
+  function gwBuildSprites() {
+    var night = isNightMode();
+    if (gw.night === night && gw.sprites.drop) return;
+    gw.night = night;
+    gw.sprites = { drop: gwSprite('drop', night), flake: gwSprite('flake', night), mist: gwSprite('mist', night) };
+  }
+  function gwEnsureCanvas() {
+    if (gw.canvas && gw.canvas.isConnected) return true;
+    if (!st.overlay) return false;
+    var c = document.createElement('canvas');
+    c.id = 'cdWeather'; c.setAttribute('aria-hidden', 'true');
+    c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;';
+    var base = st.overlay.querySelector('#cdCanvas');
+    if (base && base.nextSibling) st.overlay.insertBefore(c, base.nextSibling); else st.overlay.appendChild(c);
+    gw.canvas = c; gw.ctx = c.getContext('2d');
+    gw.w = 0;
+    return !!gw.ctx;
+  }
+  function gwResize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = window.innerWidth, h = window.innerHeight;
+    if (gw.w !== w || gw.h !== h || gw.dpr !== dpr) {
+      gw.w = w; gw.h = h; gw.dpr = dpr;
+      gw.canvas.width = Math.round(w * dpr); gw.canvas.height = Math.round(h * dpr);
+    }
+  }
+  function gwTake() { return gw.pool.pop() || {}; }
+  function gwAddDrop(kind, age) {
+    var w = gw.w, h = gw.h;
+    var d = gwTake();
+    var storm = kind === 'storm';
+    d.kind = kind;
+    d.x = -10 + gwRnd() * (w + 20);
+    d.y = -10 + gwRnd() * (h + 20);
+    var big = gwRnd();
+    d.s = kind === 'snow' ? 3.4 + big * big * 6 : (2.4 + big * big * 4.6) * (storm ? 1.15 : 1);
+    d.age = age || 0;
+    d.life = kind === 'snow' ? 5 + gwRnd() * 4 : 2.2 + gwRnd() * 3.2;
+    d.trail = 0; d.phase = gwRnd() * 6.28; d.slide = gwRnd() < 0.45;
+    d.vx = 0; d.vy = 0;
+    gw.drops.push(d);
+  }
+  function gwReset() {
+    for (var i = 0; i < gw.drops.length; i++) gw.pool.push(gw.drops[i]);
+    gw.drops.length = 0; gw.spawn = 0; gw.t = 0; gw.drift = 0; gw.flash = 0; gw.flashAt = 6 + gwRnd() * 5;
+    gw.mist = [];
+    for (var j = 0; j < 7; j++) gw.mist.push({ x: gwRnd(), y: gwRnd(), r: 0.35 + gwRnd() * 0.45, p: gwRnd() * 6.28, v: 0.4 + gwRnd() * 0.6 });
+  }
+  // Screen direction the car travels: chase view keeps the car pointing up; north-up view follows the heading.
+  function gwForward() {
+    var a = st.cameraMode === 'north' ? st.heading - st.camBearing * Math.PI / 180 : 0;
+    if (st.speed < -0.3) a += Math.PI; // reversing: air flows the other way
+    return { x: Math.sin(a), y: -Math.cos(a) };
+  }
+  function gwStep(dt, kind) {
+    var w = gw.w, h = gw.h, i;
+    var mph = Math.abs(st.speed) * 2.23694;
+    var k = clamp(mph / 160, 0, 1);
+    var area = (w * h) / (412 * 915);
+    var snow = kind === 'snow', fog = kind === 'fog';
+    gw.t += dt;
+    if (fog) { gw.drift = Math.min(1, gw.drift + dt); return; }
+    // Sparse when stopped, a little more as speed drives drops onto the glass.
+    var rate = snow ? 7 + 16 * k : (kind === 'storm' ? 11 : 7) + (kind === 'storm' ? 26 : 18) * k;
+    var cap = Math.round((snow ? 34 + 40 * k : (kind === 'storm' ? 46 : 34) + (kind === 'storm' ? 50 : 40) * k) * Math.max(0.6, area));
+    gw.spawn += rate * Math.max(0.6, area) * dt;
+    while (gw.spawn >= 1) { gw.spawn -= 1; if (gw.drops.length < cap) gwAddDrop(kind, 0); }
+    var f = gwForward();
+    var bx = -f.x, by = -f.y; // drops are swept away from the direction of travel
+    var keep = 0;
+    for (i = 0; i < gw.drops.length; i++) {
+      var d = gw.drops[i];
+      d.age += dt;
+      var alive = d.age < d.life;
+      if (snow) {
+        // Snow settles on the glass, then is brushed back by the airflow; gentle sway when slow.
+        var sv = 8 + 230 * k * k;
+        d.vx = bx * sv; d.vy = by * sv + 10 * (1 - k);
+        d.x += d.vx * dt + Math.sin(d.age * 1.3 + d.phase) * 7 * (1 - k) * dt;
+        d.y += d.vy * dt;
+        d.trail = Math.min(40, 46 * k);
+      } else if (k < 0.06) {
+        // Stopped: beads sit on the glass; bigger ones slowly creep down.
+        if (d.slide && d.age > 0.8) {
+          var mv = (10 + d.s * 3) * dt;
+          d.y += mv; d.trail = Math.min(22, d.trail + mv * 0.8);
+          d.vx = 0; d.vy = 1;
+        }
+      } else {
+        // Moving: airflow drags the bead backward, faster and with longer streaks as speed rises.
+        var sp = 12 + 620 * Math.pow(k, 1.35) * (0.75 + 0.25 * d.s / 4);
+        var wob = Math.sin(d.age * 5 + d.phase) * 0.10 * k; // slight sideways wander, like real rivulets
+        var cs = Math.cos(wob), sn = Math.sin(wob);
+        d.vx = (bx * cs - by * sn) * sp; d.vy = (bx * sn + by * cs) * sp;
+        d.x += d.vx * dt; d.y += d.vy * dt;
+        d.trail = Math.min(16 + 150 * k, d.trail + sp * dt * 0.9);
+        d.life = Math.max(d.life, d.age + 0.6);
+      }
+      if (d.x < -40 || d.x > w + 40 || d.y < -40 || d.y > h + 40) alive = false;
+      if (alive) gw.drops[keep++] = d; else gw.pool.push(d);
+    }
+    gw.drops.length = keep;
+    if (kind === 'storm') {
+      if (gw.flash <= 0 && gw.t >= gw.flashAt) gw.flash = 0.0001;
+      if (gw.flash > 0) {
+        gw.flash += dt;
+        if (gw.flash > 0.7) { gw.flash = 0; gw.flashAt = gw.t + 8 + gwRnd() * 9; }
+      }
+    }
+  }
+  function gwDraw(kind) {
+    var ctx = gw.ctx, w = gw.w, h = gw.h, dpr = gw.dpr, i;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    var night = gw.night;
+    var mph = Math.abs(st.speed) * 2.23694, k = clamp(mph / 160, 0, 1);
+    if (kind === 'fog') {
+      // Fog on the glass: soft mist, thicker toward the edges, slowly breathing.
+      var a = Math.min(1, gw.drift / 1.5);
+      var edge = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.max(w, h) * 0.72);
+      var fc = night ? '200,184,150' : '232,226,214';
+      edge.addColorStop(0, 'rgba(' + fc + ',' + (0.05 * a).toFixed(3) + ')');
+      edge.addColorStop(1, 'rgba(' + fc + ',' + ((night ? 0.30 : 0.42) * a).toFixed(3) + ')');
+      ctx.fillStyle = edge; ctx.fillRect(0, 0, w, h);
+      for (i = 0; i < gw.mist.length; i++) {
+        var m = gw.mist[i];
+        var mx = (m.x + Math.sin(gw.t * 0.05 * m.v + m.p) * 0.08) * w;
+        var my = (m.y + Math.cos(gw.t * 0.04 * m.v + m.p) * 0.06) * h;
+        var mr = m.r * Math.max(w, h) * 0.55;
+        ctx.globalAlpha = 0.55 * a;
+        ctx.drawImage(gw.sprites.mist, mx - mr, my - mr, mr * 2, mr * 2);
+      }
+      ctx.globalAlpha = 1;
+      return;
+    }
+    var snow = kind === 'snow';
+    // Faint wet-glass tint so beads read on bright day maps; very light.
+    if (!snow) {
+      ctx.fillStyle = night ? 'rgba(8,6,4,.06)' : 'rgba(90,78,66,.045)';
+      ctx.fillRect(0, 0, w, h);
+    }
+    if (!snow) {
+      // Trails behind beads, pointing back toward where the drop came from (direction of travel).
+      ctx.beginPath();
+      var any = false;
+      for (i = 0; i < gw.drops.length; i++) {
+        var d = gw.drops[i];
+        if (d.trail > 2 && d.age > 0.15) {
+          var n = Math.sqrt(d.vx * d.vx + d.vy * d.vy) || 1;
+          var tx = d.x - d.vx / n * d.trail, ty = d.y - d.vy / n * d.trail;
+          ctx.moveTo(d.x, d.y); ctx.lineTo(tx, ty); any = true;
+        }
+      }
+      if (any) {
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 1.3 + 0.6 * k;
+        ctx.strokeStyle = night ? 'rgba(255,214,150,' + (0.22 + 0.26 * k).toFixed(3) + ')' : 'rgba(80,60,46,' + (0.20 + 0.18 * k).toFixed(3) + ')';
+        ctx.stroke();
+      }
+    } else if (k > 0.25) {
+      ctx.beginPath();
+      for (i = 0; i < gw.drops.length; i++) {
+        var s = gw.drops[i];
+        var sn = Math.sqrt(s.vx * s.vx + s.vy * s.vy) || 1;
+        ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx / sn * s.trail, s.y - s.vy / sn * s.trail);
+      }
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = night ? 'rgba(245,230,200,.28)' : 'rgba(255,255,255,.45)';
+      ctx.stroke();
+    }
+    for (i = 0; i < gw.drops.length; i++) {
+      var e = gw.drops[i];
+      var fadeIn = Math.min(1, e.age / 0.10);
+      var fadeOut = Math.min(1, (e.life - e.age) / 0.7);
+      var al = Math.max(0, Math.min(fadeIn, fadeOut));
+      // Impact: the drop lands as a small splat that settles into a bead.
+      if (!snow && e.age < 0.22) {
+        var q = e.age / 0.22;
+        var rr = e.s * (2.2 + 3.2 * q);
+        ctx.globalAlpha = (1 - q) * 0.55;
+        ctx.strokeStyle = night ? 'rgba(255,220,160,.8)' : 'rgba(80,60,46,.55)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.arc(e.x, e.y, rr, 0, Math.PI * 2); ctx.stroke();
+      }
+      var pop = e.age < 0.16 ? 1.45 - (e.age / 0.16) * 0.45 : 1;
+      // Beads stretch slightly along their motion at speed.
+      var stretch = snow ? 1 : 1 + 0.55 * k;
+      var sz = e.s * (snow ? 3.4 : 4.8) * pop;
+      ctx.globalAlpha = al * (snow ? 0.85 : 0.95);
+      if (stretch !== 1 && (e.vx || e.vy)) {
+        var ang = Math.atan2(e.vy, e.vx) + Math.PI / 2;
+        ctx.save();
+        ctx.translate(e.x, e.y); ctx.rotate(ang);
+        ctx.drawImage(gw.sprites.drop, -sz / 2, -sz * stretch / 2, sz, sz * stretch);
+        ctx.restore();
+      } else {
+        ctx.drawImage(snow ? gw.sprites.flake : gw.sprites.drop, e.x - sz / 2, e.y - sz / 2, sz, sz);
+      }
+    }
+    ctx.globalAlpha = 1;
+    if (kind === 'storm' && gw.flash > 0) {
+      var ft = gw.flash;
+      var fl = ft < 0.07 ? ft / 0.07 : ft < 0.18 ? 1 - (ft - 0.07) / 0.11 * 0.6 : ft < 0.26 ? 0.4 + (ft - 0.18) / 0.08 * 0.4 : Math.max(0, 0.8 * (1 - (ft - 0.26) / 0.44));
+      ctx.fillStyle = 'rgba(' + (night ? '255,226,170' : '255,250,235') + ',' + (fl * 0.10).toFixed(3) + ')';
+      ctx.fillRect(0, 0, w, h);
+    }
+  }
+  function updateGameWeather(now) {
+    var kind = st.phase === 'pick' ? 'clear' : gwKind();
+    if (kind === 'clear') {
+      if (gw.canvas && gw.drawn && gw.ctx) { gw.ctx.setTransform(1, 0, 0, 1, 0, 0); gw.ctx.clearRect(0, 0, gw.canvas.width, gw.canvas.height); gw.drawn = false; }
+      if (gw.kind !== 'clear') { gw.kind = 'clear'; gwReset(); }
+      gw.last = now;
+      return;
+    }
+    if (!gwEnsureCanvas()) return;
+    gwResize();
+    gwBuildSprites();
+    var dt = gw.last ? Math.min(0.1, Math.max(0, (now - gw.last) / 1000)) : 0.016;
+    gw.last = now;
+    if (gw.kind !== kind) {
+      gw.kind = kind; gwReset();
+      // Prime a few settled drops so weather is visible right away.
+      var n = kind === 'fog' ? 0 : 8;
+      for (var i = 0; i < n; i++) gwAddDrop(kind, 0.5 + gwRnd() * 1.5);
+    }
+    gwStep(dt, kind);
+    gwDraw(kind);
+    gw.drawn = true;
+  }
+
   function render(m, now) {
     var ctx = st.ctx;
     if (!ctx || !st.canvas) return;
@@ -2388,25 +2872,7 @@
     var carScreenAngle = st.heading - camRad;
     var night = isNightMode();
 
-    // Faint speed streaks at high speed.
-    var streakAmt = clamp((Math.abs(st.speed) * 2.23694 - 18) / 55, 0, 1);
-    if (streakAmt > 0.02 && st.phase === 'drive') {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(carScreenAngle);
-      var seed = Math.floor(now / 45);
-      for (var si = 0; si < 18; si++) {
-        var rnd = ((seed * 9301 + si * 49297) % 233280) / 233280;
-        var rnd2 = ((seed * 233 + si * 7919 + 17) % 1000) / 1000;
-        var sx = (si % 2 ? 1 : -1) * (34 + rnd * 120);
-        var sy = -220 + rnd2 * 420 + ((now / (3.2 - 1.6 * streakAmt)) % 90);
-        var sl = 30 + streakAmt * 90;
-        ctx.strokeStyle = night ? 'rgba(255,236,190,' + (0.30 * streakAmt).toFixed(3) + ')' : 'rgba(255,255,255,' + (0.55 * streakAmt).toFixed(3) + ')';
-        ctx.lineWidth = 1.4 + streakAmt * 1.2;
-        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, sy + sl); ctx.stroke();
-      }
-      ctx.restore();
-    }
+    // (Speed streaks removed: the vertical lines read as rain painted on the road.)
 
     // Tire drift marks
     if (st.skids.length > 0) {
@@ -2521,6 +2987,7 @@
     }
 
     drawGoldenWash(ctx, w, h);
+    updateGameWeather(now);
     // Suppress unused warning
     void pulse;
     ctx.restore();
@@ -2575,7 +3042,10 @@
     st.cameraDt = Math.min(rawDt, 0.25);
     ensureGameBuildings(m, now, false);
     updateGameRoads(m, now, false);
-    if (snd.ctx) updateSound(now);
+    if (snd.ctx) {
+      if (snd.ctx.state !== 'running' && !document.hidden && soundAny() && now - (snd.retryAt || 0) > 1000) { snd.retryAt = now; resumeAudio(); }
+      updateSound(now);
+    }
     if(st.alignStart){
       var input=st.pedal.gas||st.pedal.brake||st.stick.active||Object.keys(st.keys).some(function(k){return st.keys[k];})||st.extInput;
       if(st.phase==='pick'||(st.phase==='drive'&&input)||Math.abs(st.speed)>.1)st.alignStart=false;
@@ -2710,6 +3180,7 @@
     ensureGameBuildings(m, performance.now(), true);
     updateGameRoads(m, performance.now(), true);
     if (soundAny()) { ensureAudio(); updateSound(performance.now()); }
+    hookAudioGestures();
     buildDom();
     chooseCamera(st.cameraMode);
     
@@ -2759,6 +3230,7 @@
     if (st.overlay && st.overlay.parentNode) {
       st.overlay.parentNode.removeChild(st.overlay);
     }
+    gw.canvas = null; gw.ctx = null; gw.kind = 'clear'; gw.drawn = false; gwReset();
     st.overlay = null; st.canvas = null; st.ctx = null; st.garageEl = null; st.garageOpen = false;
     st.keys = {}; st.extInput = null;
     document.body.classList.remove('castle-drive-active');
@@ -2787,6 +3259,8 @@
       chooseCamera(mode);
       
     },
+    engineProfiles: ENGINE_PROFILES,
+    engineCarMap: ENGINE_CAR_MAP,
     state: function() {
       return {
         open: st.open,
@@ -2819,7 +3293,9 @@
         pausedForSafety: st.pausedForSafety,
         rafActive: st.raf !== 0,
         fps: st.fps,
-        introT: st.introT
+        introT: st.introT,
+        sound: { state: snd.ctx ? snd.ctx.state : 'none', engine: snd.engine, rain: snd.rain, radio: snd.radio },
+        weather: { kind: gw.kind, drops: gw.drops.length }
       };
     }
   };
