@@ -732,19 +732,42 @@
       if (ids.length) {
         var feats = m.queryRenderedFeatures([[W * 0.04, H * 0.22], [W * 0.96, H * 0.9]], { layers: ids });
         var seen = F.seen; seen.clear && seen.clear();
-        for (var f = 0; f < feats.length && sites.length < 90; f++) {
+        var cand = F.cand || (F.cand = []);
+        cand.length = 0;
+        var x0 = W * 0.06, x1 = W * 0.94, y0 = H * 0.26, y1 = H * 0.9;
+        // Vector tiles merge many footprints into one MultiPolygon, so look at every polygon
+        // and keep only footprints whose centre is actually on screen.
+        for (var f = 0; f < feats.length && cand.length < 400; f++) {
           var g = feats[f].geometry;
           if (!g) continue;
-          var ring = g.type === 'Polygon' ? g.coordinates[0] : g.type === 'MultiPolygon' ? g.coordinates[0][0] : (Array.isArray(g.coordinates) && Array.isArray(g.coordinates[0]) && typeof g.coordinates[0][0] === 'number' ? g.coordinates : null);
-          if (!ring || ring.length < 3) continue;
-          var sx = 0, sy = 0, n = ring.length - 1;
-          for (var k = 0; k < n; k++) { sx += ring[k][0]; sy += ring[k][1]; }
-          var lng = sx / n, lat = sy / n;
-          var key = lng.toFixed(5) + ',' + lat.toFixed(5);
-          if (seen.has(key)) continue;
-          seen.add(key);
-          sites.push([lng, lat]);
+          var polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : null;
+          if (!polys) continue;
+          for (var pi = 0; pi < polys.length && cand.length < 400; pi++) {
+            var ring = polys[pi] && polys[pi][0];
+            if (!ring || ring.length < 4) continue;
+            var sx = 0, sy = 0, n = ring.length - 1;
+            var mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
+            for (var k = 0; k < n; k++) {
+              sx += ring[k][0]; sy += ring[k][1];
+              if (ring[k][0] < mnx) mnx = ring[k][0]; if (ring[k][0] > mxx) mxx = ring[k][0];
+              if (ring[k][1] < mny) mny = ring[k][1]; if (ring[k][1] > mxy) mxy = ring[k][1];
+            }
+            var lng = sx / n, lat = sy / n;
+            var pt = m.project([lng, lat]);
+            if (pt.x < x0 || pt.x > x1 || pt.y < y0 || pt.y > y1) continue;
+            var a = m.project([mnx, mny]), b2 = m.project([mxx, mxy]);
+            var span = Math.max(Math.abs(b2.x - a.x), Math.abs(b2.y - a.y));
+            if (span < 5 || span > W * 0.6) continue; // skip specks and huge merged blocks
+            var key = lng.toFixed(5) + ',' + lat.toFixed(5);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            cand.push([lng, lat]);
+          }
         }
+        // Spread: keep up to 60, sampled evenly.
+        var step = Math.max(1, cand.length / 60);
+        for (var ci = 0; ci < cand.length && sites.length < 60; ci += step) sites.push(cand[Math.floor(ci)]);
+        cand.length = 0;
       }
     } catch (e) {}
     F.fromBuildings = sites.length > 0;
