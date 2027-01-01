@@ -12,6 +12,7 @@ var APP_SHELL = [
   appUrl('./manifest.json'),
   appUrl('./sw.js'),
   appUrl('./castle-drive.js'),
+  appUrl('./castle-rally.js'),
   appUrl('./castle-builder.js'),
   appUrl('./icon-192.png'),
   appUrl('./icon-512.png'),
@@ -302,7 +303,7 @@ self.addEventListener('fetch', function(event) {
 
   if (request.mode === 'navigate' && !isIndex) return;
 
-  if (isIndex || cleanUrl === appUrl('./manifest.json') || cleanUrl === appUrl('./sw.js') || cleanUrl === appUrl('./castle-drive.js')) {
+  if (isIndex || cleanUrl === appUrl('./manifest.json') || cleanUrl === appUrl('./sw.js') || cleanUrl === appUrl('./castle-drive.js') || cleanUrl === appUrl('./castle-rally.js')) {
     networkFirst(event, isIndex ? appUrl('./index.html') : cleanUrl, isIndex);
     return;
   }
