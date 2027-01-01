@@ -229,7 +229,7 @@
       '  background: var(--cd-gold); border-color: var(--cd-gold); color: #16120D; font-weight: 500;',
       '}'
     ].join('\n');
-    s.textContent += "\n#castleDriveOverlay .cd-garage-toggle { opacity:.72; font-size:16px; letter-spacing:1px; }\n#castleDriveOverlay .cd-garage-backdrop { position:absolute; inset:0; pointer-events:auto; background:rgba(12,10,8,.28); display:none; align-items:flex-end; justify-content:center; padding:14px; padding-bottom:max(14px,env(safe-area-inset-bottom,14px)); }\n#castleDriveOverlay.cd-garage-open .cd-garage-backdrop { display:flex; }\n#castleDriveOverlay .cd-garage { width:100%; max-width:420px; max-height:calc(100% - 60px); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; padding:18px; border-radius:22px; background:var(--cd-bg-strong); color:var(--cd-ink); border:1px solid var(--cd-border); box-shadow:var(--cd-shadow); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); font-weight:300; }\n#castleDriveOverlay .cd-garage-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }\n#castleDriveOverlay .cd-garage-title { font-size:19px; font-weight:300; }\n#castleDriveOverlay .cd-garage-done { border:0; background:transparent; color:var(--cd-ink); font:300 13px Inter,sans-serif; cursor:pointer; padding:8px 2px; }\n#castleDriveOverlay .cd-garage-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }\n#castleDriveOverlay .cd-car-option { min-width:0; display:flex; flex-direction:column; align-items:center; gap:3px; padding:9px 4px 10px; border-radius:13px; border:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); cursor:pointer; font:300 11px/1.25 Inter,sans-serif; }\n#castleDriveOverlay .cd-car-option[aria-checked=true] { border-color:var(--cd-gold); background:var(--cd-gold-soft); }\n#castleDriveOverlay .cd-car-option canvas { width:100%; height:66px; display:block; }\n#castleDriveOverlay .cd-garage-note { min-height:16px; margin:10px 0 14px; color:var(--cd-muted); font-size:11px; text-align:center; }\n#castleDriveOverlay .cd-paints { display:flex; justify-content:space-between; gap:4px; }\n#castleDriveOverlay .cd-paint { flex:0 1 36px; min-width:0; aspect-ratio:1; padding:3px; border-radius:50%; border:1px solid transparent; background:transparent; cursor:pointer; }\n#castleDriveOverlay .cd-paint span { display:block; width:100%; height:100%; border-radius:50%; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-paint[aria-checked=true] { border-color:var(--cd-gold); box-shadow:0 0 0 1px var(--cd-gold); }\n#castleDriveOverlay .cd-paint-label { margin-bottom:10px; font-size:12px; color:var(--cd-muted); }\n#castleDriveOverlay .cd-sound { margin-top:16px; border-top:1px solid var(--cd-border); padding-top:10px; }\n#castleDriveOverlay .cd-sound-label { font-size:12px; color:var(--cd-muted); margin-bottom:2px; }\n#castleDriveOverlay .cd-sound-row { width:100%; display:flex; justify-content:space-between; align-items:center; padding:9px 2px; border:0; background:transparent; color:var(--cd-ink); font:300 14px Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-switch { width:34px; height:20px; border-radius:10px; border:1px solid var(--cd-border); position:relative; transition:background-color .35s cubic-bezier(.22,.61,.36,1), border-color .35s cubic-bezier(.22,.61,.36,1); }\n#castleDriveOverlay .cd-switch::after { content:''; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:var(--cd-muted); transition:transform .4s cubic-bezier(.22,.61,.36,1), background-color .35s ease; }\n#castleDriveOverlay .cd-sound-row[aria-checked=true] .cd-switch { background:var(--cd-gold-soft); border-color:var(--cd-gold); }\n#castleDriveOverlay .cd-sound-row[aria-checked=true] .cd-switch::after { transform:translateX(14px); background:var(--cd-gold); }\n";
+    s.textContent += "\n#castleDriveOverlay .cd-garage-toggle { opacity:.72; font-size:16px; letter-spacing:1px; }\n#castleDriveOverlay .cd-garage-backdrop { position:absolute; inset:0; pointer-events:auto; background:rgba(12,10,8,.28); display:none; align-items:flex-end; justify-content:center; padding:14px; padding-bottom:max(14px,env(safe-area-inset-bottom,14px)); }\n#castleDriveOverlay.cd-garage-open .cd-garage-backdrop { display:flex; }\n#castleDriveOverlay .cd-garage { width:100%; max-width:420px; max-height:calc(100% - 60px); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; padding:18px; border-radius:22px; background:var(--cd-bg-strong); color:var(--cd-ink); border:1px solid var(--cd-border); box-shadow:var(--cd-shadow); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); font-weight:300; }\n#castleDriveOverlay .cd-garage-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }\n#castleDriveOverlay .cd-garage-title { font-size:19px; font-weight:300; }\n#castleDriveOverlay .cd-garage-done { border:0; background:transparent; color:var(--cd-ink); font:300 13px Inter,sans-serif; cursor:pointer; padding:8px 2px; }\n#castleDriveOverlay .cd-garage-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }\n#castleDriveOverlay .cd-car-option { min-width:0; display:flex; flex-direction:column; align-items:center; gap:3px; padding:9px 4px 10px; border-radius:13px; border:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); cursor:pointer; font:300 11px/1.25 Inter,sans-serif; }\n#castleDriveOverlay .cd-car-option[aria-checked=true] { border-color:var(--cd-gold); background:var(--cd-gold-soft); }\n#castleDriveOverlay .cd-car-option canvas { width:100%; height:66px; display:block; }\n#castleDriveOverlay .cd-garage-note { min-height:16px; margin:10px 0 14px; color:var(--cd-muted); font-size:11px; text-align:center; }\n#castleDriveOverlay .cd-paints { display:flex; justify-content:space-between; gap:4px; }\n#castleDriveOverlay .cd-paint { flex:0 1 36px; min-width:0; aspect-ratio:1; padding:3px; border-radius:50%; border:1px solid transparent; background:transparent; cursor:pointer; }\n#castleDriveOverlay .cd-paint span { display:block; width:100%; height:100%; border-radius:50%; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-paint[aria-checked=true] { border-color:var(--cd-gold); box-shadow:0 0 0 1px var(--cd-gold); }\n#castleDriveOverlay .cd-paint-label { margin-bottom:10px; font-size:12px; color:var(--cd-muted); }\n#castleDriveOverlay .cd-sound { margin-top:16px; border-top:1px solid var(--cd-border); padding-top:10px; }\n#castleDriveOverlay .cd-camchoice { margin-top:12px; }\n#castleDriveOverlay .cd-cam-opts { display:flex; gap:8px; }\n#castleDriveOverlay .cd-cam-opt { flex:1; padding:8px 6px; border-radius:12px; border:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); font:300 13px Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-cam-opt[aria-checked=true] { border-color:var(--cd-gold); background:var(--cd-gold-soft); }\n#castleDriveOverlay .cd-cam-note { margin-top:6px; font-size:11px; color:var(--cd-muted); }\n#castleDriveOverlay .cd-sound-label { font-size:12px; color:var(--cd-muted); margin-bottom:2px; }\n#castleDriveOverlay .cd-sound-row { width:100%; display:flex; justify-content:space-between; align-items:center; padding:9px 2px; border:0; background:transparent; color:var(--cd-ink); font:300 14px Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-switch { width:34px; height:20px; border-radius:10px; border:1px solid var(--cd-border); position:relative; transition:background-color .35s cubic-bezier(.22,.61,.36,1), border-color .35s cubic-bezier(.22,.61,.36,1); }\n#castleDriveOverlay .cd-switch::after { content:''; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:var(--cd-muted); transition:transform .4s cubic-bezier(.22,.61,.36,1), background-color .35s ease; }\n#castleDriveOverlay .cd-sound-row[aria-checked=true] .cd-switch { background:var(--cd-gold-soft); border-color:var(--cd-gold); }\n#castleDriveOverlay .cd-sound-row[aria-checked=true] .cd-switch::after { transform:translateX(14px); background:var(--cd-gold); }\n";
     s.textContent += '\n#castleDriveOverlay .cd-help-backdrop { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:22px; pointer-events:none; opacity:0; visibility:hidden; background:rgba(12,10,8,.22); transition:opacity .55s cubic-bezier(.22,.61,.36,1), visibility 0s linear .55s; }\n#castleDriveOverlay .cd-help-backdrop.on { opacity:1; visibility:visible; pointer-events:auto; transition:opacity .55s cubic-bezier(.22,.61,.36,1), visibility 0s; }\n#castleDriveOverlay .cd-help { width:100%; max-width:340px; padding:24px 22px 20px; border-radius:24px; background:var(--cd-bg-strong); color:var(--cd-ink); border:1px solid var(--cd-border); box-shadow:var(--cd-shadow); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); font-weight:300; transform:translateY(10px) scale(.985); transition:transform .6s cubic-bezier(.22,.61,.36,1); }\n#castleDriveOverlay .cd-help-backdrop.on .cd-help { transform:none; }\n#castleDriveOverlay .cd-help-title { font-size:20px; font-weight:300; letter-spacing:.01em; text-align:center; margin-bottom:16px; }\n#castleDriveOverlay .cd-help-rows { display:flex; flex-direction:column; gap:12px; }\n#castleDriveOverlay .cd-help-row { display:flex; align-items:center; gap:13px; font-size:13.5px; font-weight:300; line-height:1.35; }\n#castleDriveOverlay .cd-help-row svg { flex:0 0 24px; width:24px; height:24px; color:var(--cd-gold); }\n#castleDriveOverlay .cd-help-go { display:block; width:100%; margin-top:20px; padding:12px 16px; border-radius:999px; border:1px solid var(--cd-gold); background:var(--cd-gold-soft); color:var(--cd-ink); font:300 15px Inter,sans-serif; letter-spacing:.02em; cursor:pointer; }\n#castleDriveOverlay .cd-howto { width:100%; display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding:11px 2px 3px; border:0; border-top:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); font:300 14px Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-howto span:last-child { color:var(--cd-muted); }\n@media (prefers-reduced-motion: reduce) { #castleDriveOverlay .cd-help-backdrop, #castleDriveOverlay .cd-help { transition:none; } }\n';
     document.head.appendChild(s);
   }
@@ -686,6 +686,24 @@
     }
   }
   function soundWeather(raining) { snd.raining = !!raining; }
+  // Game weather chosen elsewhere (castle_maps_game_weather_v1). Missing or unknown = clear.
+  function readGameWeatherSetting() {
+    var raw = null;
+    try { raw = localStorage.getItem('castle_maps_game_weather_v1'); } catch (e) { raw = null; }
+    if (!raw) return 'clear';
+    var k = raw;
+    if (raw.charAt(0) === '{') {
+      try { var o = JSON.parse(raw); k = (o && (o.kind || o.weather || o.mode)) || ''; } catch (e) { return 'clear'; }
+    }
+    k = String(k).toLowerCase().replace(/^"|"$/g, '');
+    if (k === 'thunder' || k === 'thunderstorm') k = 'storm';
+    return (k === 'rain' || k === 'snow' || k === 'fog' || k === 'storm') ? k : 'clear';
+  }
+  function updateGameWeatherKind(now) {
+    if (st.wxCheckAt && now - st.wxCheckAt < 1000) return;
+    st.wxCheckAt = now || 1;
+    st.wxKind = readGameWeatherSetting();
+  }
   // Soft two-note chime when a drift begins; only if game sound is on.
   function driftChime() {
     if (!snd.ctx || !soundAny() || !st.open) return;
@@ -1128,6 +1146,21 @@
       paints.appendChild(b);
     });
     buildSoundToggles(panel);
+    (function() {
+      var wrap = document.createElement('div');
+      wrap.className = 'cd-camchoice';
+      wrap.innerHTML = '<div class="cd-sound-label">Camera</div><div class="cd-cam-opts" role="radiogroup" aria-label="Camera">' +
+        '<button type="button" class="cd-cam-opt" data-camfollow="follow" role="radio">Follow</button>' +
+        '<button type="button" class="cd-cam-opt" data-camfollow="fixed" role="radio">Fixed</button></div>' +
+        '<div class="cd-cam-note">Follow turns with the car. Fixed keeps north up.</div>';
+      wrap.querySelectorAll('[data-camfollow]').forEach(function(b) {
+        b.addEventListener('click', function() { setCamFollow(b.getAttribute('data-camfollow')); });
+      });
+      panel.appendChild(wrap);
+      wrap.querySelectorAll('[data-camfollow]').forEach(function(b) {
+        b.setAttribute('aria-checked', String(b.getAttribute('data-camfollow') === (st.camFollow || 'follow')));
+      });
+    })();
     root.appendChild(panel);
     root.addEventListener('click',function(e){if(e.target===root)setGarageOpen(false);});
     st.overlay.appendChild(root);
@@ -1355,7 +1388,7 @@
   /* ---- Streets only: local road corridors from the vector tiles ---- */
   // Corridor widths (m), a little wider than the pavement so intersections and
   // divided-road gaps stay connected while houses and grass stay out of reach.
-  var ROAD_WIDTH = { motorway: 18, trunk: 16, primary: 14, secondary: 12.5, tertiary: 11.5, minor: 10, residential: 10,
+  var ROAD_WIDTH = { motorway: 18, trunk: 16, motorway_link: 9, trunk_link: 9, primary_link: 9, primary: 14, secondary: 12.5, tertiary: 11.5, minor: 10, residential: 10,
     unclassified: 10, living_street: 9, service: 7, road: 10, busway: 9 };
   var DRIFT_MIN_MPH = 45;
   var roads = { segs: [], refLng: null, refLat: null, kx: 1, at: 0, ready: false, count: 0, curbHits: 0, bumpAt: 0,
@@ -1412,6 +1445,12 @@
   }
 
   var gridScratch = [];
+  var nearCopy = [];
+  function copyNear(src) {
+    nearCopy.length = src.length;
+    for (var i = 0; i < src.length; i++) nearCopy[i] = src[i];
+    return nearCopy;
+  }
   function gridNear(x, y) {
     gridScratch.length = 0;
     if (!roads.grid) return gridScratch;
@@ -1451,7 +1490,9 @@
           var key = Math.round(ax * 2) + ',' + Math.round(ay * 2) + ',' + Math.round(bx * 2) + ',' + Math.round(by * 2);
           if (seen[key]) continue;
           seen[key] = 1;
-          segs.push({ ax: ax, ay: ay, bx: bx, by: by, hw: hw, cls: cls });
+          var lvl = ((cls === 'motorway' || cls === 'trunk') && pr.ramp !== 1 && pr.ramp !== '1') ? 1 : 0;
+          var isRamp = cls === 'motorway_link' || cls === 'trunk_link' || ((pr.ramp === 1 || pr.ramp === '1') && (cls === 'motorway' || cls === 'trunk'));
+          segs.push({ ax: ax, ay: ay, bx: bx, by: by, hw: hw, cls: cls, lvl: lvl, ramp: isRamp ? 1 : 0, ea: 0, eb: 0 });
         }
       }
     }
@@ -1464,6 +1505,7 @@
     roads.builds++;
     roads.buildMs += performance.now() - t0;
     buildWalls(m);
+    buildRamps();
   }
 
   function roadDebug() {
@@ -1524,7 +1566,7 @@
     return best;
   }
   function onRoadAt(x, y) {
-    var cand = roads.grid ? gridNear(x, y).slice() : null;
+    var cand = roads.grid ? copyNear(gridNear(x, y)) : null;
     var total = cand ? cand.length : roads.segs.length;
     for (var ci = 0; ci < total; ci++) {
       var i = cand ? cand[ci] : ci;
@@ -1949,7 +1991,7 @@
     traffic.refLng = refLng; traffic.refLat = refLat; traffic.kx = kx;
     // Road cache moved: re-place cars on the new graph from their lng/lat.
     for (var c2 = traffic.cars.length - 1; c2 >= 0; c2--) {
-      if (!trafficPlace(traffic.cars[c2])) traffic.cars.splice(c2, 1);
+      if (!trafficPlace(traffic.cars[c2])) trafficDrop(c2);
     }
   }
   function trToLL(x, y) { return [wrapLng(traffic.refLng + x / traffic.kx), clamp(traffic.refLat + y / 111320, -82, 82)]; }
@@ -2028,6 +2070,19 @@
     var cosLat = Math.max(0.15, Math.cos(st.lat * Math.PI / 180));
     return Math.hypot((c.lng - st.lng) * 111320 * cosLat, (c.lat - st.lat) * 111320);
   }
+  function trafficTake() {
+    if (!traffic.pool) traffic.pool = [];
+    if (traffic.pool.length) return traffic.pool.pop();
+    return { e: null, fwd: true, s: 0, v: 0, prev: null, next: null, color: '#aaa', kind: 'coupe', cruiseMul: 1, braking: false, spin: 0, bumpT: 0, id: 0 };
+  }
+  function trafficDrop(i) {
+    var cars = traffic.cars;
+    var c = cars[i];
+    cars[i] = cars[cars.length - 1];
+    cars.pop();
+    if (!traffic.pool) traffic.pool = [];
+    if (traffic.pool.length < traffic.max) traffic.pool.push(c);
+  }
   function trafficSpawn(m) {
     if (!traffic.edges || !traffic.edges.length || traffic.cars.length >= traffic.max) return;
     var pp = trFromLL(st.lng, st.lat);
@@ -2036,10 +2091,11 @@
       var e = traffic.edges[Math.floor(trRand() * traffic.edges.length)];
       var d = Math.hypot((e.a.x + e.b.x) / 2 - pp[0], (e.a.y + e.b.y) / 2 - pp[1]);
       if (d < 55 || d > 330) continue;
-      var c = { e: e, fwd: trRand() < 0.5, s: trRand() * e.len, v: 0, prev: null, next: null,
-        color: TRAFFIC_COLORS[Math.floor(trRand() * TRAFFIC_COLORS.length)],
-        kind: TRAFFIC_KINDS[Math.floor(trRand() * TRAFFIC_KINDS.length)],
-        cruiseMul: 0.85 + trRand() * 0.3, braking: false, spin: 0, bumpT: 0, id: Math.floor(trRand() * 1e9) };
+      var c = trafficTake();
+      c.e = e; c.fwd = trRand() < 0.5; c.s = trRand() * e.len; c.v = 0; c.prev = null; c.next = null;
+      c.color = TRAFFIC_COLORS[Math.floor(trRand() * TRAFFIC_COLORS.length)];
+      c.kind = TRAFFIC_KINDS[Math.floor(trRand() * TRAFFIC_KINDS.length)];
+      c.cruiseMul = 0.85 + trRand() * 0.3; c.braking = false; c.spin = 0; c.bumpT = 0; c.id = Math.floor(trRand() * 1e9);
       c.lane = trLaneOffset(e);
       trSyncLL(c);
       var sp = null;
@@ -2081,7 +2137,7 @@
     for (var i = cars.length - 1; i >= 0; i--) {
       var c = cars[i];
       var dp = Math.hypot(c.x - pp[0], c.y - pp[1]);
-      if (dp > 420) { cars.splice(i, 1); continue; }
+      if (dp > 420) { trafficDrop(i); continue; }
       if (c.bumpT > 0) { c.bumpT -= dt; c.spin *= Math.exp(-dt * 3); }
       var cruise = trCruise(c.e.cls) * c.cruiseMul;
       var target = cruise;
@@ -2187,7 +2243,7 @@
   function drawTraffic(ctx, m, camRad, night) {
     if (!traffic.cars.length) return;
     var W = st.viewW || window.innerWidth, H = st.viewH || window.innerHeight;
-    var chase = st.cameraMode === 'car';
+    var chase = st.cameraMode === 'car' && st.camFollow !== 'fixed';
     var t = clamp(st.camPitch / 57, 0, 1);
     var ppm = st.pxPerM || pxPerMeter(m);
     for (var i = 0; i < traffic.cars.length; i++) {
@@ -2195,25 +2251,48 @@
       var p;
       try { p = m.project([c.lng, c.lat]); } catch (e) { continue; }
       if (p.x < -80 || p.x > W + 80 || p.y < -80 || p.y > H + 80) continue;
-      var v = CARS[c.kind] || CARS.coupe;
-      var scale = (v.len * ppm) / v.h;
+      // Boxy, muted traffic: a simple rounded body, no detailed model.
+      var len = 4.4 * ppm, wid = 1.9 * ppm;
       var ang = c.heading + (c.spin || 0) - camRad;
       if (chase) ang = (1 - t) * ang;
-      if (night) {
-        // Soft headlight glow ahead of the traffic car.
-        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(ang);
-        var gl = ctx.createRadialGradient(0, -v.h * scale * 0.9, 1, 0, -v.h * scale * 0.9, v.h * scale * 1.1);
-        gl.addColorStop(0, 'rgba(255,240,200,.22)'); gl.addColorStop(1, 'rgba(255,240,200,0)');
-        ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, -v.h * scale * 0.9, v.h * scale * 1.1, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-      }
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(ang);
-      var prevBrake = st.braking;
-      st.braking = !!c.braking;
-      drawModel(ctx, 0, 0, c.kind, c.color, st.camPitch, scale, 0, 0, false);
-      st.braking = prevBrake;
+      ctx.fillStyle = 'rgba(30,26,22,.18)';
+      roundRect(ctx, -wid * 0.5 + 1.2, -len * 0.5 + 1.6, wid, len, wid * 0.28); ctx.fill();
+      ctx.fillStyle = c.color;
+      roundRect(ctx, -wid * 0.5, -len * 0.5, wid, len, wid * 0.28); ctx.fill();
+      ctx.fillStyle = night ? 'rgba(20,24,30,.55)' : 'rgba(60,66,72,.38)';
+      roundRect(ctx, -wid * 0.36, -len * 0.22, wid * 0.72, len * 0.30, wid * 0.12); ctx.fill();
+      ctx.fillStyle = night ? 'rgba(255,244,214,.95)' : 'rgba(255,250,235,.7)';
+      ctx.fillRect(-wid * 0.40, -len * 0.5, wid * 0.22, Math.max(1.2, len * 0.06));
+      ctx.fillRect(wid * 0.18, -len * 0.5, wid * 0.22, Math.max(1.2, len * 0.06));
+      ctx.fillStyle = c.braking ? 'rgba(255,60,48,.98)' : 'rgba(190,48,42,.85)';
+      ctx.fillRect(-wid * 0.40, len * 0.5 - Math.max(1.2, len * 0.06), wid * 0.22, Math.max(1.2, len * 0.06));
+      ctx.fillRect(wid * 0.18, len * 0.5 - Math.max(1.2, len * 0.06), wid * 0.22, Math.max(1.2, len * 0.06));
+      if (night) {
+        ctx.fillStyle = 'rgba(255,240,200,.10)';
+        ctx.beginPath(); ctx.moveTo(-wid * 0.4, -len * 0.5); ctx.lineTo(-wid * 0.9, -len * 1.5); ctx.lineTo(wid * 0.9, -len * 1.5); ctx.lineTo(wid * 0.4, -len * 0.5); ctx.closePath(); ctx.fill();
+      }
       ctx.restore();
     }
+  }
+  function roundRect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function drawGameFog(ctx, w, h) {
+    if (st.wxKind !== 'fog') return;
+    // Visibility only: a soft haze that thickens toward the edges. No physics change.
+    var g = ctx.createRadialGradient(w / 2, h * 0.55, Math.min(w, h) * 0.18, w / 2, h * 0.55, Math.max(w, h) * 0.62);
+    g.addColorStop(0, 'rgba(214,216,214,0)');
+    g.addColorStop(1, 'rgba(206,208,206,.62)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
   }
   function trafficDebug() {
     return traffic.cars.map(function(c) {
@@ -2221,6 +2300,257 @@
       return { lng: c.lng, lat: c.lat, heading: c.heading, v: +c.v.toFixed(2), cls: c.e.cls, onRoad: roads.ready ? onRoadAt(p[0], p[1]) : null,
         inWall: wallBlockedLL(c.lng, c.lat), lane: +c.lane.toFixed(2), color: c.color };
     });
+  }
+
+
+  /* ---- Expressway levels and ramps (game only) ---- */
+  // Motorways and trunks are the elevated level in the game. Ramps (motorway_link /
+  // trunk_link, or ramp=1) climb from the surface up to it. Where a ramp is missing,
+  // a short generated ramp connects a nearby surface road to the expressway.
+  var rampInfo = { ramps: 0, generated: 0, elevated: 0 };
+  function segDistToPoint(sg, x, y) {
+    var dx = sg.bx - sg.ax, dy = sg.by - sg.ay, l2 = dx * dx + dy * dy;
+    var u = l2 > 0 ? clamp(((x - sg.ax) * dx + (y - sg.ay) * dy) / l2, 0, 1) : 0;
+    return Math.hypot(x - (sg.ax + u * dx), y - (sg.ay + u * dy));
+  }
+  function nearLevel(x, y, lvl, maxD) {
+    var best = maxD;
+    var cand = roads.grid ? gridNear(x, y) : null;
+    var n = cand ? cand.length : roads.segs.length;
+    for (var c = 0; c < n; c++) {
+      var sg = roads.segs[cand ? cand[c] : c];
+      if (lvl === 1 ? sg.lvl !== 1 : (sg.lvl === 1 || sg.ramp)) continue;
+      var d = segDistToPoint(sg, x, y);
+      if (d < best) best = d;
+    }
+    return best < maxD ? best : -1;
+  }
+  function buildRamps() {
+    var segs = roads.segs;
+    var elevated = 0, ramps = 0;
+    for (var i = 0; i < segs.length; i++) { if (segs[i].lvl === 1) elevated++; if (segs[i].ramp) ramps++; }
+    rampInfo.elevated = elevated; rampInfo.generated = 0;
+    if (elevated) {
+      // Generate ramps where an expressway stretch has no ramp nearby.
+      var gen = [];
+      for (var e = 0; e < segs.length && gen.length < 6; e++) {
+        var sg = segs[e];
+        if (sg.lvl !== 1) continue;
+        var mx = (sg.ax + sg.bx) / 2, my = (sg.ay + sg.by) / 2;
+        var hasRamp = false;
+        for (var r = 0; r < segs.length && !hasRamp; r++) {
+          var rs = segs[r];
+          if (!rs.ramp) continue;
+          if (Math.hypot(rs.ax - mx, rs.ay - my) < 160 || Math.hypot(rs.bx - mx, rs.by - my) < 160) hasRamp = true;
+        }
+        for (var g = 0; g < gen.length && !hasRamp; g++) if (Math.hypot(gen[g].bx - mx, gen[g].by - my) < 200) hasRamp = true;
+        if (hasRamp) continue;
+        // Nearest surface road point.
+        var best = null;
+        for (var q = 0; q < segs.length; q++) {
+          var o = segs[q];
+          if (o.lvl === 1 || o.ramp) continue;
+          var dx = o.bx - o.ax, dy = o.by - o.ay, l2 = dx * dx + dy * dy;
+          var u = l2 > 0 ? clamp(((mx - o.ax) * dx + (my - o.ay) * dy) / l2, 0, 1) : 0;
+          var px = o.ax + u * dx, py = o.ay + u * dy;
+          var d = Math.hypot(mx - px, my - py);
+          if (d > 25 && d < 170 && (!best || d < best.d)) best = { d: d, x: px, y: py };
+        }
+        if (!best) continue;
+        gen.push({ ax: best.x, ay: best.y, bx: mx, by: my, hw: 8, cls: 'motorway_link', lvl: 0, ramp: 1, ea: 0, eb: 1, generated: 1 });
+      }
+      for (var gi = 0; gi < gen.length; gi++) segs.push(gen[gi]);
+      rampInfo.generated = gen.length;
+      if (gen.length) buildGrid(segs);
+    }
+    // Elevation along ramps: 1 where a ramp meets the expressway, 0 at the surface end.
+    // Walk the connected ramp pieces and spread the height by distance along the ramp.
+    var rampSegs = [];
+    for (var k = 0; k < segs.length; k++) if (segs[k].ramp) rampSegs.push(segs[k]);
+    var nodesR = [];
+    function rampNode(x, y) {
+      for (var i = 0; i < nodesR.length; i++) if (Math.hypot(nodesR[i].x - x, nodesR[i].y - y) < 3.5) return i;
+      nodesR.push({ x: x, y: y, links: [], high: false, low: false, dHigh: Infinity, dLow: Infinity });
+      return nodesR.length - 1;
+    }
+    for (var a = 0; a < rampSegs.length; a++) {
+      var rp = rampSegs[a];
+      rp.na = rampNode(rp.ax, rp.ay);
+      rp.nb = rampNode(rp.bx, rp.by);
+      var len = Math.hypot(rp.bx - rp.ax, rp.by - rp.ay) || 0.1;
+      nodesR[rp.na].links.push([rp.nb, len]);
+      nodesR[rp.nb].links.push([rp.na, len]);
+    }
+    for (var n = 0; n < nodesR.length; n++) {
+      var nd = nodesR[n];
+      nd.high = nearLevel(nd.x, nd.y, 1, 18) >= 0;
+      nd.low = !nd.high && nearLevel(nd.x, nd.y, 0, 14) >= 0;
+    }
+    function spread(key, flag) {
+      var q = [];
+      for (var i = 0; i < nodesR.length; i++) if (nodesR[i][flag]) { nodesR[i][key] = 0; q.push(i); }
+      while (q.length) {
+        var bi = 0;
+        for (var j = 1; j < q.length; j++) if (nodesR[q[j]][key] < nodesR[q[bi]][key]) bi = j;
+        var cur = q.splice(bi, 1)[0];
+        var links = nodesR[cur].links;
+        for (var l = 0; l < links.length; l++) {
+          var to = links[l][0], nd2 = nodesR[to][key], cand = nodesR[cur][key] + links[l][1];
+          if (cand < nd2) { nodesR[to][key] = cand; q.push(to); }
+        }
+      }
+    }
+    spread('dHigh', 'high');
+    spread('dLow', 'low');
+    function nodeElev(i) {
+      var nd = nodesR[i];
+      if (nd.high) return 1;
+      if (nd.low) return 0;
+      var h = nd.dHigh, lo = nd.dLow;
+      if (h < Infinity && lo < Infinity) return lo / (h + lo);
+      if (h < Infinity) return clamp(1 - h / 180, 0, 1);
+      if (lo < Infinity) return clamp(lo / 180, 0, 1);
+      return 0;
+    }
+    for (var z = 0; z < rampSegs.length; z++) {
+      var rr = rampSegs[z];
+      if (rr.generated) { rr.ea = 0; rr.eb = 1; }
+      else { rr.ea = nodeElev(rr.na); rr.eb = nodeElev(rr.nb); }
+    }
+    // If mapped ramps never reach the expressway deck, add a generated on-ramp that does.
+    var reachesTop = false;
+    for (var rt = 0; rt < rampSegs.length; rt++) if (Math.max(rampSegs[rt].ea, rampSegs[rt].eb) >= 0.95 && Math.min(rampSegs[rt].ea, rampSegs[rt].eb) <= 0.2) reachesTop = true;
+    if (!reachesTop && elevated && !rampInfo.generated) {
+      var extra = null;
+      for (var e2 = 0; e2 < segs.length && !extra; e2++) {
+        var sg2 = segs[e2];
+        if (sg2.lvl !== 1) continue;
+        var mx2 = (sg2.ax + sg2.bx) / 2, my2 = (sg2.ay + sg2.by) / 2;
+        var best2 = null;
+        for (var q2 = 0; q2 < segs.length; q2++) {
+          var o2 = segs[q2];
+          if (o2.lvl === 1 || o2.ramp) continue;
+          var dx2 = o2.bx - o2.ax, dy2 = o2.by - o2.ay, l22 = dx2 * dx2 + dy2 * dy2;
+          var u2 = l22 > 0 ? clamp(((mx2 - o2.ax) * dx2 + (my2 - o2.ay) * dy2) / l22, 0, 1) : 0;
+          var px2 = o2.ax + u2 * dx2, py2 = o2.ay + u2 * dy2;
+          var d2 = Math.hypot(mx2 - px2, my2 - py2);
+          if (d2 > 25 && d2 < 180 && (!best2 || d2 < best2.d)) best2 = { d: d2, x: px2, y: py2 };
+        }
+        if (best2) extra = { ax: best2.x, ay: best2.y, bx: mx2, by: my2, hw: 8, cls: 'motorway_link', lvl: 0, ramp: 1, ea: 0, eb: 1, generated: 1 };
+      }
+      if (extra) {
+        segs.push(extra);
+        rampSegs.push(extra);
+        rampInfo.generated = 1;
+        buildGrid(segs);
+      }
+    }
+    rampInfo.ramps = rampSegs.length;
+    rampInfo.highNodes = nodesR.filter(function(n) { return n.high; }).length;
+    rampInfo.lowNodes = nodesR.filter(function(n) { return n.low; }).length;
+    rampInfo.reachHigh = nodesR.filter(function(n) { return n.dHigh < Infinity; }).length;
+    rampInfo.nodes = nodesR.length;
+    roads.count = segs.length;
+  }
+  // Elevation of the road under the car for its current level. Returns target elevation.
+  function roadElevationAt(x, y) {
+    var best = null, bestD = 1e9;
+    var cand = roads.grid ? gridNear(x, y) : null;
+    var n = cand ? cand.length : roads.segs.length;
+    for (var c = 0; c < n; c++) {
+      var sg = roads.segs[cand ? cand[c] : c];
+      var d = segDistToPoint(sg, x, y);
+      if (d > sg.hw / 2 + 1.5) continue;
+      var relevant;
+      if (sg.ramp) relevant = true;
+      else if (st.level === 1) relevant = sg.lvl === 1;
+      else relevant = sg.lvl !== 1;
+      if (!relevant) continue;
+      // Prefer ramps when on one, otherwise closest.
+      var score = d - (sg.ramp ? 2 : 0);
+      if (score < bestD) { bestD = score; best = sg; }
+    }
+    if (!best) return st.level === 1 ? 1 : 0;
+    if (best.ramp) {
+      var dx = best.bx - best.ax, dy = best.by - best.ay, l2 = dx * dx + dy * dy;
+      var u = l2 > 0 ? clamp(((x - best.ax) * dx + (y - best.ay) * dy) / l2, 0, 1) : 0;
+      st.onRamp = true;
+      return best.ea + (best.eb - best.ea) * u;
+    }
+    st.onRamp = false;
+    return best.lvl === 1 ? 1 : 0;
+  }
+  function updateElevation(dt) {
+    if (!roads.ready) return;
+    var p = toLocal(st.lng, st.lat);
+    st.onRamp = false;
+    var target = roadElevationAt(p[0], p[1]);
+    var prev = st.elev || 0;
+    st.elev = prev + (target - prev) * (1 - Math.exp(-dt * 6));
+    if (Math.abs(target - st.elev) < 0.005) st.elev = target;
+    if (st.elev > 0.6) st.level = 1;
+    else if (st.elev < 0.4) st.level = 0;
+  }
+  // Keep an elevated car on the expressway deck: slide along its edge instead of dropping off.
+  function constrainElevated(x0, y0, x1, y1) {
+    if (onElevatedAt(x1, y1)) return [x1, y1, false, 1];
+    if (!onElevatedAt(x0, y0)) return [x1, y1, false, 1];
+    var lo = 0, hi = 1;
+    for (var i = 0; i < 8; i++) {
+      var mid = (lo + hi) / 2;
+      if (onElevatedAt(x0 + (x1 - x0) * mid, y0 + (y1 - y0) * mid)) lo = mid; else hi = mid;
+    }
+    var cx = x0 + (x1 - x0) * lo, cy = y0 + (y1 - y0) * lo;
+    var want = Math.hypot(x1 - x0, y1 - y0), got = Math.hypot(cx - x0, cy - y0);
+    return [cx, cy, true, want > 0.0001 ? clamp(got / want, 0, 1) : 0];
+  }
+  function onElevatedAt(x, y) {
+    var cand = roads.grid ? gridNear(x, y) : null;
+    var n = cand ? cand.length : roads.segs.length;
+    for (var c = 0; c < n; c++) {
+      var sg = roads.segs[cand ? cand[c] : c];
+      if (!(sg.lvl === 1 || sg.ramp)) continue;
+      var r = sg.hw / 2 + 0.6;
+      if (segDistToPoint(sg, x, y) <= r) return true;
+    }
+    return false;
+  }
+  function drawElevatedDecks(ctx, m, night) {
+    if (!roads.ready || !rampInfo.elevated) return;
+    var W = st.viewW || window.innerWidth, H = st.viewH || window.innerHeight;
+    var ppm = st.pxPerM || pxPerMeter(m);
+    var refChanged = roads.refLng;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (var pass = 0; pass < 2; pass++) {
+      for (var i = 0; i < roads.segs.length; i++) {
+        var sg = roads.segs[i];
+        var isDeck = sg.lvl === 1 || sg.ramp;
+        if (!isDeck) continue;
+        var a = fromLocal(sg.ax, sg.ay), b = fromLocal(sg.bx, sg.by);
+        var pa, pb;
+        try { pa = m.project(a); pb = m.project(b); } catch (e) { continue; }
+        if ((pa.x < -60 && pb.x < -60) || (pa.x > W + 60 && pb.x > W + 60) || (pa.y < -60 && pb.y < -60) || (pa.y > H + 60 && pb.y > H + 60)) continue;
+        var wpx = Math.max(3, sg.hw * ppm);
+        var lift = 5; // deck drawn slightly raised
+        if (pass === 0) {
+          // Shadow cast on the ground below.
+          ctx.strokeStyle = night ? 'rgba(0,0,0,.38)' : 'rgba(40,32,24,.20)';
+          ctx.lineWidth = wpx + 4;
+          ctx.beginPath(); ctx.moveTo(pa.x + lift, pa.y + lift * 1.3); ctx.lineTo(pb.x + lift, pb.y + lift * 1.3); ctx.stroke();
+        } else {
+          var base = night ? '#3a342c' : '#b9b1a4';
+          ctx.strokeStyle = base;
+          ctx.lineWidth = wpx + 3;
+          ctx.beginPath(); ctx.moveTo(pa.x, pa.y + 2.5); ctx.lineTo(pb.x, pb.y + 2.5); ctx.stroke();
+          ctx.strokeStyle = night ? '#4a4339' : '#d6cfc2';
+          ctx.lineWidth = wpx;
+          ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+        }
+      }
+    }
+    void refChanged;
+    ctx.restore();
   }
 
   function steerCurve(x) {
@@ -2281,6 +2611,9 @@
     st.steerVisual += (steer - st.steerVisual) * (1 - Math.exp(-dt * 12));
 
     var handling = vehicle();
+    updateGameWeatherKind(now);
+    var wk = st.wxKind || 'clear';
+    var wxBrake = wk === 'snow' ? 0.42 : (wk === 'rain' || wk === 'storm') ? 0.82 : 1;
     var maxFwd = 71.53 * handling.speed; // fastest cars ~160 mph
     var maxRev = -6.0;
     var accel = 8.6 * handling.accel; // coupe 0-60 mph in ~3.5 s
@@ -2291,9 +2624,30 @@
       var headroom = clamp(1 - Math.max(0, st.speed) / maxFwd, 0, 1);
       st.speed += gas * accel * (0.35 + 0.65 * Math.sqrt(headroom)) * dt * (st.speed < 0 ? 1.6 : 1);
     }
+    // BRK: responds immediately, bites progressively while held, and only reverses
+    // after the car has come to a full stop and the button is still held.
     if (brake > 0) {
-      if (st.speed > 0.8) st.speed = Math.max(0, st.speed - brake * brakeDecel * dt);
-      else st.speed -= brake * 10.0 * dt;
+      st.brakeHeldT = (st.brakeHeldT || 0) + dt;
+      var brakeProg = 0.62 + 0.38 * clamp(st.brakeHeldT / 0.5, 0, 1);
+      var bDecel = brakeDecel * brakeProg * wxBrake;
+      if (st.speed > 0.05) {
+        st.speed = Math.max(0, st.speed - brake * bDecel * dt);
+        st.stoppedT = 0;
+      } else if (st.speed < -0.05 || st.reversing) {
+        // Already reversing: keep backing up while BRK is held.
+        st.reversing = true;
+        st.speed -= brake * 5.0 * dt;
+        st.stoppedT = 0;
+      } else {
+        st.speed = 0;
+        st.stoppedT = (st.stoppedT || 0) + dt;
+        if (st.stoppedT > 0.22 && gas === 0) { st.speed -= brake * 5.0 * dt; st.reversing = true; }
+      }
+      if (st.speed < -0.05) st.reversing = true;
+    } else {
+      st.brakeHeldT = 0;
+      st.stoppedT = 0;
+      if (st.speed >= -0.05) st.reversing = false;
     }
     if (handbrake) {
       st.speed *= Math.exp(-dt * 3.8);
@@ -2378,6 +2732,23 @@
     vLong += (st.speed - vLong) * (1 - Math.exp(-7.0 * dt));
     var latGrip = (handbrake ? 2.4 : 7.5) * handling.grip;
     if (st.offRoad) latGrip *= 0.72;
+    if (wk === 'rain') latGrip *= 0.74;
+    else if (wk === 'storm') latGrip *= 0.66;
+    else if (wk === 'snow') latGrip *= 0.40;
+    // Rain at high speed: occasional hydroplane, a sudden loss of grip that comes back.
+    if ((wk === 'rain' || wk === 'storm') && mphNow > 70 && !(st.hydroT > 0) && now > (st.hydroReadyAt || 0) && Math.abs(steer) > 0.25) {
+      st.hydroT = 0.9;
+      st.hydroReadyAt = now + 5000;
+    }
+    if (st.hydroT > 0) {
+      st.hydroT -= dt;
+      latGrip *= 0.22;
+    }
+    if (wk === 'storm') {
+      // Wind gusts push the car sideways.
+      var gust = Math.sin(now * 0.0013) * 1.6 + Math.sin(now * 0.0031 + 1.7) * 0.8;
+      st.vx += gust * dt * 1.4;
+    }
     latGrip *= (1 - 0.80 * dAmt);
     if (counter) latGrip += 4.0 * dAmt;
     if (st.spinT > 0) { st.spinT -= dt; latGrip *= 0.6; }
@@ -2401,8 +2772,15 @@
     var slip = Math.abs(vLat);
     var sliding = (slip > 3.0 && Math.abs(st.speed) > 7) || (dAmt > 0.3 && slip > 1.8);
     if (sliding) {
-      st.skids.push({ lng: st.lng, lat: st.lat, heading: st.heading, alpha: dAmt > 0.3 ? 0.26 : 0.34 });
-      if (st.skids.length > 90) st.skids.shift();
+      var sk;
+      if (st.skids.length < 90) {
+        sk = st.skidPool && st.skidPool.length ? st.skidPool.pop() : { lng: 0, lat: 0, heading: 0, alpha: 0 };
+        st.skids.push(sk);
+      } else {
+        sk = st.skids.shift();
+        st.skids.push(sk);
+      }
+      sk.lng = st.lng; sk.lat = st.lat; sk.heading = st.heading; sk.alpha = dAmt > 0.3 ? 0.26 : 0.34;
       st.smokeAt = (st.smokeAt || 0) + dt;
       if (st.smokeAt > 0.05 && st.smoke.length < 40) {
         st.smokeAt = 0;
@@ -2410,17 +2788,29 @@
         var cosL = Math.max(0.15, Math.cos(st.lat * Math.PI / 180));
         for (var ws = -1; ws <= 1; ws += 2) {
           var ex = -fx * back + rx * ws * 0.8, ey = -fy * back + ry * ws * 0.8;
-          st.smoke.push({ lng: wrapLng(st.lng + ex / (111320 * cosL)), lat: st.lat + ey / 111320, t: 0, life: 0.9, r: 0.6 + Math.random() * 0.3 });
+          var pf = st.smokePool && st.smokePool.length ? st.smokePool.pop() : { lng: 0, lat: 0, t: 0, life: 0.9, r: 0.6 };
+          pf.lng = wrapLng(st.lng + ex / (111320 * cosL)); pf.lat = st.lat + ey / 111320; pf.t = 0; pf.life = 0.9; pf.r = 0.6 + Math.random() * 0.3;
+          st.smoke.push(pf);
         }
       }
     }
     for (var s = st.skids.length - 1; s >= 0; s--) {
       st.skids[s].alpha -= dt * 0.09;
-      if (st.skids[s].alpha <= 0) st.skids.splice(s, 1);
+      if (st.skids[s].alpha <= 0) {
+        var dead = st.skids[s];
+        st.skids[s] = st.skids[st.skids.length - 1];
+        st.skids.pop();
+        (st.skidPool || (st.skidPool = [])).push(dead);
+      }
     }
     for (var sm = st.smoke.length - 1; sm >= 0; sm--) {
       st.smoke[sm].t += dt;
-      if (st.smoke[sm].t >= st.smoke[sm].life) st.smoke.splice(sm, 1);
+      if (st.smoke[sm].t >= st.smoke[sm].life) {
+        var gone = st.smoke[sm];
+        st.smoke[sm] = st.smoke[st.smoke.length - 1];
+        st.smoke.pop();
+        (st.smokePool || (st.smokePool = [])).push(gone);
+      }
     }
     if (dAmt > 0.45 && !st.driftChiming) { st.driftChiming = true; driftChime(); }
     if (dAmt < 0.15) st.driftChiming = false;
@@ -2469,7 +2859,8 @@
         if (onRoadAt(lx, ly) || !wallBlockedAt(lx, ly)) p1 = [lx, ly];
       }
       // Walls live in the same local frame as the roads (same reference point).
-      var res = constrainToWalls(p0[0], p0[1], p1[0], p1[1]);
+      // Up on the expressway the car only meets its own level (the deck edge), not buildings below.
+      var res = (st.elev || 0) > 0.55 ? constrainElevated(p0[0], p0[1], p1[0], p1[1]) : constrainToWalls(p0[0], p0[1], p1[0], p1[1]);
       if (res[2]) {
         st.curbHit = true;
         walls.hits++;
@@ -2487,6 +2878,7 @@
       }
       var ll = fromLocal(res[0], res[1]);
       st.lng = ll[0]; st.lat = ll[1];
+      updateElevation(dt);
     }
 
     // Collect coins
@@ -2523,6 +2915,21 @@
     spawnCoins(m, now);
   }
 
+  var CAM_KEY = 'castle_maps_game_camera_v1';
+  function loadCamFollow() {
+    try { return localStorage.getItem(CAM_KEY) === 'fixed' ? 'fixed' : 'follow'; } catch (e) { return 'follow'; }
+  }
+  function setCamFollow(mode) {
+    st.camFollow = mode === 'fixed' ? 'fixed' : 'follow';
+    try { localStorage.setItem(CAM_KEY, st.camFollow); } catch (e) {}
+    refreshCamChoice();
+  }
+  function refreshCamChoice() {
+    if (!st.garageEl) return;
+    st.garageEl.querySelectorAll('[data-camfollow]').forEach(function(b) {
+      b.setAttribute('aria-checked', String(b.getAttribute('data-camfollow') === (st.camFollow || 'follow')));
+    });
+  }
   function camFollowHeading() {
     var d = st.driftAmt || 0;
     if (d < 0.05 || Math.hypot(st.vx, st.vy) < 3 || st.speed < 0) return st.heading;
@@ -2531,15 +2938,19 @@
   }
   function cameraTargets() {
     var chase = st.cameraMode === 'car';
+    var rotate = chase && st.camFollow !== 'fixed';
     var speedPart = clamp(Math.abs(st.speed) / 71.53, 0, 1);
+    var elev = st.elev || 0;
     // Zoom-out kick while accelerating hard, like a widening FOV.
     var kick = clamp((st.accelFeel || 0) / 9, 0, 1) * 0.38;
     return {
-      bearing: chase ? camFollowHeading() * 180 / Math.PI : 0,
+      bearing: rotate ? camFollowHeading() * 180 / Math.PI : 0,
       // Lower and closer as speed builds.
-      pitch: chase ? 57 - speedPart * 6 + (st.hasTerrain ? clamp(Math.abs(st.grade) * 12, 0, 3) : 0) :
+      // Camera rises (more top-down) on the elevated level.
+      pitch: chase ? 57 - speedPart * 6 - elev * 7 + (st.hasTerrain ? clamp(Math.abs(st.grade) * 12, 0, 3) : 0) :
         (st.hasTerrain ? clamp(12 + Math.abs(st.grade) * 38, 10, 26) : 0),
-      zoom: chase ? 18.85 + speedPart * 0.3 - kick : 18.6 + speedPart * 0.2 - kick * 0.6,
+      // Zoom out smoothly as speed rises, and a little more up on the expressway.
+      zoom: (chase ? 18.95 - speedPart * 1.35 - kick * 0.25 : 18.7 - speedPart * 1.15 - kick * 0.2) - elev * 0.45,
       offset: chase ? 1 : 0
     };
   }
@@ -3004,12 +3415,14 @@
 
   function drawCar(ctx,cx,cy,angleRad,doorOpenAmt,blinkPower) {
     var m=getMap();
-    var chase=st.cameraMode==='car';
+    var chase=st.cameraMode==='car' && st.camFollow!=='fixed';
     var pitch=st.camPitch;
     var t=clamp(pitch/57,0,1);
     var v=vehicle();
     var night=isNightMode();
     var scale = m ? carScale(m) : 0.6;
+    var elevNow = st.elev || 0;
+    if (elevNow > 0.01) scale *= 1 + 0.16 * elevNow;
     st.carScale = scale;
     st.carLengthPx = v.h * scale;
     st.pxPerM = m ? pxPerMeter(m) : 0;
@@ -3017,7 +3430,14 @@
     var angle=chase?(1-t)*angleRad:angleRad;
 
     if(m) drawProjectedHeadlights(ctx,m,blinkPower,cx,cy,angle,scale);
-    ctx.save();ctx.translate(cx,cy);ctx.rotate(angle);
+    if (elevNow > 0.02) {
+      // Shadow drops further from the car as it climbs, so the height reads.
+      ctx.save(); ctx.translate(cx + 3 + 7 * elevNow, cy + 4 + 9 * elevNow); ctx.rotate(angle);
+      ctx.fillStyle = 'rgba(20,16,12,' + (0.10 + 0.16 * elevNow).toFixed(3) + ')';
+      ctx.beginPath(); ctx.ellipse(0, 0, v.h * scale * 0.30, v.h * scale * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    ctx.save();ctx.translate(cx,cy - 5 * elevNow);ctx.rotate(angle);
     drawModel(ctx,0,0,garage.car,paintColor(),pitch,scale,doorOpenAmt,blinkPower,false);
     ctx.restore();
   }
@@ -3201,8 +3621,10 @@
         var hb = st.headlightBlink / 0.6;
         blinkPower = (hb > 0.65 || (hb > 0.2 && hb < 0.45)) ? 1 : 0;
       }
+      drawElevatedDecks(ctx, m, night);
       drawTraffic(ctx, m, camRad, night);
       drawCar(ctx, cx, cy, carScreenAngle, 0, blinkPower);
+      drawGameFog(ctx, w, h);
     }
 
     drawGoldenWash(ctx, w, h);
@@ -3393,6 +3815,9 @@
     st.driftAmt = 0; st.driftHold = 0; st.physAcc = 0; st.spinT = 0;
     st.helpOpen = false; st.helpEl = null;
     st.manual = false;
+    st.camFollow = loadCamFollow();
+    st.elev = 0; st.level = 0; st.wxCheckAt = 0; st.wxKind = readGameWeatherSetting();
+    st.brakeHeldT = 0; st.stoppedT = 0; st.hydroT = 0;
     traffic.cars = []; traffic.edges = null; traffic.spawnAt = 0; traffic.bumps = 0;
     st.keys = {};
     st.stick = { active: false, id: null, dx: 0, dy: 0 };
@@ -3501,9 +3926,32 @@
       updateCamera(dt, m, now);
       render(m, now);
     },
+    ramps: function() {
+      var list = [];
+      if (roads.ready) for (var i = 0; i < roads.segs.length; i++) {
+        var sg = roads.segs[i];
+        if (!sg.ramp) continue;
+        var a = fromLocal(sg.ax, sg.ay), b = fromLocal(sg.bx, sg.by);
+        list.push({ a: a, b: b, ea: sg.ea, eb: sg.eb, generated: !!sg.generated });
+      }
+      return { info: rampInfo, ramps: list };
+    },
+    decks: function() {
+      var list = [];
+      if (roads.ready) for (var i = 0; i < roads.segs.length; i++) {
+        var sg = roads.segs[i];
+        if (sg.lvl !== 1) continue;
+        list.push({ a: fromLocal(sg.ax, sg.ay), b: fromLocal(sg.bx, sg.by), cls: sg.cls });
+      }
+      return list;
+    },
+    elevation: function() { return { elev: +(st.elev || 0).toFixed(3), level: st.level || 0, onRamp: !!st.onRamp }; },
+    weather: function() { return st.wxKind || 'clear'; },
+    camera: function() { var m = getMap(); return { follow: st.camFollow || 'follow', bearing: m ? m.getBearing() : null, zoom: m ? m.getZoom() : null, pitch: m ? m.getPitch() : null }; },
+    setCamera: function(mode) { setCamFollow(mode); },
     drive: function() {
       var p = roads.ready ? toLocal(st.lng, st.lat) : null;
-      return { driftAmt: +(st.driftAmt || 0).toFixed(3), slipDeg: +(((st.slipAngle || 0) * 180 / Math.PI)).toFixed(1), offRoad: !!st.offRoad, inWall: p ? wallBlockedAt(p[0], p[1]) : null, vx: st.vx, vy: st.vy, skids: st.skids.length, smoke: st.smoke.length, bumps: traffic.bumps, trafficMs: +traffic.ms.toFixed(2) };
+      return { driftAmt: +(st.driftAmt || 0).toFixed(3), slipDeg: +(((st.slipAngle || 0) * 180 / Math.PI)).toFixed(1), offRoad: !!st.offRoad, inWall: p ? wallBlockedAt(p[0], p[1]) : null, vx: st.vx, vy: st.vy, speed: +st.speed.toFixed(3), hydro: +(st.hydroT||0).toFixed(2), skids: st.skids.length, smoke: st.smoke.length, bumps: traffic.bumps, trafficMs: +traffic.ms.toFixed(2) };
     },
     open: open,
     close: function() { close(false); },
