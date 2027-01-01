@@ -1069,11 +1069,11 @@
       var trailCol = night ? '#FFE2A6' : '#9A6A1C';
       if (q < 1) {
         // four short segments, fading toward the rooftop (no per-frame gradient objects)
-        ctx.strokeStyle = trailCol; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+        ctx.strokeStyle = trailCol; ctx.lineWidth = night ? 1.2 : 1.7; ctx.lineCap = 'round';
         var vis = Math.min(1, (1 - q) * 1.6 + 0.2) * Math.min(1, q * 6);
         for (k = 0; k < 4; k++) {
           var u0 = k / 4, u1 = (k + 1) / 4;
-          ctx.globalAlpha = vis * (night ? 0.55 : 0.5) * u1;
+          ctx.globalAlpha = vis * (night ? 0.55 : 0.8) * u1;
           ctx.beginPath();
           ctx.moveTo(base.x + (x - base.x) * u0, base.y + (y - base.y) * u0);
           ctx.lineTo(base.x + (x - base.x) * u1, base.y + (y - base.y) * u1);
@@ -1141,13 +1141,13 @@
         ctx.drawImage(spr, p.x - gr, p.y - gr, gr * 2, gr * 2);
       }
       // streak
-      ctx.globalAlpha = al * (night ? 0.55 : 0.7) * fadeOut;
-      ctx.strokeStyle = p.col; ctx.lineWidth = p.size * (night ? 0.8 : 1.1); ctx.lineCap = 'round';
+      ctx.globalAlpha = al * (night ? 0.55 : 0.9) * fadeOut;
+      ctx.strokeStyle = p.col; ctx.lineWidth = p.size * (night ? 0.8 : 1.6); ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(p.px, p.py); ctx.lineTo(p.x, p.y); ctx.stroke();
       // core
       ctx.globalAlpha = al * fadeOut;
       ctx.fillStyle = p.col;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (night ? 1 : 1.4) * (1 - lq * 0.45), 0, 6.2832); ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (night ? 1 : 1.9) * (1 - lq * 0.45), 0, 6.2832); ctx.fill();
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
