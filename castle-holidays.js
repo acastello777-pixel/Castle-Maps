@@ -1174,6 +1174,16 @@
     if (tries > 600) return;
     setTimeout(function () { fwWhenMapReady(cb, tries + 1); }, 250);
   }
+  // Midnight finale. If the evening show is still playing (opened shortly before midnight),
+  // wait for it to finish, for up to ~2 minutes, instead of dropping the finale.
+  function fwMidnightFinale(tries) {
+    if (FW && tries < 60) { setTimeout(function () { fwMidnightFinale(tries + 1); }, 2000); return; }
+    fwWhenMapReady(function () {
+      if (FW && tries < 60) { setTimeout(function () { fwMidnightFinale(tries + 1); }, 2000); return; }
+      fwStart({ duration: 12, finale: true });
+    });
+  }
+
   function fwSchedule() {
     var plan = fwPlan();
     if (!plan) return;
@@ -1187,7 +1197,7 @@
       var mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 2);
       var wait = mid - now;
       if (wait > 0 && wait < 26 * 3600 * 1000) {
-        setTimeout(function () { fwWhenMapReady(function () { fwStart({ duration: 12, finale: true }); }); }, wait);
+        setTimeout(function () { fwMidnightFinale(0); }, wait);
       }
     }
   }
