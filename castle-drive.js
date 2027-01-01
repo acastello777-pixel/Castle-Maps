@@ -741,7 +741,7 @@
     '   // waveshaper distortion for harmonics and growl',
     '   s = Math.tanh(s * drive) / norm;',
     '   // DC blocker',
-    '   const y = s - this.dcx + 0.995 * this.dc; this.dcx = s; this.dc = y;',
+    '   let y = s - this.dcx + 0.995 * this.dc; this.dcx = s; this.dc = y;',
     '   if (this.fxT < 0.30 && P.box) {',
     '    const B = P.box, ft = this.fxT;',
     '    if (this.fxDir === 1 && ft < B.cut) {',
