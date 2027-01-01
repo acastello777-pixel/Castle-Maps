@@ -5814,6 +5814,38 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     if(el.getAttribute('d')!==d)el.setAttribute('d',d);
   }
 
+  // Fire has a continuous clock across the hold and the following motion.
+  let fireHoldStart=0,fireTimer=0,fireHoldClock=1.2,fireMode=0,fireMove=0;
+  function cancelFireHold(){if(fireTimer){clearTimeout(fireTimer);fireTimer=0;}fireTimer=0;}
+  function renderFire(a,lit,reduced){
+    let fa=a,amp=1;
+    if(!reduced&&fireMode===1){fa=fireHoldClock;amp=.6;}
+    else if(!reduced&&fireMode===2){
+      const w=Math.max(0,fireMove)/1000,E=.48;
+      // Start at the hold's gentle speed and reach normal speed smoothly.
+      const extra=w<E?E*((w/E)*(w/E)*(w/E))*(1-.5*(w/E)):w-E/2;
+      fa=fireHoldClock+.7*w+.3*extra;
+      amp=.6+.4*smooth(seg(w,0,.7));
+    }
+    const f1=reduced?1:1+amp*(.11*Math.sin(fa*9.2)+.055*Math.sin(fa*15.7+.8));
+    const f2=reduced?1:1+amp*(.14*Math.sin(fa*11.3+1.4)+.04*Math.sin(fa*18.1));
+    const f3=reduced?1:1+amp*(.12*Math.sin(fa*13.7+2));
+    const sway=reduced?0:amp*(5.5*Math.sin(fa*6.1)+2.5*Math.sin(fa*10.7+1));
+    $('camp-flame').setAttribute('transform','skewX('+fmt(sway)+') scale('+fmt(1-(f1-1)*.35)+' '+fmt(f1)+')');
+    $('camp-flame-mid').setAttribute('transform','skewX('+fmt(reduced?0:-sway*.8+amp*3*Math.sin(fa*8))+') scale('+fmt(1+(f3-1)*.4)+' '+fmt(f2)+')');
+    $('camp-flame-core').setAttribute('transform','skewX('+fmt(sway*.6)+') scale(1 '+fmt(f3)+')');
+    const pulse=reduced?.65:.5+amp*(.28*Math.sin(fa*5.4)+.14*Math.sin(fa*9.1+1.2)+.08*Math.sin(fa*14.3));
+    const sleep=!!state&&!state.day&&(state.weather==='rain'||state.weather==='storm');
+    if(sleep){
+      const t=reduced?DURATION/1000:Math.max(0,Math.min(DURATION,lastMs))/1000;
+      $('camp-fire-glow').style.opacity=fmt(.06*smooth(seg(t,.55,.8)));
+      $('camp-reflected').setAttribute('opacity','0');
+    }else{
+      $('camp-fire-glow').style.opacity=String(lit*(state.day?.58:.72)+lit*.28*pulse);
+      $('camp-reflected').setAttribute('opacity',fmt(lit*(state.day?.25:.43)*(.35+.65*pulse)));
+    }
+  }
+
   function render(ms){
     lastMs=ms;
     const reduced=media.matches;
@@ -5943,16 +5975,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     // 6. Day: walk out to tug-of-war. Night: the blanket and a snuggle.
     if(cast.day)renderDay(t,a,reduced);else renderNight(t,a,reduced);
 
-    const f1=reduced?1:1+.11*Math.sin(a*9.2)+.055*Math.sin(a*15.7+.8);
-    const f2=reduced?1:1+.14*Math.sin(a*11.3+1.4)+.04*Math.sin(a*18.1);
-    const f3=reduced?1:1+.12*Math.sin(a*13.7+2);
-    const sway=reduced?0:5.5*Math.sin(a*6.1)+2.5*Math.sin(a*10.7+1);
-    $('camp-flame').setAttribute('transform','skewX('+fmt(sway)+') scale('+fmt(1-(f1-1)*.35)+' '+fmt(f1)+')');
-    $('camp-flame-mid').setAttribute('transform','skewX('+fmt(reduced?0:-sway*.8+3*Math.sin(a*8))+') scale('+fmt(1+(f3-1)*.4)+' '+fmt(f2)+')');
-    $('camp-flame-core').setAttribute('transform','skewX('+fmt(sway*.6)+') scale(1 '+fmt(f3)+')');
-    const pulse=reduced?.65:.5+.28*Math.sin(a*5.4)+.14*Math.sin(a*9.1+1.2)+.08*Math.sin(a*14.3);
-    $('camp-fire-glow').style.opacity=String(lit*(state.day?.58:.72)+lit*.28*pulse);
-    $('camp-reflected').setAttribute('opacity',fmt(lit*(state.day?.25:.43)*(.35+.65*pulse)));
+    renderFire(a,lit,reduced);
     const burst=reduced?0:Math.sin(Math.PI*seg(t,.7,1.5));
     sparkEls.forEach((e,i)=>{
       const p=sparks[i],q=(a*.62*p.v+p.phase)%1;
@@ -6086,8 +6109,8 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
   document.addEventListener('DOMContentLoaded',()=>{if(screen.isConnected)layoutScene();});
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(screen.isConnected)layoutScene();});
 
-  function finish(){cancelAnimationFrame(raf);raf=0;moonClock=null;render(DURATION);}
-  function stopAnimation(){cancelAnimationFrame(raf);raf=0;window.removeEventListener('resize',layoutScene);}
+  function finish(){cancelAnimationFrame(raf);cancelFireHold();fireMode=0;raf=0;moonClock=null;render(DURATION);}
+  function stopAnimation(){cancelAnimationFrame(raf);cancelFireHold();raf=0;window.removeEventListener('resize',layoutScene);}
   // introfix: while the hidden map loads, hold the composed camp scene (not the blank opening),
   // then ease into the rest of the timeline so the moon arc, star and fire continue from there.
   const POSTER_MS=1200, EASE_MS=480;
@@ -6099,11 +6122,25 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
   function holdPoster(){
     if(media.matches){render(DURATION);return;}
     moonClock=0;
+    cancelFireHold();
+    fireMode=1;fireHoldClock=POSTER_MS/1000;fireHoldStart=performance.now();
     render(POSTER_MS);
     pauseStars();
+    // Only the flames and their glow change while the map loads; the rest of the camp stays still.
+    const lit=smooth(seg(POSTER_MS/1000,.7,1.5));
+    const flicker=()=>{
+      fireTimer=0;
+      if(fireMode!==1||!screen.isConnected)return;
+      if(media.matches){fireMode=0;return;}
+      fireHoldClock=POSTER_MS/1000+Math.max(0,performance.now()-fireHoldStart)/1000*.7;
+      if(!document.hidden)renderFire(fireHoldClock,lit,false);
+      fireTimer=setTimeout(flicker,40);
+    };
+    fireTimer=setTimeout(flicker,40);
   }
   function play(callback){
     cancelAnimationFrame(raf);
+    cancelFireHold();
     svg.querySelectorAll('.camp-shooting-star').forEach(e=>{
       if(e.getAnimations)e.getAnimations().forEach(animation=>{try{animation.currentTime=0;animation.play();}catch(err){}});
     });
@@ -6111,6 +6148,11 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     if(media.matches){finish();if(onDone){const cb=onDone;onDone=null;cb();}return;}
     const fromPoster=!!(window.CastleIntroGate&&!window.CastleSkipIntro);
     moonClock=fromPoster?0:null;
+    if(fromPoster){
+      if(fireMode===1)fireHoldClock=POSTER_MS/1000+Math.max(0,performance.now()-fireHoldStart)/1000*.7;
+      else fireHoldClock=POSTER_MS/1000;
+      fireMode=2;fireMove=0;
+    }else fireMode=0;
     render(fromPoster?POSTER_MS:0);
     start=performance.now();
     function tick(now){
@@ -6123,7 +6165,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
           elapsed=POSTER_MS+EASE_MS*(u*u*u-0.5*u*u*u*u);
         }else elapsed=POSTER_MS+wall-EASE_MS/2;
       }
-      if(fromPoster)moonClock=Math.max(0,wall);
+      if(fromPoster){moonClock=Math.max(0,wall);fireMove=Math.max(0,wall);}
       render(Math.min(DURATION,elapsed));
       if(elapsed<DURATION){raf=requestAnimationFrame(tick);}
       else{
@@ -6134,7 +6176,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     }
     raf=requestAnimationFrame(tick);
   }
-  function seek(ms){cancelAnimationFrame(raf);raf=0;moonClock=null;render(ms);}
+  function seek(ms){cancelAnimationFrame(raf);cancelFireHold();fireMode=0;raf=0;moonClock=null;render(ms);}
   media.addEventListener('change',e=>{if(e.matches){finish();if(onDone){const cb=onDone;onDone=null;cb();}}});
   function dismiss(){
     if(!screen)return;
