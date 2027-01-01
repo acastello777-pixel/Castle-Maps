@@ -646,12 +646,12 @@
   // cyl/stroke set the firing rate (rpm/60*cyl/2 for 4-stroke, rpm/60 for a 2-stroke single).
   // pattern = per-cylinder firing interval multipliers (cross-plane V8 is uneven); lope = idle lope depth.
   var ENGINE_PROFILES = {
-    sports:  { cyl: 6, stroke: 4, pattern: [1.0, 0.92, 1.08, 1.0, 0.92, 1.08], idle: 850, red: 7800, decay: 0.011, body: 88, r1: 165, r2: 390, bright: 0.85, drive: 2.4, lope: 0.10, noise: 0.14, crackle: 0.4, whine: 0, lvl: 0.85, tone: 0.32, h1: 0.55, h2: 0.35, h3: 0.30, half: 0.55, quarter: 0.10, gears: [6.912, 5.008, 3.629, 2.629, 1.905, 1.38, 1] }, // flat-6 wail, slightly throaty boxer beat
-    monster: { cyl: 8, stroke: 4, pattern: [1.0, 0.86, 1.14, 1.0, 0.86, 1.14, 1.0, 1.0], idle: 600, red: 5200, decay: 0.030, body: 42, r1: 68, r2: 150, bright: 0.35, drive: 3.0, lope: 0.35, noise: 0.12, crackle: 0.3, whine: 0.16, lvl: 1.0, tone: 0.34, h1: 0.75, h2: 0.25, h3: 0.10, half: 0.70, quarter: 0.55, gears: [4.8, 2.85, 1.69, 1] },
+    sports:  { cyl: 6, stroke: 4, pattern: [1.0, 0.92, 1.08, 1.0, 0.92, 1.08], idle: 850, red: 7800, decay: 0.011, body: 88, r1: 165, r2: 390, bright: 0.85, drive: 2.4, lope: 0.10, noise: 0.14, crackle: 0.4, whine: 0, lvl: 0.85, tone: 0.32, h1: 0.55, h2: 0.35, h3: 0.30, half: 0.55, quarter: 0.10, gears: [4.666, 3.208, 2.387, 1.901, 1.555, 1.299, 1] }, // flat-6 wail, slightly throaty boxer beat
+    monster: { cyl: 8, stroke: 4, pattern: [1.0, 0.86, 1.14, 1.0, 0.86, 1.14, 1.0, 1.0], idle: 600, red: 5200, decay: 0.030, body: 42, r1: 68, r2: 150, bright: 0.35, drive: 3.0, lope: 0.35, noise: 0.12, crackle: 0.3, whine: 0.16, lvl: 1.0, tone: 0.34, h1: 0.75, h2: 0.25, h3: 0.10, half: 0.70, quarter: 0.55, gears: [5.319, 2.731, 1.657, 1] },
     kart:    { cyl: 1, stroke: 2, pattern: [1], idle: 1800, red: 12500, decay: 0.006, body: 160, r1: 420, r2: 1150, bright: 1.0, drive: 2.6, lope: 0.0, noise: 0.18, crackle: 0.15, whine: 0, lvl: 0.8, tone: 0.42, h1: 0.75, h2: 0.15, h3: 0.55, half: 0.0, quarter: 0.20, gears: [1] },
-    race:    { cyl: 12, stroke: 4, pattern: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], idle: 1100, red: 9000, decay: 0.006, body: 150, r1: 330, r2: 820, bright: 1.0, drive: 2.1, lope: 0.0, noise: 0.13, crackle: 0.9, whine: 0, lvl: 0.9, tone: 0.40, h1: 0.80, h2: 0.48, h3: 0.22, half: 0.10, quarter: 0.0, gears: [6.4, 4.697, 3.447, 2.53, 1.857, 1.363, 1] }, // naturally aspirated V12 shriek, sharp lift-off crackle
-    classic: { cyl: 8, stroke: 4, pattern: [1.0, 0.94, 1.06, 1.0, 0.94, 1.06, 1.0, 1.0], idle: 650, red: 6000, decay: 0.018, body: 60, r1: 105, r2: 240, bright: 0.5, drive: 1.7, lope: 0.14, noise: 0.06, crackle: 0.15, whine: 0, lvl: 0.8, tone: 0.28, h1: 0.65, h2: 0.20, h3: 0.05, half: 0.45, quarter: 0.25, gears: [5.8, 3.72, 2.39, 1.54, 1] },
-    muscle:  { cyl: 8, stroke: 4, pattern: [1.0, 0.76, 1.24, 1.0, 0.76, 1.24, 1.0, 1.0], idle: 720, red: 6500, decay: 0.022, body: 55, r1: 88, r2: 230, bright: 0.7, drive: 3.8, lope: 0.6, noise: 0.12, crackle: 1.0, whine: 0, lvl: 1.05, tone: 0.34, h1: 0.65, h2: 0.40, h3: 0.22, half: 0.80, quarter: 0.60, gears: [4.2, 2.60, 1.61, 1] }
+    race:    { cyl: 12, stroke: 4, pattern: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], idle: 1100, red: 9000, decay: 0.006, body: 150, r1: 330, r2: 820, bright: 1.0, drive: 2.1, lope: 0.0, noise: 0.13, crackle: 0.9, whine: 0, lvl: 0.9, tone: 0.40, h1: 0.80, h2: 0.48, h3: 0.22, half: 0.10, quarter: 0.0, gears: [4.51, 3.143, 2.357, 1.886, 1.548, 1.297, 1] }, // naturally aspirated V12 shriek, sharp lift-off crackle
+    classic: { cyl: 8, stroke: 4, pattern: [1.0, 0.94, 1.06, 1.0, 0.94, 1.06, 1.0, 1.0], idle: 650, red: 6000, decay: 0.018, body: 60, r1: 105, r2: 240, bright: 0.5, drive: 1.7, lope: 0.14, noise: 0.06, crackle: 0.15, whine: 0, lvl: 0.8, tone: 0.28, h1: 0.65, h2: 0.20, h3: 0.05, half: 0.45, quarter: 0.25, gears: [4.762, 2.857, 1.923, 1.389, 1] },
+    muscle:  { cyl: 8, stroke: 4, pattern: [1.0, 0.76, 1.24, 1.0, 0.76, 1.24, 1.0, 1.0], idle: 720, red: 6500, decay: 0.022, body: 55, r1: 88, r2: 230, bright: 0.7, drive: 3.8, lope: 0.6, noise: 0.12, crackle: 1.0, whine: 0, lvl: 1.05, tone: 0.34, h1: 0.65, h2: 0.40, h3: 0.22, half: 0.80, quarter: 0.60, gears: [4.085, 2.321, 1.524, 1] }
   };
   // v65 ids: coupe (Sports coupe), convertible (Classic convertible), muscle; suv/pickup borrow the nearest voice.
   var ENGINE_CAR_MAP = { sports: 'sports', coupe: 'sports', monster: 'monster', suv: 'monster', pickup: 'monster', kart: 'kart', race: 'race', classic: 'classic', convertible: 'classic', muscle: 'muscle' };
@@ -694,6 +694,7 @@
     '  const lpA = 1 - Math.exp(-2 * Math.PI * (700 + 5200 * P.bright * (0.35 + 0.65 * this.load)) / sr);',
     '  const drive = P.drive * (0.75 + 0.6 * this.load);',
     '  const norm = Math.tanh(drive);',
+    '  const cutA = P.box ? 1 - Math.exp(-6.283185 * (9000 - 3700 * P.box.dip) / sr) : 0;',
     '  for (let i = 0; i < o.length; i++) {',
     '   if (this.until <= 0) {',
     '    const fireHz = Math.max(1, this.rpm / 60 * P.cyl / (P.stroke === 2 ? 1 : 2));',
@@ -746,8 +747,7 @@
     '    const B = P.box, ft = this.fxT;',
     '    if (this.fxDir === 1 && ft < B.cut) {',
     '     const dip = B.dip * Math.sin(Math.PI * ft / B.cut);',
-    '     const fa = 1 - Math.exp(-6.283185 * (9000 - 7400 * dip) / sr);',
-    '     this.fxLp += fa * (y - this.fxLp);',
+    '     this.fxLp += cutA * (y - this.fxLp);',
     '     y = this.fxLp * (1 - dip);',
     '    } else this.fxLp = y;',
     '    const dur = B.fx === "burble" ? 0.26 : B.fx === "thunk" ? 0.14 : 0.09;',
@@ -773,7 +773,7 @@
   ].join('\n');
 
   var eng = { node: null, kind: '', ready: false, loading: false, failed: false, gear: 0, rpm: 700, shiftT: 0, prevThr: 0, crackle: 0, liftT: 0, car: '',
-    shiftDir: 0, shiftAge: 10, cool: 0, thrSm: 0, slipHold: 0, fx: 0, fxSeq: 0, prevMph: 0, seed: 7919, popAt: 0, popT: 0, popsLeft: 0 };
+    shiftDir: 0, shiftAge: 10, cool: 0, thrSm: 0, slipHold: 0, fx: 0, fxSeq: 0, prevMph: 0, seed: 7919, popAt: 0, popT: 0, popsLeft: 0, downSpeed: 0 };
 
   function engineProfile() { return ENGINE_PROFILES[ENGINE_CAR_MAP[garage.car] || 'sports']; }
 
@@ -851,7 +851,7 @@
 
   function engineRpm(mph, thr, dt, P, slipping, braking, top) {
     var g = P.gears, n = g.length, B = P.box;
-    var scale = P.red / ((top || 160) * 1.08);
+    var scale = P.red * 0.94 / (top || 160);
     eng.shiftAge += dt;
     if (eng.shiftT > 0) eng.shiftT = Math.max(0, eng.shiftT - dt);
     if (eng.cool > 0) eng.cool -= dt;
@@ -865,7 +865,7 @@
       // Match the current road speed silently when changing cars or starting audio.
       while (gear < n - 1 && mph * scale * g[gear] > P.red * 0.78) gear++;
       eng.gear = gear; old = gear;
-      eng.shiftT = 0; eng.shiftDir = 0; eng.shiftAge = 10; eng.cool = 0;
+      eng.shiftT = 0; eng.shiftDir = 0; eng.shiftAge = 10; eng.cool = 0; eng.downSpeed = 0;
       eng.liftT = 0; eng.popsLeft = 0; eng.popT = 0;
       postEngine({ profile: P });
     }
@@ -880,16 +880,20 @@
     } else if (eng.cool <= 0) {
       var coupled = mph * scale * g[gear];
       var holding = eng.slipHold > 0;
-      if (gear < n - 1 && (coupled >= P.red || (!holding && thr > 0.08 && coupled >= up))) {
+      // After a downshift, build some speed before changing back up.
+      var settled = !eng.downSpeed || mph >= eng.downSpeed * 1.12 + 2;
+      if (gear < n - 1 && (coupled >= P.red || (!holding && settled && thr > 0.08 && coupled >= up))) {
         // During a drift or wheelspin, only shift to keep the engine below the limiter.
         gear++;
       } else if (gear > 0 && !holding) {
         var lower = mph * scale * g[gear - 1];
-        var down = up * (braking ? 0.70 : (thr < 0.08 ? 0.64 : 0.57));
+        // Braking downshifts happen sooner, so rev matching is spread over the slowdown.
+        var down = braking ? P.red * (n <= 4 ? 0.83 : 0.80) : (thr < 0.08 ? P.red * 0.48 : up * 0.62);
         if (lower < down) gear--;
       }
       if (gear !== eng.gear) {
         eng.shiftDir = gear > eng.gear ? 1 : -1;
+        eng.downSpeed = eng.shiftDir < 0 ? mph : 0;
         eng.shiftAge = 0;
         eng.shiftT = B.cut;
         eng.cool = B.gap;
@@ -1026,7 +1030,7 @@
         var dtS = snd.lastUpd ? Math.min(0.1, Math.max(0.005, (now - snd.lastUpd) / 1000)) : 0.016;
         snd.lastUpd = now;
         var slip = Math.abs((st.vx || 0) * Math.cos(st.heading) - (st.vy || 0) * Math.sin(st.heading));
-        var slipping = !!(st.drifting || st.wheelspin) || (mph > 11 && (slip > 3.2 || (st.keys && st.keys[' '])));
+        var slipping = !!(st.drifting || st.wheelspin) || (st.driftAmt || 0) > 0.25 || (mph > 11 && (slip > 3.2 || (st.keys && st.keys[' '])));
         // Sporty cars can spin their wheels just as they launch at full throttle.
         if (!slipping && P.box.pops && mph > 2 && mph < 12 && thr > 0.92 && eng.gear === 0) slipping = vehicle().grip < 0.8;
         var top = vehicle().speed * 160;
