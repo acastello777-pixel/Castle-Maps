@@ -1059,7 +1059,7 @@
         R.flash -= dt * 1.4;
         var lg = F.sprites && F.sprites[night ? '#FFD98A' : '#C2541A'];
         ctx.globalAlpha = Math.max(0, R.flash) * (night ? 0.75 : 0.5);
-        if (lg) ctx.drawImage(lg, base.x - 6, base.y - 6, 12, 12);
+        if (lg) ctx.drawImage(lg, base.x - 4, base.y - 4, 8, 8);
         ctx.fillStyle = night ? '#FFF1CC' : '#B8741E';
         ctx.beginPath(); ctx.arc(base.x, base.y, 1.6, 0, 6.2832); ctx.fill();
       }
@@ -1088,7 +1088,7 @@
         ctx.beginPath(); ctx.moveTo(R.tx[k], R.ty[k]); ctx.lineTo(R.tx[k + 1], R.ty[k + 1]); ctx.stroke();
       }
       var hs = F.sprites && F.sprites[night ? '#FFE2A6' : '#FFF6E0'];
-      if (hs && night) { ctx.globalAlpha = 0.6; ctx.drawImage(hs, x - 7, y - 7, 14, 14); }
+      if (hs) { var hr = night ? 5 : 4; ctx.globalAlpha = night ? 0.55 : 0.35; ctx.drawImage(hs, x - hr, y - hr, hr * 2, hr * 2); }
       ctx.globalAlpha = night ? 1 : 0.9;
       ctx.fillStyle = night ? '#FFF6E0' : '#A86E1E';
       ctx.beginPath(); ctx.arc(x, y, 1.7, 0, 6.2832); ctx.fill();
@@ -1104,8 +1104,8 @@
       var fa = Math.max(0, F.flash);
       var fs = F.sprites && F.sprites[F.flashCol];
       if (fs) {
-        var fr = 40 + (1 - fa) * 50;
-        ctx.globalAlpha = fa * (night ? 0.6 : 0.3);
+        var fr = 22 + (1 - fa) * 26;
+        ctx.globalAlpha = fa * (night ? 0.45 : 0.22);
         ctx.drawImage(fs, F.flashX - fr, F.flashY - fr, fr * 2, fr * 2);
       }
     }
