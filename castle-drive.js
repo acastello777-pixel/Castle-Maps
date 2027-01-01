@@ -588,6 +588,25 @@
   }
   function soundAny() { return snd.engine || snd.rain || snd.radio; }
 
+  // Radio stations live in castle-radio.js (loaded on demand the first time the game opens).
+  var radioScriptRequested = false;
+  function loadRadioScript() {
+    if (radioScriptRequested || window.CastleRadio) return;
+    radioScriptRequested = true;
+    var s = document.createElement('script');
+    s.src = './castle-radio.js'; s.async = true;
+    s.onload = function() { try { if (window.CastleRadio) window.CastleRadio.sync(); } catch (e) {} };
+    s.onerror = function() { radioScriptRequested = false; };
+    document.head.appendChild(s);
+  }
+  window.CastleDriveRadioHost = {
+    context: function() { return snd.ctx || (soundAny() ? ensureAudio() : null); },
+    destination: function() { return snd.master; },
+    radioOn: function() { return !!snd.radio; },
+    setRadio: function(on) { setSound('radio', !!on); },
+    isOpen: function() { return !!st.open; }
+  };
+
   function noiseBuffer(ctx) {
     if (snd.noise) return snd.noise;
     var len = ctx.sampleRate * 3, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0), last = 0;
@@ -668,7 +687,10 @@
       }
     }
     if (snd.rainN) ramp(snd.rainN.gain.gain, (active && snd.rain && snd.raining) ? 0.07 : 0, 0.6);
-    if (snd.radioN) {
+    if (window.CastleRadio) {
+      if (snd.radioN && snd.radioN.gain.gain.value !== 0) ramp(snd.radioN.gain.gain, 0, 0.1);
+      try { window.CastleRadio.sync(); } catch (e) {}
+    } else if (snd.radioN) {
       var on = active && snd.radio;
       ramp(snd.radioN.gain.gain, on ? 0.05 : 0, 0.5);
       if (on && ctx.currentTime >= snd.radioN.nextAt) {
@@ -688,6 +710,7 @@
     if (snd.eng) ramp(snd.eng.gain.gain, 0, 0.08);
     if (snd.rainN) ramp(snd.rainN.gain.gain, 0, 0.08);
     if (snd.radioN) ramp(snd.radioN.gain.gain, 0, 0.08);
+    if (window.CastleRadio) { try { window.CastleRadio.sync(); } catch (e) {} }
     var ctx = snd.ctx;
     setTimeout(function() { if (!st.open && ctx.state === 'running') { try { ctx.suspend(); } catch (e) {} } }, 400);
   }
@@ -710,7 +733,7 @@
     var wrap = document.createElement('div');
     wrap.className = 'cd-sound';
     wrap.innerHTML = '<div class="cd-sound-label">Sound</div>';
-    [['engine', 'Engine'], ['rain', 'Rain'], ['radio', 'Lo-fi radio']].forEach(function(item) {
+    [['engine', 'Engine'], ['rain', 'Rain'], ['radio', 'Radio']].forEach(function(item) {
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'cd-sound-row'; b.setAttribute('role', 'switch');
       b.setAttribute('data-sound', item[0]); b.setAttribute('aria-checked', 'false');
@@ -2649,6 +2672,7 @@
 
     injectStyles();
     loadSoundPrefs();
+    loadRadioScript();
     try { if (typeof window.closeRoutePanel === 'function') window.closeRoutePanel(); } catch (e) {}
     try { if (typeof window.dismissSplash === 'function') window.dismissSplash(true); } catch (e) {}
 
