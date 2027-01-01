@@ -687,7 +687,18 @@
   }
   function soundWeather(raining) { snd.raining = !!raining; }
   // Game weather chosen elsewhere (castle_maps_game_weather_v1). Missing or unknown = clear.
+  function normalizeWeatherKind(k) {
+    k = String(k || '').toLowerCase().replace(/^"|"$/g, '');
+    if (k === 'thunder' || k === 'thunderstorm') k = 'storm';
+    return (k === 'rain' || k === 'snow' || k === 'fog' || k === 'storm') ? k : 'clear';
+  }
   function readGameWeatherSetting() {
+    // Prefer the weather branch's live resolver when it is present.
+    try {
+      if (window.CastleGameWeather && typeof window.CastleGameWeather.current === 'function') {
+        return normalizeWeatherKind(window.CastleGameWeather.current());
+      }
+    } catch (e) {}
     var raw = null;
     try { raw = localStorage.getItem('castle_maps_game_weather_v1'); } catch (e) { raw = null; }
     if (!raw) return 'clear';
@@ -695,9 +706,11 @@
     if (raw.charAt(0) === '{') {
       try { var o = JSON.parse(raw); k = (o && (o.kind || o.weather || o.mode)) || ''; } catch (e) { return 'clear'; }
     }
-    k = String(k).toLowerCase().replace(/^"|"$/g, '');
-    if (k === 'thunder' || k === 'thunderstorm') k = 'storm';
-    return (k === 'rain' || k === 'snow' || k === 'fog' || k === 'storm') ? k : 'clear';
+    // Auto mode follows live weather only through CastleGameWeather; without it, stay clear.
+    if (raw.charAt(0) === '{') {
+      try { var om = JSON.parse(raw); if (om && om.mode === 'auto') return 'clear'; } catch (e) { return 'clear'; }
+    }
+    return normalizeWeatherKind(k);
   }
   function updateGameWeatherKind(now) {
     if (st.wxCheckAt && now - st.wxCheckAt < 1000) return;
@@ -2285,14 +2298,42 @@
     ctx.arcTo(x, y, x + w, y, r);
     ctx.closePath();
   }
+  var smokeSprites = { day: null, night: null };
+  function smokeSprite(night) {
+    var key = night ? 'night' : 'day';
+    if (smokeSprites[key]) return smokeSprites[key];
+    try {
+      var c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      var g = c.getContext('2d');
+      var tone = night ? '220,214,200' : '245,242,236';
+      var grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grd.addColorStop(0, 'rgba(' + tone + ',0.26)');
+      grd.addColorStop(1, 'rgba(' + tone + ',0)');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 64, 64);
+      smokeSprites[key] = c;
+    } catch (e) { return null; }
+    return smokeSprites[key];
+  }
+  var fogSprite = { c: null, w: 0, h: 0 };
   function drawGameFog(ctx, w, h) {
     if (st.wxKind !== 'fog') return;
     // Visibility only: a soft haze that thickens toward the edges. No physics change.
-    var g = ctx.createRadialGradient(w / 2, h * 0.55, Math.min(w, h) * 0.18, w / 2, h * 0.55, Math.max(w, h) * 0.62);
-    g.addColorStop(0, 'rgba(214,216,214,0)');
-    g.addColorStop(1, 'rgba(206,208,206,.62)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
+    if (!fogSprite.c || fogSprite.w !== w || fogSprite.h !== h) {
+      try {
+        var c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+        var g = c.getContext('2d');
+        var grd = g.createRadialGradient(w / 2, h * 0.55, Math.min(w, h) * 0.18, w / 2, h * 0.55, Math.max(w, h) * 0.62);
+        grd.addColorStop(0, 'rgba(214,216,214,0)');
+        grd.addColorStop(1, 'rgba(206,208,206,.62)');
+        g.fillStyle = grd;
+        g.fillRect(0, 0, w, h);
+        fogSprite.c = c; fogSprite.w = w; fogSprite.h = h;
+      } catch (e) { return; }
+    }
+    ctx.drawImage(fogSprite.c, 0, 0, w, h);
   }
   function trafficDebug() {
     return traffic.cars.map(function(c) {
@@ -2890,12 +2931,13 @@
         st.score++;
         if (st.scoreEl) st.scoreEl.textContent = String(st.score);
         st.bursts.push({ lng: c.lng, lat: c.lat, t: 0 });
-        st.coins.splice(i, 1);
+        st.coins[i] = st.coins[st.coins.length - 1];
+        st.coins.pop();
       }
     }
     for (var b = st.bursts.length - 1; b >= 0; b--) {
       st.bursts[b].t += dt;
-      if (st.bursts[b].t >= 0.55) st.bursts.splice(b, 1);
+      if (st.bursts[b].t >= 0.55) { st.bursts[b] = st.bursts[st.bursts.length - 1]; st.bursts.pop(); }
     }
 
     if (st.headlightBlink > 0) st.headlightBlink = Math.max(0, st.headlightBlink - dt);
@@ -3503,12 +3545,12 @@
         var ppmS = st.pxPerM || 6;
         var rad = (smk.r + prog * 1.6) * ppmS;
         var alpha = (1 - prog) * (night ? 0.20 : 0.26);
-        var g2 = ctx.createRadialGradient(smp.x, smp.y, 0, smp.x, smp.y, rad);
-        var tone = night ? '220,214,200' : '245,242,236';
-        g2.addColorStop(0, 'rgba(' + tone + ',' + alpha.toFixed(3) + ')');
-        g2.addColorStop(1, 'rgba(' + tone + ',0)');
-        ctx.fillStyle = g2;
-        ctx.beginPath(); ctx.arc(smp.x, smp.y, rad, 0, Math.PI * 2); ctx.fill();
+        var spr = smokeSprite(night);
+        if (spr) {
+          ctx.globalAlpha = alpha / 0.26;
+          ctx.drawImage(spr, smp.x - rad, smp.y - rad, rad * 2, rad * 2);
+          ctx.globalAlpha = 1;
+        }
       }
     }
 
