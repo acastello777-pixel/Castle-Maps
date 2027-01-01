@@ -38912,15 +38912,26 @@ window.CastleScene={key:KEY,defaults:clone(DEF),get:function(){return clone(save
     separateMarkers();
   }
 
-  function hookZoomSize() {
-    if (zoomHooked || typeof map === 'undefined' || !map) return;
-    zoomHooked = true;
-    map.on('zoom', function () { syncZoomSize(false); });
-    map.on('render', function () { syncZoomSize(false); });
-    map.on('idle', function () { syncZoomSize(false); });
-    var mo = new MutationObserver(function () { refreshWatchedMarkers(); syncZoomSize(false); });
-    mo.observe(map.getCanvasContainer(), { childList: true });
+  var watchedParent = null, markerMo = null;
+  function attachMarkerObserver() {
+    if (typeof map === 'undefined' || !map || typeof map.getCanvasContainer !== 'function') return;
+    var parent = map.getCanvasContainer();
+    if (!parent || parent === watchedParent) return;
+    if (markerMo) markerMo.disconnect();
+    watchedParent = parent;
+    markerMo = new MutationObserver(function () { refreshWatchedMarkers(); syncZoomSize(false); });
+    markerMo.observe(parent, { childList: true });
     refreshWatchedMarkers();
+  }
+  function hookZoomSize() {
+    if (typeof map === 'undefined' || !map) return;
+    attachMarkerObserver();
+    if (zoomHooked) return;
+    zoomHooked = true;
+    map.on('load', function () { attachMarkerObserver(); syncZoomSize(false); });
+    map.on('zoom', function () { attachMarkerObserver(); syncZoomSize(false); });
+    map.on('render', function () { attachMarkerObserver(); syncZoomSize(false); });
+    map.on('idle', function () { attachMarkerObserver(); syncZoomSize(false); });
   }
 
   // ---- menu ----
