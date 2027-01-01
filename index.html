@@ -8388,9 +8388,9 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
             'motorway',0,'trunk',0,'primary',1,'secondary',2,'tertiary',3,5]);
           layout(layer,'symbol-z-order','auto');
           if (!sketch) {
-            var majorColor = cmMix(palette.label,palette.accent,night ? 0.32 : 0.42);
+            var majorColor = palette.labelMajor || cmMix(palette.label,palette.accent,night ? 0.32 : 0.42);
             var minorColor = palette.label;
-            var tertiaryColor = cmMix(palette.label,palette.accent,night ? 0.18 : 0.22);
+            var tertiaryColor = palette.labelTertiary || cmMix(palette.label,palette.accent,night ? 0.18 : 0.22);
             paint(layer,'text-color',['match',['to-string',['coalesce',['get','class'],'']],
               ['motorway','trunk','primary','secondary'],majorColor,'tertiary',tertiaryColor,minorColor]);
             paint(layer,'text-halo-color',palette.halo);
