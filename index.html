@@ -3633,9 +3633,12 @@ body #splashScreen[data-camp] .splash-diamond {background:var(--camp-accent);}
     html[data-color-theme]:not([data-color-theme="castle"]) body #mainMenuPanel.open.theme-preview #themePreviewDone { color: var(--cm-accent); }
     html body #mainMenuPanel.open.theme-preview > .main-menu-body,
     html body #mainMenuPanel.open.theme-preview #displaySection,
+    html body #mainMenuPanel.open.theme-preview #menuPersonalSection,
+    html body #mainMenuPanel.open.theme-preview #menuPersonalSection > .theme-preview-row,
     html body #mainMenuPanel.open.theme-preview #displaySection > .theme-preview-row { display: contents; }
-    html body #mainMenuPanel.open.theme-preview .main-menu-body > :not(#displaySection),
+    html body #mainMenuPanel.open.theme-preview .main-menu-body > :not(#displaySection):not(#menuPersonalSection),
     html body #mainMenuPanel.open.theme-preview #displaySection > :not(.theme-preview-row),
+    html body #mainMenuPanel.open.theme-preview #menuPersonalSection > :not(.theme-preview-row),
     html body #mainMenuPanel.open.theme-preview .theme-preview-row > .sheet-toggle-copy { display: none !important; }
     html body #mainMenuPanel.open.theme-preview #colorThemePicker { grid-column: 1 / -1; grid-row: 2; padding: 2px; }
     html body #mainMenuPanel.open.theme-preview #nightBtn { grid-column: 1; grid-row: 3; width: 100%; max-width: none; }
@@ -38635,8 +38638,8 @@ html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip #end
       });
     }
 
-    put(personal, [$('mapBuilderMenuRow'), $('crewMenuRow'), $('userIconRow'), $('castleSkipIntroRow')]);
-    put(mapLook, [row('nightBtn'), $('colorThemeRow'), $('mapDetailsRow'), row('trafficBtn'), row('mapWeatherToggle'), $('skyLifeRow'), $('mapScaleRow')]);
+    put(personal, [$('mapBuilderMenuRow'), $('crewMenuRow'), $('colorThemeRow'), $('userIconRow'), row('mapWeatherToggle'), $('skyLifeRow'), $('castleSkipIntroRow')]);
+    put(mapLook, [row('nightBtn'), row('trafficBtn'), $('mapDetailsRow'), $('mapScaleRow')]);
     put(driving, [row('avoidTrafficToggle'), row('avoidTollsToggle'), row('avoidHighwaysToggle'),
       $('voiceBtn') && $('voiceBtn').closest('.main-menu-voice'), $('cxOfflineSettings'), $('vehicleSection')]);
     put(screen, [$('searchPositionRow'), row('wakeBtn'), row('fsBtn')]);
@@ -38661,7 +38664,7 @@ html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip #end
       placed.add(el);
     });
 
-    [personal, mapLook, driving, screen, about].forEach(function (s) {
+    [driving, mapLook, screen, personal, about].forEach(function (s) {
       body.appendChild(s);
     });
 
