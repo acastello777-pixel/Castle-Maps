@@ -58,7 +58,7 @@
 
     // --- Grip & Gravel Drift Angles ---
     normalGrip: 6.4,                // 1/s baseline normal lateral tire grip (per-surface overrides)
-    driftGrip: 2.15,                // 1/s baseline drift lateral tire grip (lower = wider slide)
+    driftGrip: 1.35,                // 1/s baseline drift lateral tire grip (lower = wider sweeping slide)
     driftSlipAngle: 30.0,           // deg target slip angle during a balanced drift
     driftDeepSlipAngle: 38.0,       // deg target slip angle when steering deeper into corner
     driftCounterSlipAngle: 26.0,    // deg steady slip angle while holding counter-steer
@@ -77,7 +77,7 @@
     // --- Drift Assist, Counter-Steer & Exit Boost ---
     driftAssistStrength: 7.2,       // proportional drift-angle stabilizer gain
     driftAssistDamping: 1.85,       // derivative damping gain (smooth, zero wobble)
-    driftTurnAuthority: 1.85,       // corner carving authority while sliding
+    driftTurnAuthority: 1.25,       // corner carving authority while sliding
     driftThrottleKick: 3.4,         // sideways rear drive on throttle during gravel/loose slides
     driftExitSnapGrip: 8.5,         // 1/s velocity-to-heading alignment rate when straightening stick
     driftExitBoost: 2.6,            // m/s subtle forward speed boost on clean drift exit
@@ -112,11 +112,11 @@
   }
 
   var SURFACES = {
-    gravel:   { id: 'gravel',   grip: 6.4,  driftGrip: 2.15, drag: 0.19, maxSpeed: 58,      driftBias: 1.00, slipDrag: 0.12, splashDrag: 0,    label: 'GRAVEL' },
-    tarmac:   { id: 'tarmac',   grip: 10.6, driftGrip: 3.35, drag: 0.14, maxSpeed: 64,      driftBias: 0.80, slipDrag: 0.15, splashDrag: 0,    label: 'TARMAC' },
-    water:    { id: 'water',    grip: 4.8,  driftGrip: 2.10, drag: 0.24, maxSpeed: 54,      driftBias: 1.05, slipDrag: 0.18, splashDrag: 0.28, label: 'WATER'  },
-    offtrack: { id: 'offtrack', grip: 3.8,  driftGrip: 1.85, drag: 0.62, maxSpeed: 36,      driftBias: 1.10, slipDrag: 0.26, splashDrag: 0,    label: 'ROUGH'  },
-    city:     { id: 'city',     grip: 9.8,  driftGrip: 3.20, drag: 0.15, maxSpeed: 71.5264, driftBias: 0.85, slipDrag: 0.14, splashDrag: 0,    label: 'ROAD'   },
+    gravel:   { id: 'gravel',   grip: 6.4,  driftGrip: 1.35, drag: 0.19, maxSpeed: 58,      driftBias: 1.00, slipDrag: 0.12, splashDrag: 0,    label: 'GRAVEL' },
+    tarmac:   { id: 'tarmac',   grip: 10.6, driftGrip: 2.10, drag: 0.14, maxSpeed: 64,      driftBias: 0.80, slipDrag: 0.15, splashDrag: 0,    label: 'TARMAC' },
+    water:    { id: 'water',    grip: 4.8,  driftGrip: 1.30, drag: 0.24, maxSpeed: 54,      driftBias: 1.05, slipDrag: 0.18, splashDrag: 0.28, label: 'WATER'  },
+    offtrack: { id: 'offtrack', grip: 3.8,  driftGrip: 1.15, drag: 0.62, maxSpeed: 36,      driftBias: 1.10, slipDrag: 0.26, splashDrag: 0,    label: 'ROUGH'  },
+    city:     { id: 'city',     grip: 9.8,  driftGrip: 2.00, drag: 0.15, maxSpeed: 71.5264, driftBias: 0.85, slipDrag: 0.14, splashDrag: 0,    label: 'ROAD'   },
     wet:      { id: 'wet',      grip: 7.0,  driftGrip: 2.40, drag: 0.18, maxSpeed: 60,      driftBias: 1.05, slipDrag: 0.14, splashDrag: 0.04, label: 'WET'    },
     snow:     { id: 'snow',     grip: 4.4,  driftGrip: 1.80, drag: 0.22, maxSpeed: 52,      driftBias: 1.18, slipDrag: 0.12, splashDrag: 0,    label: 'SNOW'   }
   };
@@ -468,7 +468,8 @@
       // widened slightly when counter-steering and tightened when steering in.
       var speedNorm = clamp(absFwd / 32, 0.30, 1.15);
       var arcMod = clamp(1.0 + steerRel * 0.28, 0.68, 1.32);
-      var velTurnRate = dDir * (dGrip * Math.sin(clamp(alpha, 0.05, 1.05)) * 0.65 + clamp(alpha, 0.05, 0.85) * C.driftTurnAuthority * 0.55 * speedNorm) * arcMod;
+      var gripMod = steerRel >= 0 ? lerp(1.0, 1.32, steerRel) : lerp(1.0, 0.42, -steerRel);
+      var velTurnRate = dDir * (dGrip * gripMod * Math.sin(clamp(alpha, 0.05, 1.05)) * 0.72 + clamp(alpha, 0.05, 0.85) * C.driftTurnAuthority * 0.35 * speedNorm) * arcMod;
 
       // PD angle stabilizer holds visual heading cleanly at targetAlpha relative to velocity
       var angleErr = targetAlpha - alpha;
@@ -507,7 +508,13 @@
       var targetFwd = Math.sqrt(Math.max(0, preSnapSpd * preSnapSpd - vLat * vLat));
       vFwd = vFwd >= 0 ? targetFwd : -targetFwd;
     } else {
-      vLat *= Math.exp(-latGrip * dt);
+      // Counter-steering widens the drift arc for long sweepers; steering in tightens for hairpins
+      var effLatGrip = latGrip;
+      if (s.driftDir !== 0) {
+        var sr = steer * s.driftDir;
+        effLatGrip *= sr >= 0 ? lerp(1.0, 1.32, sr) : lerp(1.0, 0.42, -sr);
+      }
+      vLat *= Math.exp(-effLatGrip * dt);
     }
 
     // Subtle rally throttle-out kick on loose surfaces while drifting on gas
