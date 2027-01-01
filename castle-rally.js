@@ -18,12 +18,24 @@
   // override any key below to customize rally-stage feel, camera lag & roll.
   // =========================================================================
   var RALLY_HANDLING = {
-    cameraFollowLag: 0.28,       // s chase camera rotational lag during a drift (shows slip angle)
-    cameraGripFollow: 8.5,       // 1/s chase camera rotational follow rate in normal grip
-    cameraDriftSlipTrack: 0.85,  // 0..1 how strongly camera tracks velocity vector during a slide
-    cameraGripSlipTrack: 0.45,   // 0..1 subtle velocity tracking in normal grip
-    bodyRollStrength: 0.125,     // rad (~7.2 deg) Z-axis chassis tilt when cornering
-    bodyRollDriftBonus: 0.045    // rad extra Z-axis tilt leaning into a sustained drift
+    // --- Hardpack-style chase camera tunables ---
+    cameraHeight: 2.15,          // m chase camera height above car ground (lower = faster feel)
+    cameraTiltDeg: 10.5,         // deg downward pitch of chase camera
+    cameraClosePortrait: 0.56,   // fraction of screen width the car occupies at rest in portrait (within 0.40..0.70)
+    cameraCloseLandscape: 0.55,  // fraction of screen width in landscape
+    cameraFollowLag: 0.42,       // s chase camera rotational lag during a drift (so car's side shows)
+    cameraGripFollow: 5.2,       // 1/s chase camera rotational follow rate in normal grip
+    cameraDriftSlipTrack: 0.92,  // 0..1 how strongly camera follows travel velocity during a slide
+    cameraGripSlipTrack: 0.55,   // 0..1 travel velocity blending during normal cornering
+    cameraCornerLook: 0.14,      // rad subtle look-into-corner yaw anticipation from steer/yawRate
+    cameraSideSwing: 0.62,       // m lateral camera offset opposite slide so car flank & apex read clearly
+    cameraBaseFovPortrait: 82,   // deg base vertical FOV in portrait
+    cameraSpeedFovPortrait: 11,  // deg subtle speed-based FOV widen in portrait
+    cameraBaseFovLandscape: 58,  // deg base vertical FOV in landscape
+    cameraSpeedFovLandscape: 12, // deg subtle speed-based FOV widen in landscape
+    // --- Chassis suspension tunables ---
+    bodyRollStrength: 0.145,     // rad (~8.3 deg) Z-axis chassis tilt away from cornering
+    bodyRollDriftBonus: 0.055    // rad extra Z-axis tilt leaning into a sustained drift
   };
 
   // Exposed car definition (compatible with future car/sound hooks)
@@ -1576,33 +1588,45 @@
   }
 
   function updateCamera3(dt) {
+    // Softly follow car position (zero jitter, slight lateral swing in drifts)
     st.camX = st.x;
     st.camY = st.y;
     var dBlend = st.driftBlend || 0;
     var target = st.heading;
     var fwd = st.vx * Math.sin(st.heading) - st.vy * Math.cos(st.heading);
-    if (st.speed > 5 && fwd > 2) {
-      var slip = wrapAngle(Math.atan2(st.vx, -st.vy) - st.heading);
-      if (Math.abs(slip) < 1.35) {
-        // Track velocity vector more strongly during a drift so the sideways slip angle reads clearly
+    var slip = 0;
+    if (st.speed > 4 && fwd > 1.5) {
+      slip = wrapAngle(Math.atan2(st.vx, -st.vy) - st.heading);
+      if (Math.abs(slip) < 1.45) {
+        // Blend velocity direction with heading; in slides follow travel strongly so the car's side shows
         var slipWeight = lerp(RALLY_HANDLING.cameraGripSlipTrack, RALLY_HANDLING.cameraDriftSlipTrack, dBlend);
         target += slip * slipWeight;
       }
+    } else if (st.speed > 4 && fwd < -1.5) {
+      target = Math.atan2(-st.vx, st.vy);
     }
-    var camLag = (carPhys && carPhys.config && carPhys.config.cameraFollowLag) || RALLY_HANDLING.cameraFollowLag;
-    var gripFollow = (carPhys && carPhys.config && carPhys.config.cameraGripFollow) || RALLY_HANDLING.cameraGripFollow;
-    var driftFollow = 1 / Math.max(0.08, camLag);
-    var followRate = lerp(gripFollow, driftFollow, dBlend);
+    // Look slightly into the upcoming corner based on steering and yaw rate
+    var cornerLookTarget = clamp((st.steer * 0.65 + (st.yawRate || 0) * 0.18) * clamp(st.speed / 16, 0, 1), -1, 1) * RALLY_HANDLING.cameraCornerLook;
+    st.camCornerLook = (st.camCornerLook || 0) + (cornerLookTarget - (st.camCornerLook || 0)) * (1 - Math.exp(-4.2 * dt));
+
+    var camLag = RALLY_HANDLING.cameraFollowLag;
+    var gripFollow = RALLY_HANDLING.cameraGripFollow;
+    var driftFollow = 1 / Math.max(0.12, camLag);
+    var followRate = lerp(gripFollow, driftFollow, clamp(dBlend + Math.min(1, Math.abs(slip) * 1.4) * 0.5, 0, 1));
     var diff = wrapAngle(target - st.camAngle);
     st.camAngle = wrapAngle(st.camAngle + diff * (1 - Math.exp(-followRate * dt)));
 
+    // Subtle lateral camera swing opposite the slide so the car's side and exit apex open up
+    var sideSwingTarget = clamp(slip * 1.35, -1, 1) * RALLY_HANDLING.cameraSideSwing * clamp(st.speed / 14, 0, 1);
+    st.camSideSwing = (st.camSideSwing || 0) + (sideSwingTarget - (st.camSideSwing || 0)) * (1 - Math.exp(-4.0 * dt));
+
     var sp = clamp((st.speed - 5) / 49, 0, 1);
     st.camSpeed += (sp - st.camSpeed) * (1 - Math.exp(-3.2 * dt));
-    var targetLag = clamp((st.accelLong || 0) * 0.036, -0.35, 0.95);
+    var targetLag = clamp((st.accelLong || 0) * 0.032, -0.32, 0.78);
     st.camAccelLag += (targetLag - (st.camAccelLag || 0)) * (1 - Math.exp(-4.5 * dt));
-    var lift = st.airborne ? clamp(.12 + st.z * .09, 0, .6) : 0;
-    st.camLift += (lift - st.camLift) * (1 - Math.exp(-6 * dt));
-    st.camHeight += (st.worldY - st.camHeight) * (1 - Math.exp(-14 * dt));
+    var lift = st.airborne ? clamp(.18 + st.z * .14, 0, .95) : 0;
+    st.camLift += (lift - st.camLift) * (1 - Math.exp(-5.5 * dt));
+    st.camHeight += (st.worldY - st.camHeight) * (1 - Math.exp(-11 * dt));
   }
 
   // Geometry builder used only during scene creation.  // Geometry builder used only during scene creation.
@@ -2740,22 +2764,28 @@ var shadowBase=new Float32Array(shadowAttr.array);
     r.shadowAttr.needsUpdate=true;
     r.carShadowMat.opacity=r.shadowsEnabled?clamp(.85-st.z*.02,.65,.75+st.z*.04):clamp(.95-st.z*.035,.7,.95);
 
-    // Low chase camera with speed-widening FOV (60->78 landscape, 84->100 portrait), accel lag & road vibration
+    // Low, close Hardpack-style chase camera with soft yaw lag, corner look-ahead & subtle speed FOV
     var portrait=h>=w;
-    var baseVfov=portrait?84:60;
-    var speedFovT=clamp((st.speed-8)/48,0,1);
-    var vfov=baseVfov+speedFovT*(portrait?16:18);
+    var baseVfov=portrait?RALLY_HANDLING.cameraBaseFovPortrait:RALLY_HANDLING.cameraBaseFovLandscape;
+    var speedFovT=clamp((st.camSpeed||0),0,1);
+    var vfov=baseVfov+speedFovT*(portrait?RALLY_HANDLING.cameraSpeedFovPortrait:RALLY_HANDLING.cameraSpeedFovLandscape);
     var aspect=w/h;
     var baseFocal=(h*.5)/Math.tan(baseVfov*Math.PI/360);
     var focal=(h*.5)/Math.tan(vfov*Math.PI/360);
-    var desiredWidth=portrait?w*.525:Math.min(w*.52,h*.78);
-    var horizontal=baseFocal*2.12/desiredWidth+1.65;
-    horizontal*=1+(st.camSpeed||0)*.065;
+    var desiredWidth=portrait?w*RALLY_HANDLING.cameraClosePortrait:Math.min(w*RALLY_HANDLING.cameraCloseLandscape,h*.80);
+    var horizontal=baseFocal*2.12/desiredWidth+1.30;
+    horizontal*=1+(st.camSpeed||0)*.05;
     horizontal+=(st.camAccelLag||0);
     var fx=Math.sin(st.camAngle),fy=-Math.cos(st.camAngle);
+    var crx=Math.cos(st.camAngle),cry=Math.sin(st.camAngle);
+    var sideSwing=st.camSideSwing||0;
     var cam=r.camera;
-    var tilt=14*Math.PI/180;
-    cam.position.set(st.camX-fx*horizontal,st.camHeight+2.85+(st.camLift||0),st.camY-fy*horizontal);
+    var tilt=RALLY_HANDLING.cameraTiltDeg*Math.PI/180;
+    cam.position.set(
+      st.camX-fx*horizontal+crx*sideSwing,
+      st.camHeight+RALLY_HANDLING.cameraHeight+(st.camLift||0),
+      st.camY-fy*horizontal+cry*sideSwing
+    );
     var shakeX=0,shakeY=0;
     var roadVib = (!st.airborne && st.speed > 10) ? clamp((st.speed - 10) / 46, 0, 1) * (st.surface === 'tarmac' ? 0.14 : st.surface === 'water' ? 0.42 : st.surface === 'offtrack' ? 0.55 : 0.28) : 0;
     var totalShake = Math.min(3.5, Math.max(st.shake || 0, roadVib));
@@ -2763,8 +2793,8 @@ var shadowBase=new Float32Array(shadowAttr.array);
       shakeY=(Math.sin(now*.071)+Math.sin(now*.137)*.45)*totalShake*.016;
       shakeX=(Math.sin(now*.053+1.2)+Math.cos(now*.119)*.4)*totalShake*.011;
       cam.position.y+=shakeY;
-      cam.position.x+=Math.cos(st.camAngle)*shakeX;
-      cam.position.z+=Math.sin(st.camAngle)*shakeX;
+      cam.position.x+=crx*shakeX;
+      cam.position.z+=cry*shakeX;
     }
     // Cover the camera's near plane as well as its centre, including ramps.
     var floorC=Math.max(r.terrainMeshHeight(cam.position.x,cam.position.z),elevation(cam.position.x,cam.position.z,st.trackIdx,true)+.10);
@@ -2772,14 +2802,16 @@ var shadowBase=new Float32Array(shadowAttr.array);
     var floorA=Math.max(r.terrainMeshHeight(aheadX,aheadY),elevation(aheadX,aheadY,st.trackIdx,true)+.10);
     var minCamY=Math.max(floorC,floorA)+.7;
     if(cam.position.y<minCamY)cam.position.y=minCamY;
+    var lookAngle=st.camAngle+(st.camCornerLook||0);
+    var lfx=Math.sin(lookAngle),lfy=-Math.cos(lookAngle);
     var viewTilt=tilt-shakeY*.12;
-    r.target.set(cam.position.x+fx*Math.cos(viewTilt),cam.position.y-Math.sin(viewTilt),cam.position.z+fy*Math.cos(viewTilt));
+    r.target.set(cam.position.x+lfx*Math.cos(viewTilt),cam.position.y-Math.sin(viewTilt),cam.position.z+lfy*Math.cos(viewTilt));
     cam.lookAt(r.target);
     cam.fov=vfov;cam.aspect=aspect;
     cam.updateProjectionMatrix();
     // Place the horizon near the bottom of the upper portion of the screen.
     var naturalHorizon=.5-focal*Math.tan(tilt)/h;
-    var horizonTarget=portrait?.485:.44;
+    var horizonTarget=portrait?.47:.43;
     cam.projectionMatrix.elements[9]+=(horizonTarget-naturalHorizon)*2;
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     cam.updateMatrixWorld();
