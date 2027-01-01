@@ -5823,14 +5823,33 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
       const q=reduced?1:seg(t,.15,1.75);
       if(q>=1)tf(celestialRise,'translate(0 0)');
       else{
-        const e=1.25*q+.5*q*q-.75*q*q*q;
+        // Circular arc from low off the left edge to the current position, bulging upward.
+        const e=smooth(q);
         const sx=bounds.x-rad-10;
         const sy=Math.max(cy+30,Math.min(cy+90,260));
-        const controlX=mix(sx,cx,.55);
-        const controlY=Math.max(bounds.y+rad,Math.min(cy-35,cy-(cx-sx)*.12));
-        const u=1-e;
-        const x=u*u*sx+2*u*e*controlX+e*e*cx;
-        const y=u*u*sy+2*u*e*controlY+e*e*cy;
+        const dx=cx-sx,dy=cy-sy,chord=Math.hypot(dx,dy);
+        let x=cx,y=cy;
+        if(chord>1){
+          // Sagitta (bulge) of the arc: a clearly curved arch that stays inside the sky.
+          let h=Math.min(chord*.48,Math.max(40,chord*.45));
+          const topLimit=bounds.y+rad+2;
+          let px=0,py=0,R=1,a0=0,da=0;
+          for(let k=0;k<10;k++){
+            R=(chord*chord/4+h*h)/(2*h);
+            let nx=-dy/chord,ny=dx/chord;
+            if(ny<0){nx=-nx;ny=-ny;} // centre below the chord so the arc bulges upward
+            px=(sx+cx)/2+nx*(R-h);py=(sy+cy)/2+ny*(R-h);
+            a0=Math.atan2(sy-py,sx-px);
+            da=Math.atan2(cy-py,cx-px)-a0;
+            if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;
+            let minY=Infinity;
+            for(let i=0;i<=16;i++){const an=a0+da*i/16;minY=Math.min(minY,py+R*Math.sin(an));}
+            if(minY>=topLimit||h<8)break;
+            h*=.8;
+          }
+          const ang=a0+da*e;
+          x=px+R*Math.cos(ang);y=py+R*Math.sin(ang);
+        }
         tf(celestialRise,'translate('+fmt(x-cx)+' '+fmt(y-cy)+')');
       }
     }
