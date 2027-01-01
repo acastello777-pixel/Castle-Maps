@@ -2011,7 +2011,7 @@
       if (len < 0.8) continue;
       var a = node(s.ax, s.ay), b = node(s.bx, s.by);
       if (a === b) continue;
-      var e = { a: a, b: b, len: len, hw: s.hw, cls: s.cls, i: edges.length };
+      var e = { a: a, b: b, len: len, hw: s.hw, cls: s.cls, i: edges.length, src: s };
       edges.push(e);
       a.out.push({ e: e, fwd: true });
       b.out.push({ e: e, fwd: false });
@@ -2032,9 +2032,9 @@
         // split? simpler: connect to both ends of that segment via virtual edges
         var ea = node(sg.ax, sg.ay), eb = node(sg.bx, sg.by);
         if (ea === n || eb === n) continue;
-        var e1 = { a: n, b: ea, len: Math.hypot(ea.x - n.x, ea.y - n.y), hw: sg.hw, cls: sg.cls, i: edges.length };
+        var e1 = { a: n, b: ea, len: Math.hypot(ea.x - n.x, ea.y - n.y), hw: sg.hw, cls: sg.cls, i: edges.length, src: sg };
         edges.push(e1); n.out.push({ e: e1, fwd: true }); ea.out.push({ e: e1, fwd: false });
-        var e2 = { a: n, b: eb, len: Math.hypot(eb.x - n.x, eb.y - n.y), hw: sg.hw, cls: sg.cls, i: edges.length };
+        var e2 = { a: n, b: eb, len: Math.hypot(eb.x - n.x, eb.y - n.y), hw: sg.hw, cls: sg.cls, i: edges.length, src: sg };
         edges.push(e2); n.out.push({ e: e2, fwd: true }); eb.out.push({ e: e2, fwd: false });
         break;
       }
@@ -2140,11 +2140,12 @@
     if (!traffic.edges || !traffic.edges.length || traffic.cars.length >= traffic.max) return;
     var pp = trFromLL(st.lng, st.lat);
     var W = st.viewW || window.innerWidth, H = st.viewH || window.innerHeight;
+    var candidate = null;
     for (var tries = 0; tries < 14; tries++) {
       var e = traffic.edges[Math.floor(trRand() * traffic.edges.length)];
       var d = Math.hypot((e.a.x + e.b.x) / 2 - pp[0], (e.a.y + e.b.y) / 2 - pp[1]);
       if (d < 55 || d > 330) continue;
-      var c = trafficTake();
+      var c = candidate || (candidate = trafficTake());
       c.e = e; c.fwd = trRand() < 0.5; c.s = trRand() * e.len; c.v = 0; c.prev = null; c.next = null;
       c.color = TRAFFIC_COLORS[Math.floor(trRand() * TRAFFIC_COLORS.length)];
       c.kind = TRAFFIC_KINDS[Math.floor(trRand() * TRAFFIC_KINDS.length)];
@@ -2166,7 +2167,132 @@
       traffic.cars.push(c);
       return;
     }
+    if (candidate) trafficRelease(candidate);
   }
+  function trafficRelease(c) {
+    if (!traffic.pool) traffic.pool = [];
+    if (traffic.pool.length < traffic.max) traffic.pool.push(c);
+  }
+  function trafficElevation(c) {
+    var sg = c.e && c.e.src;
+    if (!sg) return 0;
+    if (sg.lvl === 1) return 1;
+    if (!sg.ramp) return 0;
+    var dx = sg.bx - sg.ax, dy = sg.by - sg.ay, l2 = dx * dx + dy * dy;
+    var x = (c.lng - roads.refLng) * roads.kx, y = (c.lat - roads.refLat) * 111320;
+    var u = l2 > 0 ? clamp(((x - sg.ax) * dx + (y - sg.ay) * dy) / l2, 0, 1) : 0;
+    return sg.ea + (sg.eb - sg.ea) * u;
+  }
+  function trafficSameLevel(c) {
+    return Math.abs(trafficElevation(c) - (st.elev || 0)) < 0.45;
+  }
+
+  var trLL = [0, 0];
+  function trafficAheadMatch(c, m, pp, W, H) {
+    var dx = c.x - pp[0], dy = c.y - pp[1];
+    var ahead = dx * Math.sin(st.heading) + dy * Math.cos(st.heading);
+    if (ahead < 12 || ahead > 400 || !trafficSameLevel(c)) return false;
+    trLL[0] = c.lng; trLL[1] = c.lat;
+    var q = m.project(trLL);
+    return q.x >= 12 && q.x <= W - 12 && q.y >= 45 && q.y <= H - 30;
+  }
+  // Keep two cars just inside the far visible edge, ahead in the driving direction.
+  function trafficSpawnAhead(m) {
+    if (!traffic.edges || !traffic.edges.length) return;
+    var W = st.viewW || window.innerWidth, H = st.viewH || window.innerHeight;
+    var pp = trFromLL(st.lng, st.lat);
+    var count = 0;
+    for (var i = 0; i < traffic.cars.length; i++) if (trafficAheadMatch(traffic.cars[i], m, pp, W, H)) count++;
+    if (count >= 2) return;
+    var hx = Math.sin(st.heading), hy = Math.cos(st.heading);
+    trLL[0] = st.lng; trLL[1] = st.lat;
+    var origin = m.project(trLL), ox = origin.x, oy = origin.y;
+    trLL[0] = traffic.refLng + (pp[0] + hx * 12) / traffic.kx;
+    trLL[1] = traffic.refLat + (pp[1] + hy * 12) / 111320;
+    var next = m.project(trLL), sx = next.x - ox, sy = next.y - oy, sl = Math.hypot(sx, sy);
+    if (sl < 0.001) return;
+    sx /= sl; sy /= sl;
+    // Distance in screen pixels from the player to the visible edge ahead.
+    var edge = 1e9, left = 18, right = W - 18, top = Math.max(72, H * 0.10), bottom = H - 100;
+    if (sx > 0.001) edge = Math.min(edge, (right - ox) / sx);
+    else if (sx < -0.001) edge = Math.min(edge, (left - ox) / sx);
+    if (sy > 0.001) edge = Math.min(edge, (bottom - oy) / sy);
+    else if (sy < -0.001) edge = Math.min(edge, (top - oy) / sy);
+    if (!(edge > 0) || edge > 1e8) return;
+
+    for (var n = count; n < 2; n++) {
+      var foundEdge = null, foundU = 0;
+      var fractions = n === 0 ? AHEAD_FIRST : AHEAD_SECOND;
+      for (var f = 0; f < fractions.length && !foundEdge; f++) {
+        var fr = fractions[f];
+        trLL[0] = ox + sx * edge * fr; trLL[1] = oy + sy * edge * fr;
+        var geo = m.unproject(trLL);
+        var tx = (geo.lng - traffic.refLng) * traffic.kx, ty = (geo.lat - traffic.refLat) * 111320;
+        var best = 1e9;
+        // Consider a point on every edge; this runs only when an ahead car is needed.
+        for (var k = 0; k < traffic.edges.length; k++) {
+          var e = traffic.edges[k];
+          if (e.cls === 'service' || e.len < 2) continue;
+          var dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, l2 = dx * dx + dy * dy;
+          if (!l2) continue;
+          var align = (dx * hx + dy * hy) / e.len;
+          if (Math.abs(align) < 0.65) continue;
+          var u = clamp(((tx - e.a.x) * dx + (ty - e.a.y) * dy) / l2, 0.05, 0.95);
+          var x = e.a.x + dx * u, y = e.a.y + dy * u;
+          var ax = x - pp[0], ay = y - pp[1];
+          var forward = ax * hx + ay * hy, lateral = Math.abs(ax * hy - ay * hx);
+          if (forward < 35 || forward > 380 || lateral > 18 + forward * 0.18) continue;
+          var src = e.src;
+          var high = src ? (src.lvl === 1 ? 1 : src.ramp ? src.ea + (src.eb - src.ea) * 0.5 : 0) : 0;
+          if (Math.abs(high - (st.elev || 0)) >= 0.45) continue;
+          var score = Math.hypot(x - tx, y - ty) + lateral * 0.6 + (1 - Math.abs(align)) * 30;
+          if (score >= best) continue;
+          var close = false;
+          for (var j = 0; j < traffic.cars.length; j++) {
+            var o = traffic.cars[j];
+            if (Math.hypot(o.x - x, o.y - y) < 15) { close = true; break; }
+          }
+          if (close) continue;
+          best = score; foundEdge = e; foundU = u;
+        }
+      }
+      if (!foundEdge) continue;
+      if (traffic.cars.length >= traffic.max) {
+        // Reuse the least useful car behind or outside the view.
+        var victim = -1, worst = -1e9;
+        for (var v = 0; v < traffic.cars.length; v++) {
+          var old = traffic.cars[v];
+          if (trafficAheadMatch(old, m, pp, W, H)) continue;
+          var odx = old.x - pp[0], ody = old.y - pp[1];
+          var oldAhead = odx * hx + ody * hy;
+          var rank = Math.hypot(odx, ody) + (oldAhead < 0 ? 300 : 0);
+          if (rank > worst) { worst = rank; victim = v; }
+        }
+        if (victim < 0) return;
+        trafficDrop(victim);
+      }
+      var c = trafficTake();
+      c.e = foundEdge;
+      var same = ((foundEdge.b.x - foundEdge.a.x) * hx + (foundEdge.b.y - foundEdge.a.y) * hy) >= 0;
+      // Mostly cars going the same way; occasionally one oncoming in the other lane.
+      var oncoming = n === 1 && trRand() < 0.3;
+      c.fwd = oncoming ? !same : same;
+      c.s = (c.fwd ? foundU : 1 - foundU) * foundEdge.len;
+      c.prev = null; c.next = null;
+      c.color = TRAFFIC_COLORS[Math.floor(trRand() * TRAFFIC_COLORS.length)];
+      c.kind = TRAFFIC_KINDS[Math.floor(trRand() * TRAFFIC_KINDS.length)];
+      c.cruiseMul = 0.85 + trRand() * 0.3; c.braking = false; c.spin = 0; c.bumpT = 0;
+      c.id = Math.floor(trRand() * 1e9);
+      c.lane = trLaneOffset(foundEdge);
+      c.v = Math.max(trCruise(foundEdge.cls), oncoming ? 0 : Math.min(Math.abs(st.speed) * 0.75, trCruise(foundEdge.cls) * 1.6));
+      trSyncLL(c);
+      if (wallBlockedLL(c.lng, c.lat)) { trafficRelease(c); continue; }
+      traffic.cars.push(c);
+    }
+  }
+  var AHEAD_FIRST = [0.90, 0.78, 0.64, 0.48];
+  var AHEAD_SECOND = [0.60, 0.76, 0.88, 0.45, 0.32];
+
   // Distance along the car's path to another car ahead (same direction), or Infinity.
   function trGapAhead(c, o) {
     if (o === c) return Infinity;
@@ -2184,7 +2310,7 @@
     if (traffic.refLng !== roads.refLng || traffic.refLat !== roads.refLat || !traffic.edges) buildTrafficGraph();
     if (!traffic.edges) return;
     var t0 = performance.now();
-    if (now - traffic.spawnAt > 450) { traffic.spawnAt = now; trafficSpawn(m); if (traffic.cars.length < 4) trafficSpawn(m); }
+    if (now - traffic.spawnAt > 450) { traffic.spawnAt = now; trafficSpawnAhead(m); trafficSpawn(m); if (traffic.cars.length < 4) trafficSpawn(m); }
     var pp = trFromLL(st.lng, st.lat);
     var cars = traffic.cars;
     for (var i = cars.length - 1; i >= 0; i--) {
@@ -2264,7 +2390,7 @@
       var c = cars[i];
       var dx = pp[0] - c.x, dy = pp[1] - c.y;
       var d = Math.hypot(dx, dy);
-      if (d > 4.6 || d < 1e-4) continue;
+      if (d > 4.6 || d < 1e-4 || !trafficSameLevel(c)) continue;
       // Oriented overlap check (cars are ~4.5 m long, ~1.9 m wide): use long/lat extents loosely.
       var nx = dx / d, ny = dy / d;
       var overlap = 4.6 - d;
@@ -2311,7 +2437,8 @@
       var len = 4.4 * ppm, wid = 1.9 * ppm;
       var ang = c.heading + (c.spin || 0) - camRad;
       if (chase) ang = (1 - t) * ang;
-      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(ang);
+      var trElev = trafficElevation(c);
+      ctx.save(); ctx.translate(p.x, p.y - trElev * clamp(ppm * 3.2, 12, 25)); ctx.rotate(ang);
       ctx.fillStyle = 'rgba(30,26,22,.18)';
       roundRect(ctx, -wid * 0.5 + 1.2, -len * 0.5 + 1.6, wid, len, wid * 0.28); ctx.fill();
       ctx.fillStyle = c.color;
