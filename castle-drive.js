@@ -1038,6 +1038,7 @@
       st.coinSpawnAt = 0;
       st.headlightBlink = 0.6;
       st.steerSmooth = 0;
+      st.elevInit = true;
       snapCarToRoad(m, true);
     }
     try { m.stop(); } catch (e) {}
@@ -2567,6 +2568,15 @@
     if (!roads.ready) return;
     var p = toLocal(st.lng, st.lat);
     st.onRamp = false;
+    if (st.elevInit) {
+      st.elevInit = false;
+      var ns = nearestSeg(p[0], p[1], 30);
+      if (ns && ns.d <= ns.s.hw / 2 + 1) {
+        var initial = ns.s.lvl === 1 ? 1 : 0;
+        if (ns.s.ramp) initial = ns.s.ea + (ns.s.eb - ns.s.ea) * ns.u;
+        st.elev = initial; st.level = initial >= 0.5 ? 1 : 0;
+      }
+    }
     var target = roadElevationAt(p[0], p[1]);
     var prev = st.elev || 0;
     st.elev = prev + (target - prev) * (1 - Math.exp(-dt * 6));
@@ -2598,43 +2608,82 @@
     }
     return false;
   }
+  var deckLL = [0, 0];
   function drawElevatedDecks(ctx, m, night) {
     if (!roads.ready || !rampInfo.elevated) return;
     var W = st.viewW || window.innerWidth, H = st.viewH || window.innerHeight;
     var ppm = st.pxPerM || pxPerMeter(m);
-    var refChanged = roads.refLng;
+    var segs = roads.elevatedSegs;
+    if (!segs || roads.elevatedFor !== roads.segs || roads.elevatedCount !== roads.segs.length) {
+      segs = [];
+      for (var q = 0; q < roads.segs.length; q++) if (roads.segs[q].lvl === 1 || roads.segs[q].ramp) segs.push(roads.segs[q]);
+      roads.elevatedSegs = segs; roads.elevatedFor = roads.segs; roads.elevatedCount = roads.segs.length;
+    }
+    // Project each deck once per frame into cached fields on the segment.
+    for (var i = 0; i < segs.length; i++) {
+      var sg = segs[i];
+      sg.dvis = false;
+      if (sg.dRefLng !== roads.refLng || sg.dRefLat !== roads.refLat) {
+        sg.dALng = wrapLng(roads.refLng + sg.ax / roads.kx); sg.dALat = roads.refLat + sg.ay / 111320;
+        sg.dBLng = wrapLng(roads.refLng + sg.bx / roads.kx); sg.dBLat = roads.refLat + sg.by / 111320;
+        sg.dRefLng = roads.refLng; sg.dRefLat = roads.refLat;
+      }
+      try {
+        deckLL[0] = sg.dALng; deckLL[1] = sg.dALat;
+        var pa = m.project(deckLL);
+        sg.dax = pa.x; sg.day = pa.y;
+        deckLL[0] = sg.dBLng; deckLL[1] = sg.dBLat;
+        var pb = m.project(deckLL);
+        sg.dbx = pb.x; sg.dby = pb.y;
+      } catch (e) { continue; }
+      if ((sg.dax < -120 && sg.dbx < -120) || (sg.dax > W + 120 && sg.dbx > W + 120) ||
+          (sg.day < -120 && sg.dby < -120) || (sg.day > H + 120 && sg.dby > H + 120)) continue;
+      sg.dvis = true;
+    }
+    var height = clamp(ppm * 3.2, 12, 25);
     ctx.save();
-    ctx.lineCap = 'round';
-    for (var pass = 0; pass < 2; pass++) {
-      for (var i = 0; i < roads.segs.length; i++) {
-        var sg = roads.segs[i];
-        var isDeck = sg.lvl === 1 || sg.ramp;
-        if (!isDeck) continue;
-        var a = fromLocal(sg.ax, sg.ay), b = fromLocal(sg.bx, sg.by);
-        var pa, pb;
-        try { pa = m.project(a); pb = m.project(b); } catch (e) { continue; }
-        if ((pa.x < -60 && pb.x < -60) || (pa.x > W + 60 && pb.x > W + 60) || (pa.y < -60 && pb.y < -60) || (pa.y > H + 60 && pb.y > H + 60)) continue;
-        var wpx = Math.max(3, sg.hw * ppm);
-        var lift = 5; // deck drawn slightly raised
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // Passes: ground shadow, thick side wall, light parapet, dark asphalt, lane dashes.
+    for (var pass = 0; pass < 5; pass++) {
+      if (pass === 0) ctx.strokeStyle = night ? 'rgba(0,0,0,.62)' : 'rgba(35,29,22,.46)';
+      else if (pass === 1) ctx.strokeStyle = night ? '#756b5c' : '#756b5d';
+      else if (pass === 2) ctx.strokeStyle = night ? '#b8ad99' : '#f4efe5';
+      else if (pass === 3) ctx.strokeStyle = night ? '#38342e' : '#777064';
+      else { ctx.strokeStyle = night ? 'rgba(226,211,177,.65)' : 'rgba(244,237,218,.82)'; ctx.setLineDash(DASH_DECK); ctx.lineCap = 'butt'; }
+      for (var k = 0; k < segs.length; k++) {
+        var d = segs[k];
+        if (!d.dvis) continue;
+        var ea = d.ramp ? d.ea : 1, eb = d.ramp ? d.eb : 1;
+        var em = (ea + eb) * 0.5;
+        var wpx = Math.max(3, d.hw * ppm);
+        var x0 = d.dax, y0 = d.day, x1 = d.dbx, y1 = d.dby;
         if (pass === 0) {
-          // Shadow cast on the ground below.
-          ctx.strokeStyle = night ? 'rgba(0,0,0,.38)' : 'rgba(40,32,24,.20)';
-          ctx.lineWidth = wpx + 4;
-          ctx.beginPath(); ctx.moveTo(pa.x + lift, pa.y + lift * 1.3); ctx.lineTo(pb.x + lift, pb.y + lift * 1.3); ctx.stroke();
+          // The shadow falls increasingly far from a ramp as it climbs.
+          x0 += height * 0.65 * ea; y0 += height * 0.85 * ea;
+          x1 += height * 0.65 * eb; y1 += height * 0.85 * eb;
+          ctx.lineWidth = wpx + 3 + 3 * em;
+        } else if (pass === 1) {
+          // Concrete side face below the raised deck.
+          ctx.lineWidth = wpx + 5;
+          var steps = 3;
+          for (var z = steps; z >= 1; z--) {
+            var f = z / steps * 0.48;
+            ctx.beginPath();
+            ctx.moveTo(x0, y0 - height * ea * (1 - f));
+            ctx.lineTo(x1, y1 - height * eb * (1 - f));
+            ctx.stroke();
+          }
+          continue;
         } else {
-          var base = night ? '#3a342c' : '#b9b1a4';
-          ctx.strokeStyle = base;
-          ctx.lineWidth = wpx + 3;
-          ctx.beginPath(); ctx.moveTo(pa.x, pa.y + 2.5); ctx.lineTo(pb.x, pb.y + 2.5); ctx.stroke();
-          ctx.strokeStyle = night ? '#4a4339' : '#d6cfc2';
-          ctx.lineWidth = wpx;
-          ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+          y0 -= height * ea; y1 -= height * eb;
+          ctx.lineWidth = pass === 2 ? wpx + 5 : pass === 3 ? Math.max(1, wpx - 1) : Math.max(1, 0.24 * ppm);
         }
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
       }
     }
-    void refChanged;
     ctx.restore();
   }
+  var DASH_DECK = [10, 13];
 
   function steerCurve(x) {
     var dz = 0.08;
@@ -3054,10 +3103,10 @@
       bearing: rotate ? camFollowHeading() * 180 / Math.PI : 0,
       // Lower and closer as speed builds.
       // Camera rises (more top-down) on the elevated level.
-      pitch: chase ? 57 - speedPart * 6 - elev * 7 + (st.hasTerrain ? clamp(Math.abs(st.grade) * 12, 0, 3) : 0) :
+      pitch: chase ? 57 - speedPart * 6 - elev * 15 + (st.hasTerrain ? clamp(Math.abs(st.grade) * 12, 0, 3) : 0) :
         (st.hasTerrain ? clamp(12 + Math.abs(st.grade) * 38, 10, 26) : 0),
       // Zoom out smoothly as speed rises, and a little more up on the expressway.
-      zoom: (chase ? 18.95 - speedPart * 1.35 - kick * 0.25 : 18.7 - speedPart * 1.15 - kick * 0.2) - elev * 0.45,
+      zoom: (chase ? 18.95 - speedPart * 1.35 - kick * 0.25 : 18.7 - speedPart * 1.15 - kick * 0.2) - elev * 0.65,
       offset: chase ? 1 : 0
     };
   }
@@ -3529,7 +3578,7 @@
     var night=isNightMode();
     var scale = m ? carScale(m) : 0.6;
     var elevNow = st.elev || 0;
-    if (elevNow > 0.01) scale *= 1 + 0.16 * elevNow;
+    if (elevNow > 0.01) scale *= 1 + 0.28 * elevNow;
     st.carScale = scale;
     st.carLengthPx = v.h * scale;
     st.pxPerM = m ? pxPerMeter(m) : 0;
@@ -3537,14 +3586,16 @@
     var angle=chase?(1-t)*angleRad:angleRad;
 
     if(m) drawProjectedHeadlights(ctx,m,blinkPower,cx,cy,angle,scale);
+    var carLift = elevNow * clamp(st.pxPerM * 3.2, 12, 25);
     if (elevNow > 0.02) {
-      // Shadow drops further from the car as it climbs, so the height reads.
-      ctx.save(); ctx.translate(cx + 3 + 7 * elevNow, cy + 4 + 9 * elevNow); ctx.rotate(angle);
-      ctx.fillStyle = 'rgba(20,16,12,' + (0.10 + 0.16 * elevNow).toFixed(3) + ')';
-      ctx.beginPath(); ctx.ellipse(0, 0, v.h * scale * 0.30, v.h * scale * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+      // The shadow separates clearly from the car as it climbs.
+      ctx.save(); ctx.translate(cx + 13 * elevNow + 3, cy - carLift + 15 * elevNow + 3);
+      ctx.fillStyle = '#17130f';
+      ctx.globalAlpha *= 0.58 * Math.min(1, elevNow * 3);
+      ctx.beginPath(); ctx.ellipse(0, 0, Math.max(5, v.wid * st.pxPerM * 0.85), Math.max(8, v.len * st.pxPerM * 0.53), 0, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
-    ctx.save();ctx.translate(cx,cy - 5 * elevNow);ctx.rotate(angle);
+    ctx.save();ctx.translate(cx,cy - carLift);ctx.rotate(angle);
     drawModel(ctx,0,0,garage.car,paintColor(),pitch,scale,doorOpenAmt,blinkPower,false);
     ctx.restore();
   }
@@ -3872,7 +3923,7 @@
     try { if (typeof window.closeRoutePanel === 'function') window.closeRoutePanel(); } catch (e) {}
     try { if (typeof window.dismissSplash === 'function') window.dismissSplash(true); } catch (e) {}
 
-    try { m.stop(); } catch (e) {} 
+    try { m.stop(); } catch (e) {}
     saveMapState(m);
     cacheViewport(m);
     guardMapJumps(m);
@@ -3923,6 +3974,7 @@
     st.helpOpen = false; st.helpEl = null;
     st.manual = false;
     st.camFollow = loadCamFollow();
+    st.elevInit = true;
     st.elev = 0; st.level = 0; st.wxCheckAt = 0; st.wxKind = readGameWeatherSetting();
     st.brakeHeldT = 0; st.stoppedT = 0; st.hydroT = 0;
     traffic.cars = []; traffic.edges = null; traffic.spawnAt = 0; traffic.bumps = 0;
@@ -3940,7 +3992,7 @@
     if (soundAny()) { ensureAudio(); updateSound(performance.now()); }
     buildDom();
     chooseCamera(st.cameraMode);
-    
+
 
     setMapInteraction(m, false);
     syncCamera(m);
@@ -4071,7 +4123,7 @@
     setGarage: setGarage,
     setCameraMode: function(mode) {
       chooseCamera(mode);
-      
+
     },
     state: function() {
       return {
