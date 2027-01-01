@@ -2070,35 +2070,51 @@
         return lerp(waterLevel,th,smooth3((Math.abs(o)-19)/24));
       }
       var hA=creekHeight(pA,offA),hB=creekHeight(pB,offB);
-      water.quad([pA[0]-wx*22,hA,pA[1]-wy*22],[pB[0]-wx*22,hB,pB[1]-wy*22],
-                 [pB[0]+wx*22,hB,pB[1]+wy*22],[pA[0]+wx*22,hA,pA[1]+wy*22],i%3===0?'#5d9fae':i%3===1?'#62a5b2':'#579aaa');
+      // Darker wet edge strips + semi-transparent ripple-shaded creek water
+      water.quad([pA[0]-wx*21.5,hA,pA[1]-wy*21.5],[pB[0]-wx*21.5,hB,pB[1]-wy*21.5],
+                 [pB[0]+wx*21.5,hB,pB[1]+wy*21.5],[pA[0]+wx*21.5,hA,pA[1]+wy*21.5],i%3===0?'#3b7688':i%3===1?'#417e90':'#366f80');
       for(var bs=-1;bs<=1;bs+=2){
-        banks.quad([pA[0]+wx*bs*21,hA-.18,pA[1]+wy*bs*21],
-          [pB[0]+wx*bs*21,hB-.18,pB[1]+wy*bs*21],
-          [pB[0]+wx*bs*29,hB-.55,pB[1]+wy*bs*29],
-          [pA[0]+wx*bs*29,hA-.55,pA[1]+wy*bs*29],'#cdbf9e');
-      }
-      if(i%2===0){
-        var ripple=(rng()-.5)*18;
-        var rx0=(pA[0]+pB[0])*.5+wx*ripple,ry0=(pA[1]+pB[1])*.5+wy*ripple;
-        var rh0=(hA+hB)*.5+.035;
-        water.quad([rx0-wx*1.8,rh0,ry0-wy*1.8],[rx0-wx*1.8+dx/dl*.18,rh0,ry0-wy*1.8+dy/dl*.18],
-          [rx0+wx*1.8+dx/dl*.18,rh0,ry0+wy*1.8+dy/dl*.18],[rx0+wx*1.8,rh0,ry0+wy*1.8],'#c5ded7');
+        banks.quad([pA[0]+wx*bs*19.5,hA-.08,pA[1]+wy*bs*19.5],
+          [pB[0]+wx*bs*19.5,hB-.08,pB[1]+wy*bs*19.5],
+          [pB[0]+wx*bs*23.5,hB-.18,pB[1]+wy*bs*23.5],
+          [pA[0]+wx*bs*23.5,hA-.18,pA[1]+wy*bs*23.5],'#5c5240');
+        banks.quad([pA[0]+wx*bs*23.5,hA-.18,pA[1]+wy*bs*23.5],
+          [pB[0]+wx*bs*23.5,hB-.18,pB[1]+wy*bs*23.5],
+          [pB[0]+wx*bs*30,hB-.55,pB[1]+wy*bs*30],
+          [pA[0]+wx*bs*30,hA-.55,pA[1]+wy*bs*30],'#8f8065');
       }
     }
-    // Water overlay following the curved road through the ford.
+    // Water overlay following the curved road through the ford, with darker wet edges
     var fordA={x:0,y:0,nx:0,ny:0,tx:0,ty:0},fordB={x:0,y:0,nx:0,ny:0,tx:0,ty:0};
     for(i=0;i<22;i++){
       var fa=creekSN+(-22+i*2)/tr.totalLen,fb=creekSN+(-20+i*2)/tr.totalLen;
       pointOnTrack(fa,fordA);pointOnTrack(fb,fordB);
-      var ha=baseRoad(fa)+.23,hb=baseRoad(fb)+.23;
+      var ha=baseRoad(fa)+.22,hb=baseRoad(fb)+.22;
+      var edgeZone = i < 2 || i >= 20;
       water.quad([fordA.x-fordA.nx*TRACK_HALF_W,ha,fordA.y-fordA.ny*TRACK_HALF_W],
         [fordA.x+fordA.nx*TRACK_HALF_W,ha,fordA.y+fordA.ny*TRACK_HALF_W],
         [fordB.x+fordB.nx*TRACK_HALF_W,hb,fordB.y+fordB.ny*TRACK_HALF_W],
-        [fordB.x-fordB.nx*TRACK_HALF_W,hb,fordB.y-fordB.ny*TRACK_HALF_W],'#4a8b9b');
+        [fordB.x-fordB.nx*TRACK_HALF_W,hb,fordB.y-fordB.ny*TRACK_HALF_W],edgeZone?'#2d5866':'#3d798b');
     }
     var bankMesh=new T.Mesh(banks.geometry(),doubleMat);scene.add(bankMesh);
-    var waterMat=new T.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:.9,depthWrite:false,side:T.DoubleSide,flatShading:true});
+    var waterUniform={value:0};
+    var waterMat=new T.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:.66,depthWrite:false,side:T.DoubleSide});
+    waterMat.onBeforeCompile=function(shader){
+      shader.uniforms.uWaterTime=waterUniform;
+      shader.vertexShader='varying vec3 vWaterWorld;\n'+shader.vertexShader;
+      shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWaterWorld=position;');
+      shader.fragmentShader='uniform float uWaterTime; varying vec3 vWaterWorld;\n'+shader.fragmentShader;
+      shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',
+        '#include <color_fragment>\n' +
+        'float w1=sin(vWaterWorld.x*0.9+vWaterWorld.z*0.55+uWaterTime*2.4)*0.5+0.5;\n' +
+        'float w2=sin(vWaterWorld.x*1.7-vWaterWorld.z*1.3-uWaterTime*1.8)*0.5+0.5;\n' +
+        'float ripple=smoothstep(0.62,0.96,w1*0.6+w2*0.4);\n' +
+        'vec3 viewDirW=normalize(vViewPosition);\n' +
+        'float fresnel=pow(1.0-clamp(abs(viewDirW.y),0.0,1.0),2.2);\n' +
+        'diffuseColor.rgb=mix(diffuseColor.rgb*0.86,vec3(0.76,0.88,0.92),fresnel*0.32+ripple*0.24);\n' +
+        'diffuseColor.a=clamp(0.56+fresnel*0.24+ripple*0.12,0.52,0.84);');
+    };
+    waterMat.customProgramCacheKey=function(){return 'rally-water-v2';};
     var waterMesh=new T.Mesh(water.geometry(),waterMat);waterMesh.renderOrder=2;scene.add(waterMesh);
     }
 
@@ -2604,6 +2620,7 @@ var shadowBase=new Float32Array(shadowAttr.array);
     carRoot.traverse(function(o){if(o.isMesh&&o.material&&(o.material.isMeshLambertMaterial||o.name==='car-body')){o.castShadow=true;o.receiveShadow=false;}});
 
     R3={
+      waterUniform:typeof waterUniform!=='undefined'?waterUniform:null,
       carPaintMesh:carPaintMesh,carMat:carMat,carFallbackMat:carFallbackMat,carEnvironments:carEnvironments,
       reflectionsEnabled:true,roadMat:roadMat,roadFallbackMat:doubleMat,gravelTexture:gravelTexture,
       smokeMesh:smokeMesh,smokeAlpha:smokeAlpha,smokeColors:smokeColors,smokeDummy:smokeDummy,
@@ -2809,6 +2826,7 @@ var shadowBase=new Float32Array(shadowAttr.array);
     }
     var dt=r.lastNow?clamp((now-r.lastNow)/1000,0,.1):0;
     r.lastNow=now;r.time+=dt;
+    if(r.waterUniform)r.waterUniform.value=r.time;
     var night=!!(host&&host.isNightMode&&host.isNightMode());
     var weather=readWeather3(now);
     applyEnvironment3(night,weather);
