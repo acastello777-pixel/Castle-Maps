@@ -235,7 +235,7 @@
     s.textContent += '\n#castleDriveOverlay .cd-help-backdrop { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:22px; pointer-events:none; opacity:0; visibility:hidden; background:rgba(12,10,8,.22); transition:opacity .55s cubic-bezier(.22,.61,.36,1), visibility 0s linear .55s; }\n#castleDriveOverlay .cd-help-backdrop.on { opacity:1; visibility:visible; pointer-events:auto; transition:opacity .55s cubic-bezier(.22,.61,.36,1), visibility 0s; }\n#castleDriveOverlay .cd-help { width:100%; max-width:340px; padding:24px 22px 20px; border-radius:24px; background:var(--cd-bg-strong); color:var(--cd-ink); border:1px solid var(--cd-border); box-shadow:var(--cd-shadow); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); font-weight:300; transform:translateY(10px) scale(.985); transition:transform .6s cubic-bezier(.22,.61,.36,1); }\n#castleDriveOverlay .cd-help-backdrop.on .cd-help { transform:none; }\n#castleDriveOverlay .cd-help-title { font-size:20px; font-weight:300; letter-spacing:.01em; text-align:center; margin-bottom:16px; }\n#castleDriveOverlay .cd-help-rows { display:flex; flex-direction:column; gap:12px; }\n#castleDriveOverlay .cd-help-row { display:flex; align-items:center; gap:13px; font-size:13.5px; font-weight:300; line-height:1.35; }\n#castleDriveOverlay .cd-help-row svg { flex:0 0 24px; width:24px; height:24px; color:var(--cd-gold); }\n#castleDriveOverlay .cd-help-go { display:block; width:100%; margin-top:20px; padding:12px 16px; border-radius:999px; border:1px solid var(--cd-gold); background:var(--cd-gold-soft); color:var(--cd-ink); font:300 15px Inter,sans-serif; letter-spacing:.02em; cursor:pointer; }\n#castleDriveOverlay .cd-howto { width:100%; display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding:11px 2px 3px; border:0; border-top:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); font:300 14px Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-howto span:last-child { color:var(--cd-muted); }\n@media (prefers-reduced-motion: reduce) { #castleDriveOverlay .cd-help-backdrop, #castleDriveOverlay .cd-help { transition:none; } }\n';
     s.textContent += "\n#castleDriveOverlay .cd-wx-seg { display:flex; gap:4px; margin:8px 0 6px; padding:3px; border-radius:12px; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-wx-seg button, #castleDriveOverlay .cd-wx-kinds button { border:0; background:transparent; color:var(--cd-muted); font:300 13px Inter,sans-serif; cursor:pointer; border-radius:9px; padding:7px 4px; transition:background-color .3s ease, color .3s ease; }\n#castleDriveOverlay .cd-wx-seg button { flex:1; }\n#castleDriveOverlay .cd-wx-kinds { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 2px; }\n#castleDriveOverlay .cd-wx-kinds[hidden] { display:none; }\n#castleDriveOverlay .cd-wx-kinds button { flex:1 1 28%; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-wx-seg button[aria-checked=true], #castleDriveOverlay .cd-wx-kinds button[aria-checked=true] { background:var(--cd-gold-soft); color:var(--cd-ink); box-shadow:inset 0 0 0 1px var(--cd-gold); }\n#castleDriveOverlay .cd-wx-note { min-height:14px; margin-top:6px; font-size:11px; color:var(--cd-muted); }\n";
     s.textContent += "\n#castleDriveOverlay .cd-rally-wrap { margin-top:14px; border-top:1px solid var(--cd-border); padding-top:12px; }\n#castleDriveOverlay .cd-rally-btn { width:100%; display:flex; justify-content:space-between; align-items:center; padding:11px 13px; border-radius:13px; border:1px solid var(--cd-border); background:var(--cd-gold-soft); color:var(--cd-ink); font:400 13px/1.2 Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-rally-btn:active { transform:scale(0.985); }\n#castleDriveOverlay .cd-rally-sub { font-size:11px; color:var(--cd-muted); font-weight:300; }\n#castleDriveOverlay .cd-time-wrap { margin-top:14px; border-top:1px solid var(--cd-border); padding-top:10px; }\n#castleDriveOverlay .cd-time-label { font-size:12px; color:var(--cd-muted); margin-bottom:8px; }\n#castleDriveOverlay .cd-time-seg { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }\n#castleDriveOverlay .cd-time-opt { padding:8px 6px; border-radius:10px; border:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); font:300 12px/1 Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-time-opt[aria-checked=true] { border-color:var(--cd-gold); background:var(--cd-gold-soft); font-weight:400; }\n";
-        s.textContent += "\n/* v68: Rally button directly under the mph pill in free roam */\n#castleDriveOverlay .cd-rally-hud { position:absolute; top:calc(max(14px, env(safe-area-inset-top, 14px)) + 50px); left:14px; height:44px; min-width:76px; padding:0 18px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; background:var(--cd-bg); color:var(--cd-ink); border:1px solid var(--cd-border); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); box-shadow:var(--cd-shadow); font:400 13px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing:0.04em; cursor:pointer; pointer-events:none; -webkit-tap-highlight-color:transparent; opacity:0; transform:translateY(-6px); transition:opacity 0.28s ease, transform 0.28s ease; z-index:3; }\n#castleDriveOverlay .cd-rally-hud:active { transform:scale(0.96); }\n#castleDriveOverlay.cd-controls-on:not(.cd-picking) .cd-rally-hud { opacity:1; transform:translateY(0); pointer-events:auto; }\nbody.castle-rally-active #castleDriveOverlay .cd-rally-hud, #castleDriveOverlay.cd-garage-open .cd-rally-hud { opacity:0 !important; pointer-events:none !important; }\nbody:not(.castle-rally-active) #castleDriveOverlay #cdRadioPill { top:calc(max(14px, env(safe-area-inset-top, 14px)) + 102px); }\n";
+        s.textContent += "\n/* v68: Rally button directly under the mph pill in free roam */\n#castleDriveOverlay .cd-rally-hud { position:absolute; top:calc(max(14px, env(safe-area-inset-top, 14px)) + 50px); left:14px; height:44px; min-width:76px; padding:0 18px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; background:var(--cd-bg); color:var(--cd-ink); border:1px solid var(--cd-border); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); box-shadow:var(--cd-shadow); font:400 13px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing:0.04em; cursor:pointer; pointer-events:none; -webkit-tap-highlight-color:transparent; opacity:0; transform:translateY(-6px); transition:opacity 0.28s ease, transform 0.28s ease; z-index:3; }\n#castleDriveOverlay .cd-rally-hud:active { transform:scale(0.96); }\n#castleDriveOverlay.cd-controls-on:not(.cd-picking) .cd-rally-hud { opacity:1; transform:translateY(0); pointer-events:auto; }\nbody.castle-rally-active #castleDriveOverlay .cd-rally-hud, #castleDriveOverlay.cd-garage-open .cd-rally-hud { opacity:0 !important; pointer-events:none !important; }\nbody:not(.castle-rally-active) #castleDriveOverlay #cdRadioPill { top:calc(max(14px, env(safe-area-inset-top, 14px)) + 102px); }\n/* Handbrake button: sits left of the GAS/BRK stack, bottom-aligned with BRK */\n#castleDriveOverlay .cd-pedals { flex-direction:row; align-items:flex-end; gap:12px; }\n#castleDriveOverlay .cd-pedal-col { display:flex; flex-direction:column; gap:10px; }\n#castleDriveOverlay .cd-hb { width:60px; height:60px; border-radius:50%; font-weight:400; letter-spacing:0.1em; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }\n#castleDriveOverlay .cd-hb-icon { display:block; width:18px; height:18px; line-height:0; }\n#castleDriveOverlay .cd-hb-icon svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }\n#castleDriveOverlay .cd-hb-icon svg circle { fill:currentColor; stroke:none; }\n";
     document.head.appendChild(s);
   }
 
@@ -1538,8 +1538,11 @@
       '    <div class="cd-stick-knob" id="cdStickKnob"></div>',
       '  </div>',
       '  <div class="cd-pedals">',
+      '    <button type="button" class="cd-pedal cd-hb" id="cdHandbrakeBtn" aria-label="Handbrake (drift)"><span class="cd-hb-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21V9"/><path d="M12 9c0-3 1.6-5 4.5-5.5"/><circle cx="12" cy="9" r="1.6"/></svg></span><span>HB</span></button>',
+      '    <div class="cd-pedal-col">',
       '    <button type="button" class="cd-pedal" id="cdGasBtn" aria-label="Gas"><span class="cd-pedal-icon">&#9650;</span><span>GAS</span></button>',
       '    <button type="button" class="cd-pedal" id="cdBrakeBtn" aria-label="Brake or reverse"><span class="cd-pedal-icon">&#9660;</span><span>BRK</span></button>',
+      '    </div>',
       '  </div>',
       '</div>'
     ].join('');
@@ -1566,6 +1569,7 @@
     st.knobEl = el.querySelector('#cdStickKnob');
     st.gasEl = el.querySelector('#cdGasBtn');
     st.brakeEl = el.querySelector('#cdBrakeBtn');
+    st.handbrakeEl = el.querySelector('#cdHandbrakeBtn');
     st.pickInput = el.querySelector('#cdPickInput');
     st.pickResults = el.querySelector('#cdPickResults');
 
@@ -1601,7 +1605,7 @@
     st.phase = 'pick';
     st.speed = 0; st.vx = 0; st.vy = 0;
     st.stick.active = false; st.stick.dx = 0; st.stick.dy = 0;
-    st.pedal.gas = false; st.pedal.brake = false;
+    st.pedal.gas = false; st.pedal.brake = false; st.pedal.handbrake = false;
     updateKnobVisual();
     setMapInteraction(m, true);
     if (st.overlay) {
@@ -1680,10 +1684,11 @@
   function resetInputs() {
     st.keys = {};
     st.stick = { active:false, id:null, dx:0, dy:0 };
-    st.pedal.gas=false; st.pedal.brake=false;
+    st.pedal.gas=false; st.pedal.brake=false; st.pedal.handbrake=false;
     st.extInput=null;
     if(st.gasEl)st.gasEl.classList.remove('pressed');
     if(st.brakeEl)st.brakeEl.classList.remove('pressed');
+    if(st.handbrakeEl)st.handbrakeEl.classList.remove('pressed');
     updateKnobVisual();
   }
   function setGarageOpen(on) {
@@ -1797,6 +1802,7 @@
     if (st.keys['arrowup'] || st.keys['w']) gas = 1;
     if (st.keys['arrowdown'] || st.keys['s']) brake = 1;
     if (st.keys[' ']) handbrake = true;
+    if (st.pedal.handbrake) handbrake = true;
     return setRallyInput(steer, gas, brake, handbrake);
   }
   function loadRally(cb) {
@@ -2015,6 +2021,11 @@
     }
     bindPedal(st.gasEl, 'gas');
     bindPedal(st.brakeEl, 'brake');
+    if (st.handbrakeEl) {
+      bindPedal(st.handbrakeEl, 'handbrake');
+      st.handbrakeEl.addEventListener('lostpointercapture', function() { st.pedal.handbrake = false; st.handbrakeEl.classList.remove('pressed'); });
+      st.handbrakeEl.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+    }
   }
 
   function onKeyDown(e) {
@@ -3613,6 +3624,7 @@
 
     if (st.pedal.gas) gas = 1;
     if (st.pedal.brake) brake = 1;
+    if (st.pedal.handbrake) handbrake = true;
 
     if (st.extInput) {
       if (typeof st.extInput.gas === 'number') gas = Math.max(gas, st.extInput.gas);
@@ -5416,7 +5428,7 @@
     traffic.cars = []; traffic.edges = null; traffic.spawnAt = 0; traffic.spawnClock = 0; traffic.seed = 12345; traffic.lastBumpAt = -1e9; traffic.bumps = 0;
     st.keys = {};
     st.stick = { active: false, id: null, dx: 0, dy: 0 };
-    st.pedal = { gas: false, brake: false };
+    st.pedal = { gas: false, brake: false, handbrake: false };
     st.extInput = null;
     st.lastTs = 0;
     st.fps = 0; st.fpsFrames = 0; st.fpsAccum = 0;

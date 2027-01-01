@@ -1037,7 +1037,7 @@
     miniMapEl.hidden=false;
     if(window.innerWidth<360||window.innerHeight<420){miniMapEl.hidden=true;return;}
     var a=miniMapEl.getBoundingClientRect();
-    var ids=['cdStickBase','cdGasBtn','cdBrakeBtn','crLapHud'];
+    var ids=['cdStickBase','cdGasBtn','cdBrakeBtn','cdHandbrakeBtn','crLapHud'];
     for(var i=0;i<ids.length;i++){
       var el=document.getElementById(ids[i]);if(!el)continue;
       var b=el.getBoundingClientRect();

@@ -45,7 +45,13 @@
     acceleration: 27.0,             // m/s^2 launch acceleration
     reverseAccel: 13.0,             // m/s^2 reverse acceleration
     brakeDecel: 34.0,               // m/s^2 normal straight-line braking deceleration
-    handbrakeDecel: 9.0,            // m/s^2 keyboard handbrake longitudinal scrub
+    handbrakeDecel: 9.0,            // m/s^2 handbrake (HB button / Space) longitudinal scrub, floored at driftHoldMinSpeed
+
+    // --- Handbrake (HB button next to GAS/BRK, or Space on desktop) ---
+    handbrakeSteerThreshold: 0.12,  // |steer| above this + HB held kicks the rear out (any small steer starts a drift)
+    handbrakeRearGrip: 0.65,        // rear lateral grip multiplier while HB is held (lower = looser, wider slide)
+    handbrakeEntryKick: 1.0,        // rear step-out kick strength on HB pull (1.0 = same as a BRK drift entry)
+    handbrakeSlipBonus: 1.08,       // slip-angle multiplier while HB is held and steering into the corner
     maxReverseSpeed: 15.0,          // m/s max reverse speed
 
     // --- Thumbstick Steering ---
@@ -316,7 +322,7 @@
     var absSteerIn = Math.abs(inSteer);
 
     var wantsBrakeDrift = brake > 0.15 && absSteerIn > C.driftBrakeSteerThreshold && vFwd > C.driftMinSpeed;
-    var wantsHandbrakeDrift = handbrake && vFwd > C.driftMinSpeed * 0.8 && (absSteerIn > 0.12 || s.driftDir !== 0);
+    var wantsHandbrakeDrift = handbrake && vFwd > C.driftMinSpeed * 0.8 && (absSteerIn > C.handbrakeSteerThreshold || s.driftDir !== 0);
     var flickMin = C.driftFlickMinSpeed / clamp(driftBias, 0.75, 1.2);
     var wantsFlickDrift = absSteerIn > C.driftFlickSteerThreshold && vFwd > flickMin && brake < 0.15;
 
@@ -365,7 +371,7 @@
 
     // Immediate rear-end kick on drift initiation (BRK tap or flick) without killing momentum
     if (justEnteredDrift) {
-      var kickMul = (wantsBrakeDrift || wantsHandbrakeDrift) ? 1.0 : 0.72;
+      var kickMul = wantsHandbrakeDrift ? C.handbrakeEntryKick : (wantsBrakeDrift ? 1.0 : 0.72);
       s.yawRate += s.driftDir * C.driftEntryKick * kickMul;
       // Rotate a fraction of forward velocity into lateral slip while conserving total speed
       var kickLat = -s.driftDir * totalSpdBefore * C.driftEntryLatFrac * kickMul;
@@ -431,7 +437,7 @@
     var baseGrip = surf.grip !== undefined ? surf.grip : C.normalGrip;
     var dGrip = surf.driftGrip !== undefined ? surf.driftGrip : C.driftGrip;
     var latGrip = lerp(baseGrip, dGrip, s.driftBlend);
-    if (handbrake) latGrip *= 0.65;
+    if (handbrake) latGrip *= C.handbrakeRearGrip;
 
     if (s.driftDir !== 0 && s.driftBlend > 0.02) {
       var dDir = s.driftDir;
@@ -454,7 +460,7 @@
       // - Counter-steering (-0.1..-1.0): steady, wide controllable slide (~26-30 deg)
       var targetAlpha;
       if (steerRel >= 0) {
-        targetAlpha = lerp(midRad, deepRad * (isDriftBraking || handbrake ? 1.08 : 1.0), steerRel);
+        targetAlpha = lerp(midRad, deepRad * (handbrake ? C.handbrakeSlipBonus : (isDriftBraking ? 1.08 : 1.0)), steerRel);
       } else {
         targetAlpha = lerp(midRad, counterRad, counterSteerAmt);
       }
