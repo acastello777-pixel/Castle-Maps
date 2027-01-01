@@ -32363,7 +32363,7 @@ else CastleSplash.play();
     })();
   </script>
   <style id="driverViewStyle">
-  /* v41: Driver View */
+  /* v41 / cockpit2: Driver's-eye Cockpit View */
   #driverViewBtn { display: none; align-items: center; justify-content: center; transition: opacity .28s ease, visibility .28s ease; }
   body.navigating:not(.nav-search-expanded):not(.map-search-active):not(.draw-mode) #driverViewBtn,
   body.dv-cruise-ready:not(.navigating):not(.nav-search-expanded):not(.map-search-active):not(.draw-mode):not(.draw-connect) #driverViewBtn { display: inline-flex; }
@@ -32375,25 +32375,59 @@ else CastleSplash.play();
   #driverView {
     position: fixed; inset: 0; z-index: 4; overflow: hidden; display: none;
     pointer-events: none; user-select: none; -webkit-user-select: none;
-    --dv-body: #F3EBDA; --dv-body2: #E9DEC8; --dv-face: #FBF5E8; --dv-rim: #FBF5E8;
-    --dv-line: rgba(62, 50, 40, 0.62); --dv-faint: rgba(62, 50, 40, 0.22);
-    --dv-ink: #2E2924; --dv-muted: rgba(46, 41, 36, 0.58); --dv-accent: #A62B22;
-    --dv-off: rgba(62, 50, 40, 0.16); --dv-over: #A62B22;
-    --dv-hi: #FDF8EE; --dv-hood: #E4D8C0; --dv-well: #E6DAC3; --dv-pil: #E2D5BC; --dv-shadow: rgba(70, 52, 34, .07); --dv-refl: rgba(255,255,255,.30); --dv-hilite: rgba(255,255,255,.8);
+    /* Day: warm tan/taupe Mercedes-inspired dash, matte charcoal classic dials, walnut wood & brushed chrome */
+    --dv-body: #8B7664; --dv-body2: #6B5849; --dv-face: #211E1C; --dv-rim: #252322;
+    --dv-line: rgba(34, 26, 20, 0.56); --dv-faint: rgba(242, 234, 222, 0.24);
+    --dv-ink: #F5EFE4; --dv-muted: rgba(235, 226, 212, 0.66); --dv-accent: #DF6B27;
+    --dv-off: rgba(235, 226, 212, 0.16); --dv-over: #FF6B5E;
+    --dv-hi: #AA9682; --dv-hood: #5D4D3F; --dv-well: #171513; --dv-pil: #594B3F;
+    --dv-shadow: rgba(22, 16, 11, .22); --dv-refl: rgba(255,255,255,.16); --dv-hilite: rgba(255,250,242,.34);
+    --dv-wood1: #B65B2B; --dv-wood2: #7D3313; --dv-wood3: #491B09;
+    --dv-chrome1: #EFF2F5; --dv-chrome2: #BDC3CA; --dv-chrome3: #7F8690;
+    --dv-leather1: #302E2D; --dv-leather2: #161514;
+    --dv-tint: rgba(26, 42, 64, 0.44);
+    --dv-mirror-bg: rgba(24, 22, 21, 0.88); --dv-mirror-ink: #F4EFE6; --dv-mirror-border: rgba(255, 255, 255, 0.16);
   }
   body.night #driverView {
-    --dv-body: #15110D; --dv-body2: #0E0B08; --dv-face: #0F0C09; --dv-rim: #1B1611;
-    --dv-line: rgba(255, 194, 74, 0.62); --dv-faint: rgba(255, 194, 74, 0.20);
+    /* Night: dark/gold theme (night only) */
+    --dv-body: #15110D; --dv-body2: #0D0A07; --dv-face: #0F0C09; --dv-rim: #1B1611;
+    --dv-line: rgba(255, 194, 74, 0.50); --dv-faint: rgba(255, 194, 74, 0.18);
     --dv-ink: #F3E8D0; --dv-muted: rgba(237, 228, 211, 0.60); --dv-accent: #FFC24A;
     --dv-off: rgba(255, 194, 74, 0.16); --dv-over: #FF9A8E;
-    --dv-hi: #221B14; --dv-hood: #1E1812; --dv-well: #0A0806; --dv-pil: #1C1711; --dv-shadow: rgba(0, 0, 0, .22); --dv-refl: rgba(255, 220, 160, .07); --dv-hilite: rgba(255, 214, 140, .16);
+    --dv-hi: #221B14; --dv-hood: #1C1610; --dv-well: #0A0806; --dv-pil: #16120D;
+    --dv-shadow: rgba(0, 0, 0, .34); --dv-refl: rgba(255, 220, 160, .06); --dv-hilite: rgba(255, 214, 140, .14);
+    --dv-wood1: #5A2B14; --dv-wood2: #3A190A; --dv-wood3: #210E05;
+    --dv-chrome1: #6B6254; --dv-chrome2: #3E382F; --dv-chrome3: #231F19;
+    --dv-leather1: #1E1C1A; --dv-leather2: #0F0E0D;
+    --dv-tint: rgba(8, 10, 18, 0.56);
+    --dv-mirror-bg: rgba(16, 13, 10, 0.90); --dv-mirror-ink: #F3E8D0; --dv-mirror-border: rgba(255, 194, 74, 0.34);
   }
   #driverView, #driverView * { pointer-events: none !important; }
-  body.driver-view #driverView { display: block; animation: dvIn .45s ease both; }
+  body.driver-view #driverView { display: block; animation: dvIn .52s cubic-bezier(.22, 1, .36, 1) both; }
   @keyframes dvIn { from { opacity: 0; } to { opacity: 1; } }
   #dvHaze, #dvHeadlights, #dvFrame, #dvCabin { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-  #dvHaze { background: linear-gradient(to bottom, rgba(250,243,228,0) calc(var(--dv-horizon) - 40px), rgba(250,243,228,.22) calc(var(--dv-horizon) + 22px), rgba(250,243,228,0) calc(var(--dv-horizon) + 130px)); }
-  body.night #dvHaze { background: linear-gradient(to bottom, rgba(46,35,24,0) calc(var(--dv-horizon) - 40px), rgba(46,35,24,.6) calc(var(--dv-horizon) + 22px), rgba(30,23,16,0) calc(var(--dv-horizon) + 130px)); }
+  #dvHaze {
+    transition: background .6s ease;
+    background: linear-gradient(to bottom,
+      rgba(86, 148, 214, .22) 0%,
+      rgba(154, 198, 236, .12) calc(var(--dv-horizon) - 52px),
+      rgba(232, 241, 248, .26) calc(var(--dv-horizon) + 12px),
+      rgba(232, 241, 248, 0) calc(var(--dv-horizon) + 96px));
+  }
+  #driverView.dv-golden #dvHaze {
+    background: linear-gradient(to bottom,
+      rgba(116, 146, 186, .18) 0%,
+      rgba(240, 200, 148, .18) calc(var(--dv-horizon) - 48px),
+      rgba(246, 214, 168, .32) calc(var(--dv-horizon) + 14px),
+      rgba(246, 214, 168, 0) calc(var(--dv-horizon) + 104px));
+  }
+  body.night #dvHaze {
+    background: linear-gradient(to bottom,
+      rgba(9, 10, 16, .28) 0%,
+      rgba(36, 28, 19, .22) calc(var(--dv-horizon) - 44px),
+      rgba(46, 35, 24, .56) calc(var(--dv-horizon) + 18px),
+      rgba(30, 23, 16, 0) calc(var(--dv-horizon) + 120px));
+  }
   #dvHeadlights { display: none; }
   body.night #dvHeadlights {
     display: block;
@@ -32407,70 +32441,71 @@ else CastleSplash.play();
   .dv-body { fill: var(--dv-body); }
   .dv-body2 { fill: var(--dv-body2); }
   .dv-face { fill: var(--dv-face); }
-  .dv-rim { fill: var(--dv-rim); stroke: var(--dv-line); stroke-width: 1.2; stroke-linejoin: round; }
-  .dv-line { fill: none; stroke: var(--dv-line); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
-  .dv-faint { fill: none; stroke: var(--dv-faint); stroke-width: 1; stroke-linecap: round; }
+  .dv-rim { fill: var(--dv-rim); stroke: var(--dv-line); stroke-width: 1.1; stroke-linejoin: round; }
+  .dv-line { fill: none; stroke: var(--dv-line); stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+  .dv-faint { fill: none; stroke: var(--dv-faint); stroke-width: 0.95; stroke-linecap: round; }
   .dv-accent { fill: none; stroke: var(--dv-accent); stroke-width: 1.4; stroke-linecap: round; }
   .dv-shade { fill: none; stroke: var(--dv-shadow); stroke-linejoin: round; }
-  .dv-hood { fill: url(#dvHoodG); fill-opacity: .5; stroke: var(--dv-line); stroke-opacity: .55; stroke-width: 1.2; }
+  .dv-hood { fill: url(#dvHoodG); fill-opacity: .36; stroke: var(--dv-line); stroke-opacity: .35; stroke-width: 1; }
   .dv-pillar { fill: var(--dv-pil); }
-  .dv-hilite { fill: none; stroke: var(--dv-hilite); stroke-width: 1.5; stroke-linecap: round; }
+  .dv-hilite { fill: none; stroke: var(--dv-hilite); stroke-width: 1.25; stroke-linecap: round; }
   .dv-glass { fill: url(#dvGlassG); stroke: var(--dv-faint); }
-  .dv-visor { fill: var(--dv-hi); stroke: var(--dv-faint); stroke-width: 1.2; }
-  .dv-vent { fill: none; stroke: var(--dv-faint); }
-  .dv-door { fill: var(--dv-body2); stroke: var(--dv-faint); }
-  .dv-brow { fill: var(--dv-body); stroke: var(--dv-line); stroke-width: 1.2; }
-  .dv-well { fill: var(--dv-well); stroke: var(--dv-faint); stroke-width: 1.2; }
-  .dv-tick { stroke: var(--dv-muted); stroke-width: 1; }
-  .dv-num { fill: var(--dv-muted); font: 400 8.5px var(--font-ui); text-anchor: middle; dominant-baseline: central; }
-  .dv-label { fill: var(--dv-muted); font: 400 8.5px var(--font-ui); letter-spacing: .14em; text-anchor: middle; }
+  .dv-visor { fill: var(--dv-hi); stroke: var(--dv-faint); stroke-width: 1; }
+  .dv-vent { fill: none; stroke: rgba(24, 18, 14, 0.34); }
+  body.night .dv-vent { stroke: var(--dv-faint); }
+  .dv-door { fill: var(--dv-body2); stroke: var(--dv-line); stroke-opacity: .4; }
+  .dv-brow { fill: url(#dvBrowG); stroke: var(--dv-line); stroke-width: 1.15; }
+  .dv-well { fill: var(--dv-well); stroke: var(--dv-faint); stroke-width: 1; }
+  .dv-tick { stroke: var(--dv-muted); stroke-width: 0.95; }
+  .dv-num { fill: var(--dv-muted); font: 400 7.5px var(--font-ui); text-anchor: middle; dominant-baseline: central; }
+  .dv-label { fill: var(--dv-muted); font: 400 7.5px var(--font-ui); letter-spacing: .14em; text-anchor: middle; }
   /* v47: speeding cue on the speedometer's outer ring */
-  #dvSpeedRing { fill: none; stroke: var(--dv-faint); stroke-width: 1.6; stroke-linecap: round; opacity: .9; transition: stroke .7s ease, stroke-width .7s ease, opacity .7s ease; }
-  #driverView.dv-fast #dvSpeedRing { stroke: #D08A1C; stroke-width: 3; opacity: 1; }
-  #driverView.dv-fast2 #dvSpeedRing { stroke: #B8324F; stroke-width: 3.2; opacity: 1; }
+  #dvSpeedRing { fill: none; stroke: var(--dv-faint); stroke-width: 1.5; stroke-linecap: round; opacity: .9; transition: stroke .7s ease, stroke-width .7s ease, opacity .7s ease; }
+  #driverView.dv-fast #dvSpeedRing { stroke: #D08A1C; stroke-width: 2.8; opacity: 1; }
+  #driverView.dv-fast2 #dvSpeedRing { stroke: #B8324F; stroke-width: 3; opacity: 1; }
   body.night #driverView.dv-fast #dvSpeedRing { stroke: #FFA033; }
   body.night #driverView.dv-fast2 #dvSpeedRing { stroke: #F0607F; }
   @media (prefers-reduced-motion: reduce) { #dvSpeedRing { transition: none; } }
-  #dvSpeed { fill: var(--dv-ink); font: 300 28px var(--font-ui); text-anchor: middle; font-variant-numeric: tabular-nums; }
+  #dvSpeed { fill: var(--dv-ink); font: 300 25px var(--font-ui); text-anchor: middle; font-variant-numeric: tabular-nums; }
   #driverView.dv-over #dvSpeed { fill: var(--dv-over); }
-  #dvCompass, #dvLimit { fill: var(--dv-ink); font: 400 16px var(--font-ui); text-anchor: middle; dominant-baseline: central; }
-  #dvLimitBox.dv-unknown { opacity: .45; }
+  #dvCompass, #dvLimit { fill: var(--dv-ink); font: 400 13.5px var(--font-ui); text-anchor: middle; dominant-baseline: central; }
+  #dvLimitBox.dv-unknown { opacity: .48; }
   #dvNeedle path { fill: var(--dv-accent); }
-  .dv-blink { fill: var(--dv-off); stroke: var(--dv-off); stroke-width: 1.2; stroke-linejoin: round; }
+  .dv-blink { fill: var(--dv-off); stroke: var(--dv-off); stroke-width: 1.1; stroke-linejoin: round; }
   .dv-blink.on { fill: var(--dv-accent); stroke: var(--dv-accent); animation: dvBlink .8s steps(1, end) infinite; }
   @keyframes dvBlink { 0% { opacity: 1; } 55% { opacity: .12; } 100% { opacity: 1; } }
   .dv-glow { display: none; }
   body.night .dv-glow { display: inline; }
   #dvWheel, #dvNeedle { will-change: transform; }
   #dvCabin.dv-moving { animation: dvBob 3.6s ease-in-out infinite; }
-  @keyframes dvBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.2px); } }
+  @keyframes dvBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.1px); } }
 
   /* v47: traffic delay chip on the cluster brow, above the speedometer */
   #dvDelayChip {
     position: absolute; transform: translate(-50%, -50%); z-index: 2;
     padding: 2px 8px 2.5px; border-radius: 999px; white-space: nowrap;
     font: 400 10.5px var(--font-ui); letter-spacing: .04em; font-variant-numeric: tabular-nums;
-    color: #9A6410; background: rgba(251, 245, 232, .92); border: 1px solid rgba(208, 138, 28, .55);
+    color: #9A6410; background: rgba(251, 245, 232, .94); border: 1px solid rgba(208, 138, 28, .55);
   }
   #dvDelayChip.dv-delay-heavy { color: #A62B4A; border-color: rgba(184, 50, 79, .55); }
-  body.night #dvDelayChip { color: #FFB454; background: rgba(15, 12, 9, .9); border-color: rgba(255, 160, 51, .5); }
+  body.night #dvDelayChip { color: #FFB454; background: rgba(15, 12, 9, .92); border-color: rgba(255, 160, 51, .5); }
   body.night #dvDelayChip.dv-delay-heavy { color: #F27A95; border-color: rgba(240, 96, 127, .5); }
   #dvDelayChip[hidden] { display: none; }
-  #dvMirror { position: absolute; left: 50%; width: min(46vw, 196px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
-  #dvMirror::before { content: ''; width: 6px; height: 14px; background: var(--dv-body2); border-left: 1px solid var(--dv-line); border-right: 1px solid var(--dv-line); }
+  #dvMirror { position: absolute; left: 50%; width: min(44vw, 188px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
+  #dvMirror::before { content: ''; width: 5px; height: 10px; background: rgba(20, 18, 17, 0.85); border-left: 1px solid rgba(255,255,255,0.12); border-right: 1px solid rgba(255,255,255,0.12); }
   .dv-mirror-glass {
-    box-sizing: border-box; width: 100%; height: 34px; padding: 0 14px;
-    display: flex; align-items: center; justify-content: center; gap: 8px;
-    border: 1px solid var(--dv-line); border-radius: 12px 12px 16px 16px / 12px 12px 14px 14px;
-    background: linear-gradient(160deg, var(--dv-face) 30%, var(--dv-body2));
-    box-shadow: 0 0 0 4px var(--dv-body), 0 0 0 5px var(--dv-line), 0 6px 14px rgba(0,0,0,.16);
-    color: var(--dv-ink); font: 400 12px var(--font-ui); letter-spacing: .01em;
+    box-sizing: border-box; width: 100%; height: 30px; padding: 0 12px;
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    border: 1px solid var(--dv-mirror-border); border-radius: 10px 10px 14px 14px / 10px 10px 12px 12px;
+    background: var(--dv-mirror-bg);
+    box-shadow: 0 0 0 2.5px rgba(18, 16, 15, 0.72), 0 6px 14px rgba(0,0,0,.22);
+    color: var(--dv-mirror-ink); font: 400 11.5px var(--font-ui); letter-spacing: .01em;
   }
-  #dvMirrorIcon { color: var(--dv-accent); font-size: 15px; line-height: 1; flex: none; }
+  #dvMirrorIcon { color: var(--dv-accent); font-size: 14px; line-height: 1; flex: none; }
   #dvMirrorText { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
   /* COD-59: wide screens (foldables opened, phones sideways) */
-  #driverView.dv-wide #dvMirror { width: min(30vw, 230px); }
-  #driverView.dv-wide .dv-mirror-glass { height: 32px; }
+  #driverView.dv-wide #dvMirror { width: min(30vw, 224px); }
+  #driverView.dv-wide .dv-mirror-glass { height: 30px; }
   #driverView.dv-short #dvMirror { display: none; }
   #driverView.dv-sun #dvMirror { opacity: 0; }
   #dvMirror { transition: opacity .3s ease; }
@@ -32491,7 +32526,7 @@ else CastleSplash.play();
   body.driver-view #bottomLeft { margin-left: 18px; }
   body.driver-view #bottomRight { margin-right: 18px; }
   body.driver-view #bottomRight #northBtn.visible { display: none; }
-  body.driver-view #tripStrip { background: #F3EBDA; box-shadow: none; }
+  body.driver-view #tripStrip { background: #E9DFD0; box-shadow: none; }
   body.night.driver-view #tripStrip { background: #15110D; box-shadow: none; }
   body.driver-view.navigating #bottomHud #hudAttribution { left: auto !important; right: calc(var(--hud-right) + 68px) !important; transform: none !important; bottom: calc(var(--trip-height, 64px) + var(--dv-btn-lift, 0px) + 10px) !important; }
   /* v52: tuck cockpit toggle and attribution low beside the dash instead of mid-windshield. */
@@ -32500,14 +32535,17 @@ else CastleSplash.play();
 
   @media (prefers-reduced-motion: reduce) {
     #driverViewBtn { transition: none; }
-    body.driver-view #driverView, #dvCabin.dv-moving, .dv-blink.on { animation: none; }
+    body.driver-view #driverView { animation: none; }
+    #dvCabin.dv-moving { animation: none; }
+    .dv-blink.on { animation: none; }
+    #dvHaze { transition: none; }
   }
   </style>
   <script id="driverViewScript">
 // ===== v41: Driver View =====
 var driverView = (function() {
   var KEY = 'castle_maps_driver_view_v1';
-  var PITCH = 78, MAX_MPH = 100, SWEEP = 120, BLINK_M = 300, WHEEL_MAX = 14;
+  var PITCH = 78, MAX_MPH = 100, SWEEP = 120, BLINK_M = 300, WHEEL_MAX = 26;
   var body = document.body;
   var st = { wanted: false, on: false, night: null, speed: 0, wheel: 0, wheelTarget: 0, blink: '', raf: 0, last: 0,
     timer: 0, prevMaxPitch: 60, restoreTimer: 0, L: null, layoutKey: '', lastBearing: null, rate: 0, shown: {}, hidden: [], hiddenPaint: {}, hold: null, blankWatch: 0, blankWatch2: 0 };
@@ -32557,32 +32595,31 @@ var driverView = (function() {
   function computeLayout() {
     var W = window.innerWidth, H = window.innerHeight, s = safeInsets();
     var br = hudBanner.getBoundingClientRect(), tr = hudTrip.getBoundingClientRect();
-    var top = br.height ? br.bottom : s.t + 90;
-    if (!hudNavigating) top = Math.max(top, cruiseTopFloor(s) + 8);
+    var top = br.height ? br.bottom : s.t + 26;
+    if (!hudNavigating) top = Math.max(top, cruiseTopFloor(s) + 4);
     var floor = tr.height ? tr.top : H - s.b; // v47: dash reaches the bottom edge while cruising
     var short = H < 560;
-    var roof = short ? Math.max(s.t, 0) + 8 : top + clamp(H * 0.034, 24, 36);
-    if (hudNavigating && !short) roof += 14; // v47: separation from the turn banner
+    var roof = short ? Math.max(s.t, 0) + 8 : (hudNavigating ? top + clamp(H * 0.032, 24, 34) + 14 : Math.max(s.t + 22, top + 6));
     var avail = floor - top;
-    var dashH = short ? clamp(avail * 0.38, 90, 128) : clamp(Math.min(avail * 0.30, W * 0.52), 160, 262);
+    // cockpit2: generous lower-third tan dash + wood wheel framing the gauges, open sky & road above
+    var dashH = short ? clamp(avail * 0.38, 92, 130) : clamp(Math.min(avail * 0.37, W * 0.69), 205, 296);
     // COD-59: wide screens (foldables opened, phones sideways) get a tall windshield and a slim dash band.
     var wide = W / H > 0.8;
     if (wide) {
-      var glass = Math.min(H * 0.68, floor - roof - (H < 500 ? 84 : 120));
-      // With the trip strip below, keep enough dash above it for the gauge and side instruments.
-      var minBand = tr.height ? (H < 500 ? 116 : 150) : (H < 500 ? 84 : 120);
+      var glass = Math.min(H * 0.66, floor - roof - (H < 500 ? 88 : 132));
+      var minBand = tr.height ? (H < 500 ? 116 : 152) : (H < 500 ? 88 : 128);
       dashH = Math.max(floor - roof - glass, minBand);
     }
     var dash = Math.round(floor - dashH);
     if (wide) dashH = floor - dash;
-    var carY = dash + 10;
+    var carY = dash + 8;
     var pad = clamp(Math.round(2 * carY - H), 0, Math.round(H * 0.8));
     var centerY = (pad + H) / 2;
-    var fov = short ? 40 : 48;
+    var fov = short ? 42 : 50;
     var focal = (H / 2) / Math.tan((fov / 2) * Math.PI / 180);
-    // Keep the horizon roughly a third of the way down the windshield.
-    var wantH = roof + (dash - roof) * (short ? 0.28 : 0.34);
-    var pitch = clamp(90 - Math.atan((centerY - wantH) / focal) * 180 / Math.PI, 74, 82);
+    // cockpit2: lower driver's-eye camera — horizon near ~45-50% screen height, pitch 75-80 deg.
+    var wantH = clamp(H * 0.46, roof + (dash - roof) * (short ? 0.30 : 0.36), dash - (short ? 68 : 118));
+    var pitch = clamp(90 - Math.atan((centerY - wantH) / focal) * 180 / Math.PI, 75, 80);
     var horizon = centerY - focal * Math.tan((90 - pitch) * Math.PI / 180);
     return { wide: wide, W: W, H: H, s: s, top: top, floor: floor, roof: roof, dash: dash, dashH: dashH, pad: pad, pitch: f1(pitch), fov: fov, horizon: horizon, short: short };
   }
@@ -32609,188 +32646,229 @@ var driverView = (function() {
   function arc(cx, cy, r, a0, a1) { var p = polar(cx, cy, r, a0), q = polar(cx, cy, r, a1); return 'M' + p + 'A' + r + ' ' + r + ' 0 ' + (a1 - a0 > 180 ? 1 : 0) + ' 1 ' + q; }
   function needleAngle(mph) { return -SWEEP + 2 * SWEEP * clamp(mph, 0, MAX_MPH) / MAX_MPH; }
 
+  function dvSkyPhase() {
+    if (st.night) return 'night';
+    if (body.classList.contains('dv-golden')) return 'golden';
+    try {
+      var hr = new Date().getHours() + new Date().getMinutes() / 60;
+      if ((hr >= 16.75 && hr <= 19.25) || (hr >= 6.0 && hr <= 7.25)) return 'golden';
+    } catch (e) {}
+    return 'day';
+  }
+
   function draw(L) {
     var W = L.W, H = L.H, cx = W / 2, d = L.dash, fl = L.floor, rf = L.roof, S = L.short;
-    var o = [], u = S ? 0.6 : clamp(W / 473, 0.75, 1.25);
+    var o = [], u = S ? 0.65 : clamp(W / 412, 0.82, 1.28);
     function P(pts) { return pts.map(function(v) { return typeof v === 'number' ? f1(v) : v; }).join(' '); }
     function grad(id, a, b, dir) { return '<linearGradient id="' + id + '" x1="0" y1="0" x2="' + (dir ? 1 : 0) + '" y2="' + (dir ? 0 : 1) + '"><stop offset="0" style="stop-color:' + a + '"/><stop offset="1" style="stop-color:' + b + '"/></linearGradient>'; }
-    o.push('<defs>' + grad('dvBodyG', 'var(--dv-body)', 'var(--dv-body2)') + grad('dvRoofG', 'var(--dv-body2)', 'var(--dv-body)') +
-      grad('dvTopG', 'var(--dv-hi)', 'var(--dv-body)') + grad('dvHoodG', 'var(--dv-hood)', 'var(--dv-body2)') +
-      grad('dvPilG', 'var(--dv-body2)', 'var(--dv-hi)', 1) + grad('dvGlassG', 'var(--dv-face)', 'var(--dv-body2)') +
+    o.push('<defs>' +
+      grad('dvBodyG', 'var(--dv-body)', 'var(--dv-body2)') +
+      grad('dvRoofG', 'var(--dv-body2)', 'var(--dv-pil)') +
+      grad('dvTopG', 'var(--dv-hi)', 'var(--dv-body)') +
+      grad('dvBrowG', 'var(--dv-hi)', 'var(--dv-hood)') +
+      grad('dvHoodG', 'var(--dv-hood)', 'var(--dv-body2)') +
+      grad('dvGlassG', 'var(--dv-face)', 'var(--dv-body2)') +
+      '<linearGradient id="dvTintG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--dv-tint)"/><stop offset="0.65" style="stop-color:var(--dv-tint);stop-opacity:.35"/><stop offset="1" style="stop-color:var(--dv-tint);stop-opacity:0"/></linearGradient>' +
+      '<linearGradient id="dvWoodG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--dv-wood1)"/><stop offset="0.45" style="stop-color:var(--dv-wood2)"/><stop offset="0.82" style="stop-color:var(--dv-wood3)"/><stop offset="1" style="stop-color:var(--dv-wood2)"/></linearGradient>' +
+      '<linearGradient id="dvWoodArcG" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" style="stop-color:var(--dv-wood2)"/><stop offset="0.32" style="stop-color:var(--dv-wood1)"/><stop offset="0.68" style="stop-color:var(--dv-wood2)"/><stop offset="1" style="stop-color:var(--dv-wood3)"/></linearGradient>' +
+      '<linearGradient id="dvLeatherG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--dv-leather1)"/><stop offset="1" style="stop-color:var(--dv-leather2)"/></linearGradient>' +
+      '<linearGradient id="dvChromeG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--dv-chrome1)"/><stop offset="0.48" style="stop-color:var(--dv-chrome2)"/><stop offset="0.82" style="stop-color:var(--dv-chrome3)"/><stop offset="1" style="stop-color:var(--dv-chrome1)"/></linearGradient>' +
+      '<linearGradient id="dvChromeV" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--dv-chrome3)"/><stop offset="0.35" style="stop-color:var(--dv-chrome1)"/><stop offset="0.65" style="stop-color:var(--dv-chrome2)"/><stop offset="1" style="stop-color:var(--dv-chrome3)"/></linearGradient>' +
       '<linearGradient id="dvReflG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--dv-refl)"/><stop offset="1" style="stop-color:var(--dv-refl);stop-opacity:0"/></linearGradient>' +
-      '<radialGradient id="dvGlowG"><stop offset="0" style="stop-color:var(--dv-accent)" stop-opacity=".20"/><stop offset="1" style="stop-color:var(--dv-accent)" stop-opacity="0"/></radialGradient>' +
-      '<linearGradient id="dvStripG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--dv-accent)" stop-opacity="0"/><stop offset=".5" style="stop-color:var(--dv-accent)" stop-opacity=".85"/><stop offset="1" style="stop-color:var(--dv-accent)" stop-opacity="0"/></linearGradient>' +
+      '<radialGradient id="dvGlowG"><stop offset="0" style="stop-color:var(--dv-accent)" stop-opacity=".18"/><stop offset="1" style="stop-color:var(--dv-accent)" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="dvStripG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--dv-accent)" stop-opacity="0"/><stop offset=".5" style="stop-color:var(--dv-accent)" stop-opacity=".82"/><stop offset="1" style="stop-color:var(--dv-accent)" stop-opacity="0"/></linearGradient>' +
       '<clipPath id="dvClip"><rect x="0" y="0" width="' + W + '" height="' + (fl + 1) + '"/></clipPath>');
 
-    // Windshield opening between the A-pillars
-    var crown = S ? 10 : 22 * u, base = d + crown;
+    // Wide, sleek windshield opening with ultra-slim edge trim (matches driver's-eye phone framing)
+    var crown = S ? 8 : 16 * u, base = d + crown;
     var sl = L.s.l, sr = W - L.s.r;
-    var it = (S ? 60 : 64) * u, ib = (S ? 34 : 30) * u, cr = 34 * u;
-    var xl = sl + it, xr = sr - it, bl = sl * 0.6 + ib, br = W - L.s.r * 0.6 - ib;
-    var topEdge = P(['M', bl, base, 'L', xl, rf + cr, 'Q', xl + 5 * u, rf, xl + cr, rf, 'Q', cx, rf - 10 * u, xr - cr, rf, 'Q', xr - 5 * u, rf, xr, rf + cr, 'L', br, base]);
-    var dashEdge = P(['M', -4, base + 2, 'Q', cx, d - crown, W + 4, base + 2]);
-    var glass = topEdge + P(['Q', cx, d - crown * 0.85, bl, base]) + 'Z';
+    var it = (S ? 14 : 16) * u, ib = (S ? 8 : 8) * u, cr = 20 * u;
+    var xl = sl + it, xr = sr - it, bl = sl * 0.4 + ib, br = W - L.s.r * 0.4 - ib;
+    var topEdge = P(['M', bl, base, 'L', xl, rf + cr, 'Q', xl + 3 * u, rf, xl + cr, rf, 'Q', cx, rf - 7 * u, xr - cr, rf, 'Q', xr - 3 * u, rf, xr, rf + cr, 'L', br, base]);
+    var dashEdge = P(['M', -4, base + 2, 'Q', cx, d - crown * 0.85, W + 4, base + 2]);
+    var glass = topEdge + P(['Q', cx, d - crown * 0.72, bl, base]) + 'Z';
     o.push('<clipPath id="dvGlassClip"><path d="' + glass + '"/></clipPath></defs>');
 
-    // Glass depth: soft inner shadow and a faint reflection
+    // Windshield glass details: upper tint strip, delicate frit band, subtle side vignette & low hood line
     o.push('<g clip-path="url(#dvGlassClip)">');
-    [34, 20, 10].forEach(function(w) { o.push('<path class="dv-shade" style="stroke-width:' + f1(w * u) + (st.night ? '' : ';stroke-opacity:.45') + '" d="' + glass + '"/>'); });
-    var gh = d - rf;
-    o.push('<path fill="url(#dvReflG)" d="' + P(['M', xl + 20 * u, rf, 'L', xl + 120 * u, rf, 'L', bl - 20, rf + gh * 0.55, 'L', bl - 20, rf + gh * 0.3]) + 'Z"/>');
-    o.push('<path fill="url(#dvReflG)" opacity=".6" d="' + P(['M', xl + 140 * u, rf, 'L', xl + 165 * u, rf, 'L', bl - 20, rf + gh * 0.72, 'L', bl - 20, rf + gh * 0.63]) + 'Z"/>');
-    // Hood line beyond the dash
-    var hw = W * 0.40, hh = (S ? 14 : 34) * u;
-    o.push('<path id="dvHood" class="dv-hood" d="' + P(['M', cx - hw - 40 * u, base + 10, 'C', cx - hw, d - hh * 0.4, cx - hw * 0.8, d - hh, cx - hw * 0.45, d - hh, 'Q', cx, d - hh - 6 * u, cx + hw * 0.45, d - hh, 'C', cx + hw * 0.8, d - hh, cx + hw, d - hh * 0.4, cx + hw + 40 * u, base + 10]) + 'Z"/>');
-    o.push('<path class="dv-faint" d="' + P(['M', cx - hw * 0.62, d + 4, 'Q', cx - hw * 0.55, d - hh * 0.6, cx - hw * 0.38, d - hh + 3, 'M', cx + hw * 0.62, d + 4, 'Q', cx + hw * 0.55, d - hh * 0.6, cx + hw * 0.38, d - hh + 3]) + '"/>');
+    var tintH = (S ? 22 : 42) * u;
+    o.push('<rect x="0" y="' + f1(rf - 12 * u) + '" width="' + W + '" height="' + f1(tintH + 14 * u) + '" fill="url(#dvTintG)"/>');
+    o.push('<path fill="none" stroke="rgba(16,18,22,0.42)" stroke-width="1.2" stroke-dasharray="1.5 3.5" d="' + P(['M', xl + cr, rf + 6 * u, 'Q', cx, rf - 1 * u, xr - cr, rf + 6 * u]) + '"/>');
+    [16, 8].forEach(function(w) { o.push('<path class="dv-shade" style="stroke-width:' + f1(w * u) + (st.night ? ';stroke-opacity:.5' : ';stroke-opacity:.22') + '" d="' + glass + '"/>'); });
+    // Subtle hood contour at base of windshield (also preserves #dvHood for weather/tests)
+    var hw = W * 0.42, hh = (S ? 10 : 20) * u;
+    o.push('<path id="dvHood" class="dv-hood" d="' + P(['M', cx - hw - 32 * u, base + 8, 'C', cx - hw, d - hh * 0.35, cx - hw * 0.76, d - hh, cx - hw * 0.42, d - hh, 'Q', cx, d - hh - 4 * u, cx + hw * 0.42, d - hh, 'C', cx + hw * 0.76, d - hh, cx + hw, d - hh * 0.35, cx + hw + 32 * u, base + 8]) + 'Z"/>');
     o.push('</g>');
 
-    // Cabin shell with side-window openings outside the pillars
-    var winTop = rf + gh * 0.30, winW = (S ? 14 : 11) * u;
-    function side(m, fn) { return fn(function(x) { return m ? W - x : x; }, m ? L.s.r : L.s.l); }
-    var wins = '';
-    [0, 1].forEach(function(m) {
-      wins += side(m, function(X, s) { var w = s * 0.6 + winW; return P(['M', X(-4), winTop, 'C', X(w * 0.6), winTop + gh * 0.15, X(w), winTop + gh * 0.4, X(w), base + 8, 'L', X(-4), base + 8]) + 'Z'; });
-    });
-    o.push('<path fill="url(#dvRoofG)" fill-rule="evenodd" d="M-4 -4H' + (W + 4) + 'V' + (H + 4) + 'H-4Z' + topEdge + 'Z' + wins + '"/>');
-    o.push('<path class="dv-line" d="' + wins + '"/>');
-    // A-pillar faces, flowing into the headliner
-    [0, 1].forEach(function(m) {
-      side(m, function(X, s) {
-        var a = s + it, b = s * 0.6 + ib, w = s * 0.6 + winW;
-        var outer = P(['M', X(w + 3 * u), base + 6, 'C', X(w + 3 * u), winTop + gh * 0.3, X(a - 30 * u), rf + gh * 0.2, X(a - 24 * u), rf + cr * 0.6, 'Q', X(a - 20 * u), rf - 12 * u, X(a + cr + 10), rf - 12 * u]);
-        o.push('<path class="dv-pillar" d="' + outer + P(['L', X(a + cr), rf, 'Q', X(a + 5 * u), rf, X(a), rf + cr, 'L', X(b), base + 6]) + 'Z"/>');
-        o.push('<path class="dv-faint" d="' + outer + '"/>');
-        o.push('<path class="dv-hilite" d="' + P(['M', X(a - 5 * u), rf + cr + 8, 'L', X(b - 5 * u), base - 6]) + '"/>');
-      });
-    });
-    o.push('<path class="dv-line" style="stroke-width:1.5" d="' + topEdge + '"/>');
-    o.push('<path class="dv-pillar" d="' + P(['M', xl + cr, rf, 'Q', cx, rf - 10 * u, xr - cr, rf, 'L', xr - cr - 10, rf - 12 * u, 'Q', cx, rf - 22 * u, xl + cr + 10, rf - 12 * u]) + 'Z"/>');
-    o.push('<path class="dv-faint" d="' + P(['M', xl + cr + 10, rf - 12 * u, 'Q', cx, rf - 22 * u, xr - cr - 10, rf - 12 * u]) + '"/>');
-    o.push('<path class="dv-line" style="stroke-width:1.5" d="' + topEdge + '"/>');
-
-    // Sun visors folded up at the corners
+    // Thin windshield top header & slim A-pillar edge framing
+    o.push('<path fill="url(#dvRoofG)" fill-opacity=".92" fill-rule="evenodd" d="M-4 -4H' + (W + 4) + 'V' + (H + 4) + 'H-4Z' + topEdge + 'Z"/>');
+    o.push('<path class="dv-line" style="stroke-width:1.3;stroke-opacity:.75" d="' + topEdge + '"/>');
     if (!S) {
-      var vw = Math.min(W * 0.27, 130), vy = L.top + 4, vb = rf - 17 * u;
-      [0, 1].forEach(function(m) { side(m, function(X, s) {
-        var x0 = s + it - 18 * u, x1 = x0 + vw;
-        o.push('<path class="dv-visor" d="' + P(['M', X(x0 + 10), vy, 'H', X(x1 - 5), 'Q', X(x1), vy, X(x1), vy + 5, 'V', vb - 8, 'Q', X(x1), vb - 3, X(x1 - 6), vb - 3, 'L', X(x0 + 6), vb + 3, 'Q', X(x0), vb + 3, X(x0 + 1), vb - 3, 'Z']) + '"/>');
-      }); });
-      // mirror mount
-      o.push('<path class="dv-rim" d="' + P(['M', cx - 22, rf - 16, 'H', cx + 22, 'Q', cx + 18, rf + 2, cx + 10, rf + 2, 'H', cx - 10, 'Q', cx - 18, rf + 2, cx - 22, rf - 16]) + 'Z"/>');
+      // Minimal dark rearview mirror mount tab
+      o.push('<path fill="rgba(20,18,17,0.85)" d="' + P(['M', cx - 16, rf - 10, 'H', cx + 16, 'Q', cx + 12, rf + 1, cx + 6, rf + 1, 'H', cx - 6, 'Q', cx - 12, rf + 1, cx - 16, rf - 10]) + 'Z"/>');
     }
 
-    // Dashboard
+    // Tan/taupe padded dashboard (classic Mercedes horizontal sweep)
     o.push('<path fill="url(#dvBodyG)" d="' + dashEdge + 'V' + (H + 4) + 'H-4Z"/>');
-    var lip = (S ? 14 : 34) * u;
-    var lipEdge = P(['M', -4, base + lip, 'Q', cx, d - crown + lip * 0.8, W + 4, base + lip]);
-    o.push('<path fill="url(#dvTopG)" d="' + dashEdge + 'V' + f1(base + lip) + P(['Q', cx, d - crown + lip * 0.8, -4, base + lip]) + 'Z"/>');
-    o.push('<path class="dv-line" style="stroke-width:1.5" d="' + dashEdge + '"/>');
-    // defroster vents
-    o.push('<path class="dv-vent" style="stroke-width:' + f1(3.2 * u) + ';stroke-dasharray:' + f1(9 * u) + ' ' + f1(5 * u) + '" d="' + P(['M', bl + 18 * u, base + 2, 'Q', cx, d - crown + 9 * u, br - 18 * u, base + 2]) + '"/>');
-    o.push('<path class="dv-line" d="' + lipEdge + '"/>');
-    o.push('<path class="dv-faint" stroke-dasharray="3 4" d="' + P(['M', -4, base + lip + 6, 'Q', cx, d - crown + lip * 0.8 + 6, W + 4, base + lip + 6]) + '"/>');
-    o.push('<path class="dv-glow" fill="none" stroke="url(#dvStripG)" stroke-width="1.6" d="' + lipEdge + '"/>');
+    var lip = (S ? 14 : 30) * u;
+    var lipEdge = P(['M', -4, base + lip, 'Q', cx, d - crown * 0.8 + lip * 0.85, W + 4, base + lip]);
+    o.push('<path fill="url(#dvTopG)" d="' + dashEdge + 'V' + f1(base + lip) + P(['Q', cx, d - crown * 0.8 + lip * 0.85, -4, base + lip]) + 'Z"/>');
+    o.push('<path class="dv-hilite" d="' + P(['M', -4, base + 3.5, 'Q', cx, d - crown * 0.85 + 1.5, W + 4, base + 3.5]) + '"/>');
+    o.push('<path class="dv-line" style="stroke-width:1.3" d="' + dashEdge + '"/>');
+    // Subtle defroster vents
+    o.push('<path class="dv-vent" style="stroke-width:' + f1(2.4 * u) + ';stroke-dasharray:' + f1(8 * u) + ' ' + f1(5 * u) + '" d="' + P(['M', bl + 28 * u, base + 3, 'Q', cx, d - crown * 0.8 + 8 * u, br - 28 * u, base + 3]) + '"/>');
+    o.push('<path class="dv-line" style="stroke-opacity:.55" d="' + lipEdge + '"/>');
+    o.push('<path class="dv-glow" fill="none" stroke="url(#dvStripG)" stroke-width="1.4" d="' + lipEdge + '"/>');
 
-    // Cluster in local units: 230 tall, origin at the dash crown
-    var CH = 230, k = L.dashH / CH;
+    // Cluster & wheel in local units: origin (0, 0) at (cx, L.dash), CH = 250
+    var CH = 250, k = L.dashH / CH;
     var wide = !!L.wide;
     if (wide) {
-      // Size the wheel from the screen height; its lower part runs past the bottom edge like a real wheel.
-      var kWant = clamp(H * 0.64, 170, 420) / 280;
-      // Keep the gauge, odometer and side instruments inside the visible dash; the wheel itself may run past the bottom.
-      k = Math.min(kWant, Math.max(0.3, (fl - d - 4) / 150));
+      var kWant = clamp(H * 0.64, 175, 400) / 280;
+      k = Math.min(kWant, Math.max(0.32, (fl - d - 4) / 160));
     }
     var half = (W / 2 - Math.max(L.s.l, L.s.r)) / k;
-    var R = S ? 165 : Math.min(140, half * 0.68), t = 21, ri = R - t;
-    if (wide) R = Math.min(140, half * 0.5);
-    var wy = R - 18;
-    var g = 54, gy = 86;
+    var R = S ? 142 : Math.min(138, half * 0.78);
+    if (wide) R = Math.min(136, half * 0.48);
+    var wt = 17, wi = R - wt;
+    var wy = 158;
+    var g = 39, gy = 80;
+    var sx = Math.min(76, wi * 0.64), iy = 92;
+
     o.push('<g clip-path="url(#dvClip)"><g transform="translate(' + cx + ' ' + d + ') scale(' + k.toFixed(4) + ')">');
-    // door panel hints
-    [-1, 1].forEach(function(m) {
-      var e = half + 60;
-      o.push('<g transform="scale(' + m + ' 1)"><path class="dv-door" d="M' + e + ' 40L' + (half - 12) + ' 70L' + (half - 6) + ' 260H' + e + 'Z"/></g>');
-    });
-    // cluster hood
-    var cw = R - 8, bw = R + 6;
-    o.push('<path class="dv-brow" d="M' + (-bw) + ' 250V110C' + (-bw) + ' 20 -90 -2 0 -2C90 -2 ' + bw + ' 20 ' + bw + ' 110V250Z"/>');
-    o.push('<path class="dv-well" d="M' + (-cw) + ' 250V122C' + (-cw) + ' 44 -74 10 0 10C74 10 ' + cw + ' 44 ' + cw + ' 122V250Z"/>');
-    o.push('<ellipse class="dv-glow" cx="0" cy="' + gy + '" rx="140" ry="100" fill="url(#dvGlowG)"/>');
-    // gauge
-    o.push('<circle class="dv-face" cx="0" cy="' + gy + '" r="' + (g + 9) + '"/><circle class="dv-line" cx="0" cy="' + gy + '" r="' + (g + 9) + '"/>');
-    o.push('<path class="dv-faint" style="stroke-width:2.5" d="' + arc(0, gy, g + 4, -SWEEP, SWEEP) + '"/>');
-    o.push('<path id="dvSpeedRing" d="' + arc(0, gy, g + 9, -SWEEP, SWEEP) + '"/>');
-    o.push('<path id="dvArc" class="dv-accent" style="stroke-width:2.6" pathLength="100" stroke-dasharray="0 100" d="' + arc(0, gy, g + 4, -SWEEP, SWEEP) + '"/>');
+
+    // Right-side classic passenger vent & glossy burl walnut console trim accent (when room allows)
+    var rightEdge = Math.max(R + 12, half - 62);
+    if (half > R + 18) {
+      var vw = Math.min(68, half - R - 10);
+      o.push('<g transform="translate(' + f1(R + 10 + vw / 2) + ' 88)">' +
+        '<rect fill="#1A1715" stroke="var(--dv-line)" stroke-width="0.9" x="' + f1(-vw / 2) + '" y="-14" width="' + f1(vw) + '" height="28" rx="4"/>' +
+        '<path stroke="rgba(255,255,255,0.22)" stroke-width="0.9" d="M' + f1(-vw / 2 + 5) + ' -6H' + f1(vw / 2 - 5) + 'M' + f1(-vw / 2 + 5) + ' 0H' + f1(vw / 2 - 5) + 'M' + f1(-vw / 2 + 5) + ' 6H' + f1(vw / 2 - 5) + '"/>' +
+        '<rect x="-4" y="-2.2" width="8" height="4.4" rx="1.5" fill="url(#dvChromeG)"/></g>');
+      // Subtle burl wood trim panel on lower right console
+      o.push('<path fill="url(#dvWoodG)" stroke="var(--dv-line)" stroke-width="0.9" d="M' + f1(R + 8) + ' 132H' + f1(half + 24) + 'V258H' + f1(R + 8) + 'Q' + f1(R + 2) + ' 195 ' + f1(R + 8) + ' 132Z"/>');
+      o.push('<path fill="none" stroke="rgba(255,235,210,0.22)" stroke-width="1" d="M' + f1(R + 11) + ' 135H' + f1(half + 20) + '"/>');
+    }
+    // Left subtle driver air vent hint
+    if (half > R + 18) {
+      var lvw = Math.min(44, half - R - 10);
+      o.push('<g transform="translate(' + f1(-(R + 10 + lvw / 2)) + ' 88)">' +
+        '<rect fill="#1A1715" stroke="var(--dv-line)" stroke-width="0.9" x="' + f1(-lvw / 2) + '" y="-13" width="' + f1(lvw) + '" height="26" rx="4"/>' +
+        '<path stroke="rgba(255,255,255,0.20)" stroke-width="0.9" d="M' + f1(-lvw / 2 + 5) + ' -5H' + f1(lvw / 2 - 5) + 'M' + f1(-lvw / 2 + 5) + ' 0H' + f1(lvw / 2 - 5) + 'M' + f1(-lvw / 2 + 5) + ' 5H' + f1(lvw / 2 - 5) + '"/></g>');
+    }
+
+    // Curved instrument binnacle hood & recessed matte-charcoal 3-gauge well
+    var bw = Math.min(R + 12, half - 4), cw = bw - 12;
+    o.push('<path class="dv-brow" d="M' + f1(-bw) + ' 148V104C' + f1(-bw) + ' 22 -84 -4 0 -4C84 -4 ' + f1(bw) + ' 22 ' + f1(bw) + ' 104V148Q0 166 ' + f1(-bw) + ' 148Z"/>');
+    o.push('<path class="dv-hilite" d="M' + f1(-bw + 16) + ' 52C' + f1(-bw * 0.65) + ' 12 -52 -1 0 -1C52 -1 ' + f1(bw * 0.65) + ' 12 ' + f1(bw - 16) + ' 52"/>');
+    o.push('<path class="dv-well" d="M' + f1(-cw) + ' 140V112C' + f1(-cw) + ' 40 -70 10 0 10C70 10 ' + f1(cw) + ' 40 ' + f1(cw) + ' 112V140Q0 156 ' + f1(-cw) + ' 140Z"/>');
+    // Subtle dark steering column shroud behind the wheel hub
+    o.push('<path fill="#1B1917" stroke="var(--dv-line)" stroke-width="0.9" d="M-34 134H34L42 260H-42Z"/>');
+    o.push('<ellipse class="dv-glow" cx="0" cy="' + gy + '" rx="126" ry="74" fill="url(#dvGlowG)"/>');
+
+    // Left classic round sub-gauge: Speed Limit
+    o.push('<g id="dvLimitBox" transform="translate(' + f1(-sx) + ' ' + iy + ')">' +
+      '<circle class="dv-face" r="23"/><circle stroke="rgba(255,255,255,0.18)" stroke-width="1" fill="none" r="23"/>' +
+      '<circle class="dv-faint" r="19.5" stroke-dasharray="1.5 4"/>' +
+      '<text class="dv-label" style="font-size:6.2px;letter-spacing:.08em" x="0" y="-9.5">LIMIT</text>' +
+      '<text id="dvLimit" x="0" y="5.5">—</text></g>');
+
+    // Right classic round sub-gauge: Compass Heading
+    o.push('<g transform="translate(' + f1(sx) + ' ' + iy + ')">' +
+      '<circle class="dv-face" r="23"/><circle stroke="rgba(255,255,255,0.18)" stroke-width="1" fill="none" r="23"/>' +
+      '<circle class="dv-faint" r="19.5" stroke-dasharray="1.5 4"/>' +
+      '<path class="dv-accent" d="M0 -23V-18.5"/>' +
+      '<text id="dvCompass" x="0" y="-1">N</text>' +
+      '<text class="dv-label" style="font-size:6px;letter-spacing:.08em" x="0" y="12.5">HDG</text></g>');
+
+    // Center classic round speedometer
+    o.push('<circle class="dv-face" cx="0" cy="' + gy + '" r="' + (g + 7) + '"/>' +
+      '<circle stroke="rgba(255,255,255,0.22)" stroke-width="1" fill="none" cx="0" cy="' + gy + '" r="' + (g + 7) + '"/>');
+    o.push('<path class="dv-faint" style="stroke-width:2" d="' + arc(0, gy, g + 3, -SWEEP, SWEEP) + '"/>');
+    o.push('<path id="dvSpeedRing" d="' + arc(0, gy, g + 7, -SWEEP, SWEEP) + '"/>');
+    o.push('<path id="dvArc" class="dv-accent" style="stroke-width:2.2" pathLength="100" stroke-dasharray="0 100" d="' + arc(0, gy, g + 3, -SWEEP, SWEEP) + '"/>');
     for (var v = 0; v <= MAX_MPH; v += 10) {
       var a = needleAngle(v), major = v % 20 === 0;
-      var p = polar(0, gy, g, a), q = polar(0, gy, g - (major ? 7 : 4), a);
+      var p = polar(0, gy, g, a), q = polar(0, gy, g - (major ? 5.5 : 3), a);
       o.push('<line class="dv-tick" x1="' + p[0] + '" y1="' + p[1] + '" x2="' + q[0] + '" y2="' + q[1] + '"/>');
-      if (major) { var n = polar(0, gy, g - 22, a); o.push('<text class="dv-num" x="' + n[0] + '" y="' + n[1] + '">' + v + '</text>'); }
+      if (major) { var n = polar(0, gy, g - 14.5, a); o.push('<text class="dv-num" x="' + n[0] + '" y="' + n[1] + '">' + v + '</text>'); }
     }
-    o.push('<g transform="translate(0 ' + gy + ')"><g id="dvNeedle"><path d="M-2.6 ' + (-(g - 14)) + 'L0 ' + (-(g + 5)) + 'L2.6 ' + (-(g - 14)) + 'Z"/></g></g>');
-    o.push('<text id="dvSpeed" x="0" y="' + (gy + 11) + '">0</text><text class="dv-label" x="0" y="' + (gy + 37) + '">MPH</text>');
-    o.push('<g id="dvOdoSlot"></g>'); // odometer module fills this
-    // blinkers inside the cluster
-    var bx = Math.min(g + 29, ri - 20), by = gy + 2;
+    o.push('<g transform="translate(0 ' + gy + ')"><g id="dvNeedle"><path d="M-2 ' + (-(g - 11)) + 'L0 ' + (-(g + 4)) + 'L2 ' + (-(g - 11)) + 'Z"/></g></g>');
+    o.push('<text id="dvSpeed" x="0" y="' + (gy + 4) + '">0</text><text class="dv-label" style="font-size:6.4px" x="0" y="' + (gy + 16.5) + '">MPH</text>');
+    o.push('<g id="dvOdoSlot" transform="translate(0 18) scale(0.70)"></g>');
+    // Blinker arrows inside the cluster brow
+    var bx = g + 16, by = gy - 22;
     function blink(id, x, dir) {
-      return '<path id="' + id + '" class="dv-blink" transform="translate(' + x + ' ' + by + ') scale(' + (dir * 0.9) + ' 0.9)" d="M-12 0L-1 -11V-4.5H12V4.5H-1V11Z"/>';
+      return '<path id="' + id + '" class="dv-blink" transform="translate(' + x + ' ' + by + ') scale(' + (dir * 0.68) + ' 0.68)" d="M-12 0L-1 -11V-4.5H12V4.5H-1V11Z"/>';
     }
     o.push(blink('dvBlinkL', -bx, 1), blink('dvBlinkR', bx, -1));
 
-    // Side instruments and vents
-    var sx = S ? R + 100 : (R + 6 + half - 10) / 2;
-    if (wide) sx = R + 62;
-    var iy = 112;
-    [-1, 1].forEach(function(m) {
-      var vx = m * (S ? sx + 110 : sx), vyy = S ? 120 : 186, vwid = S ? 90 : Math.max(30, Math.min(44, half - R - 18));
-      if (wide) { vx = m * Math.min(sx + 118, half - 64); vyy = 112; vwid = 64; }
-      o.push('<g transform="translate(' + f1(vx) + ' ' + vyy + ')"><rect class="dv-well" x="' + (-vwid / 2) + '" y="-15" width="' + vwid + '" height="30" rx="8"/>' +
-        '<path class="dv-line" style="opacity:.7" d="M' + (-vwid / 2 + 6) + ' -6H' + (vwid / 2 - 6) + 'M' + (-vwid / 2 + 6) + ' 0H' + (vwid / 2 - 6) + 'M' + (-vwid / 2 + 6) + ' 6H' + (vwid / 2 - 6) + '"/>' +
-        '<rect x="-5" y="-2.5" width="10" height="5" rx="2" style="fill:var(--dv-accent)"/></g>');
-    });
-    o.push('<g id="dvLimitBox" transform="translate(' + f1(-sx) + ' ' + iy + ')"><rect class="dv-face" x="-18" y="-22" width="36" height="44" rx="6"/><rect class="dv-line" x="-18" y="-22" width="36" height="44" rx="6"/>' +
-      '<text class="dv-label" style="font-size:7px;letter-spacing:.06em" x="0" y="-10">LIMIT</text><text id="dvLimit" x="0" y="7">—</text></g>');
-    o.push('<g transform="translate(' + f1(sx) + ' ' + iy + ')"><circle class="dv-face" r="20"/><circle class="dv-line" r="20"/><path class="dv-accent" d="M0 -20V-15"/>' +
-      '<text id="dvCompass" x="0" y="1">N</text><text class="dv-label" style="font-size:7.5px;letter-spacing:.08em" x="0" y="34">HEADING</text></g>');
+    // Steering wheel: classic aftermarket wood-rim + black leather side grips + 3 brushed chrome slotted spokes
+    // Rotated via GPU-composited CSS transform on #dvWheel (origin 0,0 inside translate(0, wy))
+    o.push('<g transform="translate(0 ' + wy + ')"><g id="dvWheel" style="transform-origin:0px 0px">');
+    var rm = R - wt / 2;
 
-    // Steering wheel: flat-bottom sports wheel
-    o.push('<g transform="translate(0 ' + wy + ')"><g id="dvWheel">');
-    var wt = t + 2, wi = R - wt, fb = Math.min(R * 0.73, 102), fbi = fb - wt + 6, hy = 53;
-    // D outline: round top and sides, rounded corners into a flat base
-    function dShape(r, b, c) {
-      var a = 112 * Math.PI / 180, x = f1(r * Math.sin(a)), y = f1(-r * Math.cos(a));
-      var kx = f1(x - (b - y) * 0.42), fx = f1(kx - c);
-      return 'M' + (-fx) + ' ' + f1(b) + 'Q' + (-kx) + ' ' + f1(b) + ' ' + (-x) + ' ' + y + 'A' + f1(r) + ' ' + f1(r) + ' 0 1 1 ' + x + ' ' + y + 'Q' + kx + ' ' + f1(b) + ' ' + fx + ' ' + f1(b) + 'Z';
+    // Soft drop shadow behind wheel onto dash
+    o.push('<circle cx="0" cy="5" r="' + f1(rm) + '" fill="none" stroke="rgba(0,0,0,0.28)" stroke-width="' + (wt + 4) + '"/>');
+
+    // Three brushed chrome spokes (9 o'clock, 3 o'clock, 6 o'clock) with signature rounded slot cutouts
+    // Left & right horizontal spokes
+    [-1, 1].forEach(function(m) {
+      o.push('<g transform="scale(' + m + ' 1)">' +
+        '<path fill="url(#dvChromeG)" stroke="rgba(20,18,16,0.55)" stroke-width="1" stroke-linejoin="round" ' +
+        'd="M24 -12L' + f1(wi + 4) + ' -15L' + f1(wi + 4) + ' 15L24 12Z"/>' +
+        '<rect x="44" y="-5" width="' + f1(Math.max(24, wi - 62)) + '" height="10" rx="5" fill="#181614" stroke="rgba(255,255,255,0.25)" stroke-width="0.7"/>' +
+        '<line x1="28" y1="-9.5" x2="' + f1(wi - 2) + '" y2="-12" stroke="rgba(255,255,255,0.45)" stroke-width="0.9"/>' +
+        '</g>');
+    });
+    // Bottom vertical 6-o'clock spoke
+    o.push('<path fill="url(#dvChromeV)" stroke="rgba(20,18,16,0.55)" stroke-width="1" stroke-linejoin="round" ' +
+      'd="M-13 24L-16 ' + f1(wi + 4) + 'H16L13 24Z"/>' +
+      '<rect x="-5.5" y="42" width="11" height="' + f1(Math.max(26, wi - 58)) + '" rx="5.5" fill="#181614" stroke="rgba(255,255,255,0.25)" stroke-width="0.7"/>');
+
+    // Full round rim base (#dvWheelRim kept for compatibility) — dark leather side grips
+    var rimPath = 'M0 ' + f1(-R) + 'A' + f1(R) + ' ' + f1(R) + ' 0 1 0 0 ' + f1(R) + 'A' + f1(R) + ' ' + f1(R) + ' 0 1 0 0 ' + f1(-R) + 'Z' +
+      'M0 ' + f1(-wi) + 'A' + f1(wi) + ' ' + f1(wi) + ' 0 1 1 0 ' + f1(wi) + 'A' + f1(wi) + ' ' + f1(wi) + ' 0 1 1 0 ' + f1(-wi) + 'Z';
+    o.push('<path id="dvWheelRim" fill="url(#dvLeatherG)" stroke="rgba(12,10,9,0.75)" stroke-width="1.2" fill-rule="evenodd" d="' + rimPath + '"/>');
+
+    // Sculpted subtle leather thumb bolsters at 9 & 3
+    [-1, 1].forEach(function(m) {
+      var g0 = polar(0, 0, wi + 1, 68), g1 = polar(0, 0, wi + 1, 102);
+      o.push('<path fill="url(#dvLeatherG)" stroke="rgba(10,10,10,0.55)" stroke-width="0.9" transform="scale(' + m + ' 1)" ' +
+        'd="M' + g0 + 'C' + f1(wi - 6) + ' -24 ' + f1(wi - 10) + ' -10 ' + f1(wi - 9) + ' 4Q' + f1(wi - 7) + ' 16 ' + g1 + 'Z"/>');
+    });
+
+    // Polished walnut/mahogany wood top arc (-56° to +56°) and bottom arc (126° to 234°)
+    function rimSector(a0, a1) {
+      var p0 = polar(0, 0, R, a0), p1 = polar(0, 0, R, a1);
+      var q1 = polar(0, 0, wi, a1), q0 = polar(0, 0, wi, a0);
+      return 'M' + p0 + 'A' + f1(R) + ' ' + f1(R) + ' 0 0 1 ' + p1 + 'L' + q1 + 'A' + f1(wi) + ' ' + f1(wi) + ' 0 0 0 ' + q0 + 'Z';
     }
-    var dOut = dShape(R, fb, 26), dIn = dShape(wi, fbi, 16);
-    var se = wi + 6, sm = wi * 0.66;
-    // slim lower spoke with a split
-    o.push('<path class="dv-rim" d="M-17 ' + (hy + 12) + 'L-9 ' + (fbi + 4) + 'H9L17 ' + (hy + 12) + 'Z"/>');
-    o.push('<path class="dv-faint" d="M0 ' + (hy + 21) + 'V' + (fbi - 1) + '"/>');
-    // angled side spokes
-    var sp = 'M' + (-se) + ' 14C' + (-sm) + ' 16 -62 30 -34 ' + (hy - 20) + 'Q0 ' + (hy - 26) + ' 34 ' + (hy - 20) + 'C62 30 ' + sm + ' 16 ' + se + ' 14L' + (se - 4) + ' 44C' + (-0 + sm) + ' 46 58 ' + (hy + 4) + ' 30 ' + (hy + 16) + 'Q0 ' + (hy + 26) + ' -30 ' + (hy + 16) + 'C-58 ' + (hy + 4) + ' ' + (-sm) + ' 46 ' + (-se + 4) + ' 44Z';
-    o.push('<path class="dv-rim" d="' + sp + '"/>');
-    [-1, 1].forEach(function(m) {
-      o.push('<g transform="scale(' + m + ' 1)"><path class="dv-well" d="M' + f1(wi - 12) + ' 26Q' + f1(sm - 4) + ' 30 58 40L60 47Q' + f1(sm) + ' 40 ' + f1(wi - 14) + ' 37Z"/>' +
-        '<path class="dv-accent" style="stroke-width:1.8" d="M44 45L52 42.5"/></g>');
+    o.push('<path fill="url(#dvWoodArcG)" stroke="rgba(28,12,5,0.65)" stroke-width="1.1" d="' + rimSector(-58, 58) + '"/>');
+    o.push('<path fill="url(#dvWoodArcG)" stroke="rgba(28,12,5,0.65)" stroke-width="1.1" d="' + rimSector(124, 236) + '"/>');
+    // Glossy wood lacquer specular highlight & delicate grain arcs on top wood rim
+    o.push('<path fill="none" stroke="rgba(255,232,208,0.48)" stroke-width="2.1" stroke-linecap="round" d="' + arc(0, 0, R - 3.8, -50, 50) + '"/>');
+    o.push('<path fill="none" stroke="rgba(60,18,6,0.38)" stroke-width="1.2" stroke-linecap="round" d="' + arc(0, 0, rm + 1.5, -52, 52) + '"/>');
+    o.push('<path fill="none" stroke="rgba(255,220,188,0.22)" stroke-width="1" stroke-linecap="round" d="' + arc(0, 0, wi + 4, -48, 48) + '"/>');
+    // Clean wood-to-leather collar seams
+    [-58, 58, 124, 236].forEach(function(ang) {
+      var p0 = polar(0, 0, wi, ang), p1 = polar(0, 0, R, ang);
+      o.push('<line x1="' + p0[0] + '" y1="' + p0[1] + '" x2="' + p1[0] + '" y2="' + p1[1] + '" stroke="rgba(16,12,10,0.75)" stroke-width="1.6"/>');
     });
-    o.push('<path transform="translate(0 4)" d="' + dShape(R - wt / 2, fb - wt / 2, 21) + '" style="fill:none;stroke:var(--dv-shadow);stroke-width:' + (wt + 3) + '"/>');
-    // thumb grips at 9 and 3
-    [-1, 1].forEach(function(m) {
-      var g0 = polar(0, 0, wi + 3, 62), g1 = polar(0, 0, wi + 3, 100);
-      o.push('<path class="dv-rim" transform="scale(' + m + ' 1)" d="M' + g0 + 'C' + f1(wi * 0.9) + ' -36 ' + f1(wi - 16) + ' -26 ' + f1(wi - 12) + ' -8Q' + f1(wi - 10) + ' 8 ' + g1 + 'Z"/>');
-    });
-    o.push('<path id="dvWheelRim" class="dv-rim" style="stroke-width:1.4" fill-rule="evenodd" d="' + dOut + dIn + '"/>');
-    o.push('<path class="dv-hilite" d="' + arc(0, 0, R - 4, -70, 70) + '"/>');
-    o.push('<path class="dv-faint" stroke-dasharray="2 5" d="' + arc(0, 0, wi + 5, -85, -8) + arc(0, 0, wi + 5, 8, 85) + '"/>');
-    // sculpted grip seams and flat-base trim
-    [-1, 1].forEach(function(m) {
-      o.push('<path class="dv-faint" d="M' + polar(0, 0, wi + 1, m * 60) + 'L' + polar(0, 0, R - 1, m * 64) + 'M' + f1(m * 34) + ' ' + f1(fbi + 1) + 'L' + f1(m * 38) + ' ' + f1(fb - 1) + '"/>');
-    });
-    o.push('<path class="dv-faint" d="M-24 ' + f1((fb + fbi) / 2) + 'H24"/>');
-    o.push('<path d="' + arc(0, 0, R - wt / 2, -2.2, 2.2) + '" style="fill:none;stroke:var(--dv-accent);stroke-width:' + (wt - 1.5) + '"/>');
-    o.push('<circle class="dv-face" cy="' + hy + '" r="19"/><circle class="dv-line" cy="' + hy + '" r="19"/><circle class="dv-faint" cy="' + hy + '" r="15.5"/>');
-    o.push('<path class="dv-accent" transform="translate(0 ' + (hy - 0.8) + ') scale(.74)" style="stroke-width:1.7" d="M-9 9V-7H-4.5V-2.5H-2V-7H2V-2.5H4.5V-7H9V9Z"/>');
+    // Subtle leather grip inner stitching hint
+    o.push('<path fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="0.9" stroke-dasharray="2 4" d="' + arc(0, 0, wi + 4.5, 64, 118) + arc(0, 0, wi + 4.5, -118, -64) + '"/>');
+
+    // Brushed chrome center hub + 6 hex bolts + generic minimal round badge (NO trademark logo)
+    o.push('<circle cx="0" cy="0" r="29" fill="url(#dvChromeG)" stroke="rgba(20,18,16,0.6)" stroke-width="1.1"/>');
+    for (var bi = 0; bi < 6; bi++) {
+      var bp = polar(0, 0, 23.5, bi * 60 + 30);
+      o.push('<circle cx="' + bp[0] + '" cy="' + bp[1] + '" r="1.45" fill="#2A2826" stroke="rgba(255,255,255,0.45)" stroke-width="0.45"/>');
+    }
+    o.push('<circle cx="0" cy="0" r="19" fill="#171615" stroke="rgba(255,255,255,0.32)" stroke-width="1"/>');
+    o.push('<circle cx="0" cy="0" r="15" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="0.75"/>');
+    // Minimal generic Castle crest emblem inside round center cap (not Mercedes)
+    o.push('<path fill="none" stroke="rgba(236,230,220,0.72)" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round" d="M-5.5 5V-4.5H-2.8V-1.8H-1.1V-4.5H1.1V-1.8H2.8V-4.5H5.5V5Z"/>');
+
     o.push('</g></g></g></g>');
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     svg.innerHTML = o.join('');
@@ -32981,9 +33059,13 @@ var driverView = (function() {
   function styleMap() {
     if (!st.on || !mapReady) return;
     try {
-      map.setSky(st.night
-        ? { 'sky-color': '#0A0806', 'horizon-color': '#2E2318', 'fog-color': '#1A140E', 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.75 }
-        : { 'sky-color': '#E6DAC2', 'horizon-color': '#F3EAD8', 'fog-color': '#F6EEDD', 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.45, 'fog-ground-blend': 0.35 });
+      var sp = dvSkyPhase();
+      root.classList.toggle('dv-golden', sp === 'golden');
+      map.setSky(sp === 'night'
+        ? { 'sky-color': '#09090E', 'horizon-color': '#2B2014', 'fog-color': '#16110B', 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.75 }
+        : sp === 'golden'
+          ? { 'sky-color': '#6D92BC', 'horizon-color': '#F2CFA0', 'fog-color': '#F5E0C2', 'sky-horizon-blend': 0.7, 'horizon-fog-blend': 0.52, 'fog-ground-blend': 0.4 }
+          : { 'sky-color': '#5694D6', 'horizon-color': '#D6E8F8', 'fog-color': '#EAEFF3', 'sky-horizon-blend': 0.72, 'horizon-fog-blend': 0.5, 'fog-ground-blend': 0.38 });
       if (map.getLayer('3d-buildings')) {
         var h = ['min', 60, ['max', 4, ['*', 0.6, ['coalesce', ['get', 'render_height'], ['get', 'height'], 8]]]];
         if (JSON.stringify(map.getPaintProperty('3d-buildings', 'fill-extrusion-height')) !== JSON.stringify(h)) map.setPaintProperty('3d-buildings', 'fill-extrusion-height', h);
@@ -33334,7 +33416,7 @@ var driverView = (function() {
     }
     setText('dvSpeed', String(Math.round(st.speed)));
     var wa = f1(st.wheel);
-    if (st.shown.wa !== wa) { st.shown.wa = wa; w.setAttribute('transform', 'rotate(' + wa + ')'); w.setAttribute('data-angle', wa); }
+    if (st.shown.wa !== wa) { st.shown.wa = wa; w.style.transform = 'rotate(' + wa + 'deg)'; w.setAttribute('data-angle', wa); }
   }
   function frame(now) {
     st.raf = 0;
