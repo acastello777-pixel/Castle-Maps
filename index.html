@@ -9551,8 +9551,20 @@ else CastleSplash.play();
                 map.setPaintProperty(layer.id, 'line-color', isNight ? '#120E0B' : '#E2DDD3');
                 map.setPaintProperty(layer.id, 'line-opacity', isNav ? (isMinor ? 0.22 : 0.45) : 0.85);
               } else {
-                map.setPaintProperty(layer.id, 'line-color', isNight ? (isMinor ? '#261F19' : '#3E3328') : (isMinor ? '#CCC6BA' : '#B8B1A5'));
-                map.setPaintProperty(layer.id, 'line-opacity', isNav ? (isMinor ? 0.32 : 0.58) : 0.90);
+                var roadColor = isNight ? (isMinor ? '#261F19' : '#3E3328') : (isMinor ? '#CCC6BA' : '#B8B1A5');
+                var roadOpacity = isNav ? (isMinor ? 0.32 : 0.58) : 0.90;
+                // tilesdrive: highway_minor and highway_path use data-driven paint expressions from
+                // applyQuietRoads() below. Overwriting them with plain constants here makes MapLibre
+                // pause openmaptiles, wipe the tile cache, and reload every tile. Pass the base
+                // color/opacity to applyQuietRoads instead.
+                if (layer.id === 'highway_minor' || layer.id === 'highway_path') {
+                  var qst = cmQuietRoadState[layer.id] || (cmQuietRoadState[layer.id] = {});
+                  qst.__themeBaseColor = roadColor;
+                  qst.__themeBaseOpacity = roadOpacity;
+                } else {
+                  map.setPaintProperty(layer.id, 'line-color', roadColor);
+                  map.setPaintProperty(layer.id, 'line-opacity', roadOpacity);
+                }
               }
             }
           } else if (layer.type === 'symbol') {
@@ -9716,6 +9728,16 @@ else CastleSplash.play();
           var color = baseOf('line-color', '#000000');
           var opacity = baseOf('line-opacity', 1);
           var width = baseOf('line-width', 1);
+          if (st.__themeBaseColor !== undefined) {
+            var curColor = JSON.stringify(m.getPaintProperty(id, 'line-color'));
+            if (!st['line-color'] || curColor === st['line-color'].applied) color = st.__themeBaseColor;
+            delete st.__themeBaseColor;
+          }
+          if (st.__themeBaseOpacity !== undefined) {
+            var curOp = JSON.stringify(m.getPaintProperty(id, 'line-opacity'));
+            if (!st['line-opacity'] || curOp === st['line-opacity'].applied || curOp === st['line-opacity'].dimmed) opacity = st.__themeBaseOpacity;
+            delete st.__themeBaseOpacity;
+          }
 
           if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) {
             var generalColor = cmMix(color, land, night ? 0.20 : 0.35);
@@ -18741,21 +18763,27 @@ else CastleSplash.play();
       installAll();
     })();
 
-    // tilefix: self-heal a basemap that stops loading. If the vector source stays paused
-    // (a layout change pauses it until the next style update), or tiles the current view
-    // needs stay missing or failed for ~4 s while online, resume the source, drop failed
-    // tiles so they can be requested again, and ask the source to update. Checked every
-    // 2 s on a timer; no per-frame work.
+    // tilefix + tilesdrive: self-heal a basemap that stops loading.
+    // Checked every 1 s on a timer; no per-frame work.
+    // - If the vector source stays paused >1.5 s, resume and update it.
+    // - If viewport tiles lack loaded exact/ancestor coverage and are not loading for >1.5 s,
+    //   drop failed tiles and call sc.update() (no sc.reload() flash of healthy tiles).
+    // - If a missing viewport tile stays stuck in 'loading'/'reloading' for >5 s while online,
+    //   drop only that stuck entry and re-request it via sc.update().
     (function basemapLoadWatchdog() {
-      var badSince = 0, pausedSince = 0, lastFix = 0;
-      function related(a, b) {
-        if (a.z === b.z) return a.x === b.x && a.y === b.y;
-        if (a.z < b.z) return (b.x >> (b.z - a.z)) === a.x && (b.y >> (b.z - a.z)) === a.y;
-        return (a.x >> (a.z - b.z)) === b.x && (a.y >> (a.z - b.z)) === b.y;
+      var missingSince = 0, pausedSince = 0, lastFix = 0;
+      var loadingSince = Object.create(null);
+      function coveredBy(idealC, haveC) {
+        if (haveC.z > idealC.z) return false;
+        if (haveC.z === idealC.z) return haveC.x === idealC.x && haveC.y === idealC.y;
+        var sh = idealC.z - haveC.z;
+        return (idealC.x >> sh) === haveC.x && (idealC.y >> sh) === haveC.y;
       }
       function check() {
         try {
-          if (!mapReady || document.hidden || navigator.onLine === false) { badSince = 0; return; }
+          if (!mapReady || document.hidden || navigator.onLine === false) {
+            missingSince = 0; pausedSince = 0; loadingSince = Object.create(null); return;
+          }
           var sc = map.style && map.style.sourceCaches && map.style.sourceCaches.openmaptiles;
           if (!sc || !sc._sourceLoaded || !sc._tiles) return;
           var now = Date.now();
@@ -18763,32 +18791,70 @@ else CastleSplash.play();
           var src = sc.getSource();
           var ideal = map.transform.coveringTiles({ tileSize: src.tileSize || 512, minzoom: src.minzoom, maxzoom: src.maxzoom, roundZoom: src.roundZoom !== false });
           var have = [];
-          for (var k in sc._tiles) { var t = sc._tiles[k]; if (t && t.hasData()) have.push(t.tileID.canonical); }
-          var missing = 0;
+          var loadingByCanon = Object.create(null);
+          for (var k in sc._tiles) {
+            var t = sc._tiles[k];
+            if (!t || !t.tileID) continue;
+            if (t.hasData()) have.push(t.tileID.canonical);
+            if (t.state === 'loading' || t.state === 'reloading') {
+              var tc = t.tileID.canonical;
+              var ck = tc.z + '/' + tc.x + '/' + tc.y;
+              if (!loadingByCanon[ck]) loadingByCanon[ck] = [];
+              loadingByCanon[ck].push(k);
+            }
+          }
+          var missingNotLoading = 0;
+          var activeLoadingKeys = Object.create(null);
+          var stuckLoadingKeys = [];
           for (var i = 0; i < ideal.length; i++) {
             var c = ideal[i].canonical, ok = false;
-            for (var j = 0; j < have.length && !ok; j++) ok = related(ideal[i].canonical, have[j]);
-            if (!ok) missing++;
+            for (var j = 0; j < have.length && !ok; j++) ok = coveredBy(c, have[j]);
+            if (ok) continue;
+            var ck2 = c.z + '/' + c.x + '/' + c.y;
+            var inFlight = loadingByCanon[ck2];
+            if (inFlight && inFlight.length) {
+              activeLoadingKeys[ck2] = true;
+              if (!loadingSince[ck2]) loadingSince[ck2] = now;
+              else if (now - loadingSince[ck2] > 5000) {
+                for (var u = 0; u < inFlight.length; u++) stuckLoadingKeys.push(inFlight[u]);
+              }
+            } else {
+              missingNotLoading++;
+            }
           }
+          for (var lk in loadingSince) { if (!activeLoadingKeys[lk]) delete loadingSince[lk]; }
           var stuckPause = pausedSince && now - pausedSince > 1500;
-          if (ideal.length && missing > 0) { if (!badSince) badSince = now; } else badSince = 0;
-          var stuckTiles = badSince && now - badSince > 4000;
-          if (!stuckPause && !stuckTiles) return;
-          if (now - lastFix < 4000) return;
+          if (ideal.length && missingNotLoading > 0) { if (!missingSince) missingSince = now; } else missingSince = 0;
+          var stuckMissing = missingSince && now - missingSince > 1500;
+          var stuckLoading = stuckLoadingKeys.length > 0;
+          if (!stuckPause && !stuckMissing && !stuckLoading) return;
+          if (now - lastFix < 2500) return;
           lastFix = now;
           window.__castleTilefixRecoveries = (window.__castleTilefixRecoveries || 0) + 1;
           if (sc._paused && typeof sc.resume === 'function') sc.resume();
-          // Failed tiles are never retried by a reload; drop them so the update requests them again.
+          // Drop failed tiles so sc.update() requests them again without touching healthy tiles.
           for (var key in sc._tiles) {
             var tt = sc._tiles[key];
             if (tt && tt.state === 'errored') { try { delete sc._tiles[key]; tt.aborted = true; } catch (e1) {} }
           }
+          // Drop only stuck in-flight tiles that still have no loaded data.
+          for (var s = 0; s < stuckLoadingKeys.length; s++) {
+            var sk = stuckLoadingKeys[s], st = sc._tiles[sk];
+            if (st && !st.hasData() && (st.state === 'loading' || st.state === 'reloading')) {
+              try {
+                if (typeof st.unloadVectorData === 'function') st.unloadVectorData();
+                st.aborted = true;
+                delete sc._tiles[sk];
+              } catch (e2) {}
+            }
+          }
+          if (stuckLoading) loadingSince = Object.create(null);
           if (sc.transform) sc.update(map.transform, map.terrain); else map._update(true);
           map.triggerRepaint();
-          badSince = 0; pausedSince = 0;
+          missingSince = 0; pausedSince = 0;
         } catch (e) {}
       }
-      var timer = setInterval(check, 2000);
+      var timer = setInterval(check, 1000);
       map.on('remove', function() { clearInterval(timer); });
       map.on('webglcontextrestored', function() {
         setTimeout(function() {
@@ -25045,6 +25111,29 @@ else CastleSplash.play();
       var transform = 'translate(-50%, -50%) translate(' + point.x + 'px, ' + point.y + 'px) rotateX(0deg) rotateZ(0deg)';
       if (el.style.transform !== transform) el.style.transform = transform;
     });
+    var lastZoomShieldHide = null;
+    function syncZoomShieldVisibility() {
+      if (!mapReady) return;
+      var isNav = document.body.classList.contains('navigating');
+      var isSketch = (typeof isDrawMode !== 'undefined' && isDrawMode);
+      var hide = isNav || isSketch || map.getZoom() > 13.2;
+      if (hide === lastZoomShieldHide) return;
+      lastZoomShieldHide = hide;
+      try {
+        var desired = hide ? 'none' : 'visible';
+        (map.getStyle().layers || []).forEach(function(layer) {
+          if (layer.type !== 'symbol') return;
+          var id = (layer.id || '').toLowerCase(), srcLayer = (layer['source-layer'] || '').toLowerCase();
+          var hasText = !!(layer.layout && layer.layout['text-field']);
+          var isShield = (layer.layout && layer.layout['icon-image'] && !hasText) || id.indexOf('shield') !== -1 || id.indexOf('ref') !== -1;
+          var isPoiOrMinor = srcLayer === 'poi' || id.indexOf('poi') !== -1 || id.indexOf('housenumber') !== -1 || ((isNav || isSketch) && (id.indexOf('minor') !== -1 || id.indexOf('path') !== -1));
+          if (!isShield || isPoiOrMinor || isRoadShieldLayer(layer)) return;
+          if (map.getLayoutProperty(layer.id, 'visibility') !== desired) {
+            map.setLayoutProperty(layer.id, 'visibility', desired);
+          }
+        });
+      } catch (e) {}
+    }
     map.on('zoomend', function() {
       if (activeMapTouches === 0 && (isUserZooming || isUserGestureActive)) {
         if (isUserZooming && isFollowing) saveFollowZoomOffset(map.getZoom() - speedAutoZoom(currentMph));
@@ -25054,7 +25143,7 @@ else CastleSplash.play();
         isUserGestureActive = false;
         hadMultiTouchInGesture = false;
       }
-      applyMapTheme(); updateScaleBar();
+      syncZoomShieldVisibility(); updateScaleBar();
     });
     map.on('rotateend', function() {
       if (activeMapTouches === 0 && isUserGestureActive) scheduleGestureCommit(120);
