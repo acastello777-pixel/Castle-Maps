@@ -6132,7 +6132,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
   function coatMarkup(id,fur,furDark,trim){
     // Oversized fluffy coat in the character's own local coordinates (feet at y 0).
     const edge=[];
-    return '<g id="'+id+'" style="display:none">'+
+    return '<g id="'+id+'" class="camp-winter-coat" style="display:none">'+
       '<path d="M-9 -114 Q-30 -112 -36 -98 Q-41 -80 -40 -52 Q-41 -30 -38 -14 Q-30 -8 -24 -13 Q-18 -7 -12 -13 Q-6 -7 0 -13 Q6 -7 12 -13 Q18 -7 24 -13 Q30 -8 38 -14 Q41 -30 40 -52 Q41 -80 36 -98 Q30 -112 9 -114 Z" fill="'+fur+'" style="stroke:var(--camp-outline)" stroke-width="1.2"/>'+
       '<path d="M-33 -92 Q-36 -60 -34 -22 M33 -92 Q36 -60 34 -22" style="stroke:'+furDark+';fill:none" stroke-width=".8" opacity=".7"/>'+
       '<path d="M-30 -84 l4 3 -4 3 M-31 -66 l4 3 -4 3 M-31 -48 l4 3 -4 3 M-30 -30 l4 3 -4 3 M30 -84 l-4 3 4 3 M31 -66 l-4 3 4 3 M31 -48 l-4 3 4 3 M30 -30 l-4 3 4 3" style="stroke:'+furDark+';fill:none" stroke-width=".8" opacity=".75"/>'+
@@ -6142,7 +6142,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
       '</g>';
   }
   function breathMarkup(id){
-    return '<g id="'+id+'" style="display:none" fill="#DCE6EC" stroke="#7F93A3" stroke-width=".7" opacity=".85"><ellipse cx="0" cy="0" rx="5.5" ry="3.6"/><ellipse cx="6.5" cy="-3.2" rx="2.7" ry="1.9" opacity=".8"/></g>';
+    return '<g id="'+id+'" class="camp-winter-breath" style="display:none" fill="#DCE6EC" stroke="#7F93A3" stroke-width=".7" opacity=".85"><ellipse cx="0" cy="0" rx="5.5" ry="3.6"/><ellipse cx="6.5" cy="-3.2" rx="2.7" ry="1.9" opacity=".8"/></g>';
   }
   wxLayer.innerHTML=
     '<g id="camp-intro-clouds" style="display:none"></g>'+
@@ -6400,6 +6400,18 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
         breath.style.opacity=fmt(.75*Math.sin(Math.PI*puff)*(day?1:.8));
         if(!day)breath.setAttribute('fill',state.day?'#FFFFFF':'#E8DEC8');
       }
+    }
+    if(screen.dataset.crew==='custom'&&+screen.dataset.crewPeople>2){
+     const extraLayer=$('crew-extra-people');
+     if(extraLayer)extraLayer.querySelectorAll('.camp-extra-coat').forEach(function(coat){
+      const q=reduced?1:easeOut(seg(t,coatT0,coatT1));
+      setShown(coat,cold&&q>0);
+      if(cold&&q>0){
+       tf(coat,'translate(0 '+fmt((1-q)*-26)+') scale('+fmt(mix(.8,1,q))+' '+fmt(mix(.55,1,q))+')');
+       coat.style.transformOrigin='0px -60px';
+       fade(coat,smooth(seg(q,0,.35)));
+      }
+     });
     }
     // Dogs: wet look and shake-off in rain; chase loop when cold (also when rainy and cold).
     const dogs=[['a',$('cm-dog-left')],['b',$('cm-dog-right')]];
@@ -35485,7 +35497,16 @@ function applySplash(crew){
   if(i===3)c.setAttribute('data-crew-flip','1');
   if(i===2&&day)c.setAttribute('data-crew-seated','1');
   restylePerson(c,ppl[i],i===2?'alex':'wife');
-  var q=L.p[i],n4=ppl.length>3;
+  // Extra people are copies; their winter coats must follow their own choices.
+   c.querySelectorAll('.camp-winter-coat').forEach(function(coat){
+    if(ppl[i].wear||ppl[i].habit)coat.remove();
+    else{
+     coat.classList.add('camp-extra-coat');
+     coat.firstElementChild.setAttribute('fill',OUTFITS[ppl[i].outfit]);
+    }
+   });
+   c.querySelectorAll('.camp-winter-breath').forEach(function(n){n.remove();});
+   var q=L.p[i],n4=ppl.length>3;
   var w=document.createElementNS(NS,'g');
   w.setAttribute('class','crew-extra crew-extra-'+(i+1));
   if(!day){
