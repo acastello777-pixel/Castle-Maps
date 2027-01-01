@@ -3797,7 +3797,15 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
   #map .maplibregl-marker.hcm-home > .hcm-art { transition:none !important; }
 }
 /* introfix: keep the intro to one opaque painting; don't composite hidden map layers behind it. */
-body:has(> #splashScreen:not(.hide)) > #map,
+/* The map itself stays laid out and visible to the compositor, but fully transparent,
+   so its first real draw can happen before the splash fade. */
+body:has(> #splashScreen:not(.hide)) > #map {
+ opacity:0.01!important;
+ visibility:visible!important;
+ }
+body:has(> #splashScreen:not(.hide)) > #map * {
+ visibility:visible!important;
+}
 body:has(> #splashScreen:not(.hide)) > #parchmentOverlay,
 body:has(> #splashScreen:not(.hide)) > #mapWeatherCanvas,
 body:has(> #splashScreen:not(.hide)) > #drawCanvas,
@@ -3844,7 +3852,43 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
 </script>
 </head>
 <body>
-  <div id="splashScreen" onclick="dismissSplash(true)">
+  <script id="castleIntroGate">
+/* introfix: prefetch map resources at once (network only), build the hidden map before the intro animation
+   starts, and start the animation only when the map is loaded, so map setup never runs mid-animation. */
+(function(){
+  var skip=!!window.CastleSkipIntro;
+  var cbs=[], released=false;
+  window.CastleIntroGate={
+    hold:function(cb){ if(released||skip){cb();return;} cbs.push(cb); },
+    release:function(why){ if(released)return; released=true; window.CastleIntroReleased=why||'ready';
+      var f; while((f=cbs.shift())){ try{ f(); }catch(e){ console.warn('intro gate',e); } }
+      window.CastleIntroAnimStartMs = Date.now();
+    },
+    released:function(){ return released; }
+  };
+  if(skip) return;
+  // Prefetch: style, sprite, glyphs and the first tiles around the saved position.
+  try{
+    var styleUrl='https://tiles.openfreemap.org/styles/positron';
+    var pre=function(u){ try{ fetch(u,{mode:'cors',credentials:'omit',priority:'low'}).catch(function(){}); }catch(e){} };
+    var c={lon:-72.5987,lat:41.2793};
+    try{ var raw=JSON.parse(localStorage.getItem('eink_last_coords_v1')||'null'); if(raw&&typeof raw.lon==='number') c=raw; }catch(e){}
+    pre(styleUrl);
+    pre('https://tiles.openfreemap.org/sprites/ofm_f384/ofm.json');
+    pre('https://tiles.openfreemap.org/sprites/ofm_f384/ofm.png');
+    if ((window.devicePixelRatio || 1) > 1) { pre('https://tiles.openfreemap.org/sprites/ofm_f384/ofm@2x.json'); pre('https://tiles.openfreemap.org/sprites/ofm_f384/ofm@2x.png'); }
+    ['Noto%20Sans%20Regular','Noto%20Sans%20Bold','Noto%20Sans%20Italic'].forEach(function(f){ pre('https://tiles.openfreemap.org/fonts/'+f+'/0-255.pbf'); });
+    fetch('https://tiles.openfreemap.org/planet',{mode:'cors',credentials:'omit'}).then(function(r){return r.json();}).then(function(tj){
+      var tpl=tj.tiles&&tj.tiles[0]; if(!tpl)return;
+      var tx=function(z){return Math.floor((c.lon+180)/360*Math.pow(2,z));};
+      var ty=function(z){var r=c.lat*Math.PI/180;return Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*Math.pow(2,z));};
+      [14,13,12].forEach(function(z){ pre(tpl.replace('{z}',z).replace('{x}',tx(z)).replace('{y}',ty(z))); });
+      [[14,1,0],[14,0,1],[14,-1,0],[14,0,-1]].forEach(function(d){ pre(tpl.replace('{z}',14).replace('{x}',tx(14)+d[1]).replace('{y}',ty(14)+d[2])); });
+    }).catch(function(){});
+  }catch(e){}
+})();
+</script>
+  <div id="splashScreen">
     <div class="splash-frame">
 <svg id="cm-emblem" class="splash-castle" viewBox="0 0 360 761" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A cowboy and his wife with two pitbulls beside a campfire and a canvas tent">
 <defs>
@@ -4281,7 +4325,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
   const DURATION=4000; // v41: the build-up fills the full 4 s minimum splash.
   const easeOut=x=>1-Math.pow(1-x,3);
   const easeInOut=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
-  let raf=0,start=0,onDone=null,lastMs=0;
+  let raf=0,start=0,onDone=null,lastMs=0,moonClock=null;
   const clamp=x=>Math.max(0,Math.min(1,x));
   const seg=(t,a,b)=>clamp((t-a)/(b-a));
   const smooth=x=>x*x*(3-2*x);
@@ -5899,6 +5943,38 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     if(el.getAttribute('d')!==d)el.setAttribute('d',d);
   }
 
+  // Fire has a continuous clock across the hold and the following motion.
+  let fireHoldStart=0,fireTimer=0,fireHoldClock=1.2,fireMode=0,fireMove=0;
+  function cancelFireHold(){if(fireTimer){clearTimeout(fireTimer);fireTimer=0;}fireTimer=0;}
+  function renderFire(a,lit,reduced){
+    let fa=a,amp=1;
+    if(!reduced&&fireMode===1){fa=fireHoldClock;amp=.6;}
+    else if(!reduced&&fireMode===2){
+      const w=Math.max(0,fireMove)/1000,E=.48;
+      // Start at the hold's gentle speed and reach normal speed smoothly.
+      const extra=w<E?E*((w/E)*(w/E)*(w/E))*(1-.5*(w/E)):w-E/2;
+      fa=fireHoldClock+.7*w+.3*extra;
+      amp=.6+.4*smooth(seg(w,0,.7));
+    }
+    const f1=reduced?1:1+amp*(.11*Math.sin(fa*9.2)+.055*Math.sin(fa*15.7+.8));
+    const f2=reduced?1:1+amp*(.14*Math.sin(fa*11.3+1.4)+.04*Math.sin(fa*18.1));
+    const f3=reduced?1:1+amp*(.12*Math.sin(fa*13.7+2));
+    const sway=reduced?0:amp*(5.5*Math.sin(fa*6.1)+2.5*Math.sin(fa*10.7+1));
+    $('camp-flame').setAttribute('transform','skewX('+fmt(sway)+') scale('+fmt(1-(f1-1)*.35)+' '+fmt(f1)+')');
+    $('camp-flame-mid').setAttribute('transform','skewX('+fmt(reduced?0:-sway*.8+amp*3*Math.sin(fa*8))+') scale('+fmt(1+(f3-1)*.4)+' '+fmt(f2)+')');
+    $('camp-flame-core').setAttribute('transform','skewX('+fmt(sway*.6)+') scale(1 '+fmt(f3)+')');
+    const pulse=reduced?.65:.5+amp*(.28*Math.sin(fa*5.4)+.14*Math.sin(fa*9.1+1.2)+.08*Math.sin(fa*14.3));
+    const sleep=!!state&&!state.day&&(state.weather==='rain'||state.weather==='storm');
+    if(sleep){
+      const t=reduced?DURATION/1000:Math.max(0,Math.min(DURATION,lastMs))/1000;
+      $('camp-fire-glow').style.opacity=fmt(.06*smooth(seg(t,.55,.8)));
+      $('camp-reflected').setAttribute('opacity','0');
+    }else{
+      $('camp-fire-glow').style.opacity=String(lit*(state.day?.58:.72)+lit*.28*pulse);
+      $('camp-reflected').setAttribute('opacity',fmt(lit*(state.day?.25:.43)*(.35+.65*pulse)));
+    }
+  }
+
   function render(ms){
     lastMs=ms;
     const reduced=media.matches;
@@ -5949,17 +6025,37 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     if(celestialRise){
       // v55: enter from the left (east) and travel along an arc to the current position.
       const cx=Number(celestial.dataset.x),cy=Number(celestial.dataset.y),rad=Number(celestial.dataset.r);
-      const q=reduced?1:seg(t,.15,1.75);
+      // The held camp scene is later in the timeline; the moon keeps its own clock and plays the full 1.6 s arc.
+      const q=reduced?1:(moonClock===null?seg(t,.15,1.75):seg(moonClock/1000,0,1.6));
       if(q>=1)tf(celestialRise,'translate(0 0)');
       else{
-        const e=1.25*q+.5*q*q-.75*q*q*q;
+        // Circular arc from low off the left edge to the current position, bulging upward.
+        const e=smooth(q);
         const sx=bounds.x-rad-10;
         const sy=Math.max(cy+30,Math.min(cy+90,260));
-        const controlX=mix(sx,cx,.55);
-        const controlY=Math.max(bounds.y+rad,Math.min(cy-35,cy-(cx-sx)*.12));
-        const u=1-e;
-        const x=u*u*sx+2*u*e*controlX+e*e*cx;
-        const y=u*u*sy+2*u*e*controlY+e*e*cy;
+        const dx=cx-sx,dy=cy-sy,chord=Math.hypot(dx,dy);
+        let x=cx,y=cy;
+        if(chord>1){
+          // Sagitta (bulge) of the arc: a clearly curved arch that stays inside the sky.
+          let h=Math.min(chord*.48,Math.max(40,chord*.45));
+          const topLimit=bounds.y+rad+2;
+          let px=0,py=0,R=1,a0=0,da=0;
+          for(let k=0;k<10;k++){
+            R=(chord*chord/4+h*h)/(2*h);
+            let nx=-dy/chord,ny=dx/chord;
+            if(ny<0){nx=-nx;ny=-ny;} // centre below the chord so the arc bulges upward
+            px=(sx+cx)/2+nx*(R-h);py=(sy+cy)/2+ny*(R-h);
+            a0=Math.atan2(sy-py,sx-px);
+            da=Math.atan2(cy-py,cx-px)-a0;
+            if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;
+            let minY=Infinity;
+            for(let i=0;i<=16;i++){const an=a0+da*i/16;minY=Math.min(minY,py+R*Math.sin(an));}
+            if(minY>=topLimit||h<8)break;
+            h*=.8;
+          }
+          const ang=a0+da*e;
+          x=px+R*Math.cos(ang);y=py+R*Math.sin(ang);
+        }
         tf(celestialRise,'translate('+fmt(x-cx)+' '+fmt(y-cy)+')');
       }
     }
@@ -6008,16 +6104,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     // 6. Day: walk out to tug-of-war. Night: the blanket and a snuggle.
     if(cast.day)renderDay(t,a,reduced);else renderNight(t,a,reduced);
 
-    const f1=reduced?1:1+.11*Math.sin(a*9.2)+.055*Math.sin(a*15.7+.8);
-    const f2=reduced?1:1+.14*Math.sin(a*11.3+1.4)+.04*Math.sin(a*18.1);
-    const f3=reduced?1:1+.12*Math.sin(a*13.7+2);
-    const sway=reduced?0:5.5*Math.sin(a*6.1)+2.5*Math.sin(a*10.7+1);
-    $('camp-flame').setAttribute('transform','skewX('+fmt(sway)+') scale('+fmt(1-(f1-1)*.35)+' '+fmt(f1)+')');
-    $('camp-flame-mid').setAttribute('transform','skewX('+fmt(reduced?0:-sway*.8+3*Math.sin(a*8))+') scale('+fmt(1+(f3-1)*.4)+' '+fmt(f2)+')');
-    $('camp-flame-core').setAttribute('transform','skewX('+fmt(sway*.6)+') scale(1 '+fmt(f3)+')');
-    const pulse=reduced?.65:.5+.28*Math.sin(a*5.4)+.14*Math.sin(a*9.1+1.2)+.08*Math.sin(a*14.3);
-    $('camp-fire-glow').style.opacity=String(lit*(state.day?.58:.72)+lit*.28*pulse);
-    $('camp-reflected').setAttribute('opacity',fmt(lit*(state.day?.25:.43)*(.35+.65*pulse)));
+    renderFire(a,lit,reduced);
     const burst=reduced?0:Math.sin(Math.PI*seg(t,.7,1.5));
     sparkEls.forEach((e,i)=>{
       const p=sparks[i],q=(a*.62*p.v+p.phase)%1;
@@ -6151,20 +6238,64 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
   document.addEventListener('DOMContentLoaded',()=>{if(screen.isConnected)layoutScene();});
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(screen.isConnected)layoutScene();});
 
-  function finish(){cancelAnimationFrame(raf);raf=0;render(DURATION);}
-  function stopAnimation(){cancelAnimationFrame(raf);raf=0;window.removeEventListener('resize',layoutScene);}
+  function finish(){cancelAnimationFrame(raf);cancelFireHold();fireMode=0;raf=0;moonClock=null;render(DURATION);}
+  function stopAnimation(){cancelAnimationFrame(raf);cancelFireHold();raf=0;window.removeEventListener('resize',layoutScene);}
+  // introfix: while the hidden map loads, hold the composed camp scene (not the blank opening),
+  // then ease into the rest of the timeline so the moon arc, star and fire continue from there.
+  const POSTER_MS=1200, EASE_MS=480;
+  function pauseStars(){
+    svg.querySelectorAll('.camp-shooting-star').forEach(e=>{
+      if(e.getAnimations)e.getAnimations().forEach(animation=>{try{animation.pause();animation.currentTime=0;}catch(err){}});
+    });
+  }
+  function holdPoster(){
+    if(media.matches){render(DURATION);return;}
+    moonClock=0;
+    cancelFireHold();
+    fireMode=1;fireHoldClock=POSTER_MS/1000;fireHoldStart=performance.now();
+    render(POSTER_MS);
+    pauseStars();
+    // Only the flames and their glow change while the map loads; the rest of the camp stays still.
+    const lit=smooth(seg(POSTER_MS/1000,.7,1.5));
+    const flicker=()=>{
+      fireTimer=0;
+      if(fireMode!==1||!screen.isConnected)return;
+      if(media.matches){fireMode=0;return;}
+      fireHoldClock=POSTER_MS/1000+Math.max(0,performance.now()-fireHoldStart)/1000*.7;
+      if(!document.hidden)renderFire(fireHoldClock,lit,false);
+      fireTimer=setTimeout(flicker,40);
+    };
+    fireTimer=setTimeout(flicker,40);
+  }
   function play(callback){
     cancelAnimationFrame(raf);
+    cancelFireHold();
     svg.querySelectorAll('.camp-shooting-star').forEach(e=>{
-      if(e.getAnimations)e.getAnimations().forEach(animation=>{animation.currentTime=0;});
+      if(e.getAnimations)e.getAnimations().forEach(animation=>{try{animation.currentTime=0;animation.play();}catch(err){}});
     });
     onDone=typeof callback==='function'?callback:null;
     if(media.matches){finish();if(onDone){const cb=onDone;onDone=null;cb();}return;}
-    render(0);
+    const fromPoster=!!(window.CastleIntroGate&&!window.CastleSkipIntro);
+    moonClock=fromPoster?0:null;
+    if(fromPoster){
+      if(fireMode===1)fireHoldClock=POSTER_MS/1000+Math.max(0,performance.now()-fireHoldStart)/1000*.7;
+      else fireHoldClock=POSTER_MS/1000;
+      fireMode=2;fireMove=0;
+    }else fireMode=0;
+    render(fromPoster?POSTER_MS:0);
     start=performance.now();
     function tick(now){
-      const elapsed=now-start;
-      render(elapsed);
+      const wall=now-start;
+      let elapsed=wall;
+      if(fromPoster){
+        // Speed rises smoothly from 0 to 1 over EASE_MS (integral of smoothstep), then real time.
+        if(wall<EASE_MS){
+          const u=wall/EASE_MS;
+          elapsed=POSTER_MS+EASE_MS*(u*u*u-0.5*u*u*u*u);
+        }else elapsed=POSTER_MS+wall-EASE_MS/2;
+      }
+      if(fromPoster){moonClock=Math.max(0,wall);fireMove=Math.max(0,wall);}
+      render(Math.min(DURATION,elapsed));
       if(elapsed<DURATION){raf=requestAnimationFrame(tick);}
       else{
         if(onDone){const cb=onDone;onDone=null;cb();}
@@ -6174,7 +6305,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     }
     raf=requestAnimationFrame(tick);
   }
-  function seek(ms){cancelAnimationFrame(raf);raf=0;render(ms);}
+  function seek(ms){cancelAnimationFrame(raf);cancelFireHold();fireMode=0;raf=0;moonClock=null;render(ms);}
   media.addEventListener('change',e=>{if(e.matches){finish();if(onDone){const cb=onDone;onDone=null;cb();}}});
   function dismiss(){
     if(!screen)return;
@@ -6799,8 +6930,11 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     if(savedTheme==='night'||savedTheme==='day')document.body.classList.toggle('night',savedTheme==='night');
   }catch(e){}
   render(media.matches?DURATION:0);
+  window.CastleSplashHoldPoster=holdPoster;
 })();
-if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash.stop();}else CastleSplash.play();
+if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash.stop();}
+else if(window.CastleIntroGate){if(window.CastleSplashHoldPoster)window.CastleSplashHoldPoster();else CastleSplash.seek(0);window.CastleIntroGate.hold(function(){CastleSplash.play();});}
+else CastleSplash.play();
   </script>
 
   <div id="map"></div>
@@ -7431,8 +7565,24 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
         setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 100);
         return;
       }
+      // introfix: the intro animation starts once the hidden map is loaded; do not dismiss before it has played.
+      if (window.CastleIntroGate && !window.CastleSkipIntro && !window.CastleIntroAnimStartMs) {
+        if (!dismissSplash.waitingForIntro) {
+          dismissSplash.waitingForIntro = true;
+          var waitAnim = function () {
+            if (splashDismissed) return;
+            if (!window.CastleIntroAnimStartMs) { setTimeout(waitAnim, 50); return; }
+            dismissSplash.waitingForIntro = false;
+            dismissSplash(immediate);
+          };
+          setTimeout(waitAnim, 50);
+        }
+        return;
+      }
       var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       var minimum = reducedMotion ? 1000 : 4000;
+      // introfix: keep v65's clock. The splash may fade once the 4 s minimum from page start has passed,
+      // not 4 s after the held intro motion begins.
       var delay = immediate ? 0 : Math.max(0, minimum - (Date.now() - splashStartMs));
       setTimeout(function() {
         if (splashDismissed) return;
@@ -9776,6 +9926,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
           if (layer.id === '3d-buildings') {
             // The cockpit paints its own building color; don't fight it (it caused a set every frame).
             if (document.body.classList.contains('driver-view')) return;
+            if (window.CastleBuildingDropActive) return;
             var _bt = (typeof getColorTheme === 'function') ? getColorTheme() : 'castle';
             var _bd = (typeof getMapDetails === 'function') ? getMapDetails() : 'both';
             var _bp = (typeof getActivePalette === 'function') ? getActivePalette() : null;
@@ -9817,6 +9968,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
     }
     function apply3DBuildingTheme() {
       if (!map.getLayer('3d-buildings')) return;
+      if (window.CastleBuildingDropActive) return;
       var isNight = document.body.classList.contains('night');
       var isNav = document.body.classList.contains('navigating');
       var fxBase3d = isNight ? '#211C18' : '#DFD8CC';
@@ -15127,14 +15279,312 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       if (maplibregl.Popup) patch(maplibregl.Popup.prototype, true);
     })();
 
-    var map = new maplibregl.Map({
+    function castleMakeMapStandIn() {
+      var standIn = {};
+      var containerEl = function () { return document.getElementById('map'); };
+      var queued = function (name) {
+        return function () {
+          var args = Array.prototype.slice.call(arguments);
+          if (castleMapReal) return castleMapReal[name].apply(castleMapReal, args);
+          castleMapQueue.push([name, args]);
+          return standIn;
+        };
+      };
+      ['on', 'once', 'off', 'addControl', 'removeControl', 'addLayer', 'addSource', 'setPaintProperty', 'setLayoutProperty'].forEach(function (n) { standIn[n] = queued(n); });
+      standIn.getContainer = containerEl;
+      standIn.getCanvasContainer = containerEl;
+      standIn.getCanvas = function () { return castleMapReal ? castleMapReal.getCanvas() : null; };
+      standIn.getCenter = function () {
+        if (castleMapReal) return castleMapReal.getCenter();
+        var c = castleMapPending.center;
+        return { lng: c[0], lat: c[1] };
+      };
+      standIn.getZoom = function () { return castleMapReal ? castleMapReal.getZoom() : castleMapPending.zoom; };
+      standIn.getBearing = function () { return castleMapReal ? castleMapReal.getBearing() : castleMapPending.bearing; };
+      standIn.getPitch = function () { return castleMapReal ? castleMapReal.getPitch() : castleMapPending.pitch; };
+      standIn.getPadding = function () { return castleMapReal ? castleMapReal.getPadding() : { top: 0, bottom: 0, left: 0, right: 0 }; };
+      standIn.loaded = function () { return castleMapReal ? castleMapReal.loaded() : false; };
+      standIn.isStyleLoaded = function () { return castleMapReal ? castleMapReal.isStyleLoaded() : false; };
+      standIn.getStyle = function () { return castleMapReal ? castleMapReal.getStyle() : { layers: [], sources: {} }; };
+      standIn.getLayer = function (id) { return castleMapReal ? castleMapReal.getLayer(id) : undefined; };
+      standIn.getSource = function (id) { return castleMapReal ? castleMapReal.getSource(id) : undefined; };
+      standIn.resize = function () { if (castleMapReal) castleMapReal.resize(); return standIn; };
+      standIn.castleStandIn = true;
+      return standIn;
+    }
+    // introfix: first reveal after the intro. Roads, land and terrain fade in, and the 3D buildings
+    // drop from the sky and settle with a staggered ease-out. Runs once, only on the first load after the intro.
+    function castleScaleOpacity(base, u) {
+      // Multiply an opacity by u. Zoom curves must stay top-level, so scale their stops instead.
+      if (typeof base === 'number') return base * u;
+      if (Array.isArray(base) && (base[0] === 'interpolate' || base[0] === 'step') && Array.isArray(base[2]) && base[2][0] === 'zoom') {
+        var out = base.slice();
+        if (base[0] === 'step') out[2] = castleScaleOpacity(out[2], u);
+        for (var i = 4; i < out.length; i += 2) out[i] = castleScaleOpacity(out[i], u);
+        return out;
+      }
+      if (Array.isArray(base) && base[0] === 'step') {
+        var o2 = base.slice();
+        o2[2] = castleScaleOpacity(o2[2], u);
+        for (var j = 4; j < o2.length; j += 2) o2[j] = castleScaleOpacity(o2[j], u);
+        return o2;
+      }
+      return ['*', base, u];
+    }
+    var castleRevealDone = false;
+    var castleRevealPrepared = false, castleRevealStart = null;
+    function castleRevealMap() { if (castleRevealStart) castleRevealStart(); }
+    function castlePrepareReveal() {
+      if (castleRevealPrepared || window.CastleSkipIntro) return;
+      castleRevealPrepared = true;
+      var reduced = false;
+      try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+      var m = map;
+      var FADE = 1000, DROP = 1500, LIFT = 140;
+      var saved = [];
+      var opacityProps = { background: ['background-opacity'], fill: ['fill-opacity'], line: ['line-opacity'], raster: ['raster-opacity'], 'fill-extrusion': ['fill-extrusion-opacity'], symbol: ['icon-opacity', 'text-opacity'], hillshade: ['hillshade-exaggeration'] };
+      function layersNow() { try { return (m.getStyle() && m.getStyle().layers) || []; } catch (e) { return []; } }
+      function hideGround() {
+        layersNow().forEach(function (l) {
+          if (l.id === '3d-buildings' || l.type === 'fill-extrusion') return;
+          (opacityProps[l.type] || []).forEach(function (prop) {
+            if (saved.some(function (s) { return s.id === l.id && s.prop === prop; })) return;
+            var orig;
+            try { orig = m.getPaintProperty(l.id, prop); } catch (e) { return; }
+            saved.push({ id: l.id, prop: prop, orig: orig });
+            try { m.setPaintProperty(l.id, prop, 0); } catch (e) {}
+          });
+        });
+      }
+      function setGround(u) {
+        saved.forEach(function (s) {
+          if (!m.getLayer(s.id)) return;
+          var base = s.orig === undefined || s.orig === null ? 1 : s.orig;
+          var v = u >= 1 ? (s.orig === undefined ? null : s.orig) : castleScaleOpacity(base, u);
+          try { m.setPaintProperty(s.id, s.prop, v); } catch (e) {}
+        });
+      }
+      var bSaved = null, dropping = false;
+      function prepBuildings() {
+        if (bSaved || !m.getLayer('3d-buildings')) return;
+        bSaved = {
+          h: m.getPaintProperty('3d-buildings', 'fill-extrusion-height'),
+          b: m.getPaintProperty('3d-buildings', 'fill-extrusion-base')
+        };
+        if (bSaved.h === undefined) bSaved.h = ['coalesce', ['get', 'render_height'], ['get', 'height'], 10];
+        setDrop(0);
+      }
+      function setDrop(t) {
+        if (!bSaved || !m.getLayer('3d-buildings')) return;
+        var H = bSaved.h;
+        var B = bSaved.b === undefined || bSaved.b === null ? 0 : bSaved.b;
+        // Per-building delay 0..0.45 from its id, progress over the remaining time, cubic ease-out.
+        var delay = ['*', 0.45, ['/', ['%', ['+', ['coalesce', ['id'], 0], ['*', ['coalesce', ['get', 'render_height'], ['get', 'height'], 3], 7]], 100], 100]];
+        var local = ['max', 0, ['min', 1, ['/', ['-', t, delay], 0.55]]];
+        var eased = ['-', 1, ['^', ['-', 1, local], 3]];
+        var lift = ['*', LIFT, ['-', 1, eased]];
+        try {
+          m.setPaintProperty('3d-buildings', 'fill-extrusion-base', ['+', B, lift]);
+          m.setPaintProperty('3d-buildings', 'fill-extrusion-height', ['+', H, lift]);
+        } catch (e) {}
+      }
+      var bOpacitySaved = null, bOpacityHeld = false, bColorSaved = null;
+      function showBuildingsForDrop() {
+        if (!m.getLayer('3d-buildings')) return;
+        try {
+          if (!bOpacityHeld) {
+            bOpacitySaved = m.getPaintProperty('3d-buildings', 'fill-extrusion-opacity');
+            bOpacityHeld = true;
+          }
+          // At zoom 14 the night buildings are fully transparent, so the drop cannot be seen.
+          // Show them while they fall, then restore the normal opacity.
+          window.CastleBuildingDropActive = true;
+          if (m.getPaintProperty('3d-buildings', 'fill-extrusion-opacity') !== 0.78)
+            m.setPaintProperty('3d-buildings', 'fill-extrusion-opacity', 0.78);
+          if (bColorSaved === null) {
+            try { bColorSaved = m.getPaintProperty('3d-buildings', 'fill-extrusion-color'); } catch (e) { bColorSaved = undefined; }
+          }
+          if (m.getPaintProperty('3d-buildings', 'fill-extrusion-color') !== '#C4B49A')
+            m.setPaintProperty('3d-buildings', 'fill-extrusion-color', '#C4B49A');
+        } catch (e) {}
+      }
+      function restoreBuildings() {
+        if (!bSaved || !m.getLayer('3d-buildings')) return;
+        try {
+          m.setPaintProperty('3d-buildings', 'fill-extrusion-height', bSaved.h);
+          m.setPaintProperty('3d-buildings', 'fill-extrusion-base', bSaved.b === undefined ? null : bSaved.b);
+          if (bOpacityHeld) {
+            m.setPaintProperty('3d-buildings', 'fill-extrusion-opacity', bOpacitySaved === undefined ? null : bOpacitySaved);
+            bOpacityHeld = false;
+          }
+          if (bColorSaved !== null) {
+            m.setPaintProperty('3d-buildings', 'fill-extrusion-color', bColorSaved === undefined ? null : bColorSaved);
+            bColorSaved = null;
+          }
+          window.CastleBuildingDropActive = false;
+        } catch (e) {}
+      }
+      hideGround();
+      prepBuildings();
+      var started = 0, finished = false;
+      function finish() {
+        if (finished) return;
+        finished = true;
+        setGround(1);
+        restoreBuildings();
+        window.CastleMapRevealDone = true;
+      }
+      function frame(now) {
+        if (finished) return;
+        if (!started) started = now;
+        hideGround();
+        prepBuildings();
+        var el = now - started;
+        var u = Math.min(1, el / FADE);
+        setGround(reduced ? 1 : 1 - Math.pow(1 - u, 2));
+        if (!reduced && bSaved) { showBuildingsForDrop(); setDrop(Math.min(1, el / DROP)); }
+        if (el < (reduced ? FADE : DROP)) requestAnimationFrame(frame);
+        else finish();
+      }
+      function begin() {
+        if (started || finished) return;
+        window.CastleMapRevealStarted = true;
+        requestAnimationFrame(frame);
+      }
+      // Keep the loaded map hidden (layers at opacity 0, buildings lifted) until the splash starts to fade.
+      var prepared = false;
+      function prepare() {
+        if (finished || started) return;
+        hideGround();
+        prepBuildings();
+        prepared = true;
+      }
+      m.on('styledata', function () { if (!finished && !started) prepare(); });
+      prepare();
+      castleRevealStart = function () {
+        if (started || finished) return;
+        prepare();
+        begin();
+        setTimeout(finish, 7000);
+      };
+      // introfix: draw the finished map once while it is invisible, during the held camp frame,
+      // so the reveal's first real draw is not paid during the splash fade.
+      window.CastleWarmRevealDraw = function (done) {
+        var finishedWarm = false;
+        var finishWarm = function () {
+          if (finishedWarm) return;
+          finishedWarm = true;
+          try { done(); } catch (e) {}
+        };
+        if (finished || started || !m || !m.getStyle) { finishWarm(); return; }
+        // One warm-up frame of the finished map, then put the hidden start state back.
+        // Do not play the reveal animation, and do not wait for idle.
+        try {
+          setGround(1);
+          // Draw the drop's visible building style once, so the fade does not pay that first paint.
+          if (bSaved) { showBuildingsForDrop(); setDrop(0); }
+        } catch (e) {}
+        var reset = function () {
+          if (finishedWarm) return;
+          if (started || finished) { finishWarm(); return; }
+          try {
+            hideGround();
+            setGround(0);
+            restoreBuildings();
+            if (bSaved) setDrop(0);
+          } catch (e) {}
+          try { m.triggerRepaint(); } catch (e) {}
+          finishWarm();
+        };
+        // Reset only after the warm frame has actually been drawn.
+        m.once('render', function () { setTimeout(reset, 0); });
+        try { m.triggerRepaint(); } catch (e) { reset(); }
+        setTimeout(reset, 1800);
+      };
+      var splashEl = document.getElementById('splashScreen');
+      if (!splashEl || splashEl.classList.contains('hide')) castleRevealStart();
+      else {
+        var mo = new MutationObserver(function () {
+          if (!splashEl.isConnected || splashEl.classList.contains('hide')) { mo.disconnect(); castleRevealStart(); }
+        });
+        mo.observe(splashEl, { attributes: true, attributeFilter: ['class'] });
+        if (splashEl.parentNode) mo.observe(splashEl.parentNode, { childList: true });
+      }
+    }
+    function castleStartPendingMap() {
+      if (!castleMapPending) return;
+      var opts = castleMapPending;
+      castleMapPending = null;
+      var real = new maplibregl.Map(opts);
+      castleMapReal = real;
+      var q = castleMapQueue;
+      castleMapQueue = [];
+      q.forEach(function (item) {
+        try { real[item[0]].apply(real, item[1]); } catch (e) { console.warn('map replay', item[0], e); }
+      });
+      map = real;
+      try { if (typeof bindMapTouchAndLongPress === 'function') bindMapTouchAndLongPress(); } catch (e) { console.warn('map touch bind', e); }
+      try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+      try { castlePrepareReveal(); } catch (e) { console.warn('map reveal', e); }
+      try {
+        var releaseWhenLoaded = function () {
+          if (!window.CastleIntroGate) return;
+          window.CastleIntroGate.release('map loaded');
+        };
+        // introfix: start the intro motion as soon as the hidden map can draw, before the full load,
+        // and warm the reveal with one frame that does not hold the motion back.
+        var warming = false;
+        var warmed = false;
+        var onLoaded = function () {
+          if (!window.CastleIntroGate || warming) return;
+          var styleReady = false;
+          try { styleReady = !!(real.isStyleLoaded && real.isStyleLoaded()); } catch (e) {}
+          if (!styleReady) {
+            warming = true;
+            releaseWhenLoaded();
+            return;
+          }
+          warming = true;
+          if (!warmed && typeof window.CastleWarmRevealDraw === 'function') {
+            warmed = true;
+            window.CastleWarmRevealDraw(function () {});
+          }
+          releaseWhenLoaded();
+        };
+        // Start the motion once the map exists, so the moon arc can finish before v65's splash fade.
+        // Let the map constructor finish first, then start the motion while tiles are still loading.
+        setTimeout(function () { if (!warming) { warming = true; releaseWhenLoaded(); } }, 220);
+        real.on('render', function () {
+          if (warmed) return;
+          try {
+            if (!(real.isStyleLoaded && real.isStyleLoaded())) return;
+          } catch (e) { return; }
+          warmed = true;
+          if (typeof window.CastleWarmRevealDraw === 'function') window.CastleWarmRevealDraw(function () {});
+        });
+        real.once('load', function () { setTimeout(onLoaded, 0); });
+        // If the style or tiles cannot load (offline, blocked), do not hold the intro on its first frame.
+        real.on('error', function () {
+          if (!real.isStyleLoaded || !real.isStyleLoaded()) setTimeout(onLoaded, 0);
+        });
+      } catch (e) { if (window.CastleIntroGate) window.CastleIntroGate.release('error'); }
+    }
+    var map;
+    var castleMapPending = null, castleMapQueue = [], castleMapReal = null;
+    var castleMapOptions = {
       container: 'map', style: 'https://tiles.openfreemap.org/styles/positron',
       center: [initialCenter.lon, initialCenter.lat], zoom: 14, pitch: 60, bearing: -15,
       // Perf: very sharp phone screens (DPR 3-3.5) made the map draw ~2-3x more pixels than
       // needed. Cap at 2x: much lighter on the GPU, text still crisp.
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
       attributionControl: { compact: true, customAttribution: '<a href="https://www.rainviewer.com/" target="_blank" rel="noopener">Weather data by RainViewer</a>' }, preserveDrawingBuffer: true
-    });
+    };
+    if (window.CastleSkipIntro || !window.CastleAfterSplash) {
+      map = new maplibregl.Map(castleMapOptions);
+    } else {
+      castleMapPending = castleMapOptions;
+      map = castleMakeMapStandIn();
+    }
     var internalCameraMove = false, isFollowAnimating = false;
     var isUserZooming = false, isUserGestureActive = false, hadMultiTouchInGesture = false;
     var activeMapTouches = 0, userZoomCommitTimer = null, gestureCommitDeadline = 0;
@@ -15227,9 +15677,12 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       if (isFollowing && userCoords && !routeFitting) followCamera(250);
     }
 
-    (function bindMapTouchAndLongPress() {
+    var castleTouchBound = false;
+    function bindMapTouchAndLongPress() {
+      if (castleTouchBound) return;
       var mc = map.getCanvas();
       if (!mc) return;
+      castleTouchBound = true;
 
       mc.addEventListener('touchstart', function(e) {
         lastTouchTime = Date.now();
@@ -15337,7 +15790,8 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       }, { passive: true });
 
       window.addEventListener('blur', resetAllGestureState);
-    })();
+    }
+    bindMapTouchAndLongPress();
 
     map.on('contextmenu', function(e) {
       if (e && e.originalEvent && e.originalEvent.preventDefault) e.originalEvent.preventDefault();
@@ -20924,7 +21378,9 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       if (isDrawing && currentStroke) renderLiveStroke();
     }
     window.addEventListener('resize', resizeCanvas);
-    resizeCanvas();
+    // introfix: sizing the drawing canvas is slow; keep it out of the intro animation.
+    if (!window.CastleSkipIntro && window.CastleAfterSplash && document.getElementById('splashScreen')) window.CastleAfterSplash(resizeCanvas);
+    else resizeCanvas();
     loadInkCache();
 
     function syncMapDragForDrawMode() {
@@ -24639,10 +25095,39 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
         console.warn('State boundaries could not be applied',e);
       }
     }
+    // introfix: state label images requested while the splash is up are drawn one per idle slice after the splash is removed.
+    var castleDeferredLabels = [], castleDeferredLabelsArmed = false;
+    function castleFlushDeferredLabels() {
+      var id = castleDeferredLabels.shift();
+      if (id) { try { drawStateLabelImage(id); } catch (err) {} }
+      if (castleDeferredLabels.length) {
+        if (window.requestIdleCallback) requestIdleCallback(castleFlushDeferredLabels, { timeout: 300 });
+        else setTimeout(castleFlushDeferredLabels, 16);
+      }
+    }
+    function castleDeferStateLabel(id) {
+      if (castleDeferredLabels.indexOf(id) === -1) castleDeferredLabels.push(id);
+      if (castleDeferredLabelsArmed) return;
+      castleDeferredLabelsArmed = true;
+      var sp = document.getElementById('splashScreen');
+      var go = function () { setTimeout(castleFlushDeferredLabels, 50); };
+      if (!sp || !sp.parentNode) { go(); return; }
+      var mo = new MutationObserver(function () {
+        if (!sp.isConnected) { mo.disconnect(); go(); }
+      });
+      mo.observe(sp.parentNode, { childList: true });
+      setTimeout(function () { if (castleDeferredLabels.length && !document.getElementById('splashScreen')) go(); }, 15000);
+    }
     map.on('styleimagemissing',function(e) {
       if (!e || typeof e.id !== 'string' || e.id.indexOf('castle-state-label:') !== 0) return;
       var text = e.id.slice(e.id.indexOf('|') + 1).split(';')[0];
       stateLabelImages[e.id] = text;
+      // introfix: drawing these label images is slow; while the intro animates, draw them afterwards.
+      var sp = document.getElementById('splashScreen');
+      if (sp && sp.isConnected && !window.CastleSkipIntro) {
+        castleDeferStateLabel(e.id);
+        return;
+      }
       drawStateLabelImage(e.id);
     });
 
@@ -37677,7 +38162,19 @@ window.CastleScene={key:KEY,defaults:clone(DEF),get:function(){return clone(save
     setInterval(function () { if (!document.hidden) check(false); }, CHECK_MS);
     try { map.on('moveend', function () { check(false); }); } catch (e) {}
   }
-  if (window.CastleAfterSplash) window.CastleAfterSplash(start); else if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
+  // introfix: the terrain tile decode is slow; start elevation only after the splash is fully removed.
+  var startAfterSplashGone = function () {
+    var sp = document.getElementById('splashScreen');
+    if (!sp || !sp.isConnected || window.CastleSkipIntro) { start(); return; }
+    var done = false;
+    var go = function () { if (done) return; done = true; setTimeout(start, 100); };
+    if (sp.parentNode) {
+      var mo = new MutationObserver(function () { if (!sp.isConnected) { mo.disconnect(); go(); } });
+      mo.observe(sp.parentNode, { childList: true });
+    }
+    setTimeout(go, 15000);
+  };
+  if (window.CastleAfterSplash) window.CastleAfterSplash(startAfterSplashGone); else if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
   window.CastleElevation = {
     check: check,
     meters: function () { return shown; },
@@ -40205,5 +40702,19 @@ html[data-search-pos="bottom"] body.driver-view #recenterBtn {
 </script>
 
 <script src="./castle-vehicle.js" defer></script>
+<script id="castleStartMapAfterSplash">
+/* introfix: build the hidden map right after the splash has painted its first frame, before the intro animation starts. */
+(function () {
+  function go() { try { if (typeof castleStartPendingMap === 'function') castleStartPendingMap(); } catch (e) { console.warn('map start', e); } }
+  if (window.CastleSkipIntro || !window.CastleAfterSplash || !document.getElementById('splashScreen')) { go(); return; }
+  var started = false;
+  function start() { if (started) return; started = true; go(); }
+  // Two frames: the first lets the static splash paint, the second runs the map setup before the animation.
+  requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(start, 0); }); });
+  setTimeout(start, 1500);
+  // Never leave the intro waiting forever if the map cannot load.
+  setTimeout(function () { if (window.CastleIntroGate) window.CastleIntroGate.release('timeout'); }, 9000);
+})();
+</script>
 </body>
 </html>
