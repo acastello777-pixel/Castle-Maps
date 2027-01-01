@@ -8683,12 +8683,438 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
           return originalInsertBox.apply(this,arguments);
         };
       }
+      installDensityPlacement(pl);
       if(!streetPlacementStyles.has(style)) {
         streetPlacementStyles.set(style,true);
         map._placementDirty=true;
         map.triggerRepaint();
       }
     }
+
+    // Fewer labels changes placement only, so toggling never reloads map tiles
+    // or overrides visibility controlled by themes, navigation or the driving game.
+    var cmDensity = { fewer:false, initialized:false, installed:false, context:null };
+    function cmFewerLabels() {
+      if (!cmDensity.initialized) {
+        cmDensity.initialized=true;
+        try {
+          var saved=JSON.parse(localStorage.getItem('castle_maps_active_style_v1')||'null');
+          cmDensity.fewer=!!(saved && saved.labelDensity==='fewer');
+        } catch(e) { cmDensity.fewer=false; }
+      }
+      return cmDensity.fewer;
+    }
+    function cmSetFewerLabels(fewer) {
+      fewer=!!fewer;
+      var before=cmFewerLabels();
+      cmDensity.fewer=fewer;
+      if(before===fewer || typeof map==='undefined' || !map)return;
+      try {
+        installStreetLabelPlacement();
+        // Restart a placement that began before the setting changed.
+        if(map.style && map.style.placement) {
+          map.style.pauseablePlacement=null;
+          cmDensity.force=true;
+        }
+        map._placementDirty=true;
+        map.triggerRepaint();
+      } catch(e) { console.warn('Label density could not be updated',e); }
+    }
+
+    function cmDensityCategory(layer) {
+      if(!layer || layer.type!=='symbol')return null;
+      var id=layer.id||'',src=layer.sourceLayer||'';
+      if(/^castle-(state|province)-/.test(id))return 'region';
+      var source=map.style && map.style.sourceCaches && map.style.sourceCaches[layer.source];
+      var vector=layer.source==='openmaptiles' || (source && source._source && source._source.type==='vector');
+      if(!vector)return null;
+      if(src==='place')return 'place';
+      if(src==='transportation_name')return 'road';
+      if(src==='water_name' || src==='water' || src==='waterway')return 'water';
+      if(src==='aerodrome_label')return 'airport';
+      if(['poi','housenumber','mountain_peak','park','landuse','aeroway','building'].indexOf(src)!==-1)return 'poi';
+      if(src==='transportation')return 'transit';
+      return null;
+    }
+
+    function cmDensityProps(placement,bucket,index) {
+      var cache=bucket._cmDensityProps;
+      if(!cache)cache=bucket._cmDensityProps=new Map();
+      if(cache.has(index))return cache.get(index);
+      var props={};
+      try {
+        var retained=placement.retainedQueryData[bucket.bucketInstanceId];
+        var fi=retained.featureIndex;
+        fi.loadVTLayers();
+        var sl=fi.sourceLayerCoder.decode(retained.sourceLayerIndex);
+        props=fi.vtLayers[sl].feature(index).properties||{};
+      } catch(e) {}
+      cache.set(index,props);
+      return props;
+    }
+    function cmDensityName(p) {
+      return String(p.name_en||p.name||p['name:latin']||p.ref||p.iata||'').toLowerCase();
+    }
+    function cmMajorAirport(p) {
+      var c=String(p.class||'').toLowerCase(),s=String(p.subclass||'').toLowerCase();
+      return c==='international' || c==='major' ||
+        ((c==='airport'||c==='aerodrome'||s==='airport'||s==='aerodrome') &&
+          !!p.iata && /international|intl/i.test(String(p.name_en||p.name||'')));
+    }
+    function cmClassifyFewer(category,p,z) {
+      var c=String(p.class||'').toLowerCase();
+      if(category==='place') {
+        if(c==='city'||c==='town')return 'place';
+        if(c==='country'||c==='continent'||c==='state')return 'region';
+        return null;
+      }
+      if(category==='region')return 'region';
+      if(category==='airport'||category==='poi')return cmMajorAirport(p)?'airport':null;
+      if(category==='transit')return null;
+      if(category==='road') {
+        if(['motorway','trunk','primary'].indexOf(c)!==-1)return 'road';
+        if(c==='secondary' && z>=12)return 'road';
+        return null;
+      }
+      if(category==='water') {
+        if(['ocean','sea','bay','strait','lake','river','reservoir','fjord','lagoon'].indexOf(c)!==-1)return 'water';
+        if(c==='canal' && z>=12)return 'water';
+        if(!c && cmDensityName(p))return 'water';
+        return null;
+      }
+      return category;
+    }
+    function cmDensityCaps(tr) {
+      var z=tr.zoom;
+      var scale=Math.max(1,Math.min(3,(tr.width*tr.height)/(412*915)));
+      function n(v){return Math.max(1,Math.round(v*scale));}
+      return {
+        place:n(z<4?7:z<8?6:z<12?5:z<14?4:3),
+        region:n(z<5?8:6),
+        road:n(z<12?3:4),
+        water:n(z<6?3:z<12?1:2),
+        airport:n(2)
+      };
+    }
+    function cmPlaceAnchor(placement,bucket,inst) {
+      var retained=placement.retainedQueryData[bucket.bucketInstanceId];
+      var tile=retained.tileID,c=tile.canonical,n=Math.pow(2,c.z);
+      var x=(c.x+tile.wrap+inst.anchorX/8192)/n;
+      var y=(c.y+inst.anchorY/8192)/n;
+      var lng=x*360-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*y)))*180/Math.PI;
+      var ll=new maplibregl.LngLat(lng,lat),tr=placement.transform;
+      return typeof tr.locationPoint==='function'?tr.locationPoint(ll):map.project(ll);
+    }
+    function cmPlaceScore(p) {
+      var rank=p.rank==null?30:Number(p.rank);
+      if(!isFinite(rank))rank=30;
+      var pop=Number(p.population)||0;
+      // OpenMapTiles rank already reflects importance; population is used when supplied.
+      if(pop>0)rank=Math.min(rank,30-Math.log(Math.max(1,pop))/Math.LN10*3.5);
+      return rank+(p.class==='city'?0:3)-(Number(p.capital)===2?3:0);
+    }
+    function cmDensityState(placement) {
+      if(placement._cmDensityState)return placement._cmDensityState;
+      var tr=placement.transform,pucks=[];
+      function add(x,y,el) {
+        var r=22;
+        if(el) {
+          var parts=[el];
+          if(el.firstElementChild)parts.push(el.firstElementChild);
+          parts.forEach(function(part) {
+            var b=part.getBoundingClientRect();
+            if(b.width>0 && b.width<=120)r=Math.max(r,b.width/2+4);
+            if(b.height>0 && b.height<=120)r=Math.max(r,b.height/2+4);
+          });
+        }
+        pucks.push({x:x,y:y,r:r});
+      }
+      if(freeDotMarker && streetOverlayVisible(freeDotMarker.getElement())) {
+        var ll=freeDotMarker.getLngLat();
+        var pt=typeof tr.locationPoint==='function'?tr.locationPoint(ll):map.project(ll);
+        add(pt.x,pt.y,freeDotMarker.getElement());
+      }
+      if(streetOverlayVisible(fixedCenterDot)) {
+        var canvas=map.getCanvas().getBoundingClientRect(),fr=fixedCenterDot.getBoundingClientRect();
+        add(fr.left+fr.width/2-canvas.left,fr.top+fr.height/2-canvas.top,fixedCenterDot);
+      }
+      return placement._cmDensityState={fewer:cmFewerLabels(),pucks:pucks,items:[],counts:{},caps:cmDensityCaps(tr),preferred:null,ranked:false};
+    }
+    function cmHitsPuck(box,pucks) {
+      for(var i=0;i<pucks.length;i++) {
+        var p=pucks[i];
+        var dx=Math.max(box[0]-p.x,0,p.x-box[2]),dy=Math.max(box[1]-p.y,0,p.y-box[3]);
+        if(dx*dx+dy*dy<p.r*p.r)return true;
+      }
+      return false;
+    }
+
+    // Choose the most important cities and towns across all loaded tiles before
+    // MapLibre walks individual layers and tiles.
+    function cmRankPlaces(placement,state) {
+      if(state.ranked)return;
+      state.ranked=true;
+      try {
+        var candidates=[],seen=new Set(),tr=placement.transform;
+        Object.keys(map.style.sourceCaches||{}).forEach(function(sourceId) {
+          var sc=map.style.sourceCaches[sourceId];
+          var tiles=sc._tiles||{};
+          Object.keys(tiles).forEach(function(key) {
+            var tile=tiles[key];
+            if(sc._isIdRenderable && !sc._isIdRenderable(key,false))return;
+            Object.keys(tile.buckets||{}).forEach(function(id) {
+              var bk=tile.buckets[id],layer=bk.layers&&bk.layers[0];
+              if(!layer||layer.type!=='symbol'||layer.sourceLayer!=='place'||!bk.symbolInstances)return;
+              if(layer.layout.get('visibility')==='none')return;
+              if((layer.minzoom||0)>tr.zoom || (layer.maxzoom!=null&&layer.maxzoom<=tr.zoom))return;
+              var synthetic=tile.latestFeatureIndex;
+              if(!synthetic)return;
+              for(var i=0;i<bk.symbolInstances.length;i++) {
+                var inst=bk.symbolInstances.get(i),props;
+                try {
+                  synthetic.loadVTLayers();
+                  var sl=synthetic.sourceLayerCoder.decode(bk.sourceLayerIndex);
+                  props=synthetic.vtLayers[sl].feature(inst.featureIndex).properties;
+                } catch(e) { continue; }
+                if(props.class!=='city'&&props.class!=='town')continue;
+                var name=cmDensityName(props);
+                if(!name)continue;
+                var fake={transform:tr,retainedQueryData:{}};
+                fake.retainedQueryData[bk.bucketInstanceId]={tileID:tile.tileID};
+                var pt=cmPlaceAnchor(fake,bk,inst);
+                if(pt.x<0||pt.y<0||pt.x>tr.width||pt.y>tr.height)continue;
+                var half=Math.min(75,Math.max(18,name.length*3.8));
+                var box=[pt.x-half,pt.y-23,pt.x+half,pt.y];
+                if(box[0]<-8 || box[2]>tr.width+8 || pt.y<12)continue;
+                if(cmHitsPuck(box,state.pucks))continue;
+                candidates.push({name:name,x:pt.x,y:pt.y,score:cmPlaceScore(props)});
+              }
+            });
+          });
+        });
+        if(!candidates.length)return;
+        candidates.sort(function(a,b){return a.score-b.score || a.name.localeCompare(b.name);});
+        var chosen=[];
+        // Keep extra ranked choices as substitutes if MapLibre cannot place one,
+        // while still giving the most important places first access to the cap.
+        state.scores=new Map();
+        candidates.forEach(function(c) {
+          if(!state.scores.has(c.name))state.scores.set(c.name,c.score);
+        });
+        for(var i=0;i<candidates.length;i++) {
+          var c=candidates[i];
+          if(seen.has(c.name))continue;
+          if(chosen.some(function(o){return Math.abs(o.x-c.x)<95 && Math.abs(o.y-c.y)<65;}))continue;
+          seen.add(c.name);chosen.push(c);
+          if(chosen.length>=state.caps.place)break;
+        }
+        state.preferred=new Set(chosen.map(function(c){return c.name;}));
+      } catch(e) {
+        state.preferred=null;
+      }
+    }
+
+    function installDensityPlacement(pl) {
+      if(cmDensity.installed)return;
+      var pp=Object.getPrototypeOf(pl),cp=Object.getPrototypeOf(pl.collisionIndex);
+      if(!pp.placeLayerBucketPart||!cp.placeCollisionBox||!cp.placeCollisionCircles)return;
+      cmDensity.installed=true;
+      var originalPart=pp.placeLayerBucketPart;
+      var originalBox=cp.placeCollisionBox,originalCircles=cp.placeCollisionCircles;
+
+      function evaluate(ctx,boxes,kind) {
+        var cur=ctx.current,st=ctx.state,tr=ctx.placement.transform;
+        if(!cur||cur.alreadySeen||!boxes.length)return true;
+        var minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+        for(var i=0;i<boxes.length;i++) {
+          var b=boxes[i];
+          minX=Math.min(minX,b[0]);minY=Math.min(minY,b[1]);
+          maxX=Math.max(maxX,b[2]);maxY=Math.max(maxY,b[3]);
+        }
+        var box=[minX,minY,maxX,maxY];
+        if(cur.hide)return false;
+        if((kind==='line' ? boxes.some(function(b){return cmHitsPuck(b,st.pucks);}) : cmHitsPuck(box,st.pucks))){cur.hide=true;return false;}
+        if(!st.fewer)return true;
+        if(cur.group===null){cur.hide=true;return false;}
+        // A second component (text and icon) belongs to the same label.
+        if(cur.accepted) {
+          cur.box=[Math.min(cur.box[0],box[0]),Math.min(cur.box[1],box[1]),Math.max(cur.box[2],box[2]),Math.max(cur.box[3],box[3])];
+          return true;
+        }
+        var x=(minX+maxX)/2,y=(minY+maxY)/2,g=cur.group;
+        if(x<0||y<0||x>tr.width||y>tr.height){cur.hide=true;return false;}
+        if((g==='place'||g==='airport'||g==='region') &&
+           (minX<-8||minY<-8||maxX>tr.width+8||maxY>tr.height+8)){cur.hide=true;return false;}
+        if((st.counts[g]||0)>=st.caps[g]){cur.hide=true;return false;}
+        if(g==='place' && st.preferred && !st.preferred.has(cur.name)){cur.hide=true;return false;}
+        for(var j=0;j<st.items.length;j++) {
+          var o=st.items[j];
+          if(o.group===g && cur.name && o.name===cur.name){cur.hide=true;return false;}
+          if(g==='road' && o.group==='road') {
+            var dx=Math.max(0,box[0]-o.box[2],o.box[0]-box[2]);
+            var dy=Math.max(0,box[1]-o.box[3],o.box[1]-box[3]);
+            if(Math.hypot(dx,dy)<12 || Math.hypot(x-o.x,y-o.y)<52){cur.hide=true;return false;}
+          }
+          if(g==='water' && o.group==='water' && Math.hypot(x-o.x,y-o.y)<160){cur.hide=true;return false;}
+        }
+        cur.accepted=true;cur.box=box;cur.x=x;cur.y=y;
+        return true;
+      }
+
+      function finish(ctx) {
+        var cur=ctx.current;
+        if(!cur)return;
+        ctx.current=null;
+        if(cur.alreadySeen)return;
+        var placed=ctx.placement.placements[cur.id];
+        if(!placed)return;
+        if(ctx.state.fewer && cur.group===null)cur.hide=true;
+        if(cur.hide) {
+          placed.text=false;placed.icon=false;
+          return;
+        }
+        if(ctx.state.fewer && cur.accepted && (placed.text||placed.icon)) {
+          var g=cur.group,st=ctx.state;
+          st.counts[g]=(st.counts[g]||0)+1;
+          st.items.push({group:g,name:cur.name,x:cur.x,y:cur.y,box:cur.box,layer:ctx.layer.id});
+        }
+      }
+
+      var originalCommit=pp.commit;
+      pp.commit=function() {
+        var st=this._cmDensityState;
+        if(cmDensity.force && typeof map!=='undefined' && map && map.style &&
+           map.style.pauseablePlacement && map.style.pauseablePlacement.placement===this) {
+          if(!st || st.fewer===cmDensity.fewer)cmDensity.force=false;
+        }
+        return originalCommit.apply(this,arguments);
+      };
+
+      pp.placeLayerBucketPart=function(part) {
+        var ctx=null,previous=cmDensity.context,bucket=null,instances=null,ownGet=false,originalGet=null;
+        try {
+          var owner=typeof map!=='undefined'&&map&&map.style;
+          bucket=part.parameters.bucket;
+          var layer=bucket.layers&&bucket.layers[0];
+          if(owner&&streetPlacementStyles.has(owner)&&layer&&owner._layers[layer.id]===layer) {
+            var category=cmDensityCategory(layer);
+            if(category) {
+              var state=cmDensityState(this);
+              var pending=map.style.pauseablePlacement;
+              if(cmDensity.force && pending && pending.placement===this && state.fewer===cmFewerLabels()) {
+                pending._forceFullPlacement=true;
+              }
+              if(state.fewer||state.pucks.length) {
+                instances=bucket.symbolInstances;
+                if(instances&&typeof instances.get==='function') {
+                  ctx={placement:this,bucket:bucket,layer:layer,category:category,state:state,current:null};
+                  if(state.fewer&&category==='place')cmRankPlaces(this,state);
+                  ownGet=Object.prototype.hasOwnProperty.call(instances,'get');
+                  originalGet=instances.get;
+                  var c=ctx,seen=arguments[1]||{};
+                  instances.get=function(i) {
+                    var inst=originalGet.apply(this,arguments);
+                    try {
+                      if(c.current&&c.current.index===i&&c.current.id===inst.crossTileID)return inst;
+                      finish(c);
+                      var item={index:i,id:inst.crossTileID,alreadySeen:!!seen[inst.crossTileID],hide:false,accepted:false,group:c.category,name:''};
+                      if(c.state.fewer&&!item.alreadySeen) {
+                        var props=cmDensityProps(c.placement,c.bucket,inst.featureIndex);
+                        item.group=cmClassifyFewer(c.category,props,c.placement.transform.zoom);
+                        item.name=cmDensityName(props);
+                      }
+                      c.current=item;
+                    } catch(e) { c.current=null; }
+                    return inst;
+                  };
+                }
+              }
+            }
+          }
+        } catch(e) {
+          if(instances&&ctx) {
+            try { if(ownGet)instances.get=originalGet;else delete instances.get; } catch(ignore) {}
+          }
+          ctx=null;
+        }
+        cmDensity.context=ctx;
+        try {
+          return originalPart.apply(this,arguments);
+        } finally {
+          try {
+            if(ctx)finish(ctx);
+          } finally {
+            if(ctx&&instances) {
+              if(ownGet)instances.get=originalGet;else delete instances.get;
+            }
+            cmDensity.context=previous;
+          }
+        }
+      };
+
+      cp.placeCollisionBox=function(box,mode) {
+        var result=originalBox.apply(this,arguments);
+        var ctx=cmDensity.context;
+        if(!ctx||ctx.placement.collisionIndex!==this||!result||!result.box)return result;
+        try {
+          var cur=ctx.current;
+          if(!cur)return result;
+          var isText=false,list=ctx.bucket.collisionArrays||[],c=list[cur.index];
+          if(c&&(c.textBox===box||c.verticalTextBox===box))isText=true;
+          var padding=ctx.layer.layout.get(isText?'text-padding':'icon-padding');
+          if(typeof padding!=='number')padding=2;
+          var b=result.box;
+          var hx=(b[2]-b[0])/2,hy=(b[3]-b[1])/2;
+          var ix=Math.min(padding,hx*.5),iy=Math.min(padding,hy*.5);
+          var shape=[b[0]-100+ix,b[1]-100+iy,b[2]-100-ix,b[3]-100-iy];
+          // Rejected MapLibre collisions should not reserve a density slot.
+          if(!result.placeable && !cur.hide) {
+            if(cmHitsPuck(shape,ctx.state.pucks))cur.hide=true;
+            if(ctx.state.fewer&&cur.group===null)cur.hide=true;
+            return result;
+          }
+          if(!evaluate(ctx,[shape],isText?'text':'icon'))
+            return {box:result.box,placeable:false,offscreen:false};
+        } catch(e) {}
+        return result;
+      };
+      cp.placeCollisionCircles=function(mode,symbol) {
+        var result=originalCircles.apply(this,arguments);
+        var ctx=cmDensity.context;
+        if(!ctx||ctx.placement.collisionIndex!==this||!result||!result.circles.length)return result;
+        try {
+          var padding=typeof arguments[13]==='number'?arguments[13]:0,boxes=[];
+          for(var i=0;i<result.circles.length;i+=4) {
+            var x=result.circles[i]-100,y=result.circles[i+1]-100,r=Math.max(3,result.circles[i+2]-padding);
+            boxes.push([x-r,y-r,x+r,y+r]);
+          }
+          if(result.collisionDetected && ctx.current) {
+            if(boxes.some(function(b){return cmHitsPuck(b,ctx.state.pucks);}))ctx.current.hide=true;
+            if(ctx.state.fewer&&ctx.current.group===null)ctx.current.hide=true;
+            return result;
+          }
+          // Check each line segment against the location icon rather than the
+          // whole bounding box of a diagonal street.
+          if(ctx.current && boxes.some(function(b){return cmHitsPuck(b,ctx.state.pucks);})) {
+            ctx.current.hide=true;
+            return {circles:[],offscreen:false,collisionDetected:true};
+          }
+          if(!evaluate(ctx,boxes,'line'))return {circles:[],offscreen:false,collisionDetected:true};
+        } catch(e) {}
+        return result;
+      };
+    }
+
+    window.CastleLabelDensity={
+      set:cmSetFewerLabels,
+      isFewer:cmFewerLabels,
+      placed:function() {
+        try {
+          var st=map.style.placement._cmDensityState;
+          return st ? {fewer:st.fewer,items:st.items.slice(),pucks:st.pucks.slice(),caps:st.caps,preferred:st.preferred?Array.from(st.preferred):null} : null;
+        } catch(e) { return null; }
+      }
+    };
 
     window.CastleStreetLabels={
       placed:function() {
@@ -23857,6 +24283,33 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       return 'castle-state-label:' + (night ? 'night' : 'day') + (sketch ? '-sketch' : '') + '-' + stateFontVersion + '|';
     }
 
+    // Hide county, city and other local boundaries in every theme and custom style.
+    // State (4) and country (2) borders keep their own layers.
+    function hideLocalBoundaries() {
+      if (!map || !map.style) return;
+      var style=map.getStyle();
+      if (!style || !style.layers) return;
+      style.layers.forEach(function(layer) {
+        if (layer.type !== 'line' || layer['source-layer'] !== 'boundary') return;
+        var original=map.getFilter(layer.id),replacement=original;
+        if (layer.id === 'boundary_3') {
+          replacement=['all',['==',['typeof',['get','admin_level']],'number'],
+            ['==',['get','admin_level'],3],['!=',['get','maritime'],1],
+            ['!=',['get','disputed'],1],['!',['has','claimed_by']]];
+        } else if (layer.id !== 'boundary_2' && layer.id !== 'castle-state-borders') {
+          var exclude=['!',['all',['>=',['to-number',['coalesce',['get','admin_level'],0],0],5],
+                                ['<=',['to-number',['coalesce',['get','admin_level'],0],0],8]]];
+          // Avoid wrapping the same filter again on every style update.
+          var key=JSON.stringify(exclude);
+          if (JSON.stringify(original||[]).indexOf(key) !== -1) return;
+          replacement=original ? ['all',original,exclude] : exclude;
+        }
+        if (JSON.stringify(original) !== JSON.stringify(replacement)) map.setFilter(layer.id,replacement);
+      });
+    }
+    map.on('style.load',hideLocalBoundaries);
+    map.on('styledata',hideLocalBoundaries);
+
     function ensureStateMapLayers() {
       if (!mapReady || !map) return;
       try {
@@ -23901,14 +24354,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
             }
           }, before);
         }
-        if (map.getLayer('boundary_3')) {
-          var original = map.getFilter('boundary_3');
-          var replacement = ['all',['==',['typeof',['get','admin_level']],'number'],
-            ['>=',['get','admin_level'],3],['<=',['get','admin_level'],6],
-            ['!=',['get','admin_level'],4],['!=',['get','maritime'],1],
-            ['!=',['get','disputed'],1],['!',['has','claimed_by']]];
-          if (JSON.stringify(original) !== JSON.stringify(replacement)) map.setFilter('boundary_3',replacement);
-        }
+        hideLocalBoundaries();
         if (map.getLayer('label_state') && map.getLayoutProperty('label_state','visibility') !== 'none') {
           map.setLayoutProperty('label_state','visibility','none');
         }
@@ -33826,6 +34272,7 @@ var CastleOdometer = (function() {
   'use strict';
   // Update this list for each release. The version itself comes from the app.
   var FEATURES = [
+    { icon: '<path d="M4 6h16M7 12h10M10 18h4"/>', text: 'Fewer labels improved, county lines hidden' },
     { icon: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', text: 'Bottom search + side bar: traffic, satellite, radar' },
     { icon: '<path d="m4 5 5-2 6 2 5-2v16l-5 2-6-2-5 2zM9 3v16m6-14v16"/>', text: 'Draw your own map style with Map builder' },
     { icon: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><path d="m9.5 11 5-3-2 5.5-1-1.5z"/>', text: 'Location icon: arrow, car, Harley or paper plane' },
