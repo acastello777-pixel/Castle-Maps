@@ -985,6 +985,8 @@
     gwx.mode = mode === 'manual' ? 'manual' : 'auto';
     if (GAME_WX_KINDS.indexOf(kind) !== -1) gwx.kind = kind;
     saveGameWeather();
+    gwCache.dirty = true;
+    gr.checkAt = -1e9;
     publishGameWeather();
     refreshWeatherControl();
   }
@@ -2687,10 +2689,16 @@
     try { if (localStorage.getItem('castle_maps_map_weather_v1') === 'false') return false; } catch (e) {}
     return true;
   }
-  function gwKind() {
-    if (!gwEnabled()) return 'clear';
-    var k = resolveGameWeather();
-    return (k === 'rain' || k === 'storm' || k === 'snow' || k === 'fog') ? k : 'clear';
+  // Read stored weather at most once a second; menu changes refresh it immediately.
+  var gwCache = { at: -1e9, kind: 'clear', dirty: true };
+  function gwKind(now) {
+    if (gwCache.dirty || now - gwCache.at >= 1000 || now < gwCache.at) {
+      gwCache.dirty = false; gwCache.at = now;
+      var k = publishGameWeather();
+      if (gwx.mode === 'auto' && !gwEnabled()) k = 'clear';
+      gwCache.kind = (k === 'rain' || k === 'storm' || k === 'snow' || k === 'fog') ? k : 'clear';
+    }
+    return gwCache.kind;
   }
   function gwSprite(kind, night) {
     var c = document.createElement('canvas'); c.width = 64; c.height = 64;
@@ -2757,10 +2765,17 @@
       gw.canvas.width = Math.round(w * dpr); gw.canvas.height = Math.round(h * dpr);
     }
   }
-  function gwTake() { return gw.pool.pop() || {}; }
+  var GW_MAX = 160;
+  function gwPrealloc() {
+    while (gw.pool.length + gw.drops.length < GW_MAX) gw.pool.push({ kind: '', x: 0, y: 0, s: 0, age: 0, life: 0, trail: 0, phase: 0, slide: false, vx: 0, vy: 0 });
+    for (var i = gw.drops.length; i < GW_MAX; i++) gw.drops[i] = null;
+    gw.drops.length = 0;
+  }
+  function gwTake() { return gw.pool.length ? gw.pool.pop() : null; }
   function gwAddDrop(kind, age) {
     var w = gw.w, h = gw.h;
     var d = gwTake();
+    if (!d) return;
     var storm = kind === 'storm';
     d.kind = kind;
     d.x = -10 + gwRnd() * (w + 20);
@@ -2779,11 +2794,13 @@
     gw.mist = [];
     for (var j = 0; j < 7; j++) gw.mist.push({ x: gwRnd(), y: gwRnd(), r: 0.35 + gwRnd() * 0.45, p: gwRnd() * 6.28, v: 0.4 + gwRnd() * 0.6 });
   }
+  var gwFwd = { x: 0, y: -1 };
   // Screen direction the car travels: chase view keeps the car pointing up; north-up view follows the heading.
   function gwForward() {
     var a = st.cameraMode === 'north' ? st.heading - st.camBearing * Math.PI / 180 : 0;
     if (st.speed < -0.3) a += Math.PI; // reversing: air flows the other way
-    return { x: Math.sin(a), y: -Math.cos(a) };
+    gwFwd.x = Math.sin(a); gwFwd.y = -Math.cos(a);
+    return gwFwd;
   }
   function gwStep(dt, kind) {
     var w = gw.w, h = gw.h, i;
@@ -2797,6 +2814,7 @@
     var rate = snow ? 7 + 16 * k : (kind === 'storm' ? 11 : 7) + (kind === 'storm' ? 26 : 18) * k;
     var cap = Math.round((snow ? 34 + 40 * k : (kind === 'storm' ? 46 : 34) + (kind === 'storm' ? 50 : 40) * k) * Math.max(0.6, area));
     gw.spawn += rate * Math.max(0.6, area) * dt;
+    if (cap > GW_MAX) cap = GW_MAX;
     while (gw.spawn >= 1) { gw.spawn -= 1; if (gw.drops.length < cap) gwAddDrop(kind, 0); }
     var f = gwForward();
     var bx = -f.x, by = -f.y; // drops are swept away from the direction of travel
@@ -2843,6 +2861,11 @@
       }
     }
   }
+  var gwTrailNight = [], gwTrailDay = [];
+  for (var gwi = 0; gwi <= 10; gwi++) {
+    gwTrailNight.push('rgba(255,214,150,' + (0.22 + 0.26 * gwi / 10).toFixed(3) + ')');
+    gwTrailDay.push('rgba(80,60,46,' + (0.20 + 0.18 * gwi / 10).toFixed(3) + ')');
+  }
   function gwDraw(kind) {
     var ctx = gw.ctx, w = gw.w, h = gw.h, dpr = gw.dpr, i;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -2850,18 +2873,23 @@
     var night = gw.night;
     var mph = Math.abs(st.speed) * 2.23694, k = clamp(mph / 160, 0, 1);
     if (kind === 'fog') {
-      // Fog on the glass: soft mist, thicker toward the edges, slowly breathing.
+      // Fog on the glass: soft mist, thicker far ahead and toward the edges.
       var a = Math.min(1, gw.drift / 1.5);
-      var fc = night ? '200,184,150' : '232,226,214';
-      var depth = ctx.createLinearGradient(0, 0, 0, h);
-      depth.addColorStop(0, 'rgba(' + fc + ',' + ((night ? 0.46 : 0.58) * a).toFixed(3) + ')');
-      depth.addColorStop(0.45, 'rgba(' + fc + ',' + ((night ? 0.22 : 0.30) * a).toFixed(3) + ')');
-      depth.addColorStop(1, 'rgba(' + fc + ',' + ((night ? 0.08 : 0.12) * a).toFixed(3) + ')');
-      ctx.fillStyle = depth; ctx.fillRect(0, 0, w, h);
-      var edge = ctx.createRadialGradient(w / 2, h * 0.62, Math.min(w, h) * 0.35, w / 2, h * 0.62, Math.max(w, h) * 0.75);
-      edge.addColorStop(0, 'rgba(' + fc + ',0)');
-      edge.addColorStop(1, 'rgba(' + fc + ',' + ((night ? 0.16 : 0.22) * a).toFixed(3) + ')');
-      ctx.fillStyle = edge; ctx.fillRect(0, 0, w, h);
+      if (!gw.fogDepth || gw.fogW !== w || gw.fogH !== h || gw.fogNight !== night || gw.fogCtx !== ctx) {
+        var fc = night ? '200,184,150' : '232,226,214';
+        var depth = ctx.createLinearGradient(0, 0, 0, h);
+        depth.addColorStop(0, 'rgba(' + fc + ',' + (night ? 0.46 : 0.58) + ')');
+        depth.addColorStop(0.45, 'rgba(' + fc + ',' + (night ? 0.22 : 0.30) + ')');
+        depth.addColorStop(1, 'rgba(' + fc + ',' + (night ? 0.08 : 0.12) + ')');
+        var edge = ctx.createRadialGradient(w / 2, h * 0.62, Math.min(w, h) * 0.35, w / 2, h * 0.62, Math.max(w, h) * 0.75);
+        edge.addColorStop(0, 'rgba(' + fc + ',0)');
+        edge.addColorStop(1, 'rgba(' + fc + ',' + (night ? 0.16 : 0.22) + ')');
+        gw.fogDepth = depth; gw.fogEdge = edge; gw.fogW = w; gw.fogH = h; gw.fogNight = night; gw.fogCtx = ctx;
+      }
+      ctx.globalAlpha = a;
+      ctx.fillStyle = gw.fogDepth; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = gw.fogEdge; ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1;
       for (i = 0; i < gw.mist.length; i++) {
         var m = gw.mist[i];
         var mx = (m.x + Math.sin(gw.t * 0.05 * m.v + m.p) * 0.08) * w;
@@ -2874,6 +2902,7 @@
       return;
     }
     var snow = kind === 'snow';
+    var kb = Math.round(k * 10);
     // Faint wet-glass tint so beads read on bright day maps; very light.
     if (!snow) {
       ctx.fillStyle = night ? 'rgba(8,6,4,.06)' : 'rgba(90,78,66,.045)';
@@ -2894,7 +2923,7 @@
       if (any) {
         ctx.lineCap = 'round';
         ctx.lineWidth = 1.3 + 0.6 * k;
-        ctx.strokeStyle = night ? 'rgba(255,214,150,' + (0.22 + 0.26 * k).toFixed(3) + ')' : 'rgba(80,60,46,' + (0.20 + 0.18 * k).toFixed(3) + ')';
+        ctx.strokeStyle = (night ? gwTrailNight : gwTrailDay)[kb];
         ctx.stroke();
       }
     } else if (k > 0.25) {
@@ -2946,7 +2975,7 @@
     }
   }
   function updateGameWeather(now) {
-    var kind = st.phase === 'pick' ? 'clear' : gwKind();
+    var kind = st.phase === 'pick' ? 'clear' : gwKind(now);
     if (kind === 'clear') {
       if (gw.canvas && gw.drawn && gw.ctx) { gw.ctx.setTransform(1, 0, 0, 1, 0, 0); gw.ctx.clearRect(0, 0, gw.canvas.width, gw.canvas.height); gw.drawn = false; }
       if (gw.kind !== 'clear') { gw.kind = 'clear'; gwReset(); }
@@ -2954,6 +2983,7 @@
       return;
     }
     if (!gwEnsureCanvas()) return;
+    if (!gw.pool.length && !gw.drops.length) gwPrealloc();
     gwResize();
     gwBuildSprites();
     var dt = gw.last ? Math.min(0.1, Math.max(0, (now - gw.last) / 1000)) : 0.016;
@@ -2990,7 +3020,6 @@
     var carScreenAngle = st.heading - camRad;
     var night = isNightMode();
 
-    // (Speed streaks removed: the vertical lines read as rain painted on the road.)
 
     // Tire drift marks
     if (st.skids.length > 0) {
@@ -3350,6 +3379,7 @@
       st.overlay.parentNode.removeChild(st.overlay);
     }
     gw.canvas = null; gw.ctx = null; gw.kind = 'clear'; gw.drawn = false; gwReset();
+    gw.fogDepth = null; gw.fogEdge = null; gw.fogCtx = null; gw.sprites = {}; gw.night = null; gwCache.dirty = true;
     st.overlay = null; st.canvas = null; st.ctx = null; st.garageEl = null; st.garageOpen = false;
     st.keys = {}; st.extInput = null;
     document.body.classList.remove('castle-drive-active');
