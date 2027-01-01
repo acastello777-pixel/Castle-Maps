@@ -3583,7 +3583,7 @@ var shadowBase=new Float32Array(shadowAttr.array);
       track = null;
       offDay = null;
       offNight = null;
-      elev = null;
+      roadProfile = null;
       buildTrack();
       initElevation();
       if (active) {
