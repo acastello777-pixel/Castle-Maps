@@ -36721,6 +36721,9 @@ body.night #crewSheet .crew-seg button.on{color:#1B1713}
 #crewSheet .crew-foot button{flex:1;border-radius:999px;padding:10px;font:inherit;font-size:14px;letter-spacing:.04em;cursor:pointer;border:1px solid var(--crew-line);background:none;color:var(--crew-ink)}
 #crewSheet .crew-foot .crew-save{background:var(--crew-accent);border-color:var(--crew-accent);color:#FFF8EC}
 body.night #crewSheet .crew-foot .crew-save{color:#1B1713}
+#crewSheet .crew-gender-opts.crew-swap{animation:crewSwap .42s cubic-bezier(.2,.7,.2,1) both}
+@keyframes crewSwap{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#crewSheet .crew-gender-opts.crew-swap{animation:none}}
 #crewMenuRow{cursor:pointer}
 #crewMenuRow .crew-menu-go{color:inherit;opacity:.5;font-size:18px}
 /* Custom crew: extras and cats */
@@ -36772,7 +36775,7 @@ var COATS=['#2A2A2E','#F2EEE6','#7A4E33','#C9A675','#8C8F96','#D9A441','#4A4A50'
 var STYLES=['short','buzz','long','curly','bun','ponytail','bald'];
 var SHAPES=['pitbull','lab','small','fluffy','cat'];
 var MARKS=['solid','patches','chest','tabby'];
-function P(o){return Object.assign({skin:2,hair:'short',hairColor:1,beard:'none',glasses:false,outfit:0,wear:'',hat:'none',height:'average',habit:''},o||{});}
+function P(o){return Object.assign({skin:2,hair:'short',hairColor:1,beard:'none',glasses:false,outfit:0,wear:'',hat:'none',height:'average',habit:'',gender:'',makeup:'none',accessory:'none'},o||{});}
 function T(o){return Object.assign({kind:'dog',shape:'pitbull',coat:0,markings:'patches',collar:-1,ears:'',personality:''},o||{});}
 var DEFAULT={v:1,people:[P({skin:2,hair:'short',hairColor:1,beard:'full',outfit:0}),P({skin:2,hair:'long',hairColor:0,beard:'none',outfit:3})],pets:[T({coat:0,markings:'patches'}),T({coat:1,markings:'patches'})],stock:true};
 var PRESETS={
@@ -36781,7 +36784,14 @@ var PRESETS={
  four:{people:[P({skin:0,hair:'long',hairColor:5,outfit:7}),P({skin:4,hair:'bald',beard:'full',hairColor:7,outfit:1}),P({skin:6,hair:'curly',hairColor:0,glasses:true,outfit:5}),P({skin:2,hair:'ponytail',hairColor:2,outfit:0})],pets:[T({kind:'cat',shape:'cat',coat:1,markings:'patches'})]},
  cats:{people:[P({skin:3,hair:'short',hairColor:2,outfit:3}),P({skin:1,hair:'bun',hairColor:1,outfit:6})],pets:[T({kind:'cat',shape:'cat',coat:3,markings:'tabby'}),T({kind:'cat',shape:'cat',coat:0,markings:'chest'})]}
 };
-var WEAR=['','hoodie','flannel','jacket','dress'];
+var WEAR=['','hoodie','flannel','jacket','dress','tee','blouse','sweater','cardigan'];
+var GENDERS=['male','female'];
+var MAKEUPS=['none','blush','lashes','lipstick','glam'];
+var ACCS=['none','sunglasses','watch','purse','earrings','necklace'];
+var MALE_WEAR=['','tee','hoodie','flannel','jacket'];
+var FEMALE_WEAR=['','blouse','sweater','cardigan','hoodie','dress','jacket'];
+var MALE_ACC=['none','sunglasses','watch'];
+var FEMALE_ACC=['none','sunglasses','purse','earrings','necklace'];
 var HATS=['none','cap','cowboy','beanie','headphones'];
 var HEIGHTS=['short','average','tall'];
 var HABITS=['','guitar','marshmallows','reads','pokes'];
@@ -36789,7 +36799,7 @@ var PERS=['','lazy','playful','loyal'];
 var COLLARS=['#E8772E','#A62B22','#2F5D45','#3B5C8A','#D9A441','#7A5C8E','#2A2A2E','#F2EEE6','#E39AA6'];
 function clampCrew(c){
  if(!c||!Array.isArray(c.people))return null;
- var people=c.people.slice(0,4).map(function(p){p=P(p);p.skin=Math.max(0,Math.min(SKINS.length-1,+p.skin||0));p.hairColor=Math.max(0,Math.min(HAIRS.length-1,+p.hairColor||0));p.outfit=Math.max(0,Math.min(OUTFITS.length-1,+p.outfit||0));if(STYLES.indexOf(p.hair)<0)p.hair='short';if(['none','stubble','full'].indexOf(p.beard)<0)p.beard='none';p.glasses=!!p.glasses;return plusPerson(p);});
+ var people=c.people.slice(0,4).map(function(p){p=P(p);p.skin=Math.max(0,Math.min(SKINS.length-1,+p.skin||0));p.hairColor=Math.max(0,Math.min(HAIRS.length-1,+p.hairColor||0));p.outfit=Math.max(0,Math.min(OUTFITS.length-1,+p.outfit||0));if(STYLES.indexOf(p.hair)<0)p.hair='short';if(['none','stubble','full','goatee'].indexOf(p.beard)<0)p.beard='none';p.glasses=!!p.glasses;return genderPerson(plusPerson(p));});
  if(!people.length)people=[P()];
  var pets=(Array.isArray(c.pets)?c.pets:[]).slice(0,2).map(function(t){t=T(t);t.kind=t.kind==='cat'?'cat':'dog';if(SHAPES.indexOf(t.shape)<0)t.shape=t.kind==='cat'?'cat':'pitbull';if(t.kind==='cat')t.shape='cat';if(t.kind==='dog'&&t.shape==='cat')t.shape='pitbull';t.coat=Math.max(0,Math.min(COATS.length-1,+t.coat||0));if(MARKS.indexOf(t.markings)<0)t.markings='solid';if(t.markings==='tabby'&&t.kind!=='cat')t.markings='patches';return plusPet(t);});
  return {v:1,people:people,pets:pets,stock:!!c.stock};
@@ -36848,7 +36858,17 @@ function hairFront(style,c,cd){
 function beardArt(kind,c){
  if(kind==='stubble')return '<path d="M-10.5 -126 Q-8 -122 -5 -122 Q0 -124 5 -122 Q9 -122 11.5 -127 L10.5 -119 Q7 -111 0 -110.5 Q-8 -112 -10.5 -119 Z" fill="'+c+'" opacity=".32" stroke="none"/>';
  if(kind==='full')return '<path d="M-10.5 -126 Q-8 -122 -5 -122 Q0 -124 5 -122 Q9 -122 11.5 -127 L10.5 -119 Q7 -111 0 -110.5 Q-8 -112 -10.5 -119 Z" fill="'+shade(c,-.1)+'" stroke="none"/><path d="M-3 -119 Q1 -117 4 -119" stroke="'+shade(c,.35)+'" stroke-width=".8" fill="none"/>';
+ if(kind==='goatee')return '<path d="M-4.6 -120.6 Q-2 -119.4 0 -120.2 Q2 -119.4 4.8 -120.6 Q4 -118.6 0 -118.4 Q-4 -118.6 -4.6 -120.6 Z" fill="'+shade(c,-.1)+'" stroke="none"/><path d="M-3.6 -116.6 Q0 -115.4 3.8 -116.6 Q3.6 -112.4 0 -111.2 Q-3.6 -112.4 -3.6 -116.6 Z" fill="'+shade(c,-.1)+'" stroke="none"/>';
  return '';
+}
+function sunglassesArt(){return '<g class="crew-sunglasses" fill="#23201D" stroke="#23201D" stroke-width=".8" stroke-linecap="round"><path d="M-9.3 -131.9 H-1.3 Q-1.3 -127.4 -5.3 -127.2 Q-9.3 -127.4 -9.3 -131.9 Z"/><path d="M1.9 -131.9 H9.9 Q9.9 -127.4 5.9 -127.2 Q1.9 -127.4 1.9 -131.9 Z"/><path d="M-1.3 -131.1 Q.3 -132 1.9 -131.1" fill="none"/><path d="M-9.3 -131.3 L-11.2 -131.9 M9.9 -131.3 L11.7 -131.9" fill="none"/><path d="M-7.9 -130.9 L-6.3 -128.6 M3.3 -130.9 L4.9 -128.6" stroke="#FFFFFF" stroke-width=".6" opacity=".38"/></g>';}
+function makeupArt(kind,skin){
+ if(!kind||kind==='none')return '';
+ var s='';
+ if(kind==='blush'||kind==='glam')s+='<ellipse cx="-7.3" cy="-124.3" rx="2.7" ry="1.5" fill="#E28A8E" opacity=".42" stroke="none"/><ellipse cx="7.6" cy="-124.3" rx="2.7" ry="1.5" fill="#E28A8E" opacity=".42" stroke="none"/>';
+ if(kind==='lashes'||kind==='glam')s+='<path d="M-7.4 -130.9 L-8.9 -132.3 M-5.9 -131.5 L-6.4 -133.1 M-4.3 -131.3 L-3.9 -132.9 M4 -131.3 L3.6 -132.9 M5.6 -131.5 L6.1 -133.1 M7.1 -130.9 L8.6 -132.3" stroke="#241D19" stroke-width=".6" fill="none" stroke-linecap="round"/>';
+ if(kind==='lipstick'||kind==='glam')s+='<path d="M-3.4 -119.1 Q-1.7 -120.3 0 -119.5 Q1.8 -120.3 3.5 -119.1 Q1.8 -117.2 0 -117.1 Q-1.8 -117.2 -3.4 -119.1 Z" fill="#B8434F" opacity=".9" stroke="none"/>';
+ return '<g class="crew-makeup" data-makeup="'+kind+'">'+s+'</g>';
 }
 function glassesArt(){return '<g fill="none" stroke="#2A2520" stroke-width=".9"><circle cx="-5" cy="-129.6" r="3.4"/><circle cx="5.6" cy="-129.6" r="3.4"/><path d="M-1.6 -129.8 Q.3 -131 2.2 -129.8 M-8.4 -130 L-11 -131 M9 -130 L11.6 -131"/></g>';}
 function restylePerson(root,p,slot){
@@ -36885,8 +36905,9 @@ function restylePerson(root,p,slot){
  var front='';
  // beard sits above the face but below front hair
  front+=beardArt(p.beard,hair);
+ front+=makeupArt(p.makeup,skin);
  front+=hairFront(p.hair,hair,hairD);
- if(p.glasses)front+=glassesArt();
+ if(p.accessory==='sunglasses')front+=sunglassesArt();else if(p.glasses)front+=glassesArt();
  g.innerHTML=front;
  // insert right after the face outline so eyes/mouth details stay visible above? keep eyes above: insert before face then move details... simpler: append after face, then re-raise eye/mouth strokes.
  par.insertBefore(g,face.nextSibling);
@@ -37306,6 +37327,21 @@ function watch(){
 
 
 /* ---------- crewplus: outfit style, hats, height, habits, pet collar/ears/personality ---------- */
+/* ---------- crew gender (COD-115): male/female option sets, safe migration ---------- */
+// Saved crews from before this feature have no gender. Infer one from the look so the
+// builder opens on a sensible choice; nothing drawn changes and nothing is rewritten until Save.
+function inferGender(p){
+ if(p.beard&&p.beard!=='none')return 'male';
+ if(p.wear==='dress')return 'female';
+ if(['long','bun','ponytail'].indexOf(p.hair)>=0)return 'female';
+ return 'male';
+}
+function genderPerson(p){
+ if(GENDERS.indexOf(p.gender)<0)p.gender=inferGender(p);
+ if(MAKEUPS.indexOf(p.makeup)<0)p.makeup='none';
+ if(ACCS.indexOf(p.accessory)<0)p.accessory='none';
+ return p;
+}
 function plusPerson(p){
  if(WEAR.indexOf(p.wear)<0)p.wear='';
  if(HATS.indexOf(p.hat)<0)p.hat='none';
@@ -37392,9 +37428,64 @@ function wearArt(p,slot,seated){
    '<path d="M-7 -78 L-12 '+(hem-5)+' M7 -78 L13 '+(hem-5)+' M0 -77 L0 '+(hem-3)+'" fill="none" stroke="'+dk+'" stroke-width=".85" opacity=".65"/>'+
    '<path d="M-27 '+(hem-5)+' Q0 '+(hem+1)+' 28 '+(hem-5)+'" fill="none" stroke="#F1E6CF" stroke-width="1.3"/>'+
    '<circle cx="-16" cy="-62" r="1.2" fill="#F1E6CF"/><circle cx="17" cy="-57" r="1.2" fill="#F1E6CF"/><circle cx="-3" cy="-50" r="1.2" fill="#F1E6CF"/><circle cx="9" cy="-68" r="1.2" fill="#F1E6CF"/>';
+ }else if(w==='tee'){
+  // Plain crew-neck tee with a small chest pocket.
+  s='<path d="'+body+'" fill="'+top+'" '+o+'/>'+
+   '<path d="M-6.5 -110 Q-4 -104.5 0 -104.5 Q4 -104.5 6.5 -110" fill="none" stroke="'+dk+'" stroke-width="1.3"/>'+
+   '<path d="M-21 -98 L-15 -96 M21 -98 L15 -96" stroke="'+dk+'" stroke-width=".8"/>'+
+   '<path d="M6 -92 L13 -92 L13 -86 Q9.5 -84 6 -86 Z" fill="none" stroke="'+dk+'" stroke-width=".8"/>'+
+   '<path d="M-20 -64 Q0 -59.5 21 -64" fill="none" stroke="'+dk+'" stroke-width="1" opacity=".6"/>';
+ }else if(w==='blouse'){
+  // Soft blouse with a small rounded collar and a button placket.
+  s='<path d="'+body+'" fill="'+top+'" '+o+'/>'+
+   '<path d="M-6.5 -110 Q-9 -106 -7.5 -102.5 Q-3.5 -103.5 0 -106 Q3.5 -103.5 7.5 -102.5 Q9 -106 6.5 -110 Q3 -107.5 0 -107.5 Q-3 -107.5 -6.5 -110 Z" fill="'+lt+'" '+o+'/>'+
+   '<path d="M0 -105.5 L0 -61" stroke="'+dk+'" stroke-width=".7"/>'+
+   '<circle cx="0" cy="-98" r=".8" fill="'+lt+'"/><circle cx="0" cy="-90" r=".8" fill="'+lt+'"/><circle cx="0" cy="-82" r=".8" fill="'+lt+'"/><circle cx="0" cy="-74" r=".8" fill="'+lt+'"/>'+
+   '<path d="M-20 -66 Q0 -62 21 -66" fill="none" stroke="'+dk+'" stroke-width=".9" opacity=".6"/>';
+ }else if(w==='sweater'){
+  // Chunky knit sweater with a ribbed hem and cuffs.
+  s='<path d="M-6 -110 Q-20 -109 -23 -99 L-21 -61 Q0 -56 22 -61 L23 -99 Q20 -109 6 -110 Z" fill="'+top+'" '+o+'/>'+
+   '<path d="M-6.5 -110 Q0 -105.5 6.5 -110" fill="none" stroke="'+lt+'" stroke-width="1.8" stroke-linecap="round"/>'+
+   '<path d="M-22 -97 Q-14 -94 -8 -97 M8 -97 Q14 -94 22 -97 M-21 -88 Q-12 -85 -4 -88 M4 -88 Q12 -85 21 -88 M-21 -79 Q-12 -76 -4 -79 M4 -79 Q12 -76 21 -79" fill="none" stroke="'+dk+'" stroke-width=".7" opacity=".55"/>'+
+   '<path d="M-21.3 -66 Q0 -61.5 21.3 -66 L21.6 -61 Q0 -56.5 -21 -61 Z" fill="'+shade(top,-.12)+'" stroke="'+dk+'" stroke-width=".8"/>'+
+   '<path d="M-18 -64.5 v3.5 M-13 -63.8 v3.6 M-8 -63.2 v3.6 M-3 -62.9 v3.6 M2 -62.9 v3.6 M7 -63.2 v3.6 M12 -63.8 v3.6 M17 -64.5 v3.5" stroke="'+dk+'" stroke-width=".6" opacity=".7"/>';
+ }else if(w==='cardigan'){
+  // Open cardigan over a light top.
+  s='<path d="'+body+'" fill="'+top+'" '+o+'/>'+
+   '<path d="M-5.5 -110 L-4 -61 L4 -61 L5.5 -110 Q0 -106.5 -5.5 -110 Z" fill="#F1E6CF" stroke="'+dk+'" stroke-width=".7"/>'+
+   '<path d="M-5.5 -110 L-7.5 -61 M5.5 -110 L7.5 -61" stroke="'+dk+'" stroke-width=".9"/>'+
+   '<circle cx="-6.3" cy="-96" r=".9" fill="'+lt+'"/><circle cx="-6.7" cy="-86" r=".9" fill="'+lt+'"/><circle cx="-7" cy="-76" r=".9" fill="'+lt+'"/>'+
+   '<path d="M-17 -80 L-10.5 -80 L-10.5 -74 L-17 -74 Z M10.5 -80 L17 -80 L17 -74 L10.5 -74 Z" fill="none" stroke="'+dk+'" stroke-width=".8"/>';
  }
  if(s&&slot==='wife')s='<g transform="translate(1 0) scale(1.25 1)">'+s+'</g>';
  return s?'<g class="crew-wear" data-wear="'+w+'">'+s+'</g>':'';
+}
+function accessoryArt(p,slot,root){
+ var a=p.accessory;if(!a||a==='none'||a==='sunglasses')return '';
+ var o='stroke="#3D3027" stroke-width=".8" stroke-linejoin="round"',s='';
+ var wife=slot==='wife';
+ if(a==='watch'){
+  // Small watch on the outer wrist, just above the hand.
+  var wx=wife?31:-19.5,wy=wife?-64.5:-65.5;
+  s='<g transform="translate('+wx+' '+wy+')"><path d="M-3.4 -3.2 H3.4 M-3.4 3.2 H3.4" stroke="#5A3E2B" stroke-width="1.6" stroke-linecap="round"/>'+
+   '<circle cx="0" cy="0" r="2.7" fill="#C9A45A" '+o+'/><circle cx="0" cy="0" r="1.8" fill="#F6EEDC" stroke="none"/><path d="M0 -.1 V-1.2 M0 -.1 L.9 .5" stroke="#3D3027" stroke-width=".45"/></g>';
+ }else if(a==='purse'){
+  // Cross-body strap with a small structured bag on the outer hip.
+  var bx=wife?17:-27;
+  var strap=wife?'M-14 -104 Q2 -90 18 -76':'M15 -106 Q-2 -90 -19 -76';
+  s='<path d="'+strap+'" fill="none" stroke="#6A4630" stroke-width="1.4" stroke-linecap="round"/>'+
+   '<rect x="'+bx+'" y="-76" width="10.5" height="8.5" rx="1.8" fill="#8C5A3C" '+o+'/>'+
+   '<path d="M'+bx+' -72.5 H'+(bx+10.5)+'" stroke="#6A4630" stroke-width=".7"/>'+
+   '<rect x="'+(bx+4.2)+'" y="-73.6" width="2.1" height="2.2" rx=".4" fill="#E2C18B" stroke="#6A4630" stroke-width=".4"/>';
+ }else if(a==='earrings'){
+  s='<g fill="#E2C18B" stroke="#8A6A2E" stroke-width=".4"><circle cx="-11.3" cy="-124.2" r="1.15"/><circle cx="11.6" cy="-124.2" r="1.15"/></g>'+
+   '<path d="M-11.3 -126.6 v1.4 M11.6 -126.6 v1.4" stroke="#8A6A2E" stroke-width=".45"/>';
+ }else if(a==='necklace'){
+  s='<path d="M-4.5 -109.5 Q0 -104.5 4.5 -109.5" fill="none" stroke="#C9A45A" stroke-width=".8"/>'+
+   '<circle cx="0" cy="-105.2" r="1.25" fill="#E2C18B" stroke="#8A6A2E" stroke-width=".4"/>';
+ }
+ if(s&&wife&&(a==='watch'||a==='purse'))s='<g transform="translate(1 0)">'+s+'</g>';
+ return s?'<g class="crew-acc" data-acc="'+a+'">'+s+'</g>':'';
 }
 function wearAnchor(par,face){
  // Put new clothing directly over the original torso, behind the neck and front arms.
@@ -37554,6 +37645,8 @@ function plusPersonArt(root,p,slot,idx){
     hideOriginalArms(par);
    }
   }
+  var ac=accessoryArt(p,slot,root);
+  if(ac){var acg=svgEl(ac);acg.firstChild.classList.add('crew-plus');if(p.accessory==='earrings')par.appendChild(acg.firstChild);else par.insertBefore(acg.firstChild,face);}
   var ha=hatArt(p,root,slot);
   if(ha){var ag=svgEl(ha);ag.firstChild.classList.add('crew-plus');par.appendChild(ag.firstChild);}
   if(!sleep&&fi===0&&p.habit==='reads'&&!(root.closest&&root.closest('#camp-cuddle'))){
@@ -37675,7 +37768,7 @@ function shuffleCrew(){
  var habitPool=['guitar','marshmallows','reads','pokes',''];
  for(var i=0;i<np;i++){
   var fem=Math.random()<.5;
-  people.push(plusPerson(P({skin:ri(SKINS.length),hair:fem?pick(['long','curly','bun','ponytail','short']):pick(['short','buzz','curly','short','bald']),hairColor:ri(HAIRS.length),beard:fem?'none':pick(['none','stubble','full','none']),glasses:Math.random()<.22,outfit:ri(OUTFITS.length),wear:pick(['','hoodie','flannel','jacket','dress']),hat:pick(['none','none','none','cap','cowboy','beanie','headphones']),height:pick(['short','average','average','tall']),habit:habitPool.splice(ri(habitPool.length),1)[0]||''})));
+  people.push(plusPerson(P({skin:ri(SKINS.length),hair:fem?pick(['long','curly','bun','ponytail','short']):pick(['short','buzz','curly','short','bald']),hairColor:ri(HAIRS.length),beard:fem?'none':pick(['none','stubble','full','none']),glasses:Math.random()<.22,outfit:ri(OUTFITS.length),gender:fem?'female':'male',makeup:fem?pick(['none','none','blush','lashes','lipstick','glam']):'none',accessory:fem?pick(['none','none','sunglasses','purse','earrings','necklace']):pick(['none','none','none','sunglasses','watch']),wear:fem?pick(['','blouse','sweater','cardigan','hoodie','dress','jacket']):pick(['','tee','hoodie','flannel','jacket']),hat:pick(['none','none','none','cap','cowboy','beanie','headphones']),height:pick(['short','average','average','tall']),habit:habitPool.splice(ri(habitPool.length),1)[0]||''})));
  }
  for(var j=0;j<nt;j++){
   var cat=Math.random()<.3,shape=cat?'cat':pick(['pitbull','pitbull','lab','small','fluffy']);
@@ -37696,9 +37789,9 @@ function personPreview(p,x,y,s,flip){
  '<path d="M-6 -110 Q-19 -109 -22 -100 L-20 -62 Q0 -57 21 -62 L22 -100 Q18 -109 6 -110 Z" fill="'+top+'" '+o+'/>'+
  '<path d="M0 -117 L0 -108" stroke="'+skin+'" stroke-width="6"/>'+
  '<path d="M-11 -132 Q-11 -143 0 -143 Q12 -143 12 -132 L11 -121 Q8 -112 0 -111 Q-10 -113 -11 -122 Z" fill="'+skin+'" '+o+'/>'+
- beardArt(p.beard,hair)+
+ beardArt(p.beard,hair)+makeupArt(p.makeup,skin)+
  '<path d="M-5 -130 h.5 M6 -130 h.5" stroke="#2E2924" stroke-width="1.3"/><path d="M-3 -119 Q0 -117 3 -119" stroke="'+shade(skin,-.35)+'" stroke-width=".9" fill="none"/>'+
- hairFront(p.hair,hair,hd)+(p.glasses?glassesArt():'')+'</g>';
+ hairFront(p.hair,hair,hd)+(p.accessory==='sunglasses'?sunglassesArt():p.glasses?glassesArt():'')+'</g>';
 }
 function petPreview(t,x,y,s,flip){
  var g='<g transform="translate('+x+' '+y+') scale('+(flip<0?-s:s)+' '+s+')">';
@@ -37826,7 +37919,7 @@ function previewSvg(crew,night){
 }
 
 /* ---------- builder UI ---------- */
-var sheet=null,draft=null,tab={p:0,t:0};
+var sheet=null,draft=null,tab={p:0,t:0},genderSwap=false;
 function buildSheet(){
  if(sheet)return sheet;
  sheet=document.createElement('div');sheet.id='crewSheet';sheet.setAttribute('role','dialog');sheet.setAttribute('aria-label','Your crew');
@@ -37837,6 +37930,7 @@ function buildSheet(){
  sheet.querySelector('.crew-shuffle').onclick=function(){draft=shuffleCrew();tab={p:0,t:0};renderSheet();};
  sheet.querySelector('.crew-reset').onclick=function(){draft=clone(DEFAULT);draft.stock=true;tab={p:0,t:0};renderSheet();};
  sheet.querySelector('.crew-save').onclick=function(){
+  if(!draft.stock)draft.people.forEach(function(person){genderPerson(person);});
   try{ if(draft.stock)localStorage.removeItem(KEY); else localStorage.setItem(KEY,JSON.stringify({v:1,people:draft.people,pets:draft.pets})); }catch(e){}
   saved=draft.stock?null:clone(draft);
   close();
@@ -37852,6 +37946,11 @@ function seg(label,key,vals,cur,fmt){
 function chips(label,key,vals,cur){
  return '<div class="crew-row"><span>'+label+'</span><div class="crew-opts">'+vals.map(function(v){return '<button type="button" class="crew-chip'+(cur===v?' on':'')+'" data-k="'+key+'" data-v="'+v+'">'+(v===''&&key==='wear'?'original':v)+'</button>';}).join('')+'</div></div>';
 }
+var LABELS={tee:'T-shirt',goatee:'goatee',sunglasses:'sunglasses',none:'none'};
+function accRow(vals,cur){
+ var list=vals.slice();if(cur&&list.indexOf(cur)<0)list.push(cur);
+ return '<div class="crew-row stack"><span>Accessory</span><div class="crew-opts">'+list.map(function(v){return '<button type="button" class="crew-chip'+(cur===v?' on':'')+'" data-k="accessory" data-v="'+v+'">'+v+'</button>';}).join('')+'</div></div>';
+}
 function swatches(label,key,vals,cur){
  return '<div class="crew-row"><span>'+label+'</span><div class="crew-opts">'+vals.map(function(v,i){return '<button type="button" class="crew-sw'+(cur===i?' on':'')+'" style="background:'+v+'" data-k="'+key+'" data-v="'+i+'" aria-label="'+label+' '+(i+1)+'"></button>';}).join('')+'</div></div>';
 }
@@ -37863,9 +37962,17 @@ function renderSheet(){
  var p=draft.people[Math.min(tab.p,draft.people.length-1)];
  b+=swatches('Skin tone','skin',SKINS,p.skin)+chips('Hair','hair',STYLES,p.hair);
  if(p.hair!=='bald')b+=swatches('Hair color','hairColor',HAIRS,p.hairColor);
- b+=chips('Beard','beard',['none','stubble','full'],p.beard)+seg('Glasses','glasses',['no','yes'],p.glasses?'yes':'no')+swatches('Outfit','outfit',OUTFITS,p.outfit);
- b+=chips('Style','wear',['','hoodie','flannel','jacket','dress'],p.wear);
+ var gen=GENDERS.indexOf(p.gender)>=0?p.gender:inferGender(p),fem=gen==='female';
+ b+=seg('Gender','gender',GENDERS,gen,function(v){return v==='male'?'Male':'Female';});
+ b+='<div class="crew-gender-opts" data-gender="'+gen+'">';
+ if(fem)b+=chips('Makeup','makeup',MAKEUPS,p.makeup||'none');
+ else b+=chips('Beard','beard',['none','stubble','goatee','full'],p.beard);
+ b+=seg('Glasses','glasses',['no','yes'],p.glasses?'yes':'no')+swatches('Outfit','outfit',OUTFITS,p.outfit);
+ var wl=(fem?FEMALE_WEAR:MALE_WEAR).slice();if(p.wear&&wl.indexOf(p.wear)<0)wl.push(p.wear);
+ b+=chips('Style','wear',wl,p.wear);
+ b+='</div>';
  b+='<div class="crew-row stack"><span>Hat</span><div class="crew-opts">'+HATS.map(function(v){return '<button type="button" class="crew-chip'+((draft.stock?'cowboy':p.hat)===v?' on':'')+'" data-k="hat" data-v="'+v+'">'+v+'</button>';}).join('')+'</div></div>';
+ b+=accRow(fem?FEMALE_ACC:MALE_ACC,p.accessory||'none');
  b+=seg('Height','height',HEIGHTS,p.height);
  b+='<div class="crew-row stack"><span>By the fire</span><div class="crew-opts">'+[['','Relax'],['guitar','Guitar'],['marshmallows','Marshmallows'],['reads','Reads'],['pokes','Pokes fire']].map(function(v){return '<button type="button" class="crew-chip'+(p.habit===v[0]?' on':'')+'" data-k="habit" data-v="'+v[0]+'">'+v[1]+'</button>';}).join('')+'</div><small class="crew-note">Choose one fireside activity; picking another replaces it. Hats and glasses work with every activity.</small></div>';
  b+='<div class="crew-sec">Pets</div>'+seg('How many','nt',[0,1,2],draft.pets.length);
@@ -37881,6 +37988,7 @@ function renderSheet(){
    b+='<small class="crew-note">Personality changes how this pet greets you when you come home.</small>';
  }
  var body=sheet.querySelector('.crew-body');body.innerHTML=b;
+ if(genderSwap){genderSwap=false;var go=body.querySelector('.crew-gender-opts');if(go){go.classList.add('crew-swap');}}
  if(window.CastleSceneDecorate)window.CastleSceneDecorate();
  body.onclick=function(e){
   var btn=e.target.closest('button');if(!btn)return;
@@ -37893,7 +38001,18 @@ function renderSheet(){
   else if(k==='nt'){var m=+v;while(draft.pets.length<m)draft.pets.push(T({coat:draft.pets.length?5:0}));draft.pets=draft.pets.slice(0,m);tab.t=Math.min(tab.t,Math.max(0,m-1));}
   else if(k==='skin'||k==='hairColor'||k==='outfit')pp[k]=+v;
   else if(k==='glasses')pp.glasses=v==='yes';
-  else if(k==='hair'||k==='beard')pp[k]=v;
+  else if(k==='hair'||k==='beard'||k==='makeup')pp[k]=v;
+  else if(k==='accessory')pp.accessory=(pp.accessory===v?'none':v);
+  else if(k==='gender'){
+   if(GENDERS.indexOf(pp.gender)<0)pp.gender=inferGender(pp);
+   if(pp.gender!==v){
+    pp.gender=v;
+    // Switching swaps the option sets; drop choices that belong to the other set.
+    if(v==='female'){pp.beard='none';if(pp.accessory==='watch')pp.accessory='none';if(['tee','flannel'].indexOf(pp.wear)>=0)pp.wear='';}
+    else{pp.makeup='none';if(['purse','earrings','necklace'].indexOf(pp.accessory)>=0)pp.accessory='none';if(['dress','blouse','sweater','cardigan'].indexOf(pp.wear)>=0)pp.wear='';}
+    genderSwap=true;
+   }
+  }
   else if(k==='wear'||k==='habit')pp[k]=(pp[k]===v?'':v);
   else if(k==='hat'||k==='height')pp[k]=v;
   else if(tt){
