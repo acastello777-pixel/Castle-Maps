@@ -668,8 +668,485 @@
     openBirthdayEditor: function () { openCard('edit'); },
     addMenuRow: addMenuRow,
     readBirthday: readBirthday,
-    active: function () { return !!scene; }
+    active: function () { return !!scene; },
+    fireworks: function (o) { return fwStart(o); },
+    stopFireworks: fwStop,
+    fireworksOn: function () { return !!FW; },
+    fireworksInfo: function () { return FW ? { sites: FW.sites.length, fromBuildings: FW.fromBuildings, t: FW.t, launched: FW.launched } : null; }
   };
+
+
+  // ---------------------------------------------------------------- New Year's map fireworks
+  // After the intro ends and the map is revealed, on New Year's Eve from 6 PM and all New Year's Day,
+  // rockets rise from real building footprints near the user and burst overhead for ~18 s.
+  // If the app stays open across midnight Dec 31 -> Jan 1, a short finale plays.
+  // Debug: ?holiday=nye (or newyear / newyearseve) forces the show; ?holiday=none disables it.
+  var FW = null;
+  var FW_CAP = 600, FW_ROCK = 28, FW_TRAIL = 7;
+  var fwReduce = reduce;
+
+  function fwMap() {
+    try { if (typeof map !== 'undefined' && map && typeof map.project === 'function' && !map.castleStandIn) return map; } catch (e) {}
+    return null;
+  }
+  function fwNight() { return document.body.classList.contains('night'); }
+  function fwSoundOn() {
+    try {
+      var c = localStorage.getItem('castle_maps_chimes_v1');
+      if (c === 'on') return true;
+      if (c === 'off') return false;
+      var v = localStorage.getItem('castle_maps_voice_mode_v1');
+      return v === 'chime' || v === 'tts';
+    } catch (e) { return false; }
+  }
+  function fwBusy() {
+    var c = document.body.classList;
+    if (c.contains('castle-drive-active')) return true;
+    var s = document.getElementById('splashScreen');
+    return !!s && s.isConnected && !window.CastleSkipIntro;
+  }
+
+  function fwMakeParticle() {
+    return { live: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, size: 1, drag: 1, grav: 0, col: '#fff', glow: 0, tw: 0, ph: 0, px: 0, py: 0 };
+  }
+  function fwAlloc(F) {
+    for (var i = 0; i < FW_CAP; i++) if (!F.pool[i].live) return F.pool[i];
+    return null;
+  }
+
+  // Collect launch points: centroids of visible building footprints, spread across the view.
+  function fwCollectSites(F) {
+    var m = F.map, sites = F.sites;
+    sites.length = 0;
+    var W = F.W, H = F.H;
+    try {
+      var style = m.getStyle(), layers = style && style.layers || [], ids = [];
+      for (var i = 0; i < layers.length; i++) {
+        var L = layers[i];
+        if (L['source-layer'] === 'building' && (L.type === 'fill' || L.type === 'fill-extrusion')) {
+          var vis = 'visible';
+          try { vis = m.getLayoutProperty(L.id, 'visibility') || 'visible'; } catch (e) {}
+          if (vis !== 'none') ids.push(L.id);
+        }
+      }
+      if (ids.length) {
+        var feats = m.queryRenderedFeatures([[W * 0.04, H * 0.22], [W * 0.96, H * 0.9]], { layers: ids });
+        var seen = F.seen; seen.clear && seen.clear();
+        for (var f = 0; f < feats.length && sites.length < 90; f++) {
+          var g = feats[f].geometry;
+          if (!g) continue;
+          var ring = g.type === 'Polygon' ? g.coordinates[0] : g.type === 'MultiPolygon' ? g.coordinates[0][0] : (Array.isArray(g.coordinates) && Array.isArray(g.coordinates[0]) && typeof g.coordinates[0][0] === 'number' ? g.coordinates : null);
+          if (!ring || ring.length < 3) continue;
+          var sx = 0, sy = 0, n = ring.length - 1;
+          for (var k = 0; k < n; k++) { sx += ring[k][0]; sy += ring[k][1]; }
+          var lng = sx / n, lat = sy / n;
+          var key = lng.toFixed(5) + ',' + lat.toFixed(5);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          sites.push([lng, lat]);
+        }
+      }
+    } catch (e) {}
+    F.fromBuildings = sites.length > 0;
+    if (!sites.length) {
+      // Fallback: points on land around the map centre.
+      var c = m.getCenter();
+      for (var j = 0; j < 24; j++) {
+        var a = Math.random() * 6.2832, r = 0.0006 + Math.random() * 0.0022;
+        var lng2 = c.lng + Math.cos(a) * r / Math.cos(c.lat * Math.PI / 180), lat2 = c.lat + Math.sin(a) * r;
+        var water = false;
+        try {
+          var p = m.project([lng2, lat2]);
+          var wf = m.queryRenderedFeatures([p.x, p.y]);
+          for (var q = 0; q < wf.length; q++) if (wf[q].sourceLayer === 'water') { water = true; break; }
+        } catch (e) {}
+        if (!water) sites.push([lng2, lat2]);
+      }
+      if (!sites.length) sites.push([c.lng, c.lat]);
+    }
+  }
+
+  function fwPickSite(F) {
+    var m = F.map, best = null, bestScore = -1e9;
+    for (var t = 0; t < 6; t++) {
+      var s = F.sites[(Math.random() * F.sites.length) | 0];
+      var p = m.project(s);
+      if (p.x < F.W * 0.06 || p.x > F.W * 0.94 || p.y < F.H * 0.25 || p.y > F.H * 0.92) continue;
+      var score = Math.random() * 0.6 - Math.abs(p.x - F.lastX) / F.W * -0.8;
+      // Prefer sites away from the previous launch so the show spreads out.
+      score += Math.min(1, Math.abs(p.x - F.lastX) / (F.W * 0.4)) * 0.8;
+      if (score > bestScore) { bestScore = score; best = s; }
+    }
+    if (!best) best = F.sites[(Math.random() * F.sites.length) | 0];
+    return best;
+  }
+
+  function fwLaunch(F, opts) {
+    var R = null;
+    for (var i = 0; i < FW_ROCK; i++) if (!F.rockets[i].live) { R = F.rockets[i]; break; }
+    if (!R) return;
+    if (!F.fromBuildings && F.t - (F.lastCollect || 0) > 1.5) { F.lastCollect = F.t; fwCollectSites(F); }
+    var s = fwPickSite(F);
+    var p = F.map.project(s);
+    F.lastX = p.x;
+    R.live = true; R.lng = s[0]; R.lat = s[1];
+    R.t = 0; R.dur = 1.15 + Math.random() * 0.45;
+    R.rise = F.H * (0.24 + Math.random() * 0.14);
+    R.drift = (Math.random() - 0.5) * 26;
+    R.type = F.types[(Math.random() * F.types.length) | 0];
+    R.col = F.palette[(Math.random() * F.palette.length) | 0];
+    R.col2 = F.palette[(Math.random() * F.palette.length) | 0];
+    R.delay = opts && opts.delay || 0;
+    R.scale = opts && opts.scale || 1;
+    for (var k = 0; k < FW_TRAIL; k++) { R.tx[k] = p.x; R.ty[k] = p.y; }
+    R.tn = 0;
+    // Small launch glow at the rooftop.
+    R.flash = 0.35;
+  }
+
+  function fwBurst(F, x, y, R) {
+    var night = F.night, i, p, a, sp;
+    var n, type = R.type;
+    var base = R.scale * (fwReduce ? 0.8 : 1);
+    if (type === 'ring') {
+      n = 46;
+      var tilt = 0.55 + Math.random() * 0.25, rot = Math.random() * 3.14;
+      for (i = 0; i < n; i++) {
+        p = fwAlloc(F); if (!p) break;
+        a = i / n * 6.2832;
+        sp = (100 + Math.random() * 8) * base;
+        var ex = Math.cos(a) * sp, ey = Math.sin(a) * sp;
+        p.vx = ex * Math.cos(rot) - ey * tilt * Math.sin(rot);
+        p.vy = ex * Math.sin(rot) + ey * tilt * Math.cos(rot);
+        fwInit(p, x, y, 1.9 + Math.random() * 1.1, 1.5, 26, i % 5 === 0 ? R.col2 : R.col, 0);
+      }
+    } else if (type === 'willow') {
+      n = 64;
+      for (i = 0; i < n; i++) {
+        p = fwAlloc(F); if (!p) break;
+        a = Math.random() * 6.2832;
+        sp = (44 + Math.random() * 50) * base;
+        p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp * 0.8 - 18;
+        fwInit(p, x, y, 3.0 + Math.random() * 1.0, 0.9, 34, i % 4 === 0 ? '#FFE7B0' : '#FFC86B', 0);
+        p.size = 1.8;
+      }
+    } else if (type === 'crackle') {
+      n = 40;
+      for (i = 0; i < n; i++) {
+        p = fwAlloc(F); if (!p) break;
+        a = Math.random() * 6.2832;
+        sp = (64 + Math.random() * 60) * base;
+        p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp;
+        fwInit(p, x, y, 1.2 + Math.random() * 0.9, 1.7, 30, R.col, 1);
+      }
+    } else {
+      // Peony, sometimes with a second colour core.
+      n = 70;
+      for (i = 0; i < n; i++) {
+        p = fwAlloc(F); if (!p) break;
+        a = Math.random() * 6.2832;
+        sp = (0.55 + 0.45 * Math.pow(Math.random(), 0.6)) * 118 * base;
+        p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp;
+        fwInit(p, x, y, 1.8 + Math.random() * 0.9, 1.35, 30, R.col, 0);
+      }
+      if (R.col2 !== R.col) {
+        for (i = 0; i < 26; i++) {
+          p = fwAlloc(F); if (!p) break;
+          a = Math.random() * 6.2832;
+          sp = Math.random() * 52 * base;
+          p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp;
+          fwInit(p, x, y, 1.4 + Math.random() * 0.6, 1.5, 30, R.col2, 0);
+        }
+      }
+    }
+    F.flashX = x; F.flashY = y; F.flash = 1; F.flashCol = R.col;
+    fwBoom(F, type);
+  }
+  function fwInit(p, x, y, max, drag, grav, col, tw) {
+    p.live = true; p.x = x; p.y = y; p.px = x; p.py = y;
+    p.life = 0; p.max = max; p.drag = drag; p.grav = grav; p.col = col; p.tw = tw; p.ph = Math.random() * 6.28;
+    p.size = 2.3;
+  }
+
+  // Optional faint sound, only when chimes are on and audio was already unlocked by a gesture.
+  function fwBoom(F, type) {
+    if (!F.sound) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!F.ac) F.ac = new AC();
+      var ac = F.ac;
+      if (ac.state !== 'running') return;
+      var now = ac.currentTime;
+      var len = Math.floor(ac.sampleRate * 0.5);
+      if (!F.noise) {
+        F.noise = ac.createBuffer(1, len, ac.sampleRate);
+        var d = F.noise.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
+      }
+      var src = ac.createBufferSource(); src.buffer = F.noise;
+      var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = type === 'crackle' ? 2400 : 420;
+      var g = ac.createGain(); g.gain.value = 0.05;
+      src.connect(lp); lp.connect(g); g.connect(ac.destination);
+      src.start(now);
+    } catch (e) {}
+  }
+
+  function fwResize(F) {
+    var W = window.innerWidth, H = window.innerHeight;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    F.W = W; F.H = H; F.dpr = dpr;
+    F.canvas.width = Math.round(W * dpr); F.canvas.height = Math.round(H * dpr);
+    F.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function fwSprite(hex) {
+    var c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    var g = c.getContext('2d');
+    var r = parseInt(hex.slice(1, 3), 16), gg = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+    var grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, 'rgba(' + r + ',' + gg + ',' + b + ',1)');
+    grd.addColorStop(0.25, 'rgba(' + r + ',' + gg + ',' + b + ',.55)');
+    grd.addColorStop(0.6, 'rgba(' + r + ',' + gg + ',' + b + ',.14)');
+    grd.addColorStop(1, 'rgba(' + r + ',' + gg + ',' + b + ',0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+    return c;
+  }
+
+  function fwStop() {
+    var F = FW;
+    if (!F) return;
+    FW = null;
+    F.dead = true;
+    if (F.raf) cancelAnimationFrame(F.raf);
+    clearTimeout(F.timer);
+    document.removeEventListener('visibilitychange', F.onVis);
+    window.removeEventListener('resize', F.onResize);
+    if (F.canvas && F.canvas.parentNode) F.canvas.parentNode.removeChild(F.canvas);
+    F.pool.length = 0; F.rockets.length = 0; F.sites.length = 0; F.sprites = null;
+    if (F.ac) { try { F.ac.close(); } catch (e) {} F.ac = null; }
+    F.noise = null;
+  }
+
+  function fwStart(opts) {
+    opts = opts || {};
+    if (FW) return false;
+    var m = fwMap();
+    if (!m || document.hidden && false) return false;
+    var cv = document.createElement('canvas');
+    cv.id = 'castleFireworksCanvas';
+    cv.setAttribute('aria-hidden', 'true');
+    cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;opacity:0;transition:opacity 1.2s cubic-bezier(.22,1,.36,1);';
+    var mapEl = document.getElementById('map');
+    if (mapEl && mapEl.parentNode) mapEl.parentNode.insertBefore(cv, mapEl.nextSibling); else document.body.appendChild(cv);
+    var F = FW = {
+      map: m, canvas: cv, ctx: cv.getContext('2d'), pool: [], rockets: [], sites: [], seen: new Set(),
+      raf: 0, t: 0, last: 0, dead: false, next: 0.6, launched: 0, night: fwNight(), sound: fwSoundOn(),
+      lastX: -999, flash: 0, flashX: 0, flashY: 0, flashCol: '#fff', ac: null, noise: null, timer: 0,
+      duration: opts.duration || 18, finale: opts.finale || false, paused: 0
+    };
+    for (var i = 0; i < FW_CAP; i++) F.pool.push(fwMakeParticle());
+    for (i = 0; i < FW_ROCK; i++) F.rockets.push({ live: false, lng: 0, lat: 0, t: 0, dur: 1, rise: 100, drift: 0, type: 'peony', col: '#fff', col2: '#fff', tx: new Float32Array(FW_TRAIL), ty: new Float32Array(FW_TRAIL), tn: 0, flash: 0, delay: 0, scale: 1 });
+    F.palette = F.night ? ['#FFD98A', '#FF9A76', '#9CC4FF', '#FFF4DC', '#D7B4FF', '#8FE3C8', '#FFB6CF', '#FFE08A']
+                        : ['#C2413A', '#2F5DA8', '#B8862B', '#7A4AA8', '#2E8B74', '#C25C86', '#D06A2B', '#3C6E9E'];
+    F.types = ['peony', 'peony', 'ring', 'willow', 'crackle', 'peony'];
+    fwResize(F);
+    fwCollectSites(F);
+    F.sprites = {};
+    F.palette.concat(['#FFE2A6', '#FFF6E0', '#FFD98A']).forEach(function (c) { F.sprites[c] = fwSprite(c); });
+    F.onResize = function () { if (FW === F) fwResize(F); };
+    window.addEventListener('resize', F.onResize);
+    F.onVis = function () {
+      if (FW !== F) return;
+      if (document.hidden) { if (F.raf) cancelAnimationFrame(F.raf); F.raf = 0; F.paused = 1; }
+      else if (F.paused) { F.paused = 0; F.last = performance.now(); F.raf = requestAnimationFrame(F.tick); }
+    };
+    document.addEventListener('visibilitychange', F.onVis);
+    requestAnimationFrame(function () { if (FW === F) cv.style.opacity = '1'; });
+
+    F.tick = function (now) {
+      if (FW !== F || F.dead) return;
+      var dt = F.last ? Math.min(0.05, (now - F.last) / 1000) : 0.016;
+      F.last = now;
+      if (!fwReduce || true) F.t += dt;
+      fwFrame(F, dt);
+      var alive = false;
+      for (var i = 0; i < FW_CAP; i++) if (F.pool[i].live) { alive = true; break; }
+      if (!alive) for (i = 0; i < FW_ROCK; i++) if (F.rockets[i].live) { alive = true; break; }
+      if (F.t > F.duration + 4.5 || (F.t > F.duration && !alive)) {
+        cv.style.opacity = '0';
+        F.timer = setTimeout(function () { if (FW === F) fwStop(); }, 1300);
+        F.ctx.clearRect(0, 0, F.W, F.H);
+        return;
+      }
+      F.raf = requestAnimationFrame(F.tick);
+    };
+    if (!document.hidden) F.raf = requestAnimationFrame(F.tick); else F.paused = 1;
+    return true;
+  }
+
+  function fwFrame(F, dt) {
+    var ctx = F.ctx, W = F.W, H = F.H, m = F.map, i, t = F.t;
+    ctx.clearRect(0, 0, W, H);
+    F.night = fwNight();
+    var night = F.night;
+
+    // Launch schedule: gentle staggered opening, denser finale in the last ~4.5 s.
+    if (t < F.duration - 0.8) {
+      if (fwReduce) {
+        if (F.launched < 4 && t >= F.next) { fwLaunch(F, { scale: 0.8 }); F.launched++; F.next = t + F.duration / 4.2; }
+      } else {
+        var finaleStart = F.duration - 4.5;
+        if (t >= F.next) {
+          if (t < finaleStart) {
+            fwLaunch(F);
+            F.next = t + 0.75 + Math.random() * 0.55;
+          } else {
+            var k = F.finale ? 3 : 2 + ((Math.random() * 2) | 0);
+            for (i = 0; i < k; i++) fwLaunch(F, { scale: 1.05 });
+            F.next = t + 0.38 + Math.random() * 0.22;
+          }
+          F.launched++;
+        }
+      }
+    }
+
+    ctx.globalCompositeOperation = night ? 'lighter' : 'source-over';
+
+    // Rockets
+    for (i = 0; i < FW_ROCK; i++) {
+      var R = F.rockets[i];
+      if (!R.live) continue;
+      R.t += dt;
+      var base = m.project([R.lng, R.lat]);
+      var q = Math.min(1, R.t / R.dur);
+      var e = 1 - Math.pow(1 - q, 2.2);
+      var x = base.x + R.drift * e;
+      var y = base.y - R.rise * e;
+      // shift trail history
+      for (var k = FW_TRAIL - 1; k > 0; k--) { R.tx[k] = R.tx[k - 1]; R.ty[k] = R.ty[k - 1]; }
+      R.tx[0] = x; R.ty[0] = y;
+      if (R.tn < FW_TRAIL) R.tn++;
+      if (R.flash > 0) {
+        R.flash -= dt * 1.4;
+        ctx.globalAlpha = Math.max(0, R.flash) * (night ? 0.7 : 0.45);
+        ctx.fillStyle = night ? '#FFD98A' : '#C8922F';
+        ctx.beginPath(); ctx.arc(base.x, base.y, 5, 0, 6.2832); ctx.fill();
+      }
+      // Thin glowing trail.
+      var trailCol = night ? '#FFE2A6' : '#B8802A';
+      for (k = 0; k < R.tn - 1; k++) {
+        var a1 = (1 - k / FW_TRAIL);
+        ctx.globalAlpha = a1 * (night ? 0.22 : 0.12);
+        ctx.strokeStyle = trailCol; ctx.lineWidth = 3.2 * a1 + 0.6; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(R.tx[k], R.ty[k]); ctx.lineTo(R.tx[k + 1], R.ty[k + 1]); ctx.stroke();
+        ctx.globalAlpha = a1 * (night ? 0.9 : 0.7);
+        ctx.lineWidth = 1.1 * a1 + 0.3;
+        ctx.beginPath(); ctx.moveTo(R.tx[k], R.ty[k]); ctx.lineTo(R.tx[k + 1], R.ty[k + 1]); ctx.stroke();
+      }
+      var hs = F.sprites && F.sprites[night ? '#FFE2A6' : '#FFF6E0'];
+      if (hs && night) { ctx.globalAlpha = 0.6; ctx.drawImage(hs, x - 7, y - 7, 14, 14); }
+      ctx.globalAlpha = night ? 1 : 0.9;
+      ctx.fillStyle = night ? '#FFF6E0' : '#A86E1E';
+      ctx.beginPath(); ctx.arc(x, y, 1.7, 0, 6.2832); ctx.fill();
+      if (q >= 1) {
+        R.live = false;
+        fwBurst(F, x, y, R);
+      }
+    }
+
+    // Burst flash
+    if (F.flash > 0) {
+      F.flash -= dt * 3.2;
+      var fa = Math.max(0, F.flash);
+      var fs = F.sprites && F.sprites[F.flashCol];
+      if (fs) {
+        var fr = 40 + (1 - fa) * 50;
+        ctx.globalAlpha = fa * (night ? 0.6 : 0.3);
+        ctx.drawImage(fs, F.flashX - fr, F.flashY - fr, fr * 2, fr * 2);
+      }
+    }
+
+    // Sparks
+    for (i = 0; i < FW_CAP; i++) {
+      var p = F.pool[i];
+      if (!p.live) continue;
+      p.life += dt;
+      if (p.life >= p.max) { p.live = false; continue; }
+      var dr = Math.max(0, 1 - p.drag * dt);
+      p.vx *= dr; p.vy *= dr;
+      p.vy += p.grav * dt;
+      p.px = p.x; p.py = p.y;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      var lq = p.life / p.max;
+      var al = (1 - lq) * (1 - lq * 0.35);
+      if (p.tw) { // crackle flicker
+        p.ph += dt * 40;
+        if (lq > 0.35) al *= 0.45 + 0.55 * Math.abs(Math.sin(p.ph));
+      } else if (lq > 0.6) {
+        p.ph += dt * 14;
+        al *= 0.75 + 0.25 * Math.sin(p.ph);
+      }
+      var fadeOut = night ? 1 : 0.92;
+      // soft glow
+      var spr = F.sprites && F.sprites[p.col];
+      if (spr) {
+        var gr = p.size * (night ? 5.2 : 3.6);
+        ctx.globalAlpha = al * (night ? 0.55 : 0.28) * fadeOut;
+        ctx.drawImage(spr, p.x - gr, p.y - gr, gr * 2, gr * 2);
+      }
+      // streak
+      ctx.globalAlpha = al * 0.55 * fadeOut;
+      ctx.strokeStyle = p.col; ctx.lineWidth = p.size * 0.8; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p.px, p.py); ctx.lineTo(p.x, p.y); ctx.stroke();
+      // core
+      ctx.globalAlpha = al * fadeOut;
+      ctx.fillStyle = p.col;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1 - lq * 0.45), 0, 6.2832); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+  }
+
+  // ---- scheduling
+  function fwPlan() {
+    var b = boot || {};
+    var cal = b.cal;
+    if (!cal) return null;
+    if (cal.dbg && cal.dbg !== 'newyearseve' && cal.dbg !== 'newyear') return null; // another forced special: no New Year's show
+    var forced = cal.dbg === 'newyearseve' || cal.dbg === 'newyear';
+    var nye = cal.m === 12 && cal.d === 31;
+    var nyd = cal.m === 1 && cal.d === 1;
+    var show = forced || nyd || (nye && cal.h >= 18);
+    return { show: show, nye: nye && !forced, forced: forced };
+  }
+  function fwWhenMapReady(cb, tries) {
+    tries = tries || 0;
+    var m = fwMap();
+    var ready = false;
+    try { ready = typeof mapReady !== 'undefined' ? !!mapReady : !!(m && m.loaded && m.loaded()); } catch (e) { ready = !!m; }
+    if (m && ready && !fwBusy()) { cb(); return; }
+    if (tries > 600) return;
+    setTimeout(function () { fwWhenMapReady(cb, tries + 1); }, 250);
+  }
+  function fwSchedule() {
+    var plan = fwPlan();
+    if (!plan) return;
+    if (plan.show) {
+      var start = function () { fwWhenMapReady(function () { setTimeout(function () { fwStart({ duration: 18 }); }, 900); }); };
+      if (window.CastleAfterSplash) window.CastleAfterSplash(start); else start();
+    }
+    if (plan.nye) {
+      // Open across local midnight: short finale just after 00:00.
+      var now = new Date();
+      var mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 2);
+      var wait = mid - now;
+      if (wait > 0 && wait < 26 * 3600 * 1000) {
+        setTimeout(function () { fwWhenMapReady(function () { fwStart({ duration: 12, finale: true }); }); }, wait);
+      }
+    }
+  }
 
   if (boot.scene && boot.plan && boot.plan.kind) {
     if (document.getElementById('splashScreen')) startScene(boot.plan);
@@ -677,4 +1154,5 @@
   if (boot.card) openCard('first');
   if (boot.menu) addMenuRow();
   if (boot.editor) openCard('edit');
+  fwSchedule();
 })();

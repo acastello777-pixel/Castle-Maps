@@ -4192,7 +4192,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
       july4: 'Happy Fourth of July', halloween: 'Happy Halloween', thanksgiving: 'Happy Thanksgiving',
       christmaseve: 'Merry Christmas Eve', christmas: 'Merry Christmas', birthday: 'Happy Birthday!'
     };
-    var boot = window.CastleHolidaysBoot = { plan: kind ? { kind: kind, greeting: greet[kind] } : null, scene: false, card: false, menu: false, editor: false };
+    var boot = window.CastleHolidaysBoot = { cal: { y: y, m: m, d: d, h: now.getHours(), dbg: dbg || '' }, plan: kind ? { kind: kind, greeting: greet[kind] } : null, scene: false, card: false, menu: false, editor: false };
     var loading = false;
     function load(flag) {
       boot[flag] = true;
@@ -4212,6 +4212,8 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     }
     boot.load = load;
     if (kind && !window.CastleSkipIntro) load('scene');
+    // New Year's map fireworks (after the intro) also need the module when the intro is skipped.
+    else if (((m === 12 && d === 31) || (m === 1 && d === 1)) && dbg !== 'none') load('mapshow');
 
     // Birthday menu row (tiny; the editor itself lives in castle-holidays.js).
     function rowText() {
