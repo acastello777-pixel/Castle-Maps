@@ -15,6 +15,7 @@ var APP_SHELL = [
   appUrl('./castle-cars.js'),
   appUrl('./castle-gametheme.js'),
   appUrl('./castle-radio.js'),
+  appUrl('./castle-rally.js'),
   appUrl('./castle-builder.js'),
   appUrl('./castle-vehicle.js'),
   appUrl('./icon-192.png'),
@@ -58,7 +59,7 @@ self.addEventListener('activate', function(event) {
           var requests = await old.keys();
           for (var j = 0; j < requests.length; j++) {
             var req = requests[j];
-            if (MAP_LIBRARY.indexOf(req.url) !== -1 || FONT_ORIGINS.indexOf(new URL(req.url).origin) !== -1) {
+            if (MAP_LIBRARY.indexOf(req.url) !== -1 || FONT_ORIGINS.indexOf(new URL(req.url).origin) !== -1 || req.url === appUrl('./vendor/three.module.min.js')) {
               if (!(await current.match(req))) {
                 var saved = await old.match(req);
                 if (saved) await current.put(req, saved);
@@ -306,13 +307,13 @@ self.addEventListener('fetch', function(event) {
 
   if (request.mode === 'navigate' && !isIndex) return;
 
-  if (isIndex || cleanUrl === appUrl('./manifest.json') || cleanUrl === appUrl('./sw.js') || cleanUrl === appUrl('./castle-drive.js')) {
+  if (isIndex || cleanUrl === appUrl('./manifest.json') || cleanUrl === appUrl('./sw.js') || cleanUrl === appUrl('./castle-drive.js') || cleanUrl === appUrl('./castle-rally.js')) {
     networkFirst(event, isIndex ? appUrl('./index.html') : cleanUrl, isIndex);
     return;
   }
 
-  // Holiday/birthday specials load on demand only; cache the file the first time it is requested (lazy, not precached).
-  if (cleanUrl === appUrl('./castle-holidays.js')) {
+  // Holiday/birthday specials and the 3D rally library load on demand only; cache on first request (lazy, not precached).
+  if (cleanUrl === appUrl('./castle-holidays.js') || cleanUrl === appUrl('./vendor/three.module.min.js')) {
     event.respondWith(
       caches.open(CACHE_VERSION).then(function(cache) {
         return cache.match(cleanUrl).then(function(cached) {

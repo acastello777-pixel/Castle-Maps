@@ -46,7 +46,7 @@
       '  --cd-gold-soft: rgba(184, 138, 59, 0.18);',
       '  --cd-shadow: 0 8px 24px rgba(20, 16, 12, 0.14);',
       '}',
-      'body.night #castleDriveOverlay {',
+      'body.night #castleDriveOverlay:not(.cd-force-day), #castleDriveOverlay.cd-force-night {',
       '  --cd-bg: rgba(20, 17, 14, 0.78);',
       '  --cd-bg-strong: rgba(22, 18, 14, 0.92);',
       '  --cd-ink: #F2E7CF;',
@@ -234,6 +234,7 @@
     s.textContent += "\n#castleDriveOverlay .cd-garage-toggle { opacity:.72; font-size:16px; letter-spacing:1px; }\n#castleDriveOverlay .cd-garage-backdrop { position:absolute; inset:0; pointer-events:auto; background:rgba(12,10,8,.28); display:none; align-items:flex-end; justify-content:center; padding:14px; padding-bottom:max(14px,env(safe-area-inset-bottom,14px)); }\n#castleDriveOverlay.cd-garage-open .cd-garage-backdrop { display:flex; }\n#castleDriveOverlay .cd-garage { width:100%; max-width:420px; max-height:calc(100% - 60px); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; padding:18px; border-radius:22px; background:var(--cd-bg-strong); color:var(--cd-ink); border:1px solid var(--cd-border); box-shadow:var(--cd-shadow); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); font-weight:300; }\n#castleDriveOverlay .cd-garage-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }\n#castleDriveOverlay .cd-garage-title { font-size:19px; font-weight:300; }\n#castleDriveOverlay .cd-garage-done { border:0; background:transparent; color:var(--cd-ink); font:300 13px Inter,sans-serif; cursor:pointer; padding:8px 2px; }\n#castleDriveOverlay .cd-garage-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }\n#castleDriveOverlay .cd-car-option { min-width:0; display:flex; flex-direction:column; align-items:center; gap:3px; padding:9px 4px 10px; border-radius:13px; border:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); cursor:pointer; font:300 11px/1.25 Inter,sans-serif; }\n#castleDriveOverlay .cd-car-option[aria-checked=true] { border-color:var(--cd-gold); background:var(--cd-gold-soft); }\n#castleDriveOverlay .cd-car-option canvas { width:100%; height:66px; display:block; }\n#castleDriveOverlay .cd-garage-note { min-height:16px; margin:10px 0 14px; color:var(--cd-muted); font-size:11px; text-align:center; }\n#castleDriveOverlay .cd-paints { display:flex; justify-content:space-between; gap:4px; }\n#castleDriveOverlay .cd-paint { flex:0 1 36px; min-width:0; aspect-ratio:1; padding:3px; border-radius:50%; border:1px solid transparent; background:transparent; cursor:pointer; }\n#castleDriveOverlay .cd-paint span { display:block; width:100%; height:100%; border-radius:50%; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-paint[aria-checked=true] { border-color:var(--cd-gold); box-shadow:0 0 0 1px var(--cd-gold); }\n#castleDriveOverlay .cd-paint-label { margin-bottom:10px; font-size:12px; color:var(--cd-muted); }\n#castleDriveOverlay .cd-sound { margin-top:16px; border-top:1px solid var(--cd-border); padding-top:10px; }\n#castleDriveOverlay .cd-camchoice { margin-top:12px; }\n#castleDriveOverlay .cd-cam-opts { display:flex; gap:8px; }\n#castleDriveOverlay .cd-cam-opt { flex:1; padding:8px 6px; border-radius:12px; border:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); font:300 13px Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-cam-opt[aria-checked=true] { border-color:var(--cd-gold); background:var(--cd-gold-soft); }\n#castleDriveOverlay .cd-cam-note { margin-top:6px; font-size:11px; color:var(--cd-muted); }\n#castleDriveOverlay .cd-sound-label { font-size:12px; color:var(--cd-muted); margin-bottom:2px; }\n#castleDriveOverlay .cd-sound-row { width:100%; display:flex; justify-content:space-between; align-items:center; padding:9px 2px; border:0; background:transparent; color:var(--cd-ink); font:300 14px Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-switch { width:34px; height:20px; border-radius:10px; border:1px solid var(--cd-border); position:relative; transition:background-color .35s cubic-bezier(.22,.61,.36,1), border-color .35s cubic-bezier(.22,.61,.36,1); }\n#castleDriveOverlay .cd-switch::after { content:''; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:var(--cd-muted); transition:transform .4s cubic-bezier(.22,.61,.36,1), background-color .35s ease; }\n#castleDriveOverlay .cd-sound-row[aria-checked=true] .cd-switch { background:var(--cd-gold-soft); border-color:var(--cd-gold); }\n#castleDriveOverlay .cd-sound-row[aria-checked=true] .cd-switch::after { transform:translateX(14px); background:var(--cd-gold); }\n";
     s.textContent += '\n#castleDriveOverlay .cd-help-backdrop { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:22px; pointer-events:none; opacity:0; visibility:hidden; background:rgba(12,10,8,.22); transition:opacity .55s cubic-bezier(.22,.61,.36,1), visibility 0s linear .55s; }\n#castleDriveOverlay .cd-help-backdrop.on { opacity:1; visibility:visible; pointer-events:auto; transition:opacity .55s cubic-bezier(.22,.61,.36,1), visibility 0s; }\n#castleDriveOverlay .cd-help { width:100%; max-width:340px; padding:24px 22px 20px; border-radius:24px; background:var(--cd-bg-strong); color:var(--cd-ink); border:1px solid var(--cd-border); box-shadow:var(--cd-shadow); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); font-weight:300; transform:translateY(10px) scale(.985); transition:transform .6s cubic-bezier(.22,.61,.36,1); }\n#castleDriveOverlay .cd-help-backdrop.on .cd-help { transform:none; }\n#castleDriveOverlay .cd-help-title { font-size:20px; font-weight:300; letter-spacing:.01em; text-align:center; margin-bottom:16px; }\n#castleDriveOverlay .cd-help-rows { display:flex; flex-direction:column; gap:12px; }\n#castleDriveOverlay .cd-help-row { display:flex; align-items:center; gap:13px; font-size:13.5px; font-weight:300; line-height:1.35; }\n#castleDriveOverlay .cd-help-row svg { flex:0 0 24px; width:24px; height:24px; color:var(--cd-gold); }\n#castleDriveOverlay .cd-help-go { display:block; width:100%; margin-top:20px; padding:12px 16px; border-radius:999px; border:1px solid var(--cd-gold); background:var(--cd-gold-soft); color:var(--cd-ink); font:300 15px Inter,sans-serif; letter-spacing:.02em; cursor:pointer; }\n#castleDriveOverlay .cd-howto { width:100%; display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding:11px 2px 3px; border:0; border-top:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); font:300 14px Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-howto span:last-child { color:var(--cd-muted); }\n@media (prefers-reduced-motion: reduce) { #castleDriveOverlay .cd-help-backdrop, #castleDriveOverlay .cd-help { transition:none; } }\n';
     s.textContent += "\n#castleDriveOverlay .cd-wx-seg { display:flex; gap:4px; margin:8px 0 6px; padding:3px; border-radius:12px; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-wx-seg button, #castleDriveOverlay .cd-wx-kinds button { border:0; background:transparent; color:var(--cd-muted); font:300 13px Inter,sans-serif; cursor:pointer; border-radius:9px; padding:7px 4px; transition:background-color .3s ease, color .3s ease; }\n#castleDriveOverlay .cd-wx-seg button { flex:1; }\n#castleDriveOverlay .cd-wx-kinds { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 2px; }\n#castleDriveOverlay .cd-wx-kinds[hidden] { display:none; }\n#castleDriveOverlay .cd-wx-kinds button { flex:1 1 28%; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-wx-seg button[aria-checked=true], #castleDriveOverlay .cd-wx-kinds button[aria-checked=true] { background:var(--cd-gold-soft); color:var(--cd-ink); box-shadow:inset 0 0 0 1px var(--cd-gold); }\n#castleDriveOverlay .cd-wx-note { min-height:14px; margin-top:6px; font-size:11px; color:var(--cd-muted); }\n";
+    s.textContent += "\n#castleDriveOverlay .cd-rally-wrap { margin-top:14px; border-top:1px solid var(--cd-border); padding-top:12px; }\n#castleDriveOverlay .cd-rally-btn { width:100%; display:flex; justify-content:space-between; align-items:center; padding:11px 13px; border-radius:13px; border:1px solid var(--cd-border); background:var(--cd-gold-soft); color:var(--cd-ink); font:400 13px/1.2 Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-rally-btn:active { transform:scale(0.985); }\n#castleDriveOverlay .cd-rally-sub { font-size:11px; color:var(--cd-muted); font-weight:300; }\n#castleDriveOverlay .cd-time-wrap { margin-top:14px; border-top:1px solid var(--cd-border); padding-top:10px; }\n#castleDriveOverlay .cd-time-label { font-size:12px; color:var(--cd-muted); margin-bottom:8px; }\n#castleDriveOverlay .cd-time-seg { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }\n#castleDriveOverlay .cd-time-opt { padding:8px 6px; border-radius:10px; border:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); font:300 12px/1 Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-time-opt[aria-checked=true] { border-color:var(--cd-gold); background:var(--cd-gold-soft); font-weight:400; }\n";
     document.head.appendChild(s);
   }
 
@@ -244,7 +245,37 @@
     while (a < -Math.PI) a += Math.PI * 2;
     return a;
   }
-  function isNightMode() { if (window.CastleGameTheme && typeof window.CastleGameTheme.isEffectiveNight === 'function') return window.CastleGameTheme.isEffectiveNight(); return document.body.classList.contains('night'); }
+  var TIME_KEY = 'castle_maps_game_time_v1';
+  var gameTimeMode = 'auto';
+  try {
+    var savedTime = localStorage.getItem(TIME_KEY);
+    if (savedTime === 'day' || savedTime === 'night' || savedTime === 'auto') gameTimeMode = savedTime;
+  } catch (e) {}
+  function isNightMode() {
+    if (window.CastleGameTheme && typeof window.CastleGameTheme.isEffectiveNight === 'function') return window.CastleGameTheme.isEffectiveNight();
+    if (gameTimeMode === 'night') return true;
+    if (gameTimeMode === 'day') return false;
+    return document.body.classList.contains('night');
+  }
+  function applyTimeClass() {
+    if (!st.overlay) return;
+    var tm = (window.CastleGameTheme && typeof window.CastleGameTheme.getTimeMode === 'function') ? window.CastleGameTheme.getTimeMode() : gameTimeMode;
+    st.overlay.classList.toggle('cd-force-night', tm === 'night');
+    st.overlay.classList.toggle('cd-force-day', tm === 'day');
+  }
+  function setTimeOfDay(mode) {
+    if (mode !== 'auto' && mode !== 'day' && mode !== 'night') return;
+    gameTimeMode = mode;
+    try { localStorage.setItem(TIME_KEY, mode); } catch (e) {}
+    if (window.CastleGameTheme && typeof window.CastleGameTheme.setTimeMode === 'function') window.CastleGameTheme.setTimeMode(mode);
+    applyTimeClass();
+    refreshTimeControl();
+    var m = getMap();
+    if (m && st.open && !st.rallyActive) {
+      ensureGameBuildings(m, performance.now(), true);
+      updateGameRoads(m, performance.now(), true);
+    }
+  }
 
   var HANDLERS = ['dragPan', 'scrollZoom', 'boxZoom', 'dragRotate', 'keyboard', 'doubleClickZoom', 'touchZoomRotate', 'touchPitch'];
   var ROAD_RE = /(road|highway|street|motorway|trunk|primary|secondary|tertiary|residential|service|link|bridge|tunnel|transportation|path|track)/i;
@@ -276,6 +307,8 @@
     envCheckAt: 0,
     safetyCheckAt: 0,
     pausedForSafety: false,
+    rallyActive: false,
+    rallyLoading: false,
     // Camera
     cameraMode: 'car', // 'car' (chase) | 'north' (top-down)
     camOffset: 0,
@@ -928,12 +961,13 @@
     if (!snd.ctx) return;
     var ctx = snd.ctx, active = st.open && !document.hidden;
     if (snd.eng) {
-      var mph = Math.abs(st.speed) * 2.23694;
+      var rState = (st.rallyActive && window.CastleRally && window.CastleRally.state) ? window.CastleRally.state() : null;
+      var mph = rState ? Math.abs(rState.speedMph) : Math.abs(st.speed) * 2.23694;
       var on = active && snd.engine && st.phase !== 'pick';
       var P = engineProfile();
       if (!eng.ready && !eng.failed) setupEngineNode(ctx);
       if (eng.ready) {
-        var thr = clamp(st.gasNow || 0, 0, 1);
+        var thr = rState ? clamp(rState.throttle != null ? rState.throttle : (st.pedal && st.pedal.gas ? 1 : 0), 0, 1) : clamp(st.gasNow || 0, 0, 1);
         var dtS = snd.lastUpd ? Math.min(0.1, Math.max(0.005, (now - snd.lastUpd) / 1000)) : 0.016;
         snd.lastUpd = now;
         var rpm = engineRpm(mph, thr, dtS, P);
@@ -1353,6 +1387,7 @@
     document.body.appendChild(el);
 
     st.overlay = el;
+    applyTimeClass();
     st.canvas = el.querySelector('#cdCanvas');
     st.ctx = st.canvas.getContext('2d');
     st.speedEl = el.querySelector('#cdSpeed');
@@ -1515,6 +1550,150 @@
     var p=PAINTS.find(function(item){return item.id===garage.paint;});
     root.querySelector('.cd-garage-note').textContent=vehicle().name+' · '+vehicle().note;
     root.querySelector('.cd-paint-label').textContent='Paint · '+(p?p.name:'Match theme');
+    refreshTimeControl();
+    refreshRallyRow();
+  }
+  function buildTimeControl(panel) {
+    var wrap = document.createElement('div');
+    wrap.className = 'cd-time-wrap';
+    wrap.innerHTML = '<div class="cd-time-label">Time of day</div><div class="cd-time-seg" role="radiogroup" aria-label="Time of day"></div>';
+    var seg = wrap.querySelector('.cd-time-seg');
+    [['auto', 'Auto'], ['day', 'Day'], ['night', 'Night']].forEach(function(item) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cd-time-opt';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('data-time', item[0]);
+      b.setAttribute('data-game-time', item[0]);
+      b.setAttribute('aria-pressed', String(gameTimeMode === item[0]));
+      b.setAttribute('aria-checked', String(gameTimeMode === item[0]));
+      b.textContent = item[1];
+      b.addEventListener('click', function() { setTimeOfDay(item[0]); });
+      seg.appendChild(b);
+    });
+    panel.appendChild(wrap);
+  }
+  function refreshTimeControl() {
+    if (!st.garageEl) return;
+    st.garageEl.querySelectorAll('[data-time]').forEach(function(b) {
+      b.setAttribute('aria-checked', String(b.getAttribute('data-time') === gameTimeMode));
+    });
+  }
+  function buildRallyRow(panel) {
+    var wrap = document.createElement('div');
+    wrap.className = 'cd-rally-wrap';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'cdRallyBtn';
+    btn.className = 'cd-rally-btn';
+    btn.innerHTML = '<span id="cdRallyBtnTitle">Rally track</span><span class="cd-rally-sub" id="cdRallyBtnSub">Dirt stage · jumps</span>';
+    btn.addEventListener('click', function() {
+      setGarageOpen(false);
+      if (st.rallyActive) exitRally();
+      else enterRally();
+    });
+    wrap.appendChild(btn);
+    panel.appendChild(wrap);
+  }
+  function refreshRallyRow() {
+    if (!st.garageEl) return;
+    var t = st.garageEl.querySelector('#cdRallyBtnTitle');
+    var sub = st.garageEl.querySelector('#cdRallyBtnSub');
+    if (t) t.textContent = st.rallyActive ? 'Return to city' : 'Rally track';
+    if (sub) sub.textContent = st.rallyActive ? 'Back to map streets' : 'Dirt stage · jumps';
+  }
+  var rallyInput = { steer: 0, gas: 0, brake: 0, handbrake: false };
+  function setRallyInput(steer, gas, brake, handbrake) {
+    rallyInput.steer = steer; rallyInput.gas = gas; rallyInput.brake = brake; rallyInput.handbrake = handbrake;
+    return rallyInput;
+  }
+  function readRallyInput() {
+    var steer = 0, gas = 0, brake = 0, handbrake = false;
+    if (st.extInput) {
+      steer = clamp(st.extInput.steer || 0, -1, 1);
+      gas = st.extInput.gas ? Number(st.extInput.gas) : 0;
+      brake = st.extInput.brake ? Number(st.extInput.brake) : 0;
+      handbrake = !!st.extInput.handbrake;
+      return setRallyInput(steer, gas, brake, handbrake);
+    }
+    if (st.stick.active) {
+      var dx = st.stick.dx;
+      steer = Math.abs(dx) < 0.08 ? 0 : clamp((dx - Math.sign(dx) * 0.08) / 0.92, -1, 1);
+      if (st.stick.dy < -0.25) gas = Math.max(gas, clamp((-st.stick.dy - 0.25) / 0.75, 0, 1));
+      if (st.stick.dy > 0.35) brake = Math.max(brake, clamp((st.stick.dy - 0.35) / 0.65, 0, 1));
+    }
+    if (st.pedal.gas) gas = 1;
+    if (st.pedal.brake) brake = 1;
+    if (st.keys['arrowleft'] || st.keys['a']) steer = -1;
+    if (st.keys['arrowright'] || st.keys['d']) steer = 1;
+    if (st.keys['arrowup'] || st.keys['w']) gas = 1;
+    if (st.keys['arrowdown'] || st.keys['s']) brake = 1;
+    if (st.keys[' ']) handbrake = true;
+    return setRallyInput(steer, gas, brake, handbrake);
+  }
+  function loadRally(cb) {
+    if (st.rallyLoading) return;
+    st.rallyLoading = true;
+    function failed() {
+      st.rallyLoading = false;
+      var sub = document.getElementById('cdRallyBtnSub');
+      if (sub) sub.textContent = 'Could not load · try again';
+    }
+    function ready() {
+      if (!window.CastleRally) { failed(); return; }
+      window.CastleRally.prepare().then(function() {
+        st.rallyLoading = false;
+        cb();
+      }, failed);
+    }
+    if (window.CastleRally && typeof window.CastleRally.enter === 'function') { ready(); return; }
+    var s = document.createElement('script');
+    s.src = './castle-rally.js';
+    s.async = true;
+    s.onload = ready;
+    s.onerror = failed;
+    document.head.appendChild(s);
+  }
+  function enterRally(opts) {
+    if (!st.open) return false;
+    if (st.phase === 'intro') finishIntro();
+    if (st.phase === 'pick') exitPickMode(false);
+    setGarageOpen(false);
+    resetInputs();
+    loadRally(function() {
+      if (!st.open || !window.CastleRally) return;
+      st.rallyActive = true;
+      st.rallySpeedText = null;
+      try {
+      window.CastleRally.enter({
+        overlay: st.overlay,
+        canvas: st.canvas,
+        ctx: st.ctx,
+        isNightMode: isNightMode,
+        getWeather: grReadWeather,
+        getCameraMode: function() { return st.cameraMode; },
+        readInput: readRallyInput,
+        setHudSpeed: function(mph) { if (st.speedEl && st.rallySpeedText !== mph) { st.rallySpeedText = mph; st.speedEl.textContent = String(mph); st.speedText = String(mph); } },
+        onExit: function() {
+          st.rallyActive = false;
+          resetInputs();
+          refreshRallyRow();
+        }
+      }, opts || {});
+      } catch (err) {
+        window.CastleRally.forceExit();
+        st.rallyActive = false;
+        var sub = document.getElementById('cdRallyBtnSub');
+        if (sub) sub.textContent = '3D unavailable on this device';
+      }
+      refreshRallyRow();
+    });
+    return true;
+  }
+  function exitRally(opts) {
+    if (!st.rallyActive || !window.CastleRally) return false;
+    window.CastleRally.exit(opts || {});
+    return true;
   }
   function buildGarage() {
     var root=document.createElement('div');
@@ -1548,6 +1727,7 @@
       b.addEventListener('click',function(){setGarage(null,p.id);});
       paints.appendChild(b);
     });
+    buildTimeControl(panel);
     buildSoundToggles(panel);
     (function() {
       var wrap = document.createElement('div');
@@ -1564,6 +1744,7 @@
         b.setAttribute('aria-checked', String(b.getAttribute('data-camfollow') === (st.camFollow || 'follow')));
       });
     })();
+    buildRallyRow(panel);
     root.appendChild(panel);
     root.addEventListener('click',function(e){if(e.target===root)setGarageOpen(false);});
     st.overlay.appendChild(root);
@@ -1671,7 +1852,8 @@
     }
     if (e.key === 'Escape') {
       e.preventDefault();
-      if (st.phase === 'pick') exitPickMode(false);
+      if (st.rallyActive) exitRally();
+      else if (st.phase === 'pick') exitPickMode(false);
       else close(false);
       return;
     }
@@ -4925,6 +5107,12 @@
       st.fpsAccum = 0;
     }
 
+    if (st.rallyActive && window.CastleRally && window.CastleRally.isActive()) {
+      window.CastleRally.frame(rawDt, now, st.garageOpen || st.pausedForSafety);
+      if (st.open) st.raf = requestAnimationFrame(loop);
+      return;
+    }
+
     if (st.phase === 'intro') {
       if (!st.introStartTs) st.introStartTs = now;
       st.introT = (now - st.introStartTs) / 1000;
@@ -5096,6 +5284,10 @@
 
   function close(fromPopstate) {
     if (!st.open) return;
+    if (st.rallyActive && window.CastleRally && typeof window.CastleRally.forceExit === 'function') {
+      window.CastleRally.forceExit();
+    }
+    st.rallyActive = false;
     st.open = false;
     st.phase = 'idle';
     if (st.raf) {
@@ -5242,6 +5434,11 @@
     cancelPick: function() { exitPickMode(false); },
     setInput: function(inp) { st.extInput = inp || null; },
     setGarage: setGarage,
+    setTimeOfDay: setTimeOfDay,
+    getTimeOfDay: function() { return gameTimeMode; },
+    enterRally: enterRally,
+    exitRally: exitRally,
+    isRally: function() { return !!st.rallyActive; },
     setCameraMode: function(mode) {
       chooseCamera(mode);
 
@@ -5277,6 +5474,9 @@
         car: garage.car,
         paint: garage.paint,
         garageOpen: !!st.garageOpen,
+        rallyActive: !!st.rallyActive,
+        timeOfDay: gameTimeMode,
+        nightMode: isNightMode(),
         camera: { pitch: st.camPitch, bearing: st.camBearing, zoom: st.camZoom, offset: st.camOffset },
         pausedForSafety: st.pausedForSafety,
         rafActive: st.raf !== 0,
