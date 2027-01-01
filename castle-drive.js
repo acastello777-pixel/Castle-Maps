@@ -240,7 +240,7 @@
     while (a < -Math.PI) a += Math.PI * 2;
     return a;
   }
-  function isNightMode() { return document.body.classList.contains('night'); }
+  function isNightMode() { if (window.CastleGameTheme && typeof window.CastleGameTheme.isEffectiveNight === 'function') return window.CastleGameTheme.isEffectiveNight(); return document.body.classList.contains('night'); }
 
   var HANDLERS = ['dragPan', 'scrollZoom', 'boxZoom', 'dragRotate', 'keyboard', 'doubleClickZoom', 'touchZoomRotate', 'touchPitch'];
   var ROAD_RE = /(road|highway|street|motorway|trunk|primary|secondary|tertiary|residential|service|link|bridge|tunnel|transportation|path|track)/i;
@@ -531,6 +531,7 @@
   }
 
   function updateGameRoads(m, now, force) {
+    if (window.CastleGameTheme && window.CastleGameTheme.isActive()) { if (force || now - gr.checkAt >= 900) { gr.checkAt = now; var k = grReadWeather(); soundWeather(k === 'rain' || k === 'storm'); } return; }
     if (!force && now - gr.checkAt < 900) return;
     gr.checkAt = now;
     try {
@@ -720,10 +721,12 @@
     });
     panel.appendChild(wrap);
     refreshSoundToggles();
+    if (window.CastleGameTheme && typeof window.CastleGameTheme.mountTimeControl === 'function') window.CastleGameTheme.mountTimeControl(panel);
   }
 
   var GAME_BUILDINGS = 'castle-drive-buildings';
   function ensureGameBuildings(m, now, force) {
+    if (window.CastleGameTheme && window.CastleGameTheme.isActive()) return;
     if (!force && now - st.buildingCheckAt < 700) return;
     st.buildingCheckAt = now;
     try {
@@ -797,6 +800,7 @@
   }
 
   function restoreMapState(m) {
+    if (window.CastleGameTheme) try { window.CastleGameTheme.exit(m); } catch (e) {}
     restoreGameBuildings(m);
     restoreGameRoads(m);
     stopSound();
@@ -1867,7 +1871,7 @@
     var chase = st.cameraMode === 'car';
     var speedPart = clamp(Math.abs(st.speed) / 71.53, 0, 1);
     // Zoom-out kick while accelerating hard, like a widening FOV.
-    var kick = clamp((st.accelFeel || 0) / 9, 0, 1) * 0.38;
+    var kick = clamp((st.accelFeel || 0) / 9, 0, 1) * 0.24;
     return {
       bearing: chase ? st.heading * 180 / Math.PI : 0,
       // Lower and closer as speed builds.
@@ -2343,16 +2347,25 @@
     var t=clamp(pitch/57,0,1);
     var v=vehicle();
     var night=isNightMode();
-    var scale = m ? carScale(m) : 0.6;
-    st.carScale = scale;
-    st.carLengthPx = v.h * scale;
+    var baseScale = m ? carScale(m) : 0.6;
+    var renderScale = baseScale;
+    if (chase && window.CastleGameTheme && window.CastleGameTheme.isActive()) {
+      var vw = st.viewW || window.innerWidth || 412;
+      var targetW = clamp(vw * 0.135, 48, 72);
+      var speedShrink = 1 - 0.08 * clamp(Math.abs(st.speed) / 71.53, 0, 1);
+      var chaseScale = Math.max(baseScale, (targetW / v.w) * speedShrink);
+      renderScale = baseScale + (chaseScale - baseScale) * t;
+    }
+    st.carScale = baseScale;
+    st.carLengthPx = v.h * baseScale;
+    st.carVisualWidthPx = v.w * renderScale;
     st.pxPerM = m ? pxPerMeter(m) : 0;
     // Chase sprite stays aligned with the screen while the camera follows.
     var angle=chase?(1-t)*angleRad:angleRad;
 
-    if(m) drawProjectedHeadlights(ctx,m,blinkPower,cx,cy,angle,scale);
+    if(m) drawProjectedHeadlights(ctx,m,blinkPower,cx,cy,angle,renderScale);
     ctx.save();ctx.translate(cx,cy);ctx.rotate(angle);
-    drawModel(ctx,0,0,garage.car,paintColor(),pitch,scale,doorOpenAmt,blinkPower,false);
+    drawModel(ctx,0,0,garage.car,paintColor(),pitch,renderScale,doorOpenAmt,blinkPower,false);
     ctx.restore();
   }
 
@@ -2573,6 +2586,7 @@
     var rawDt = st.lastTs ? Math.max(0.001, (now - st.lastTs) / 1000) : 0.016;
     var dt = Math.min(rawDt, 0.1);
     st.cameraDt = Math.min(rawDt, 0.25);
+    if (window.CastleGameTheme) window.CastleGameTheme.tick(m, now, false);
     ensureGameBuildings(m, now, false);
     updateGameRoads(m, now, false);
     if (snd.ctx) updateSound(now);
@@ -2707,6 +2721,7 @@
 
     document.body.classList.add('castle-drive-active');
     st.savedBuildings = null;
+    if (window.CastleGameTheme) try { window.CastleGameTheme.enter(m); } catch (e) {}
     ensureGameBuildings(m, performance.now(), true);
     updateGameRoads(m, performance.now(), true);
     if (soundAny()) { ensureAudio(); updateSound(performance.now()); }
@@ -2804,6 +2819,7 @@
         steerSmooth: st.steerSmooth || 0,
         yawRateDeg: (st.yawRate || 0) * 180 / Math.PI,
         carLengthPx: st.carLengthPx || 0,
+        carVisualWidthPx: st.carVisualWidthPx || 0,
         carLengthM: vehicle().len,
         pxPerM: st.pxPerM || 0,
         speedMps: st.speed,
