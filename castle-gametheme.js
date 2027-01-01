@@ -80,9 +80,9 @@
     asphaltMinor: '#625F6E',
     asphaltMajor: '#575464',
     asphaltMoto: '#4B4859',
-    curb: '#C48468',
-    curbMinor: '#B58972',
-    curbMoto: '#D4A56A',
+    curb: '#B8B1A2',
+    curbMinor: '#AEAA9D',
+    curbMoto: '#C0B8A8',
     dash: [242, 238, 228, 0.86],
     lane: [242, 238, 228, 0.46],
     dashMoto: [246, 214, 126, 0.88],
@@ -97,29 +97,29 @@
   };
 
   var PAL_DUSK = {
-    grass: '#718E56',
-    grassAlt: '#76925A',
-    residential: '#718E56',
-    park: '#5F8050',
-    wood: '#56764A',
-    water: '#5A7D98',
+    grass: '#536D50',
+    grassAlt: '#587253',
+    residential: '#536D50',
+    park: '#486348',
+    wood: '#405B43',
+    water: '#55577F',
     waterLine: '#4C6E88',
-    asphaltMinor: '#554E5E',
-    asphaltMajor: '#4B4555',
-    asphaltMoto: '#403B4B',
-    curb: '#C97D56',
-    curbMinor: '#B37B60',
-    curbMoto: '#D69A5A',
+    asphaltMinor: '#4B435C',
+    asphaltMajor: '#40394F',
+    asphaltMoto: '#352F44',
+    curb: '#91818A',
+    curbMinor: '#877B85',
+    curbMoto: '#9C8990',
     dash: [248, 232, 206, 0.82],
     lane: [248, 232, 206, 0.40],
     dashMoto: [248, 200, 112, 0.85],
     bldgShadow: '#58683C',
     label: [255, 240, 218, 0.45],
     labelHalo: [38, 32, 42, 0.6],
-    lightColor: '#F1DDC9',
-    lightIntensity: 0.23,
+    lightColor: '#FFD2BE',
+    lightIntensity: 0.30,
     lightPos: [1.1, 180, 37],
-    buildings: ["#AAA99A","#A28F87","#9C9F9D","#8C9D83","#88989F","#929C8D","#A4A498"],
+    buildings: ["#A8939C","#A08087","#8D829D","#777F79","#797E9D","#85818E","#AA989B"],
   };
 
   var PAL_NIGHT = {
@@ -133,9 +133,9 @@
     asphaltMinor: '#2C2E3B',
     asphaltMajor: '#242633',
     asphaltMoto: '#1E202C',
-    curb: '#4E4046',
-    curbMinor: '#423940',
-    curbMoto: '#69533E',
+    curb: '#353740',
+    curbMinor: '#3A3B42',
+    curbMoto: '#383A44',
     dash: [232, 224, 198, 0.62],
     lane: [220, 214, 192, 0.28],
     dashMoto: [238, 198, 110, 0.66],
@@ -541,6 +541,7 @@
     el.textContent = [
       'body.castle-drive-active #map { filter: none !important; }',
       'body.castle-drive-active #parchmentOverlay { opacity: 0 !important; transition: opacity 0.36s ease; }',
+      'body.castle-drive-active #bsSideBtn, body.castle-drive-active #bsSidePanel { display: none !important; }',
       '#castle-gametheme-veil {',
       '  position: fixed; inset: 0; z-index: 22; pointer-events: none;',
       '  opacity: 0; transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1);',
@@ -792,10 +793,10 @@
   }
 
   var SKY = {
-    day: { top: '#A9C9D8', horizon: '#E5E9DC', fog: '#D8E0D0' },
-    dusk: { top: '#8E96B2', horizon: '#E7CDB8', fog: '#C9BDB0' },
-    night: { top: '#101A2D', horizon: '#303D50', fog: '#273342' },
-    rain: { top: '#8E9A9F', horizon: '#BCC3C0', fog: '#B0B9B5' }
+    day: { top: '#83B6D6', middle: '#B5D3DF', horizon: '#F3E4C8', fog: '#DCD8C7' },
+    dusk: { top: '#494D7E', middle: '#B77F9F', horizon: '#F6B98F', fog: '#9D7F91' },
+    night: { top: '#071632', middle: '#112B55', horizon: '#2B4770', fog: '#243958' },
+    rain: { top: '#788793', middle: '#A0ABAF', horizon: '#C8C4B9', fog: '#ADB4AF' }
   };
   function skyColor(k) {
     var n = st.nightT, d = st.duskT * (1 - n);
@@ -811,7 +812,7 @@
   function applyGrovePalette(m) {
     var n = st.nightT;
     var d = st.duskT * (1 - n);
-    st.sky = { top: skyColor('top'), horizon: skyColor('horizon'), fog: skyColor('fog') };
+    st.sky = { top: skyColor('top'), middle: skyColor('middle'), horizon: skyColor('horizon'), fog: skyColor('fog') };
     var sky = {
       'sky-color': st.sky.top,
       'horizon-color': st.sky.horizon,
@@ -821,7 +822,7 @@
       'sky-horizon-blend': 0.8,
       'atmosphere-blend': 0
     };
-    var sk = st.sky.top + st.sky.horizon + st.sky.fog;
+    var sk = st.sky.top + st.sky.middle + st.sky.horizon + st.sky.fog;
     if (typeof m.setSky === 'function' && sk !== st.skyKey) {
       st.skyKey = sk;
       try { m.setSky(sky); } catch (e) { st.groveError = String(e.message || e); }
@@ -1011,7 +1012,7 @@
             'float n=u_time.x,d=u_time.y;vec3 dusk=c*vec3(.79,.73,.75);c=mix(c,dusk,d*.8);c=mix(c,c*vec3(.30,.36,.43),n);' +
             'if(v_part>2.5)c=mix(c,vec3(1.0,.84,.55),clamp(n+d*.55,0.0,1.0));else c*=v_light;' +
             'c=mix(c,vec3(dot(c,vec3(.333))),u_time.z*.18);' +
-            'float f=smoothstep(110.0,225.0,v_dist);gl_FragColor=vec4(mix(c,u_fog,f*.72),1.0);}',
+            'float f=smoothstep(180.0,400.0,v_dist);gl_FragColor=vec4(mix(c,u_fog,f*.35),1.0);}',
             ['a_pos', 'a_info', 'a_inst', 'a_more']);
           ['u_matrix', 'u_car', 'u_fog', 'u_time'].forEach(function (k) { u[k] = gl.getUniformLocation(prog, k); });
           meshes = sceneryMeshes().map(function (data) {
@@ -1451,7 +1452,7 @@
   }
 
   // ---- Low chase camera, tile budget and pooled driving effects ----
-  var CHASE_PITCH = 80;
+  var CHASE_PITCH = 76;
   var CHASE_ZOOM = 20.15;
   var TILE_CAP = 12;
 
@@ -1486,7 +1487,8 @@
         var pitch = this._pitch * 180 / Math.PI;
         var w = Math.max(0, Math.min(1, (pitch - 58) / 12));
         if (!w || !this.centerPoint) return base;
-        return base - (this.centerPoint.y - this.height / 2) * w;
+        // Move the sky line closer to the true horizon so distant buildings remain visible.
+        return base * (1 + (.94 / .85 - 1) * w) - (this.centerPoint.y - this.height / 2) * w;
       };
     }
     if (typeof tr.coveringTiles === 'function') {
@@ -1500,7 +1502,7 @@
         // Retain the closest tiles (MapLibre returns them sorted by distance).
         var center = this.center;
         var mx = mercX(center.lng), my = mercY(center.lat);
-        var maxMerc = 750 / (40075016.686 * Math.cos(center.lat * Math.PI / 180));
+        var maxMerc = 1600 / (40075016.686 * Math.cos(center.lat * Math.PI / 180));
         var out = [];
         for (var i = 0; i < list.length && out.length < TILE_CAP; i++) {
           var t = list[i], can = t.canonical || t;
@@ -1558,7 +1560,7 @@
   function resetEffects() {
     var skids = [], smoke = [];
     for (var i = 0; i < 96; i++) skids.push({ life:0, x1:0, y1:0, x2:0, y2:0, ux:0, uy:0 });
-    for (var j = 0; j < 24; j++) smoke.push({ life:0, max:1, x:0, y:0, vx:0, vy:0, size:1, dust:false });
+    for (var j = 0; j < 24; j++) smoke.push({ life:0, max:1, x:0, y:0, vx:0, vy:0, size:1, dust:false, rot:0, spin:0 });
     effects = { skids:skids, smoke:smoke, si:0, pi:0, last:0, markAt:0, smokeAt:0,
       connected:false, lastX:0, lastY:0, shake:0, shakeAt:-1000, shakePower:0, seed:17,
       bg:null, key:'', carKey:'' };
@@ -1613,18 +1615,22 @@
       sk.life = 1;
       effects.lastX = lon; effects.lastY = lat;
     }
-    if (now - effects.smokeAt > 85) {
+    if (now - effects.smokeAt > 120) {
       effects.smokeAt = now;
-      var p = effects.smoke[effects.pi];
-      effects.pi = (effects.pi + 1) % effects.smoke.length;
-      var side = (rnd() < .5 ? -1 : 1) * 1.25;
-      p.x = lon + Math.cos(car.heading) * side / kx;
-      p.y = lat - Math.sin(car.heading) * side / 111320;
-      p.vx = (rnd() - .5) * 1.2;
-      p.vy = (rnd() - .5) * 1.2;
-      p.life = p.max = .85 + rnd() * .5;
-      p.size = .8 + rnd() * .5;
-      p.dust = !car.onRoad;
+      for (var tire = -1; tire <= 1; tire += 2) {
+        var p = effects.smoke[effects.pi];
+        effects.pi = (effects.pi + 1) % effects.smoke.length;
+        var side = tire * (1.35 + rnd() * .25);
+        p.x = lon + Math.cos(car.heading) * side / kx;
+        p.y = lat - Math.sin(car.heading) * side / 111320;
+        p.vx = Math.cos(car.heading) * tire * (.45 + rnd() * .45) + (rnd() - .5) * .35;
+        p.vy = -Math.sin(car.heading) * tire * (.45 + rnd() * .45) + (rnd() - .5) * .35;
+        p.life = p.max = 1.05 + rnd() * .40;
+        p.size = .8 + rnd() * .5;
+        p.dust = !car.onRoad;
+        p.rot = rnd();
+        p.spin = (rnd() < .5 ? -1 : 1) * (.55 + rnd() * .5);
+      }
     }
   }
 
@@ -1642,7 +1648,8 @@
       shadow: makeSprite([[0,'rgba(10,12,12,.58)'],[.48,'rgba(10,12,12,.36)'],[1,'rgba(10,12,12,0)']]),
       smoke: makeSprite([[0,'rgba(235,233,224,.65)'],[.45,'rgba(235,233,224,.34)'],[1,'rgba(235,233,224,0)']]),
       dust: makeSprite([[0,'rgba(177,157,124,.62)'],[.45,'rgba(177,157,124,.30)'],[1,'rgba(177,157,124,0)']]),
-      light: makeSprite([[0,'rgba(255,225,166,.85)'],[.3,'rgba(255,218,150,.40)'],[1,'rgba(255,218,150,0)']])
+      light: makeSprite([[0,'rgba(255,225,166,.85)'],[.3,'rgba(255,218,150,.40)'],[1,'rgba(255,218,150,0)']]),
+      lowPoly: []
     };
   }
 
@@ -1676,6 +1683,168 @@
     return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
   }
 
+  // Sky decorations are generated once per game session and reused every frame.
+  var skyDecor = null;
+  var cloudDefs = [
+    { x: .08, y: .25, w: .58, v: 0, speed: .0020 },
+    { x: .66, y: .16, w: .46, v: 1, speed: .0015 },
+    { x: .82, y: .49, w: .64, v: 0, speed: .0024 },
+    { x: .30, y: .65, w: .50, v: 1, speed: .0018 },
+    { x: .57, y: .84, w: .34, v: 0, speed: .0012 }
+  ];
+  function makeCloud(color, variant) {
+    var c = makeCanvas(192, 80), x = c.getContext('2d');
+    var puffs = variant ? [[40,47,27],[65,36,30],[94,31,34],[123,42,28],[151,49,23],[96,49,31]]
+                        : [[34,49,23],[58,43,27],[83,29,32],[111,35,30],[139,44,28],[160,51,19],[96,50,32]];
+    var rgb = hexToRgb(color).join(',');
+    for (var i = 0; i < puffs.length; i++) {
+      var p = puffs[i], r = p[2];
+      x.save();
+      x.translate(p[0], p[1]); x.scale(1.25, .72);
+      var g = x.createRadialGradient(0, 0, 0, 0, 0, r);
+      g.addColorStop(0, 'rgba(' + rgb + ',.72)');
+      g.addColorStop(.45, 'rgba(' + rgb + ',.52)');
+      g.addColorStop(1, 'rgba(' + rgb + ',0)');
+      x.fillStyle = g; x.fillRect(-r, -r, r * 2, r * 2);
+      x.restore();
+    }
+    return c;
+  }
+  function ensureSkyDecor() {
+    if (skyDecor) return;
+    var colors = ['#FFF9EE', '#F8C4B6', '#52688F'];
+    var clouds = [];
+    for (var i = 0; i < 3; i++) clouds.push([makeCloud(colors[i], 0), makeCloud(colors[i], 1)]);
+    var stars = makeCanvas(512, 512), sx = stars.getContext('2d');
+    for (var j = 0; j < 46; j++) {
+      var a = groveHash(j, 3, 19), b = groveHash(j, 7, 23);
+      sx.fillStyle = 'rgba(224,232,255,' + (.25 + .4 * groveHash(j, 11, 29) * (1 - b * .65)).toFixed(3) + ')';
+      sx.beginPath(); sx.arc(4 + a * 504, 4 + b * 504, .65 + groveHash(j, 2, 31) * .85, 0, Math.PI * 2); sx.fill();
+    }
+    skyDecor = { clouds: clouds, stars: stars };
+  }
+  function drawSkyDecor(ctx, m, hy, tilt, now) {
+    if (hy <= 0) return;
+    ensureSkyDecor();
+    var previousAlpha = ctx.globalAlpha;
+    var n = st.nightT, dk = st.duskT * (1 - n), dy = (1 - n) - dk;
+    var starA = n * tilt * (1 - st.rainT * .85);
+    if (starA > .01) {
+      ctx.globalAlpha = starA;
+      ctx.drawImage(skyDecor.stars, 0, 0, overlayW, hy * .88);
+    }
+    var bearing = m.getBearing() / 360;
+    for (var i = 0; i < cloudDefs.length; i++) {
+      var c = cloudDefs[i];
+      var cw = Math.max(150, overlayW * c.w), ch = cw * .4167;
+      var span = overlayW + cw;
+      var pos = (c.x + now * .001 * c.speed - bearing * (.35 + i * .04)) % 1;
+      if (pos < 0) pos += 1;
+      var cx = pos * span - cw;
+      var cy = hy * c.y - ch * .5;
+      if (cy + ch > hy - 3) cy = hy - ch - 3;
+      var alpha = tilt * (.46 + st.rainT * .16);
+      if (dy > .01) { ctx.globalAlpha = alpha * dy; ctx.drawImage(skyDecor.clouds[0][c.v], cx, cy, cw, ch); }
+      if (dk > .01) { ctx.globalAlpha = alpha * dk; ctx.drawImage(skyDecor.clouds[1][c.v], cx, cy, cw, ch); }
+      if (n > .01) { ctx.globalAlpha = alpha * n * .65; ctx.drawImage(skyDecor.clouds[2][c.v], cx, cy, cw, ch); }
+    }
+    ctx.globalAlpha = previousAlpha;
+  }
+
+  // Cache the gradient and slow-moving decorations; most frames draw one image.
+  function drawCachedSky(ctx, m, hy, tilt, now) {
+    var dec = effects.skyCache;
+    var h = Math.ceil(Math.min(hy, overlayH));
+    if (h <= 0) return;
+    var scale = Math.min(2, window.devicePixelRatio || 1);
+    var wpx = Math.ceil(overlayW * scale), hpx = Math.ceil(h * scale);
+    if (!dec) {
+      dec = effects.skyCache = { canvas:makeCanvas(wpx, hpx), ctx:null, key:'', at:-1000, bearing:0 };
+      dec.ctx = dec.canvas.getContext('2d');
+    }
+    var bearing = m.getBearing();
+    if (dec.canvas.width !== wpx || dec.canvas.height !== hpx) {
+      dec.canvas.width = wpx; dec.canvas.height = hpx; dec.key = '';
+    }
+    var skyKey = st.skyKey + '|' + Math.round(hy) + '|' + st.nightT.toFixed(2) + '|' + st.duskT.toFixed(2) + '|' + st.rainT.toFixed(2);
+    if (dec.key !== skyKey || now - dec.at > 250 || now < dec.at || Math.abs(bearing - dec.bearing) > 2) {
+      var c = dec.ctx;
+      c.setTransform(scale, 0, 0, scale, 0, 0);
+      c.globalAlpha = 1;
+      c.fillStyle = effects.upperSky;
+      c.fillRect(0, 0, overlayW, h);
+      drawSkyDecor(c, m, hy, 1, now);
+      dec.key = skyKey; dec.at = now; dec.bearing = bearing;
+    }
+    ctx.globalAlpha = tilt;
+    var visibleH = Math.min(hy, overlayH);
+    ctx.drawImage(dec.canvas, 0, 0, overlayW * scale, visibleH * scale, 0, 0, overlayW, visibleH);
+  }
+
+  // Flat-shaded icosahedron puffs, prerendered at several rotation angles.
+  var SMOKE_COLORS = {
+    smoke: ['#EEECE3', '#D6B6BE', '#9299AA'],
+    dust: ['#C2B39A', '#A98E91', '#777987']
+  };
+  function makeLowPolySmoke(color, frame) {
+    var c = makeCanvas(64, 64), x = c.getContext('2d');
+    var phi = (1 + Math.sqrt(5)) / 2;
+    var raw = [[-1,phi,0],[1,phi,0],[-1,-phi,0],[1,-phi,0],[0,-1,phi],[0,1,phi],
+               [0,-1,-phi],[0,1,-phi],[phi,0,-1],[phi,0,1],[-phi,0,-1],[-phi,0,1]];
+    var norm = Math.sqrt(1 + phi * phi);
+    var ay = frame / 8 * Math.PI * 2, ax = .35 + frame / 8 * Math.PI * .7;
+    var v = raw.map(function (p) {
+      var a = p[0] / norm, b = p[1] / norm, z = p[2] / norm;
+      var xx = a * Math.cos(ay) + z * Math.sin(ay), zz = -a * Math.sin(ay) + z * Math.cos(ay);
+      return [xx, b * Math.cos(ax) - zz * Math.sin(ax), b * Math.sin(ax) + zz * Math.cos(ax)];
+    });
+    // Find the twenty triangles whose three edges are the shortest icosahedron edges.
+    var edge = 2 / norm, faces = [];
+    function near(a, b) {
+      var q = 0;
+      for (var k = 0; k < 3; k++) q += Math.pow((raw[a][k] - raw[b][k]) / norm, 2);
+      return Math.abs(Math.sqrt(q) - edge) < .01;
+    }
+    for (var i = 0; i < 12; i++) for (var j = i + 1; j < 12; j++) for (var k = j + 1; k < 12; k++) {
+      if (!near(i,j) || !near(j,k) || !near(k,i)) continue;
+      var a = v[i], b = v[j], e = v[k];
+      var nx = a[0] + b[0] + e[0], ny = a[1] + b[1] + e[1], nz = a[2] + b[2] + e[2];
+      if (nz <= 0) continue;
+      var len = Math.sqrt(nx * nx + ny * ny + nz * nz);
+      faces.push({ a:a, b:b, e:e, light:(-.35 * nx + .65 * ny + .68 * nz) / len });
+    }
+    // A faint soft halo keeps the faceted puff from looking like a solid rock.
+    var halo = x.createRadialGradient(32,32,8,32,32,32);
+    var rgb = hexToRgb(color).join(',');
+    halo.addColorStop(0,'rgba(' + rgb + ',.24)');
+    halo.addColorStop(.65,'rgba(' + rgb + ',.13)');
+    halo.addColorStop(1,'rgba(' + rgb + ',0)');
+    x.fillStyle = halo; x.fillRect(0,0,64,64);
+    for (var f = 0; f < faces.length; f++) {
+      var face = faces[f];
+      var shadeAmount = Math.max(-.20, Math.min(.28, face.light * .32 - .06));
+      var fill = shadeAmount < 0 ? mixHex(color, '#33343D', -shadeAmount) : mixHex(color, '#FFFFFF', shadeAmount);
+      x.beginPath();
+      x.moveTo(32 + face.a[0] * 23, 32 - face.a[1] * 21);
+      x.lineTo(32 + face.b[0] * 23, 32 - face.b[1] * 21);
+      x.lineTo(32 + face.e[0] * 23, 32 - face.e[1] * 21);
+      x.closePath();
+      x.fillStyle = fill; x.strokeStyle = fill; x.lineWidth = .7;
+      x.globalAlpha = .64; x.fill(); x.stroke();
+    }
+    return c;
+  }
+  function smokeFrame(dust, mode, frame) {
+    var group = sprites.lowPoly;
+    var index = (dust ? 3 : 0) + mode;
+    var list = group[index];
+    if (!list) {
+      list = group[index] = [];
+    }
+    if (!list[frame]) list[frame] = makeLowPolySmoke((dust ? SMOKE_COLORS.dust : SMOKE_COLORS.smoke)[mode], frame);
+    return list[frame];
+  }
+
   function drawBehind(ctx, m, car, now) {
     if (!st.active || !effects) return false;
     ensureSprites();
@@ -1697,15 +1866,22 @@
       if (key !== effects.key || !effects.bg) {
         effects.key = key;
         var top = Math.max(0, Math.min(overlayH, hy));
-        var depth = Math.max(100, overlayH * .17);
-        var g = ctx.createLinearGradient(0, top - 8, 0, top + depth);
-        g.addColorStop(0, rgba(st.sky.fog, 1));
-        g.addColorStop(.08, rgba(st.sky.fog, .97));
-        g.addColorStop(.28, rgba(st.sky.fog, .43));
-        g.addColorStop(.62, rgba(st.sky.fog, .13));
+        var depth = Math.max(60, overlayH * .11);
+        var g = ctx.createLinearGradient(0, top, 0, top + depth);
+        var density = 1 + (st.wet || 0) * .18;
+        g.addColorStop(0, rgba(st.sky.fog, Math.min(1, .78 * density)));
+        g.addColorStop(.08, rgba(st.sky.fog, .58 * density));
+        g.addColorStop(.20, rgba(st.sky.fog, .34 * density));
+        g.addColorStop(.40, rgba(st.sky.fog, .16 * density));
+        g.addColorStop(.70, rgba(st.sky.fog, .05 * density));
         g.addColorStop(1, rgba(st.sky.fog, 0));
         effects.bg = g;
         effects.depth = depth;
+        var seam = ctx.createLinearGradient(0, top, 0, top + 16);
+        seam.addColorStop(0, rgba(st.sky.horizon, .95));
+        seam.addColorStop(.35, rgba(st.sky.horizon, .45));
+        seam.addColorStop(1, rgba(st.sky.horizon, 0));
+        effects.seam = seam;
         var rg = ctx.createLinearGradient(0, top, 0, overlayH);
         rg.addColorStop(0, 'rgba(190,207,215,0)');
         rg.addColorStop(.18, 'rgba(190,207,215,' + (.15*wet).toFixed(3) + ')');
@@ -1713,27 +1889,28 @@
         rg.addColorStop(1, 'rgba(190,207,215,0)');
         effects.rain = rg;
         if (hy > 0) {
-          var skySpan = overlayH * .4;
-          var sg = ctx.createLinearGradient(0, top, 0, top - skySpan);
-          for (var skI = 0; skI <= 12; skI++) {
-            var skT = skI / 12;
-            sg.addColorStop(skT, mixHex(st.sky.top, st.sky.horizon, (1 - skT) * (1 - skT)));
-          }
+          var sg = ctx.createLinearGradient(0, 0, 0, top);
+          sg.addColorStop(0, st.sky.top);
+          sg.addColorStop(.48, st.sky.middle);
+          sg.addColorStop(.82, mixHex(st.sky.middle, st.sky.horizon, .72));
+          sg.addColorStop(1, st.sky.horizon);
           effects.upperSky = sg;
         } else effects.upperSky = null;
       }
       ctx.save();
       ctx.globalAlpha = tilt;
-      var start = Math.max(0, hy - 8);
+      var start = Math.max(0, hy);
       var end = Math.min(overlayH, Math.max(0, hy) + effects.depth);
       if (end > start) {
         ctx.fillStyle = effects.bg;
         ctx.fillRect(0, start, overlayW, end - start);
       }
-      // Hide distant tile and building fragments that MapLibre leaves above its sky line.
+      if (effects.seam && hy < overlayH) {
+        ctx.fillStyle = effects.seam;
+        ctx.fillRect(0, Math.max(0, hy), overlayW, 16);
+      }
       if (effects.upperSky && hy > 0) {
-        ctx.fillStyle = effects.upperSky;
-        ctx.fillRect(0, 0, overlayW, Math.min(overlayH, hy));
+        drawCachedSky(ctx, m, hy, tilt, now);
       }
       if (wet > .01) {
         ctx.fillStyle = effects.rain;
@@ -1824,13 +2001,13 @@
   function drawFront(ctx, m, car, now, dtIgnored) {
     if (!st.active || !effects || !sprites) return;
     var kx = 111320 * Math.cos(car.lat * Math.PI / 180);
-    var dt = Math.min(.1, Math.max(0, car.cameraDt || .016));
+    var dt = Math.min(.25, Math.max(0, car.cameraDt || .016));
     var ppm = car.pxPerM || 8;
     ctx.save();
     for (var i = 0; i < effects.smoke.length; i++) {
       var p = effects.smoke[i];
       if (p.life <= 0) continue;
-      p.life -= Math.min(dt, .05);
+      p.life -= dt;
       if (p.life <= 0) { p.life = 0; continue; }
       p.x += p.vx * dt / kx;
       p.y += p.vy * dt / 111320;
@@ -1843,9 +2020,16 @@
       var M = overlayMatrix;
       var wc = M[3] * dx + M[7] * dy + M[15];
       var ratio = wc > 0 ? M[15] / wc : 1;
-      var size = Math.min(150, (1.1 + age * 2.1) * p.size * Math.max(3, ppm) * ratio);
-      ctx.globalAlpha = Math.sin(Math.PI * Math.min(1, age * .85 + .08)) * .42 * (1 - st.nightT * .45);
-      ctx.drawImage(p.dust ? sprites.dust : sprites.smoke, q.x - size / 2, q.y - size * .65 - age * 12, size, size);
+      var size = Math.min(150, (.75 + age * 2.25) * p.size * Math.max(3, ppm) * ratio);
+      var alpha = Math.sin(Math.PI * Math.min(1, age * .85 + .04)) * .78 * (1 - st.nightT * .38);
+      var turn = (p.rot + age * p.spin * p.max) % 1;
+      if (turn < 0) turn += 1;
+      var frame = Math.floor(turn * 8) & 7;
+      var sx = q.x - size / 2, sy = q.y - size * .65 - age * 12;
+      var sn = st.nightT, sd = st.duskT * (1 - sn), sday = 1 - sn - sd;
+      if (sday > .01) { ctx.globalAlpha = alpha * sday; ctx.drawImage(smokeFrame(p.dust, 0, frame), sx, sy, size, size); }
+      if (sd > .01) { ctx.globalAlpha = alpha * sd; ctx.drawImage(smokeFrame(p.dust, 1, frame), sx, sy, size, size); }
+      if (sn > .01) { ctx.globalAlpha = alpha * sn; ctx.drawImage(smokeFrame(p.dust, 2, frame), sx, sy, size, size); }
     }
     ctx.restore();
   }
@@ -1855,6 +2039,8 @@
     groveWork = 0;
     st.featureCache = null;
     effects = null;
+    skyDecor = null;
+    sprites = null;
     st.scene = null;
     st.groveAt = null;
   }

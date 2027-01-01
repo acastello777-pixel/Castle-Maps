@@ -25,6 +25,8 @@
       'body.castle-drive-active .maplibregl-ctrl-attrib,',
       'body.castle-drive-active .maplibregl-ctrl-bottom-left,',
       'body.castle-drive-active .maplibregl-ctrl-bottom-right,',
+       'body.castle-drive-active #bsSideBtn,',
+      'body.castle-drive-active #bsSidePanel,',
       'body.castle-drive-active .maplibregl-marker {',
       '  visibility: hidden !important;',
       '  pointer-events: none !important;',
@@ -1723,7 +1725,7 @@
     // Lateral slip for subtle tire marks
     var slip = Math.abs(st.vx * Math.cos(st.heading) - st.vy * Math.sin(st.heading));
     var themedFx = window.CastleGameTheme && window.CastleGameTheme.isActive();
-    if (themedFx) window.CastleGameTheme.drift(st, dt, (slip > 3.2 || (handbrake && Math.abs(steer) > .15)) && Math.abs(st.speed) > 7, now);
+    if (themedFx) window.CastleGameTheme.drift(st, dt, ((slip > 3.2 || (handbrake && Math.abs(steer) > .15)) && Math.abs(st.speed) > 7) || (Math.abs(steer) > .45 && Math.abs(st.speed) > 5), now);
     if (!themedFx && slip > 3.2 && Math.abs(st.speed) > 7) {
       st.skids.push({ lng: st.lng, lat: st.lat, heading: st.heading, alpha: 0.42 });
       if (st.skids.length > 65) st.skids.shift();
@@ -1995,6 +1997,7 @@
   function paintColor(paint) {
     var p = PAINTS.find(function(item) { return item.id === (paint || garage.paint); });
     if (p && p.color) return p.color;
+    if (window.CastleGameTheme && window.CastleGameTheme.isActive()) return '#292520';
     return isNightMode() ? '#C8A45D' : '#292520';
   }
   function shade(hex, amount) {
@@ -2394,6 +2397,8 @@
   // Golden hour: a faint warm wash over the scene.
   function drawGoldenWash(ctx, w, h) {
     if (gr.golden <= 0.01 || gr.night) return;
+    // The game theme supplies its own dusk colors without washing over the car.
+    if (window.CastleGameTheme && window.CastleGameTheme.isActive()) return;
     ctx.save();
     ctx.fillStyle = 'rgba(255,176,92,' + (0.10 * gr.golden).toFixed(3) + ')';
     ctx.fillRect(0, 0, w, h);
