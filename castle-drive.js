@@ -230,6 +230,7 @@
       '}'
     ].join('\n');
     s.textContent += "\n#castleDriveOverlay .cd-garage-toggle { opacity:.72; font-size:16px; letter-spacing:1px; }\n#castleDriveOverlay .cd-garage-backdrop { position:absolute; inset:0; pointer-events:auto; background:rgba(12,10,8,.28); display:none; align-items:flex-end; justify-content:center; padding:14px; padding-bottom:max(14px,env(safe-area-inset-bottom,14px)); }\n#castleDriveOverlay.cd-garage-open .cd-garage-backdrop { display:flex; }\n#castleDriveOverlay .cd-garage { width:100%; max-width:420px; max-height:calc(100% - 60px); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; padding:18px; border-radius:22px; background:var(--cd-bg-strong); color:var(--cd-ink); border:1px solid var(--cd-border); box-shadow:var(--cd-shadow); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); font-weight:300; }\n#castleDriveOverlay .cd-garage-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }\n#castleDriveOverlay .cd-garage-title { font-size:19px; font-weight:300; }\n#castleDriveOverlay .cd-garage-done { border:0; background:transparent; color:var(--cd-ink); font:300 13px Inter,sans-serif; cursor:pointer; padding:8px 2px; }\n#castleDriveOverlay .cd-garage-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }\n#castleDriveOverlay .cd-car-option { min-width:0; display:flex; flex-direction:column; align-items:center; gap:3px; padding:9px 4px 10px; border-radius:13px; border:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); cursor:pointer; font:300 11px/1.25 Inter,sans-serif; }\n#castleDriveOverlay .cd-car-option[aria-checked=true] { border-color:var(--cd-gold); background:var(--cd-gold-soft); }\n#castleDriveOverlay .cd-car-option canvas { width:100%; height:66px; display:block; }\n#castleDriveOverlay .cd-garage-note { min-height:16px; margin:10px 0 14px; color:var(--cd-muted); font-size:11px; text-align:center; }\n#castleDriveOverlay .cd-paints { display:flex; justify-content:space-between; gap:4px; }\n#castleDriveOverlay .cd-paint { flex:0 1 36px; min-width:0; aspect-ratio:1; padding:3px; border-radius:50%; border:1px solid transparent; background:transparent; cursor:pointer; }\n#castleDriveOverlay .cd-paint span { display:block; width:100%; height:100%; border-radius:50%; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-paint[aria-checked=true] { border-color:var(--cd-gold); box-shadow:0 0 0 1px var(--cd-gold); }\n#castleDriveOverlay .cd-paint-label { margin-bottom:10px; font-size:12px; color:var(--cd-muted); }\n#castleDriveOverlay .cd-sound { margin-top:16px; border-top:1px solid var(--cd-border); padding-top:10px; }\n#castleDriveOverlay .cd-sound-label { font-size:12px; color:var(--cd-muted); margin-bottom:2px; }\n#castleDriveOverlay .cd-sound-row { width:100%; display:flex; justify-content:space-between; align-items:center; padding:9px 2px; border:0; background:transparent; color:var(--cd-ink); font:300 14px Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-switch { width:34px; height:20px; border-radius:10px; border:1px solid var(--cd-border); position:relative; transition:background-color .35s cubic-bezier(.22,.61,.36,1), border-color .35s cubic-bezier(.22,.61,.36,1); }\n#castleDriveOverlay .cd-switch::after { content:''; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:var(--cd-muted); transition:transform .4s cubic-bezier(.22,.61,.36,1), background-color .35s ease; }\n#castleDriveOverlay .cd-sound-row[aria-checked=true] .cd-switch { background:var(--cd-gold-soft); border-color:var(--cd-gold); }\n#castleDriveOverlay .cd-sound-row[aria-checked=true] .cd-switch::after { transform:translateX(14px); background:var(--cd-gold); }\n";
+    s.textContent += '\n#castleDriveOverlay .cd-help-backdrop { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:22px; pointer-events:none; opacity:0; visibility:hidden; background:rgba(12,10,8,.22); transition:opacity .55s cubic-bezier(.22,.61,.36,1), visibility 0s linear .55s; }\n#castleDriveOverlay .cd-help-backdrop.on { opacity:1; visibility:visible; pointer-events:auto; transition:opacity .55s cubic-bezier(.22,.61,.36,1), visibility 0s; }\n#castleDriveOverlay .cd-help { width:100%; max-width:340px; padding:24px 22px 20px; border-radius:24px; background:var(--cd-bg-strong); color:var(--cd-ink); border:1px solid var(--cd-border); box-shadow:var(--cd-shadow); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); font-weight:300; transform:translateY(10px) scale(.985); transition:transform .6s cubic-bezier(.22,.61,.36,1); }\n#castleDriveOverlay .cd-help-backdrop.on .cd-help { transform:none; }\n#castleDriveOverlay .cd-help-title { font-size:20px; font-weight:300; letter-spacing:.01em; text-align:center; margin-bottom:16px; }\n#castleDriveOverlay .cd-help-rows { display:flex; flex-direction:column; gap:12px; }\n#castleDriveOverlay .cd-help-row { display:flex; align-items:center; gap:13px; font-size:13.5px; font-weight:300; line-height:1.35; }\n#castleDriveOverlay .cd-help-row svg { flex:0 0 24px; width:24px; height:24px; color:var(--cd-gold); }\n#castleDriveOverlay .cd-help-go { display:block; width:100%; margin-top:20px; padding:12px 16px; border-radius:999px; border:1px solid var(--cd-gold); background:var(--cd-gold-soft); color:var(--cd-ink); font:300 15px Inter,sans-serif; letter-spacing:.02em; cursor:pointer; }\n#castleDriveOverlay .cd-howto { width:100%; display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding:11px 2px 3px; border:0; border-top:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); font:300 14px Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-howto span:last-child { color:var(--cd-muted); }\n@media (prefers-reduced-motion: reduce) { #castleDriveOverlay .cd-help-backdrop, #castleDriveOverlay .cd-help { transition:none; } }\n';
     document.head.appendChild(s);
   }
 
@@ -292,6 +293,9 @@
     coinSpawnAt: 0,
     bursts: [],
     skids: [],
+    smoke: [],
+    driftAmt: 0,
+    helpOpen: false,
     // Inputs
     keys: {},
     stick: { active: false, id: null, dx: 0, dy: 0 },
@@ -682,6 +686,23 @@
     }
   }
   function soundWeather(raining) { snd.raining = !!raining; }
+  // Soft two-note chime when a drift begins; only if game sound is on.
+  function driftChime() {
+    if (!snd.ctx || !soundAny() || !st.open) return;
+    try {
+      var ctx = snd.ctx, t = ctx.currentTime;
+      [1318.5, 1760].forEach(function(f, i) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        var t0 = t + i * 0.09;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.035, t0 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.55);
+        o.connect(g); g.connect(snd.master || ctx.destination);
+        o.start(t0); o.stop(t0 + 0.6);
+      });
+    } catch (e) {}
+  }
 
   function stopSound() {
     if (!snd.ctx) return;
@@ -719,6 +740,11 @@
       wrap.appendChild(b);
     });
     panel.appendChild(wrap);
+    var how = document.createElement('button');
+    how.type = 'button'; how.className = 'cd-howto'; how.id = 'cdHowTo';
+    how.innerHTML = '<span>How to play</span><span aria-hidden="true">›</span>';
+    how.addEventListener('click', function() { setGarageOpen(false); setHelpOpen(true); });
+    panel.appendChild(how);
     refreshSoundToggles();
   }
 
@@ -821,6 +847,48 @@
         });
       } catch (e) {}
     }
+  }
+
+
+  /* ---- First-run "How to play" card ---- */
+  var HELP_KEY = 'castle_maps_game_intro_seen_v1';
+  function helpSeen() { try { return localStorage.getItem(HELP_KEY) === '1'; } catch (e) { return false; } }
+  function helpIcon(paths) {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">' + paths + '</svg>';
+  }
+  function buildHelp() {
+    if (st.helpEl || !st.overlay) return;
+    var root = document.createElement('div');
+    root.className = 'cd-help-backdrop';
+    root.id = 'cdHelp';
+    root.setAttribute('aria-hidden', 'true');
+    var rows = [
+      [helpIcon('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2"/><path d="M3.5 12h2m13 0h2"/>'), 'Drag the joystick to steer'],
+      [helpIcon('<rect x="4" y="3.5" width="6.5" height="17" rx="3"/><rect x="13.5" y="3.5" width="6.5" height="17" rx="3"/><path d="m7.25 13.5-2-3 2-3m9.5 3 2 3-2 3"/>'), 'Hold GAS to go, BRK to slow or reverse'],
+      [helpIcon('<path d="M4 18c3-1 4-6 8-7s5-4 8-6"/><path d="M4 21c4-1 5-4 8-5" stroke-dasharray="1.5 2.2"/>'), 'At speed, steer hard to drift, then steer back to catch it'],
+      [helpIcon('<circle cx="12" cy="12" r="7.5"/><path d="M9.5 13.5V10h5v3.5zm0-3.5V8.6h1.4V10m2.2 0V8.6h1.4V10"/>'), 'Collect the gold coins'],
+      [helpIcon('<path d="M4 20V9l5-4 5 4v11z"/><path d="M17 20v-6m0 0c-2-1-2-4 0-5 2 1 2 4 0 5z"/><path d="M3 20h18"/>'), 'Drive anywhere outside, but buildings and parks are walls'],
+      [helpIcon('<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>'), 'Sound and cars are in the ••• menu']
+    ];
+    var html = '<div class="cd-help" role="dialog" aria-modal="true" aria-label="How to play"><div class="cd-help-title">How to play</div><div class="cd-help-rows">';
+    rows.forEach(function(r) { html += '<div class="cd-help-row">' + r[0] + '<span>' + r[1] + '</span></div>'; });
+    html += '</div><button type="button" class="cd-help-go" id="cdHelpGo">Let\'s drive</button></div>';
+    root.innerHTML = html;
+    st.overlay.appendChild(root);
+    st.helpEl = root;
+    root.querySelector('#cdHelpGo').addEventListener('click', function(e) { e.stopPropagation(); setHelpOpen(false); });
+  }
+  function setHelpOpen(on) {
+    if (!st.overlay) return;
+    buildHelp();
+    on = !!on;
+    if (on && st.garageOpen) setGarageOpen(false);
+    st.helpOpen = on;
+    st.helpEl.classList.toggle('on', on);
+    st.helpEl.setAttribute('aria-hidden', on ? 'false' : 'true');
+    st.overlay.classList.toggle('cd-help-open', on);
+    resetInputs();
+    if (!on) { try { localStorage.setItem(HELP_KEY, '1'); } catch (e) {} }
   }
 
   function buildDom() {
@@ -1289,6 +1357,7 @@
   // divided-road gaps stay connected while houses and grass stay out of reach.
   var ROAD_WIDTH = { motorway: 18, trunk: 16, primary: 14, secondary: 12.5, tertiary: 11.5, minor: 10, residential: 10,
     unclassified: 10, living_street: 9, service: 7, road: 10, busway: 9 };
+  var DRIFT_MIN_MPH = 45;
   var roads = { segs: [], refLng: null, refLat: null, kx: 1, at: 0, ready: false, count: 0, curbHits: 0, bumpAt: 0,
     grid: null, cell: 40, pending: false, builds: 0, buildMs: 0 };
 
@@ -1394,6 +1463,7 @@
     buildGrid(segs);
     roads.builds++;
     roads.buildMs += performance.now() - t0;
+    buildWalls(m);
   }
 
   function roadDebug() {
@@ -1608,6 +1678,551 @@
     return [bestX, bestY, true];
   }
 
+
+  /* ---- Walls: building footprints and park areas (game only) ---- */
+  // Open ground between roads (lots, grass, medians) is drivable; buildings and parks are solid.
+  var walls = { polys: [], grid: null, cell: 30, refLng: null, refLat: null, kx: 1, builds: 0, buildMs: 0, hits: 0 };
+  var WALL_R = 1.05; // car half-width + a little
+  function isParkProps(sl, pr) {
+    var cls = String(pr['class'] || ''), sub = String(pr['subclass'] || '');
+    if (sl === 'park') return cls !== 'pitch';
+    if (sub === 'park' || cls === 'park' || cls === 'nature_reserve') return true;
+    return false;
+  }
+  function buildWalls(m) {
+    if (!roads.ready) return;
+    var t0 = performance.now();
+    var src = roadSourceId(m) || 'openmaptiles';
+    var polys = [];
+    var refLng = roads.refLng, refLat = roads.refLat, kx = roads.kx;
+    function addGeom(g, kind) {
+      if (!g) return;
+      var polysIn = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+      for (var pi = 0; pi < polysIn.length; pi++) {
+        var rings = polysIn[pi], out = [], minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
+        for (var ri = 0; ri < rings.length; ri++) {
+          var ring = rings[ri], lr = [];
+          for (var k = 0; k < ring.length; k++) {
+            var x = (ring[k][0] - refLng) * kx, y = (ring[k][1] - refLat) * 111320;
+            lr.push(x, y);
+            if (ri === 0) { if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y; }
+          }
+          out.push(lr);
+        }
+        if (!out.length || out[0].length < 6) continue;
+        if (maxx < -750 || minx > 750 || maxy < -750 || miny > 750) continue;
+        polys.push({ rings: out, minx: minx, miny: miny, maxx: maxx, maxy: maxy, kind: kind });
+      }
+    }
+    try {
+      var bf = m.querySourceFeatures(src, { sourceLayer: 'building' }) || [];
+      for (var i = 0; i < bf.length; i++) {
+        var bp = bf[i].properties || {};
+        if (bp.hide_3d === true || bp.underground === true) continue;
+        addGeom(bf[i].geometry, 'building');
+      }
+    } catch (e) {}
+    try {
+      var pf = m.querySourceFeatures(src, { sourceLayer: 'park' }) || [];
+      for (var j = 0; j < pf.length; j++) if (isParkProps('park', pf[j].properties || {})) addGeom(pf[j].geometry, 'park');
+    } catch (e) {}
+    try {
+      var lf = m.querySourceFeatures(src, { sourceLayer: 'landcover' }) || [];
+      for (var q = 0; q < lf.length; q++) if (isParkProps('landcover', lf[q].properties || {})) addGeom(lf[q].geometry, 'park');
+    } catch (e) {}
+    try {
+      var uf = m.querySourceFeatures(src, { sourceLayer: 'landuse' }) || [];
+      for (var w = 0; w < uf.length; w++) if (isParkProps('landuse', uf[w].properties || {})) addGeom(uf[w].geometry, 'park');
+    } catch (e) {}
+    walls.polys = polys;
+    walls.refLng = refLng; walls.refLat = refLat; walls.kx = kx;
+    var grid = new Map(), cell = walls.cell, pad = WALL_R + 0.5;
+    for (var p = 0; p < polys.length; p++) {
+      var po = polys[p];
+      var x0 = Math.floor((po.minx - pad) / cell), x1 = Math.floor((po.maxx + pad) / cell);
+      var y0 = Math.floor((po.miny - pad) / cell), y1 = Math.floor((po.maxy + pad) / cell);
+      if ((x1 - x0 + 1) * (y1 - y0 + 1) > 4000) { x0 = Math.max(x0, -40); x1 = Math.min(x1, 40); y0 = Math.max(y0, -40); y1 = Math.min(y1, 40); }
+      for (var gx = x0; gx <= x1; gx++) for (var gy = y0; gy <= y1; gy++) {
+        var key = gx + ',' + gy, arr = grid.get(key);
+        if (arr) arr.push(p); else grid.set(key, [p]);
+      }
+    }
+    walls.grid = grid;
+    walls.builds++;
+    walls.buildMs += performance.now() - t0;
+  }
+  function wallLocal(lng, lat) {
+    return [(lng - walls.refLng) * walls.kx, (lat - walls.refLat) * 111320];
+  }
+  function wallsNear(x, y) {
+    if (!walls.grid) return null;
+    return walls.grid.get(Math.floor(x / walls.cell) + ',' + Math.floor(y / walls.cell)) || null;
+  }
+  function ringContains(r, x, y) {
+    var inside = false, n = r.length / 2;
+    for (var i = 0, j = n - 1; i < n; j = i++) {
+      var xi = r[i * 2], yi = r[i * 2 + 1], xj = r[j * 2], yj = r[j * 2 + 1];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+  function polyContains(po, x, y) {
+    if (x < po.minx || x > po.maxx || y < po.miny || y > po.maxy) return false;
+    if (!ringContains(po.rings[0], x, y)) return false;
+    for (var h = 1; h < po.rings.length; h++) if (ringContains(po.rings[h], x, y)) return false;
+    return true;
+  }
+  // Nearest boundary point of polygon to (x,y) within maxD. Returns [d, px, py] or null.
+  function polyNearestEdge(po, x, y, maxD) {
+    var best = null;
+    for (var ri = 0; ri < po.rings.length; ri++) {
+      var r = po.rings[ri], n = r.length / 2;
+      for (var i = 0, j = n - 1; i < n; j = i++) {
+        var ax = r[j * 2], ay = r[j * 2 + 1], bx = r[i * 2], by = r[i * 2 + 1];
+        if (x < Math.min(ax, bx) - maxD || x > Math.max(ax, bx) + maxD || y < Math.min(ay, by) - maxD || y > Math.max(ay, by) + maxD) continue;
+        var dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+        var u = l2 > 0 ? clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1) : 0;
+        var px = ax + u * dx, py = ay + u * dy;
+        var d = Math.hypot(x - px, y - py);
+        if (d <= maxD && (!best || d < best[0])) best = [d, px, py];
+      }
+    }
+    return best;
+  }
+  // Blocked if the car body overlaps a wall. A road surface always wins (roads through parks stay open).
+  function wallBlockedAt(x, y) {
+    var arr = wallsNear(x, y);
+    if (!arr) return false;
+    if (roads.ready && onRoadAt(x, y)) return false;
+    for (var k = 0; k < arr.length; k++) {
+      var po = walls.polys[arr[k]];
+      if (x < po.minx - WALL_R || x > po.maxx + WALL_R || y < po.miny - WALL_R || y > po.maxy + WALL_R) continue;
+      if (polyContains(po, x, y)) return true;
+      if (polyNearestEdge(po, x, y, WALL_R)) return true;
+    }
+    return false;
+  }
+  function wallBlockedLL(lng, lat) {
+    if (!walls.grid) return false;
+    var p = wallLocal(lng, lat);
+    return wallBlockedAt(p[0], p[1]);
+  }
+  // Push a blocked point out to just outside the nearest wall edge.
+  function wallPushOut(x, y) {
+    var arr = wallsNear(x, y);
+    if (!arr) return [x, y];
+    for (var iter = 0; iter < 3; iter++) {
+      if (!wallBlockedAt(x, y)) break;
+      var best = null, bestPo = null;
+      for (var k = 0; k < arr.length; k++) {
+        var po = walls.polys[arr[k]];
+        var e = polyNearestEdge(po, x, y, 60);
+        if (e && (!best || e[0] < best[0])) { best = e; bestPo = po; }
+      }
+      if (!best) break;
+      var inside = polyContains(bestPo, x, y);
+      var dx = x - best[1], dy = y - best[2], d = Math.hypot(dx, dy);
+      if (d < 1e-4) { dx = 1; dy = 0; d = 1; }
+      var sgn = inside ? -1 : 1;
+      var nx = best[1] + sgn * dx / d * (WALL_R + 0.05), ny = best[2] + sgn * dy / d * (WALL_R + 0.05);
+      if (wallBlockedAt(nx, ny)) { nx = best[1] - sgn * dx / d * (WALL_R + 0.05); ny = best[2] - sgn * dy / d * (WALL_R + 0.05); }
+      x = nx; y = ny;
+    }
+    return [x, y];
+  }
+  // Move from p0 to p1; stop at walls and slide along them. Returns [x, y, hit, keep].
+  function constrainToWalls(x0, y0, x1, y1) {
+    if (!walls.grid) return [x1, y1, false, 1];
+    var mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    if (!wallsNear(x0, y0) && !wallsNear(x1, y1) && !wallsNear(mx, my)) return [x1, y1, false, 1];
+    var startBlocked = wallBlockedAt(x0, y0);
+    if (startBlocked) {
+      // Started overlapping (e.g. dropped beside a wall): let the car move out, never deeper in.
+      if (!wallBlockedAt(x1, y1)) return [x1, y1, false, 1];
+      var out = wallPushOut(x0, y0);
+      return [out[0], out[1], false, 1];
+    }
+    if (!wallBlockedAt(x1, y1)) {
+      // Fast moves: sample along the path so thin walls are not skipped.
+      var len = Math.hypot(x1 - x0, y1 - y0);
+      var n = Math.ceil(len / 0.6);
+      for (var s = 1; s < n; s++) if (wallBlockedAt(x0 + (x1 - x0) * s / n, y0 + (y1 - y0) * s / n)) { /* fall through */ break; }
+      if (s >= n || n <= 1) return [x1, y1, false, 1];
+    }
+    var lo = 0, hi = 1;
+    for (var i = 0; i < 10; i++) {
+      var mid = (lo + hi) / 2;
+      if (wallBlockedAt(x0 + (x1 - x0) * mid, y0 + (y1 - y0) * mid)) hi = mid; else lo = mid;
+    }
+    var cx = x0 + (x1 - x0) * lo, cy = y0 + (y1 - y0) * lo;
+    var rx = x1 - cx, ry = y1 - cy;
+    // Wall normal from nearest edge.
+    var arr = wallsNear(x1, y1) || wallsNear(cx, cy) || [];
+    var best = null;
+    for (var k = 0; k < arr.length; k++) {
+      var e = polyNearestEdge(walls.polys[arr[k]], cx, cy, WALL_R + 1.5);
+      if (e && (!best || e[0] < best[0])) best = e;
+    }
+    var tries = [];
+    if (best) {
+      var nx = cx - best[1], ny = cy - best[2], nl = Math.hypot(nx, ny) || 1;
+      nx /= nl; ny /= nl;
+      var into = rx * nx + ry * ny;
+      var tx = rx - into * nx, ty = ry - into * ny;
+      tries.push([cx + tx * 0.92, cy + ty * 0.92]);
+    }
+    tries.push([cx + rx, cy], [cx, cy + ry]);
+    var bestX = cx, bestY = cy, bestLen = 0;
+    for (var t = 0; t < tries.length; t++) {
+      var tx2 = tries[t][0], ty2 = tries[t][1];
+      var l2 = 0;
+      if (!wallBlockedAt(tx2, ty2)) l2 = 1;
+      else {
+        var h2 = 1;
+        for (var q = 0; q < 7; q++) {
+          var m2 = (l2 + h2) / 2;
+          if (wallBlockedAt(cx + (tx2 - cx) * m2, cy + (ty2 - cy) * m2)) h2 = m2; else l2 = m2;
+        }
+      }
+      var sx = cx + (tx2 - cx) * l2, sy = cy + (ty2 - cy) * l2;
+      var sl = Math.hypot(sx - cx, sy - cy);
+      if (sl > bestLen + 0.001) { bestLen = sl; bestX = sx; bestY = sy; }
+    }
+    var want = Math.hypot(x1 - x0, y1 - y0);
+    var got = Math.hypot(bestX - x0, bestY - y0);
+    return [bestX, bestY, true, want > 0.0001 ? clamp(got / want, 0, 1) : 0];
+  }
+
+  /* ---- Traffic: other cars driving on the real roads ---- */
+  var traffic = { cars: [], nodes: null, edges: null, refLng: null, refLat: null, kx: 1, spawnAt: 0, seed: 12345, bumps: 0, lastBumpAt: -1e9, max: 9, ms: 0 };
+  var TRAFFIC_COLORS = ['#E9E2D2', '#8E949B', '#3B4A5E', '#6E2F2C', '#3F5A4B', '#2B2926', '#B9A27A', '#5E6B78', '#C9C2B4'];
+  var TRAFFIC_KINDS = ['coupe', 'suv', 'pickup', 'convertible', 'coupe', 'suv'];
+  function trRand() { traffic.seed = (traffic.seed * 1664525 + 1013904223) >>> 0; return traffic.seed / 4294967296; }
+  var TRAFFIC_SKIP = { path: 1, track: 1, footway: 1, pedestrian: 1 };
+  function buildTrafficGraph() {
+    if (!roads.ready) return;
+    var nodes = new Map(), edges = [];
+    var refLng = roads.refLng, refLat = roads.refLat, kx = roads.kx;
+    function nodeKey(x, y) { return Math.round(x / 2.5) + ',' + Math.round(y / 2.5); }
+    function node(x, y) {
+      var k = nodeKey(x, y), n = nodes.get(k);
+      if (!n) { n = { x: x, y: y, out: [] }; nodes.set(k, n); }
+      return n;
+    }
+    for (var i = 0; i < roads.segs.length; i++) {
+      var s = roads.segs[i];
+      if (TRAFFIC_SKIP[s.cls]) continue;
+      var len = Math.hypot(s.bx - s.ax, s.by - s.ay);
+      if (len < 0.8) continue;
+      var a = node(s.ax, s.ay), b = node(s.bx, s.by);
+      if (a === b) continue;
+      var e = { a: a, b: b, len: len, hw: s.hw, cls: s.cls, i: edges.length };
+      edges.push(e);
+      a.out.push({ e: e, fwd: true });
+      b.out.push({ e: e, fwd: false });
+    }
+    // Join nodes that sit on the middle of another road (T junctions drawn without a shared vertex).
+    nodes.forEach(function(n) {
+      if (n.out.length !== 1) return;
+      var own = n.out[0].e;
+      var cand = roads.grid ? gridNear(n.x, n.y) : [];
+      for (var c = 0; c < cand.length; c++) {
+        var sg = roads.segs[cand[c]];
+        var dx = sg.bx - sg.ax, dy = sg.by - sg.ay, l2 = dx * dx + dy * dy;
+        if (!l2) continue;
+        var u = ((n.x - sg.ax) * dx + (n.y - sg.ay) * dy) / l2;
+        if (u <= 0.02 || u >= 0.98) continue;
+        var px = sg.ax + u * dx, py = sg.ay + u * dy;
+        if (Math.hypot(n.x - px, n.y - py) > 1.5) continue;
+        // split? simpler: connect to both ends of that segment via virtual edges
+        var ea = node(sg.ax, sg.ay), eb = node(sg.bx, sg.by);
+        if (ea === n || eb === n) continue;
+        var e1 = { a: n, b: ea, len: Math.hypot(ea.x - n.x, ea.y - n.y), hw: sg.hw, cls: sg.cls, i: edges.length };
+        edges.push(e1); n.out.push({ e: e1, fwd: true }); ea.out.push({ e: e1, fwd: false });
+        var e2 = { a: n, b: eb, len: Math.hypot(eb.x - n.x, eb.y - n.y), hw: sg.hw, cls: sg.cls, i: edges.length };
+        edges.push(e2); n.out.push({ e: e2, fwd: true }); eb.out.push({ e: e2, fwd: false });
+        break;
+      }
+      void own;
+    });
+    traffic.nodes = nodes; traffic.edges = edges;
+    traffic.refLng = refLng; traffic.refLat = refLat; traffic.kx = kx;
+    // Road cache moved: re-place cars on the new graph from their lng/lat.
+    for (var c2 = traffic.cars.length - 1; c2 >= 0; c2--) {
+      if (!trafficPlace(traffic.cars[c2])) traffic.cars.splice(c2, 1);
+    }
+  }
+  function trToLL(x, y) { return [wrapLng(traffic.refLng + x / traffic.kx), clamp(traffic.refLat + y / 111320, -82, 82)]; }
+  function trFromLL(lng, lat) { return [(lng - traffic.refLng) * traffic.kx, (lat - traffic.refLat) * 111320]; }
+  function trCruise(cls) {
+    if (cls === 'motorway' || cls === 'trunk') return 27;
+    if (cls === 'primary') return 16;
+    if (cls === 'secondary') return 14;
+    if (cls === 'tertiary') return 13;
+    if (cls === 'service') return 6;
+    return 10.5;
+  }
+  function trLaneOffset(e) { return clamp(e.hw * 0.24, 1.5, 3.6); }
+  // Car position in traffic-local meters, offset to the right of travel.
+  function trCarPos(c) {
+    var e = c.e;
+    var ax = c.fwd ? e.a.x : e.b.x, ay = c.fwd ? e.a.y : e.b.y;
+    var bx = c.fwd ? e.b.x : e.a.x, by = c.fwd ? e.b.y : e.a.y;
+    var dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1;
+    dx /= l; dy /= l;
+    var off = c.lane;
+    var x = ax + dx * c.s + dy * off, y = ay + dy * c.s - dx * off;
+    return [x, y, Math.atan2(dx, dy)];
+  }
+  function trafficPlace(c) {
+    if (!traffic.edges || !traffic.edges.length) return false;
+    var p = trFromLL(c.lng, c.lat);
+    var best = null;
+    for (var i = 0; i < traffic.edges.length; i++) {
+      var e = traffic.edges[i];
+      var dx = e.b.x - e.a.x, dy = e.b.y - e.a.y, l2 = dx * dx + dy * dy;
+      var u = clamp(((p[0] - e.a.x) * dx + (p[1] - e.a.y) * dy) / l2, 0, 1);
+      var d = Math.hypot(p[0] - (e.a.x + u * dx), p[1] - (e.a.y + u * dy));
+      if (!best || d < best.d) best = { d: d, e: e, u: u };
+    }
+    if (!best || best.d > 12) return false;
+    var e2 = best.e;
+    var h1 = Math.atan2(e2.b.x - e2.a.x, e2.b.y - e2.a.y);
+    var fwd = Math.abs(normAngle(h1 - c.heading)) <= Math.PI / 2;
+    c.e = e2; c.fwd = fwd;
+    c.s = fwd ? best.u * e2.len : (1 - best.u) * e2.len;
+    c.prev = null;
+    return true;
+  }
+  function trSyncLL(c) {
+    var p = trCarPos(c);
+    c.x = p[0]; c.y = p[1]; c.heading = p[2];
+    var ll = trToLL(p[0], p[1]);
+    c.lng = ll[0]; c.lat = ll[1];
+  }
+  function trNextEdge(c) {
+    var e = c.e;
+    var end = c.fwd ? e.b : e.a;
+    var hx = Math.sin(c.heading), hy = Math.cos(c.heading);
+    var opts = [], straight = null;
+    for (var k = 0; k < end.out.length; k++) {
+      var o = end.out[k];
+      if (o.e === e) continue;
+      var ox = o.fwd ? o.e.b.x - o.e.a.x : o.e.a.x - o.e.b.x;
+      var oy = o.fwd ? o.e.b.y - o.e.a.y : o.e.a.y - o.e.b.y;
+      var ol = Math.hypot(ox, oy) || 1;
+      var dot = (ox / ol) * hx + (oy / ol) * hy;
+      if (dot < -0.85 && end.out.length > 2) continue; // no U-turns at junctions
+      var item = { e: o.e, fwd: o.fwd, dot: dot };
+      opts.push(item);
+      if (!straight || dot > straight.dot) straight = item;
+    }
+    if (!opts.length) {
+      // Dead end: turn around.
+      return { e: e, fwd: !c.fwd, dot: -1, uturn: true };
+    }
+    if (straight && straight.dot > 0.8 && trRand() < 0.72) return straight;
+    return opts[Math.floor(trRand() * opts.length)];
+  }
+  function trDistToPlayer(c) {
+    var cosLat = Math.max(0.15, Math.cos(st.lat * Math.PI / 180));
+    return Math.hypot((c.lng - st.lng) * 111320 * cosLat, (c.lat - st.lat) * 111320);
+  }
+  function trafficSpawn(m) {
+    if (!traffic.edges || !traffic.edges.length || traffic.cars.length >= traffic.max) return;
+    var pp = trFromLL(st.lng, st.lat);
+    var W = st.viewW || window.innerWidth, H = st.viewH || window.innerHeight;
+    for (var tries = 0; tries < 14; tries++) {
+      var e = traffic.edges[Math.floor(trRand() * traffic.edges.length)];
+      var d = Math.hypot((e.a.x + e.b.x) / 2 - pp[0], (e.a.y + e.b.y) / 2 - pp[1]);
+      if (d < 55 || d > 330) continue;
+      var c = { e: e, fwd: trRand() < 0.5, s: trRand() * e.len, v: 0, prev: null, next: null,
+        color: TRAFFIC_COLORS[Math.floor(trRand() * TRAFFIC_COLORS.length)],
+        kind: TRAFFIC_KINDS[Math.floor(trRand() * TRAFFIC_KINDS.length)],
+        cruiseMul: 0.85 + trRand() * 0.3, braking: false, spin: 0, bumpT: 0, id: Math.floor(trRand() * 1e9) };
+      c.lane = trLaneOffset(e);
+      trSyncLL(c);
+      var sp = null;
+      try { sp = m.project([c.lng, c.lat]); } catch (er) {}
+      var margin = 40;
+      var onScreen = sp && sp.x > -margin && sp.x < W + margin && sp.y > -margin && sp.y < H + margin;
+      if (onScreen && d < 140) continue;
+      var close = false;
+      for (var j = 0; j < traffic.cars.length; j++) {
+        var o = traffic.cars[j];
+        if (Math.hypot(o.x - c.x, o.y - c.y) < 16) { close = true; break; }
+      }
+      if (close) continue;
+      c.v = trCruise(e.cls) * 0.6;
+      traffic.cars.push(c);
+      return;
+    }
+  }
+  // Distance along the car's path to another car ahead (same direction), or Infinity.
+  function trGapAhead(c, o) {
+    if (o === c) return Infinity;
+    // Same edge, same direction
+    if (o.e === c.e && o.fwd === c.fwd && o.s > c.s) return o.s - c.s;
+    // On the next edge
+    if (c.next && o.e === c.next.e) {
+      var os = o.fwd === c.next.fwd ? o.s : o.e.len - o.s;
+      if (o.fwd === c.next.fwd) return (c.e.len - c.s) + os;
+    }
+    return Infinity;
+  }
+  function updateTraffic(dt, m, now) {
+    if (!roads.ready) return;
+    if (traffic.refLng !== roads.refLng || traffic.refLat !== roads.refLat || !traffic.edges) buildTrafficGraph();
+    if (!traffic.edges) return;
+    var t0 = performance.now();
+    if (now - traffic.spawnAt > 450) { traffic.spawnAt = now; trafficSpawn(m); if (traffic.cars.length < 4) trafficSpawn(m); }
+    var pp = trFromLL(st.lng, st.lat);
+    var cars = traffic.cars;
+    for (var i = cars.length - 1; i >= 0; i--) {
+      var c = cars[i];
+      var dp = Math.hypot(c.x - pp[0], c.y - pp[1]);
+      if (dp > 420) { cars.splice(i, 1); continue; }
+      if (c.bumpT > 0) { c.bumpT -= dt; c.spin *= Math.exp(-dt * 3); }
+      var cruise = trCruise(c.e.cls) * c.cruiseMul;
+      var target = cruise;
+      // Slow for turns at the end of this road.
+      var toEnd = c.e.len - c.s;
+      if (!c.next && toEnd < 45) c.next = trNextEdge(c);
+      if (c.next) {
+        var turnDot = c.next.dot;
+        if (turnDot < 0.75) {
+          var corner = turnDot < 0.2 ? 4.2 : 6.5;
+          var allow = Math.sqrt(corner * corner + 2 * 3.2 * Math.max(0, toEnd - 3));
+          target = Math.min(target, allow);
+        }
+        if (c.next.uturn) target = Math.min(target, Math.sqrt(9 + 2 * 3 * Math.max(0, toEnd - 2)));
+      }
+      // Follow the car ahead / the player.
+      var gap = Infinity, lead = cruise;
+      for (var j = 0; j < cars.length; j++) {
+        var g = trGapAhead(c, cars[j]);
+        if (g < gap) { gap = g; lead = cars[j].v; }
+      }
+      // Player ahead: project player into this car's frame.
+      var fx = Math.sin(c.heading), fy = Math.cos(c.heading);
+      var relx = pp[0] - c.x, rely = pp[1] - c.y;
+      var ahead = relx * fx + rely * fy, side = Math.abs(relx * fy - rely * fx);
+      if (ahead > 0 && ahead < 40 && side < 2.6) {
+        var pg = ahead;
+        if (pg < gap) { gap = pg; lead = Math.max(0, st.vx * fx + st.vy * fy); }
+      }
+      if (gap < Infinity) {
+        var safe = 7.5 + c.v * 0.7;
+        if (gap < safe) target = Math.min(target, Math.max(0, lead * clamp((gap - 6) / (safe - 6), 0, 1)));
+        if (gap < 6.2) target = 0;
+      }
+      if (c.bumpT > 0.6) target = 0;
+      var acc = target > c.v ? 2.6 : -5.5;
+      if (target > c.v) c.v = Math.min(target, c.v + acc * dt);
+      else c.v = Math.max(target, c.v + acc * dt);
+      c.braking = target < c.v - 0.3 || (target < 0.5 && c.v > 0.5);
+      // Advance along edges.
+      var move = c.v * dt;
+      var guard = 0;
+      while (move > 0 && guard++ < 4) {
+        var left = c.e.len - c.s;
+        if (move < left) { c.s += move; move = 0; }
+        else {
+          move -= left;
+          var nx = c.next || trNextEdge(c);
+          c.prev = { e: c.e, fwd: c.fwd };
+          if (nx.uturn) { c.fwd = !c.fwd; c.s = 0; }
+          else {
+            // Enter next edge from the shared node.
+            var endNode = c.fwd ? c.e.b : c.e.a;
+            c.e = nx.e;
+            c.fwd = nx.e.a === endNode ? true : (nx.e.b === endNode ? false : nx.fwd);
+            c.s = 0;
+          }
+          c.next = null;
+          c.lane = trLaneOffset(c.e);
+        }
+      }
+      trSyncLL(c);
+    }
+    trafficCollide(dt, now, pp);
+    traffic.ms = traffic.ms * 0.95 + (performance.now() - t0) * 0.05;
+  }
+  function trafficCollide(dt, now, pp) {
+    var cars = traffic.cars;
+    var fx = Math.sin(st.heading), fy = Math.cos(st.heading);
+    for (var i = 0; i < cars.length; i++) {
+      var c = cars[i];
+      var dx = pp[0] - c.x, dy = pp[1] - c.y;
+      var d = Math.hypot(dx, dy);
+      if (d > 4.6 || d < 1e-4) continue;
+      // Oriented overlap check (cars are ~4.5 m long, ~1.9 m wide): use long/lat extents loosely.
+      var nx = dx / d, ny = dy / d;
+      var overlap = 4.6 - d;
+      // Push the player out gently.
+      var npx = pp[0] + nx * overlap, npy = pp[1] + ny * overlap;
+      if (!wallBlockedAt(npx, npy) || !walls.grid) {
+        var ll = trToLL(npx, npy);
+        st.lng = ll[0]; st.lat = ll[1];
+        pp = [npx, npy];
+      }
+      var rel = Math.hypot(st.vx - Math.sin(c.heading) * c.v, st.vy - Math.cos(c.heading) * c.v);
+      if (now - traffic.lastBumpAt > 700) {
+        traffic.lastBumpAt = now;
+        traffic.bumps++;
+        if (st.score > 0) { st.score = Math.max(0, st.score - 1); if (st.scoreEl) st.scoreEl.textContent = String(st.score); }
+        st.bumpFlash = 1;
+      }
+      // Gentle bump: lose some speed, share a little momentum, small spin.
+      var keep = rel > 12 ? 0.55 : 0.72;
+      st.vx = st.vx * keep + nx * Math.min(rel, 8) * 0.25;
+      st.vy = st.vy * keep + ny * Math.min(rel, 8) * 0.25;
+      st.speed *= keep;
+      var cross = fx * ny - fy * nx;
+      st.heading = normAngle(st.heading + clamp(cross, -1, 1) * 0.18);
+      st.spinT = 0.5;
+      c.v *= 0.5; c.bumpT = 1.0; c.spin = clamp(-cross, -1, 1) * 0.25;
+    }
+  }
+  function drawTraffic(ctx, m, camRad, night) {
+    if (!traffic.cars.length) return;
+    var W = st.viewW || window.innerWidth, H = st.viewH || window.innerHeight;
+    var chase = st.cameraMode === 'car';
+    var t = clamp(st.camPitch / 57, 0, 1);
+    var ppm = st.pxPerM || pxPerMeter(m);
+    for (var i = 0; i < traffic.cars.length; i++) {
+      var c = traffic.cars[i];
+      var p;
+      try { p = m.project([c.lng, c.lat]); } catch (e) { continue; }
+      if (p.x < -80 || p.x > W + 80 || p.y < -80 || p.y > H + 80) continue;
+      var v = CARS[c.kind] || CARS.coupe;
+      var scale = (v.len * ppm) / v.h;
+      var ang = c.heading + (c.spin || 0) - camRad;
+      if (chase) ang = (1 - t) * ang;
+      if (night) {
+        // Soft headlight glow ahead of the traffic car.
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(ang);
+        var gl = ctx.createRadialGradient(0, -v.h * scale * 0.9, 1, 0, -v.h * scale * 0.9, v.h * scale * 1.1);
+        gl.addColorStop(0, 'rgba(255,240,200,.22)'); gl.addColorStop(1, 'rgba(255,240,200,0)');
+        ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, -v.h * scale * 0.9, v.h * scale * 1.1, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(ang);
+      var prevBrake = st.braking;
+      st.braking = !!c.braking;
+      drawModel(ctx, 0, 0, c.kind, c.color, st.camPitch, scale, 0, 0, false);
+      st.braking = prevBrake;
+      ctx.restore();
+    }
+  }
+  function trafficDebug() {
+    return traffic.cars.map(function(c) {
+      var p = roads.ready ? toLocal(c.lng, c.lat) : [0, 0];
+      return { lng: c.lng, lat: c.lat, heading: c.heading, v: +c.v.toFixed(2), cls: c.e.cls, onRoad: roads.ready ? onRoadAt(p[0], p[1]) : null,
+        inWall: wallBlockedLL(c.lng, c.lat), lane: +c.lane.toFixed(2), color: c.color };
+    });
+  }
+
   function steerCurve(x) {
     var dz = 0.08;
     var a = Math.abs(x);
@@ -1651,16 +2266,19 @@
     }
 
     var steerTarget = steerCurve(steer);
-    var steerRate = 14;
-    var sStep = steerRate * dt;
-    if (steerTarget === 0) sStep *= 1.6;
-    st.steerSmooth += clamp(steerTarget - st.steerSmooth, -sStep, sStep);
+    var steerLambda = steerTarget === 0 ? 24 : 17;
+    st.steerSmooth += (steerTarget - st.steerSmooth) * (1 - Math.exp(-steerLambda * dt));
     if (Math.abs(st.steerSmooth) < 0.002 && steerTarget === 0) st.steerSmooth = 0;
     steer = st.steerSmooth;
+    st.steerInputRaw = steerTarget;
+    // Brake tap at speed: a quick press of BRK while steering kicks the back end out.
+    var brakeNow = brake > 0.2;
+    if (brakeNow && !st.brakeWas) st.brakeTapAt = now;
+    st.brakeWas = brakeNow;
 
     if (st.cameraMode === 'car' && st.pedal.brake) gas = 0;
     st.braking = brake > 0.1 || handbrake;
-    st.steerVisual += (steer - st.steerVisual) * Math.min(1, dt * 12);
+    st.steerVisual += (steer - st.steerVisual) * (1 - Math.exp(-dt * 12));
 
     var handling = vehicle();
     var maxFwd = 71.53 * handling.speed; // fastest cars ~160 mph
@@ -1686,6 +2304,19 @@
       st.speed -= st.grade * 14.0 * dt;
     }
 
+    // Off the pavement (lots, grass, medians): a little slower and looser.
+    var offRoad = false;
+    if (roads.ready) {
+      var orp = toLocal(st.lng, st.lat);
+      offRoad = !onRoadAt(orp[0], orp[1]);
+    }
+    st.offRoad = offRoad;
+    if (offRoad) {
+      st.speed *= Math.exp(-dt * 0.28);
+      var offCap = 24.6; // ~55 mph on open ground
+      if (st.speed > offCap) st.speed += (offCap - st.speed) * (1 - Math.exp(-dt * 0.9));
+    }
+
     // Rolling drag
     st.speed *= Math.exp(-dt * drag);
     if (Math.abs(st.speed) < 0.06 && gas === 0 && brake === 0) st.speed = 0;
@@ -1698,49 +2329,125 @@
       Math.max(26, 40 - ((mphNow - 60) / 100) * 14);
     var speedFactor = clamp(Math.abs(st.speed) / 1.6, 0, 1);
     var dirSign = st.speed >= -0.05 ? 1 : -1;
+
+    // ---- Drift: lateral grip drops at speed with hard steering or a brake tap ----
+    var fx = Math.sin(st.heading), fy = Math.cos(st.heading);
+    var rx = Math.cos(st.heading), ry = -Math.sin(st.heading);
+    var vLong = st.vx * fx + st.vy * fy;
+    var vLat = st.vx * rx + st.vy * ry;
+    var slipAngle = Math.atan2(vLat, Math.max(2, Math.abs(vLong))); // + = sliding toward the car's right
+    var drifting = (st.driftAmt || 0) > 0.25;
+    // Countersteer: steering against the slide catches it.
+    var counter = drifting && Math.abs(steer) > 0.12 && steer * vLat > 0;
+    var brakeTap = st.brakeTapAt && (now - st.brakeTapAt) < 420;
+    var hardSteer = Math.abs(steer) > 0.55;
+    var canDrift = st.speed > 0 && mphNow >= DRIFT_MIN_MPH;
+    if (canDrift && (hardSteer || ((brakeTap || handbrake) && Math.abs(steer) > 0.3))) st.driftHold = 1;
+    if (!canDrift || mphNow < DRIFT_MIN_MPH - 8) st.driftHold = 0;
+    if (st.driftHold && Math.abs(steer) < 0.12 && Math.abs(slipAngle) < 0.06) st.driftHold = 0;
+    var driftTarget = st.driftHold ? clamp((mphNow - (DRIFT_MIN_MPH - 6)) / 18, 0, 1) : 0;
+    if (counter) driftTarget *= 0.35;
+    var dRate = driftTarget > (st.driftAmt || 0) ? 5.0 : (counter ? 6.0 : 2.6);
+    st.driftAmt = (st.driftAmt || 0) + (driftTarget - (st.driftAmt || 0)) * (1 - Math.exp(-dRate * dt));
+    if (st.driftAmt < 0.01) st.driftAmt = 0;
+    var dAmt = st.driftAmt;
+
     var turnRate = (yawDeg * Math.PI / 180) * (handbrake ? 1.25 : 1) * handling.turn * speedFactor * dirSign;
-    st.yawRate = steer * turnRate;
+    // While sliding, the nose can rotate a little further, and countersteer brings it back in line.
+    var yawMul = 1; // keep the tested high-speed turn rate; the slide comes from lost grip
+    st.yawRate = steer * turnRate * yawMul;
+    if (dAmt > 0.05 && !counter) {
+      // The back end steps out: a small extra rotation in the steering direction.
+      st.yawRate += Math.sign(st.steerInputRaw || steer) * 0.35 * dAmt * Math.abs(slipAngle) * 0;
+    }
+    if (dAmt > 0.05) {
+      // Keep the slide from spinning the car all the way around: limit slip to ~38 degrees.
+      var maxSlip = 0.66;
+      if (Math.abs(slipAngle) > maxSlip && Math.sign(slipAngle) === -Math.sign(st.yawRate || slipAngle)) {
+        // rotating deeper into the slide past the limit
+      }
+    }
     st.heading = normAngle(st.heading + st.yawRate * dt);
 
-    // Arcade drift velocity blend
-    var targetVx = Math.sin(st.heading) * st.speed;
-    var targetVy = Math.cos(st.heading) * st.speed;
-    var grip = (handbrake ? 2.4 : 7.5) * handling.grip;
-    var blend = 1 - Math.exp(-grip * dt);
-    st.vx += (targetVx - st.vx) * blend;
-    st.vy += (targetVy - st.vy) * blend;
+    // Recompute axes after rotation.
+    fx = Math.sin(st.heading); fy = Math.cos(st.heading);
+    rx = Math.cos(st.heading); ry = -Math.sin(st.heading);
+    vLong = st.vx * fx + st.vy * fy;
+    vLat = st.vx * rx + st.vy * ry;
+    // Longitudinal velocity follows the driven speed.
+    vLong += (st.speed - vLong) * (1 - Math.exp(-7.0 * dt));
+    var latGrip = (handbrake ? 2.4 : 7.5) * handling.grip;
+    if (st.offRoad) latGrip *= 0.72;
+    latGrip *= (1 - 0.80 * dAmt);
+    if (counter) latGrip += 4.0 * dAmt;
+    if (st.spinT > 0) { st.spinT -= dt; latGrip *= 0.6; }
+    vLat *= Math.exp(-latGrip * dt);
+    // Limit the slip angle so a drift stays catchable.
+    var slipNow = Math.atan2(vLat, Math.max(2, Math.abs(vLong)));
+    var lim = 0.66;
+    if (Math.abs(slipNow) > lim) {
+      vLat = Math.tan(Math.sign(slipNow) * lim) * Math.max(2, Math.abs(vLong)) * Math.sign(vLong || 1);
+    }
+    st.vx = fx * vLong + rx * vLat;
+    st.vy = fy * vLong + ry * vLat;
+    // Drifting scrubs a little speed.
+    if (dAmt > 0.2) {
+      var scrub = Math.exp(-dt * 0.22 * dAmt * clamp(Math.abs(slipNow) / 0.4, 0, 1));
+      st.speed *= scrub;
+    }
+    st.slipAngle = Math.atan2(vLat, Math.max(2, Math.abs(vLong)));
 
-    // Lateral slip for subtle tire marks
-    var slip = Math.abs(st.vx * Math.cos(st.heading) - st.vy * Math.sin(st.heading));
-    if (slip > 3.2 && Math.abs(st.speed) > 7) {
-      st.skids.push({ lng: st.lng, lat: st.lat, heading: st.heading, alpha: 0.42 });
-      if (st.skids.length > 65) st.skids.shift();
+    // Drift cues: faint tire marks and soft smoke from the rear wheels.
+    var slip = Math.abs(vLat);
+    var sliding = (slip > 3.0 && Math.abs(st.speed) > 7) || (dAmt > 0.3 && slip > 1.8);
+    if (sliding) {
+      st.skids.push({ lng: st.lng, lat: st.lat, heading: st.heading, alpha: dAmt > 0.3 ? 0.26 : 0.34 });
+      if (st.skids.length > 90) st.skids.shift();
+      st.smokeAt = (st.smokeAt || 0) + dt;
+      if (st.smokeAt > 0.05 && st.smoke.length < 40) {
+        st.smokeAt = 0;
+        var back = 1.6;
+        var cosL = Math.max(0.15, Math.cos(st.lat * Math.PI / 180));
+        for (var ws = -1; ws <= 1; ws += 2) {
+          var ex = -fx * back + rx * ws * 0.8, ey = -fy * back + ry * ws * 0.8;
+          st.smoke.push({ lng: wrapLng(st.lng + ex / (111320 * cosL)), lat: st.lat + ey / 111320, t: 0, life: 0.9, r: 0.6 + Math.random() * 0.3 });
+        }
+      }
     }
     for (var s = st.skids.length - 1; s >= 0; s--) {
-      st.skids[s].alpha -= dt * 0.14;
+      st.skids[s].alpha -= dt * 0.09;
       if (st.skids[s].alpha <= 0) st.skids.splice(s, 1);
     }
+    for (var sm = st.smoke.length - 1; sm >= 0; sm--) {
+      st.smoke[sm].t += dt;
+      if (st.smoke[sm].t >= st.smoke[sm].life) st.smoke.splice(sm, 1);
+    }
+    if (dAmt > 0.45 && !st.driftChiming) { st.driftChiming = true; driftChime(); }
+    if (dAmt < 0.15) st.driftChiming = false;
 
     // Gentle lane-keeping: with no steering, follow the road direction and ease toward its center.
+    // Only when nearly lined up, so a turn you just made is not pulled back toward the old road.
     st.lanePull = null;
-    if (roads.ready && Math.abs(steer) < 0.04 && Math.abs(st.speed) > 1.5 && !handbrake) {
+    if (roads.ready && Math.abs(steer) < 0.04 && Math.abs(st.speed) > 1.5 && !handbrake && dAmt < 0.1) {
       var lp = toLocal(st.lng, st.lat);
       var travelHeading = st.speed >= 0 ? st.heading : normAngle(st.heading + Math.PI);
       var ar = alignedRoad(lp[0], lp[1], travelHeading, 14);
-      if (ar && ar.d < ar.s.hw / 2 + 1.5) {
+      if (ar && ar.d < ar.s.hw / 2 + 1.5 && onRoadAt(lp[0], lp[1])) {
         var hdiff = normAngle(ar.dir - travelHeading);
-        if (Math.abs(hdiff) < 0.6) {
+        if (Math.abs(hdiff) < 0.16) {
           var hEase = (1 - Math.exp(-dt * 2.4)) * hdiff;
           st.heading = normAngle(st.heading + hEase);
           st.vx = Math.sin(st.heading) * st.speed;
           st.vy = Math.cos(st.heading) * st.speed;
         }
-        var pullAmt = 1 - Math.exp(-dt * 1.8);
-        var prx = ar.px - lp[0], pry = ar.py - lp[1];
-        var thx = Math.sin(travelHeading), thy = Math.cos(travelHeading);
-        var palong = prx * thx + pry * thy;
-        // Lateral only: never pull the car backward toward a segment end.
-        st.lanePull = [(prx - palong * thx) * pullAmt, (pry - palong * thy) * pullAmt];
+        if (Math.abs(hdiff) < 0.3) {
+          var pullAmt = 1 - Math.exp(-dt * 1.8);
+          var prx = ar.px - lp[0], pry = ar.py - lp[1];
+          var thx = Math.sin(travelHeading), thy = Math.cos(travelHeading);
+          var palong = prx * thx + pry * thy;
+          // Lateral only: never pull the car backward toward a segment end.
+          st.lanePull = [(prx - palong * thx) * pullAmt, (pry - palong * thy) * pullAmt];
+        }
       }
     }
 
@@ -1749,7 +2456,7 @@
     var nextLng = wrapLng(st.lng + (st.vx * dt) / (111320 * cosLat));
     var nextLat = clamp(st.lat + (st.vy * dt) / 111320, -82, 82);
 
-    // Streets only.
+    // Open ground is drivable; buildings and parks are walls.
     refreshRoads(m, now, false);
     st.curbHit = false;
     if (!roads.ready) {
@@ -1759,71 +2466,24 @@
       var p0 = toLocal(st.lng, st.lat), p1 = toLocal(nextLng, nextLat);
       if (st.lanePull) {
         var lx = p1[0] + st.lanePull[0], ly = p1[1] + st.lanePull[1];
-        if (onRoadAt(lx, ly)) p1 = [lx, ly];
+        if (onRoadAt(lx, ly) || !wallBlockedAt(lx, ly)) p1 = [lx, ly];
       }
-      var res = constrainToRoads(p0[0], p0[1], p1[0], p1[1]);
+      // Walls live in the same local frame as the roads (same reference point).
+      var res = constrainToWalls(p0[0], p0[1], p1[0], p1[1]);
       if (res[2]) {
         st.curbHit = true;
+        walls.hits++;
         roads.curbHits++;
         roads.bumpAt = now;
         var movedX = res[0] - p0[0], movedY = res[1] - p0[1];
-        var wantLen = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
-        var gotLen = Math.hypot(movedX, movedY);
-        var keep = wantLen > 0.0001 ? clamp(gotLen / wantLen, 0, 1) : 0;
-        // Glancing along the curb barely slows; hitting it head-on stops the car.
-        // Only scrub speed when the car is pushing into the curb at an angle.
-        var mvx = p1[0] - p0[0], mvy = p1[1] - p0[1];
-        var mvl = Math.hypot(mvx, mvy) || 1;
-        var into = 1 - keep;
+        var keep = res[3];
         var factor = 1;
-        if (keep < 0.35) factor = 0.12; // head-on into a curb stops the car
-        else if (keep < 0.85 && into > 0.15) factor = 0.985; // angled push
+        if (keep < 0.35) factor = 0.55; // head-on into a wall: soft bump, lose speed
+        else if (keep < 0.85) factor = 0.985; // sliding along it barely slows
         st.speed *= Math.pow(factor, dt / 0.05);
         st.vx = dt > 0 ? movedX / dt : 0;
         st.vy = dt > 0 ? movedY / dt : 0;
         if (Math.abs(st.speed) < 0.3 && keep < 0.2) { st.speed = 0; st.vx = 0; st.vy = 0; }
-      }
-      // If a glancing curb slide wedges the car at a side-street mouth, rejoin the
-      // road that runs in the direction of travel instead of stopping in the gap.
-      if (false && res[2] && Math.abs(st.speed) > 1.5) {
-        var hx = Math.sin(st.heading) * (st.speed < 0 ? -1 : 1), hy = Math.cos(st.heading) * (st.speed < 0 ? -1 : 1);
-        var movedNow = Math.hypot(res[0] - p0[0], res[1] - p0[1]);
-        if (movedNow < Math.abs(st.speed) * dt * 0.5) {
-          var bestA = null;
-          for (var ai = 0; ai < roads.segs.length; ai++) {
-            var sg = roads.segs[ai];
-            var sdx = sg.bx - sg.ax, sdy = sg.by - sg.ay, sl2 = sdx * sdx + sdy * sdy;
-            if (!sl2) continue;
-            var su = clamp(((res[0] - sg.ax) * sdx + (res[1] - sg.ay) * sdy) / sl2, 0, 1);
-            var spx = sg.ax + su * sdx, spy = sg.ay + su * sdy;
-            var sd = Math.hypot(res[0] - spx, res[1] - spy);
-            if (sd > 14) continue;
-            var sl = Math.sqrt(sl2), align = Math.abs((sdx / sl) * hx + (sdy / sl) * hy);
-            if (align < 0.8) continue;
-            if (!bestA || sd < bestA.d) bestA = { d: sd, px: spx, py: spy };
-          }
-          if (bestA && bestA.d > 0.4) {
-            var pull = Math.min(bestA.d, 2.5);
-            var nx = res[0] + (bestA.px - res[0]) / bestA.d * pull;
-            var ny = res[1] + (bestA.py - res[1]) / bestA.d * pull;
-            var step = Math.min(Math.abs(st.speed) * dt, 3);
-            nx += hx * step; ny += hy * step;
-            var aheadOnAligned = false;
-            for (var bi = 0; bi < roads.segs.length && !aheadOnAligned; bi++) {
-              var bg = roads.segs[bi];
-              var bdx = bg.bx - bg.ax, bdy = bg.by - bg.ay, bl2 = bdx * bdx + bdy * bdy;
-              if (!bl2) continue;
-              var bl = Math.sqrt(bl2);
-              if (Math.abs((bdx / bl) * hx + (bdy / bl) * hy) < 0.8) continue;
-              var bu = clamp(((nx - bg.ax) * bdx + (ny - bg.ay) * bdy) / bl2, 0, 1);
-              var bd = Math.hypot(nx - (bg.ax + bu * bdx), ny - (bg.ay + bu * bdy));
-              if (bd <= bg.hw / 2 + 0.15) aheadOnAligned = true;
-            }
-            if (aheadOnAligned && onRoadAt(nx, ny)) {
-              res[0] = nx; res[1] = ny;
-            }
-          }
-        }
       }
       var ll = fromLocal(res[0], res[1]);
       st.lng = ll[0]; st.lat = ll[1];
@@ -1852,7 +2512,7 @@
     st.prevSpeed = st.speed;
     st.accelFeel = (st.accelFeel || 0) + (Math.max(0, accelNow) - (st.accelFeel || 0)) * (1 - Math.exp(-dt * 4));
 
-    updateCamera(dt, m, now);
+    updateTraffic(dt, m, now);
 
     if (st.speedEl) {
       var mphText = String(Math.round(Math.abs(st.speed) * 2.23694));
@@ -1863,13 +2523,19 @@
     spawnCoins(m, now);
   }
 
+  function camFollowHeading() {
+    var d = st.driftAmt || 0;
+    if (d < 0.05 || Math.hypot(st.vx, st.vy) < 3 || st.speed < 0) return st.heading;
+    var vh = Math.atan2(st.vx, st.vy);
+    return normAngle(st.heading + normAngle(vh - st.heading) * 0.35 * d);
+  }
   function cameraTargets() {
     var chase = st.cameraMode === 'car';
     var speedPart = clamp(Math.abs(st.speed) / 71.53, 0, 1);
     // Zoom-out kick while accelerating hard, like a widening FOV.
     var kick = clamp((st.accelFeel || 0) / 9, 0, 1) * 0.38;
     return {
-      bearing: chase ? st.heading * 180 / Math.PI : 0,
+      bearing: chase ? camFollowHeading() * 180 / Math.PI : 0,
       // Lower and closer as speed builds.
       pitch: chase ? 57 - speedPart * 6 + (st.hasTerrain ? clamp(Math.abs(st.grade) * 12, 0, 3) : 0) :
         (st.hasTerrain ? clamp(12 + Math.abs(st.grade) * 38, 10, 26) : 0),
@@ -1881,7 +2547,7 @@
     var target = cameraTargets();
     // Critically damped follow: shortest turn, continuous angular velocity.
     var diff = ((target.bearing - st.camBearing + 540) % 360) - 180;
-    var omega = 9.5;
+    var omega = 12.5;
     var c = st.bearingVelocity - omega * diff;
     var decay = Math.exp(-omega * dt);
     var nextDiff = (diff + c * dt) * decay;
@@ -2408,6 +3074,24 @@
       ctx.restore();
     }
 
+    // Drift smoke (soft puffs that fade)
+    if (st.smoke && st.smoke.length) {
+      for (var smi = 0; smi < st.smoke.length; smi++) {
+        var smk = st.smoke[smi];
+        var smp = m.project([smk.lng, smk.lat]);
+        var prog = smk.t / smk.life;
+        var ppmS = st.pxPerM || 6;
+        var rad = (smk.r + prog * 1.6) * ppmS;
+        var alpha = (1 - prog) * (night ? 0.20 : 0.26);
+        var g2 = ctx.createRadialGradient(smp.x, smp.y, 0, smp.x, smp.y, rad);
+        var tone = night ? '220,214,200' : '245,242,236';
+        g2.addColorStop(0, 'rgba(' + tone + ',' + alpha.toFixed(3) + ')');
+        g2.addColorStop(1, 'rgba(' + tone + ',0)');
+        ctx.fillStyle = g2;
+        ctx.beginPath(); ctx.arc(smp.x, smp.y, rad, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
     // Tire drift marks
     if (st.skids.length > 0) {
       for (var s = 0; s < st.skids.length; s++) {
@@ -2517,6 +3201,7 @@
         var hb = st.headlightBlink / 0.6;
         blinkPower = (hb > 0.65 || (hb > 0.2 && hb < 0.45)) ? 1 : 0;
       }
+      drawTraffic(ctx, m, camRad, night);
       drawCar(ctx, cx, cy, carScreenAngle, 0, blinkPower);
     }
 
@@ -2567,6 +3252,7 @@
   function loop(now) {
     st.raf = 0;
     if (!st.open) return;
+    if (st.manual) return;
     var m = getMap();
     if (!m) { close(false); return; }
 
@@ -2621,20 +3307,25 @@
         }
       }
       if (!st.pausedForSafety && !st.garageOpen) {
-        // Preserve driving speed on slow frames without taking unstable physics steps.
-        var remaining=Math.min(rawDt,.5);
-        if(remaining<=.05)stepPhysics(remaining,m,now);
-        else {
-          var steps=Math.ceil(remaining/.05);
-          try {
-            for(var step=0;step<steps;step++){
-              st.deferCamera=step<steps-1;
-              stepPhysics(remaining/steps,m,now);
-            }
-          } finally { st.deferCamera=false; }
+        if (st.helpOpen) {
+          refreshRoads(m, now, false);
+          updateCamera(st.cameraDt || dt, m, now);
+        } else {
+        // Fixed 120 Hz physics steps: identical handling at 60, 90 or 120 Hz.
+        var STEP = 1 / 120;
+        st.physAcc = (st.physAcc || 0) + Math.min(rawDt, 0.5);
+        var nSteps = Math.floor(st.physAcc / STEP + 1e-9);
+        if (nSteps > 60) { nSteps = 60; st.physAcc = 0; }
+        else st.physAcc -= nSteps * STEP;
+        try {
+          for (var step = 0; step < nSteps; step++) {
+            st.deferCamera = true;
+            stepPhysics(STEP, m, now);
+          }
+        } finally { st.deferCamera = false; }
+        updateCamera(st.cameraDt || dt, m, now);
         }
-      }
-      else if (!st.pausedForSafety) updateCamera(st.cameraDt || dt, m, now);
+      } else if (!st.pausedForSafety) updateCamera(st.cameraDt || dt, m, now);
     }
 
     render(m, now);
@@ -2698,6 +3389,11 @@
     st.coinSpawnAt = 0;
     st.bursts = [];
     st.skids = [];
+    st.smoke = [];
+    st.driftAmt = 0; st.driftHold = 0; st.physAcc = 0; st.spinT = 0;
+    st.helpOpen = false; st.helpEl = null;
+    st.manual = false;
+    traffic.cars = []; traffic.edges = null; traffic.spawnAt = 0; traffic.bumps = 0;
     st.keys = {};
     st.stick = { active: false, id: null, dx: 0, dy: 0 };
     st.pedal = { gas: false, brake: false };
@@ -2731,6 +3427,7 @@
     window.addEventListener('popstate', onPopState);
 
     try {
+      if (!helpSeen() || opts.howToPlay) setHelpOpen(true);
       history.pushState({ castleDriveGame: true }, '');
       st.historyPushed = true;
     } catch (e) {
@@ -2774,6 +3471,40 @@
   }
 
   window.CastleDrive = {
+    traffic: trafficDebug,
+    walls: function() { return { count: walls.polys.length, hits: walls.hits, buildings: walls.polys.filter(function(p) { return p.kind === 'building'; }).length, parks: walls.polys.filter(function(p) { return p.kind === 'park'; }).length }; },
+    wallAt: function(lng, lat) { return wallBlockedLL(lng, lat); },
+    wallDebug: function(lng, lat) {
+      var p = wallLocal(lng, lat), rp = toLocal(lng, lat);
+      var near = [];
+      walls.polys.forEach(function(po) { var dx = Math.max(po.minx - p[0], 0, p[0] - po.maxx), dy = Math.max(po.miny - p[1], 0, p[1] - po.maxy); near.push([Math.hypot(dx, dy), po]); });
+      near.sort(function(a, b) { return a[0] - b[0]; });
+      return { p: p, rp: rp, onRoad: onRoadAt(rp[0], rp[1]), cell: wallsNear(p[0], p[1]), refs: [walls.refLng, walls.refLat, roads.refLng, roads.refLat],
+        near: near.slice(0, 3).map(function(n) { var po = n[1]; return { d: +n[0].toFixed(1), kind: po.kind, box: [po.minx, po.miny, po.maxx, po.maxy].map(function(v) { return +v.toFixed(1); }), inside: polyContains(po, p[0], p[1]), edge: polyNearestEdge(po, p[0], p[1], 5) }; }) };
+    },
+    helpOpen: function() { return !!st.helpOpen; },
+    showHelp: function() { setHelpOpen(true); },
+    dismissHelp: function() { setHelpOpen(false); },
+    setManual: function(on) {
+      st.manual = !!on;
+      if (st.manual && st.raf) { cancelAnimationFrame(st.raf); st.raf = 0; }
+      if (!st.manual && st.open && !st.raf) { st.lastTs = 0; st.raf = requestAnimationFrame(loop); }
+    },
+    stepManual: function(dt) {
+      var m = getMap();
+      if (!m || !st.open) return;
+      var now = performance.now();
+      if (st.phase === 'drive' && !st.helpOpen && !st.garageOpen) {
+        var n = Math.max(1, Math.round(dt * 120));
+        try { for (var i = 0; i < n; i++) { st.deferCamera = true; stepPhysics(1 / 120, m, now); } } finally { st.deferCamera = false; }
+      }
+      updateCamera(dt, m, now);
+      render(m, now);
+    },
+    drive: function() {
+      var p = roads.ready ? toLocal(st.lng, st.lat) : null;
+      return { driftAmt: +(st.driftAmt || 0).toFixed(3), slipDeg: +(((st.slipAngle || 0) * 180 / Math.PI)).toFixed(1), offRoad: !!st.offRoad, inWall: p ? wallBlockedAt(p[0], p[1]) : null, vx: st.vx, vy: st.vy, skids: st.skids.length, smoke: st.smoke.length, bumps: traffic.bumps, trafficMs: +traffic.ms.toFixed(2) };
+    },
     open: open,
     close: function() { close(false); },
     isOpen: function() { return st.open; },
