@@ -816,7 +816,7 @@
     R.live = true; R.lng = s[0]; R.lat = s[1];
     R.t = 0; R.dur = 1.15 + Math.random() * 0.45;
     R.rise = F.H * (0.24 + Math.random() * 0.14);
-    var topRoom = p.y - F.H * 0.2;
+    var topRoom = p.y - F.H * 0.30;
     if (R.rise > topRoom) R.rise = Math.max(F.H * 0.1, topRoom);
     R.drift = (Math.random() - 0.5) * 26;
     R.type = F.types[(Math.random() * F.types.length) | 0];
@@ -854,7 +854,7 @@
         sp = (44 + Math.random() * 50) * base;
         p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp * 0.8 - 18;
         fwInit(p, x, y, 3.0 + Math.random() * 1.0, 0.9, 34, i % 4 === 0 ? '#FFE7B0' : '#FFC86B', 0);
-        p.size = 1.8;
+        p.size = 1.5;
       }
     } else if (type === 'crackle') {
       n = 40;
@@ -885,13 +885,15 @@
         }
       }
     }
-    F.flashX = x; F.flashY = y; F.flash = 1; F.flashCol = R.col;
+    F.flashX = x; F.flashY = y; F.flash = 0; F.flashCol = R.col; // no solid burst disc; the shell itself carries the light
     fwBoom(F, type);
   }
   function fwInit(p, x, y, max, drag, grav, col, tw) {
-    p.live = true; p.x = x; p.y = y; p.px = x; p.py = y;
+    // Start each spark a little way along its path so the burst opens as a shell, not a solid disc.
+    var ox = p.vx * 0.15, oy = p.vy * 0.15;
+    p.live = true; p.x = x + ox; p.y = y + oy; p.px = x + ox * 0.6; p.py = y + oy * 0.6;
     p.life = 0; p.max = max; p.drag = drag; p.grav = grav; p.col = col; p.tw = tw; p.ph = Math.random() * 6.28;
-    p.size = 2.3;
+    p.size = 1.7;
   }
 
   // Optional faint sound, only when chimes are on and audio was already unlocked by a gesture.
@@ -1134,7 +1136,7 @@
       // soft glow
       var spr = F.sprites && F.sprites[p.col];
       if (spr) {
-        var gr = p.size * (night ? 5.2 : 3.6);
+        var gr = p.size * (night ? 3.0 : 2.6);
         ctx.globalAlpha = al * (night ? 0.55 : 0.22) * fadeOut;
         ctx.drawImage(spr, p.x - gr, p.y - gr, gr * 2, gr * 2);
       }
