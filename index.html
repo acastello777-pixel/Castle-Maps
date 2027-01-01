@@ -7835,6 +7835,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       if (isSketch || (t === 'castle' && d === 'both')) return;
       (map.getStyle().layers || []).forEach(function(layer) {
         var id = (layer.id || '').toLowerCase(), src = (layer['source-layer'] || '').toLowerCase();
+          if (id.indexOf('cb-detail-') === 0) { if (!(window.CastleBuilder && window.CastleBuilder.isActive())) { try { map.setPaintProperty(layer.id, layer.type === 'fill' ? 'fill-opacity' : 'line-opacity', 0); } catch (e) {} } return; }
         if (id === 'cm-green' || id === 'cm-pitch' || id === 'cm-classic-arterial') return;
         if (id === 'castle-traffic' || id === 'castle-traffic-glow' || id === 'castle-traffic-inner') return;
         if (id === 'route-line' || id === 'route-line-casing' || id === 'route-line-glow' || id.indexOf('castle-ink-') === 0) return;
@@ -8748,6 +8749,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       try {
         (map.getStyle().layers || []).forEach(function(layer) {
           var id = (layer.id || '').toLowerCase(), srcLayer = (layer['source-layer'] || '').toLowerCase();
+          if (id.indexOf('cb-detail-') === 0) { if (!(window.CastleBuilder && window.CastleBuilder.isActive())) { try { map.setPaintProperty(layer.id, layer.type === 'fill' ? 'fill-opacity' : 'line-opacity', 0); } catch (e) {} } return; }
           if (id === 'castle-traffic' || id === 'castle-traffic-glow' || id === 'castle-traffic-inner') return;
           if (id === 'route-line' || id === 'route-line-casing' || id === 'route-line-glow' || id.indexOf('castle-ink-') === 0) return;
           if (id.indexOf('castle-state-') === 0 || id.indexOf('castle-province-') === 0) return;

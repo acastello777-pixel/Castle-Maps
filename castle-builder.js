@@ -582,6 +582,7 @@
     // The live map previously blended parks into the land. Preserve that fill
     // appearance for untouched presets, while showing a chosen park color exactly.
     p.parkMap = edited.park ? p.park : mixHex(p.land, p.park, night ? 0.68 : 0.85);
+    p.treeMap = p.parkMap === p.park ? p.tree : detailColor(p.parkMap, [], MIN_TREE, hexToOklch(p.parkMap)[0] < 0.62, TREE_OPACITY);
     var parkAgainst = [p.land];
     if (p.parkMap !== p.park) parkAgainst.push(p.parkMap);
     p.parkEdge = detailColor(p.park, parkAgainst, MIN_EDGE, dark, 1);
@@ -861,8 +862,7 @@
   function applyLiveDetailLayers(m, p, scale) {
     if (!m.addLayer) return;
     try {
-      var st = m.getStyle(), sources = st && st.sources || {};
-      if (!sources.openmaptiles) return;
+      if (!m.getSource || !m.getSource('openmaptiles')) return;
       // Casing underneath minor streets keeps the selected street color intact.
       if (!m.getLayer('cb-detail-minor-case') && m.getLayer('highway_minor')) {
         var minor = m.getLayer('highway_minor');
@@ -882,35 +882,29 @@
         setPaintFast(m, 'cb-detail-minor-case', 'line-opacity', need ? 1 : 0);
       }
 
-      // Woodland texture on the live map, derived from the park color.
-      if (m.addImage && m.hasImage && typeof document.createElement === 'function') {
-        var img = 'cb-detail-canopy-' + p.tree.slice(1) + '-' + p.park.slice(1);
-        if (!m.hasImage('cb-detail-canopy')) {
+      // Woodland texture on the live map, derived from the visible park color.
+      if (m.addImage && m.hasImage && typeof document.createElement === 'function' && m.getLayer('landcover_wood')) {
+        var canopy = p.treeMap || p.tree;
+        var canopyBase = p.parkMap || p.park;
+        var img = canopy + '-' + canopyBase;
+        var exists = m.hasImage('cb-detail-canopy');
+        if (!exists || (lastCanopy !== img && m.updateImage)) {
           var canvas = document.createElement('canvas');
           canvas.width = canvas.height = 64;
           var g = canvas.getContext('2d');
           if (g) {
             [[12,13,8],[43,9,7],[30,34,10],[8,49,7],[54,43,8],[62,8,5]].forEach(function(c) {
               g.beginPath(); g.arc(c[0],c[1],c[2],0,Math.PI*2);
-              g.fillStyle = mixHex(p.parkMap || p.park, p.tree, TREE_OPACITY); g.fill();
+              g.fillStyle = mixHex(canopyBase, canopy, TREE_OPACITY); g.fill();
             });
-            m.addImage('cb-detail-canopy', g.getImageData(0,0,64,64), { pixelRatio: 1.5 });
-          }
-        } else if (lastCanopy !== img && m.updateImage) {
-          var cv = document.createElement('canvas');
-          cv.width = cv.height = 64;
-          var gg = cv.getContext('2d');
-          if (gg) {
-            [[12,13,8],[43,9,7],[30,34,10],[8,49,7],[54,43,8],[62,8,5]].forEach(function(c) {
-              gg.beginPath(); gg.arc(c[0],c[1],c[2],0,Math.PI*2);
-              gg.fillStyle = mixHex(p.parkMap || p.park, p.tree, TREE_OPACITY); gg.fill();
-            });
-            m.updateImage('cb-detail-canopy', gg.getImageData(0,0,64,64));
+            var data = g.getImageData(0,0,64,64);
+            if (exists) m.updateImage('cb-detail-canopy', data);
+            else m.addImage('cb-detail-canopy', data, { pixelRatio: 1.5 });
           }
         }
         lastCanopy = img;
-        if (!m.getLayer('cb-detail-trees') && m.getLayer('landcover_wood') && m.hasImage('cb-detail-canopy')) {
-          var layers = st.layers || [], idx = -1;
+        if (!m.getLayer('cb-detail-trees') && m.hasImage('cb-detail-canopy')) {
+          var layers = m.getStyle().layers || [], idx = -1;
           for (var k = 0; k < layers.length; k++) if (layers[k].id === 'landcover_wood') idx = k;
           var before = idx >= 0 && layers[idx+1] ? layers[idx+1].id : undefined;
           m.addLayer({
