@@ -2819,6 +2819,7 @@
     hi.addColorStop(1, night ? 'rgba(255,244,222,0)' : 'rgba(255,252,242,0)');
     x.fillStyle = hi;
     x.fillRect(8, 7, 20, 20);
+    c.gwHeightScale = c.height / 48;
     return c;
   }
 
@@ -3064,7 +3065,7 @@
     ctx.globalAlpha = alpha;
     ctx.setTransform(-uy * dpr, ux * dpr, -ux * dpr, -uy * dpr, x1 * dpr, y1 * dpr);
     ctx.drawImage(gw.sprites.trail, -width, 0, width * 2, len);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    gw.rotated = true;
   }
 
   function gwDraw(kind) {
@@ -3124,6 +3125,7 @@
       ctx.strokeStyle = night ? 'rgba(245,230,200,.28)' : 'rgba(255,255,255,.45)';
       ctx.stroke();
     }
+    var frameSpeedK = Math.sqrt(k);
     for (i = 0; i < gw.drops.length; i++) {
       var e = gw.drops[i];
       var fadeIn = Math.min(1, e.age / 0.14);
@@ -3140,7 +3142,7 @@
       var level = 0;
       var vn = e.vx * e.vx + e.vy * e.vy;
       if (k >= 0.06 && vn > 0.0001 && e.trail > 0.01) {
-        var amount = Math.sqrt(k) * e.trail * e.streak;
+        var amount = frameSpeedK * e.trail * e.streak;
         level = amount < 0.30 ? 0 : amount < 0.59 ? 1 : amount < 0.91 ? 2 : 3;
       }
       if (e.runner && k >= 0.06 && (e.tx !== e.x || e.ty !== e.y)) gwDrawTrail(ctx, e.tx, e.ty, e.x, e.y, Math.max(1.2, e.s * 0.28), al * 0.40);
@@ -3150,12 +3152,14 @@
         var inv = 1 / Math.sqrt(vn), ux = e.vx * inv, uy = e.vy * inv;
         var spr = gw.sprites.rain[level];
         ctx.setTransform(-uy * dpr, ux * dpr, -ux * dpr, -uy * dpr, e.x * dpr, e.y * dpr);
-        ctx.drawImage(spr, -sw / 2, -sw / 2, sw, spr.height * sw / 48);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.drawImage(spr, -sw / 2, -sw / 2, sw, spr.gwHeightScale * sw);
+        gw.rotated = true;
       } else {
+        if (gw.rotated) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); gw.rotated = false; }
         ctx.drawImage(gw.sprites.drop, e.x - sw / 2, e.y - sw / 2, sw, sw);
       }
     }
+    if (gw.rotated) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); gw.rotated = false; }
     ctx.globalAlpha = 1;
     if (kind === 'storm' && gw.flash > 0) {
       var ft = gw.flash;
