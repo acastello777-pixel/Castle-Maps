@@ -229,7 +229,7 @@
       '  background: var(--cd-gold); border-color: var(--cd-gold); color: #16120D; font-weight: 500;',
       '}'
     ].join('\n');
-    s.textContent += "\n#castleDriveOverlay .cd-garage-toggle { opacity:.72; font-size:16px; letter-spacing:1px; }\n#castleDriveOverlay .cd-garage-backdrop { position:absolute; inset:0; pointer-events:auto; background:rgba(12,10,8,.28); display:none; align-items:flex-end; justify-content:center; padding:14px; padding-bottom:max(14px,env(safe-area-inset-bottom,14px)); }\n#castleDriveOverlay.cd-garage-open .cd-garage-backdrop { display:flex; }\n#castleDriveOverlay .cd-garage { width:100%; max-width:420px; max-height:calc(100% - 60px); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; padding:18px; border-radius:22px; background:var(--cd-bg-strong); color:var(--cd-ink); border:1px solid var(--cd-border); box-shadow:var(--cd-shadow); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); font-weight:300; }\n#castleDriveOverlay .cd-garage-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }\n#castleDriveOverlay .cd-garage-title { font-size:19px; font-weight:300; }\n#castleDriveOverlay .cd-garage-done { border:0; background:transparent; color:var(--cd-ink); font:300 13px Inter,sans-serif; cursor:pointer; padding:8px 2px; }\n#castleDriveOverlay .cd-garage-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }\n#castleDriveOverlay .cd-car-option { min-width:0; display:flex; flex-direction:column; align-items:center; gap:3px; padding:9px 4px 10px; border-radius:13px; border:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); cursor:pointer; font:300 11px/1.25 Inter,sans-serif; }\n#castleDriveOverlay .cd-car-option[aria-checked=true] { border-color:var(--cd-gold); background:var(--cd-gold-soft); }\n#castleDriveOverlay .cd-car-option canvas { width:100%; height:66px; display:block; }\n#castleDriveOverlay .cd-garage-note { min-height:16px; margin:10px 0 14px; color:var(--cd-muted); font-size:11px; text-align:center; }\n#castleDriveOverlay .cd-paints { display:flex; justify-content:space-between; gap:4px; }\n#castleDriveOverlay .cd-paint { flex:0 1 36px; min-width:0; aspect-ratio:1; padding:3px; border-radius:50%; border:1px solid transparent; background:transparent; cursor:pointer; }\n#castleDriveOverlay .cd-paint span { display:block; width:100%; height:100%; border-radius:50%; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-paint[aria-checked=true] { border-color:var(--cd-gold); box-shadow:0 0 0 1px var(--cd-gold); }\n#castleDriveOverlay .cd-paint-label { margin-bottom:10px; font-size:12px; color:var(--cd-muted); }\n#castleDriveOverlay .cd-sound { margin-top:16px; border-top:1px solid var(--cd-border); padding-top:10px; }\n#castleDriveOverlay .cd-sound-label { font-size:12px; color:var(--cd-muted); margin-bottom:2px; }\n#castleDriveOverlay .cd-sound-row { width:100%; display:flex; justify-content:space-between; align-items:center; padding:9px 2px; border:0; background:transparent; color:var(--cd-ink); font:300 14px Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-switch { width:34px; height:20px; border-radius:10px; border:1px solid var(--cd-border); position:relative; transition:background-color .35s cubic-bezier(.22,.61,.36,1), border-color .35s cubic-bezier(.22,.61,.36,1); }\n#castleDriveOverlay .cd-switch::after { content:''; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:var(--cd-muted); transition:transform .4s cubic-bezier(.22,.61,.36,1), background-color .35s ease; }\n#castleDriveOverlay .cd-sound-row[aria-checked=true] .cd-switch { background:var(--cd-gold-soft); border-color:var(--cd-gold); }\n#castleDriveOverlay .cd-sound-row[aria-checked=true] .cd-switch::after { transform:translateX(14px); background:var(--cd-gold); }\n";
+    s.textContent += "\n#castleDriveOverlay .cd-garage-toggle { opacity:.72; font-size:16px; letter-spacing:1px; }\n#castleDriveOverlay .cd-garage-backdrop { position:absolute; inset:0; pointer-events:auto; background:rgba(12,10,8,.28); display:none; align-items:flex-end; justify-content:center; padding:14px; padding-bottom:max(14px,env(safe-area-inset-bottom,14px)); }\n#castleDriveOverlay.cd-garage-open .cd-garage-backdrop { display:flex; }\n#castleDriveOverlay .cd-garage { width:100%; max-width:420px; max-height:calc(100% - 60px); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; padding:18px; border-radius:22px; background:var(--cd-bg-strong); color:var(--cd-ink); border:1px solid var(--cd-border); box-shadow:var(--cd-shadow); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); font-weight:300; }\n#castleDriveOverlay .cd-garage-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }\n#castleDriveOverlay .cd-garage-title { font-size:19px; font-weight:300; }\n#castleDriveOverlay .cd-garage-done { border:0; background:transparent; color:var(--cd-ink); font:300 13px Inter,sans-serif; cursor:pointer; padding:8px 2px; }\n#castleDriveOverlay .cd-garage-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }\n#castleDriveOverlay .cd-car-option { min-width:0; display:flex; flex-direction:column; align-items:center; gap:3px; padding:9px 4px 10px; border-radius:13px; border:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); cursor:pointer; font:300 11px/1.25 Inter,sans-serif; }\n#castleDriveOverlay .cd-car-option[aria-checked=true] { border-color:var(--cd-gold); background:var(--cd-gold-soft); }\n#castleDriveOverlay .cd-car-option canvas { width:100%; height:66px; display:block; }\n#castleDriveOverlay .cd-garage-note { min-height:16px; margin:10px 0 14px; color:var(--cd-muted); font-size:11px; text-align:center; }\n#castleDriveOverlay .cd-paints { display:flex; justify-content:space-between; gap:4px; }\n#castleDriveOverlay .cd-paint { flex:0 1 36px; min-width:0; aspect-ratio:1; padding:3px; border-radius:50%; border:1px solid transparent; background:transparent; cursor:pointer; }\n#castleDriveOverlay .cd-paint span { display:block; width:100%; height:100%; border-radius:50%; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-paint[aria-checked=true] { border-color:var(--cd-gold); box-shadow:0 0 0 1px var(--cd-gold); }\n#castleDriveOverlay .cd-paint-label { margin-bottom:10px; font-size:12px; color:var(--cd-muted); }\n#castleDriveOverlay .cd-sound { margin-top:16px; border-top:1px solid var(--cd-border); padding-top:10px; }\n#castleDriveOverlay .cd-sound-label { font-size:12px; color:var(--cd-muted); margin-bottom:2px; }\n#castleDriveOverlay .cd-sound-row { width:100%; display:flex; justify-content:space-between; align-items:center; padding:9px 2px; border:0; background:transparent; color:var(--cd-ink); font:300 14px Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-switch { width:34px; height:20px; border-radius:10px; border:1px solid var(--cd-border); position:relative; transition:background-color .35s cubic-bezier(.22,.61,.36,1), border-color .35s cubic-bezier(.22,.61,.36,1); }\n#castleDriveOverlay .cd-switch::after { content:''; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:var(--cd-muted); transition:transform .4s cubic-bezier(.22,.61,.36,1), background-color .35s ease; }\n#castleDriveOverlay .cd-sound-row[aria-checked=true] .cd-switch { background:var(--cd-gold-soft); border-color:var(--cd-gold); }\n#castleDriveOverlay .cd-sound-row[aria-checked=true] .cd-switch::after { transform:translateX(14px); background:var(--cd-gold); }\n#castleDriveOverlay .cd-wx-seg { display:flex; gap:4px; margin:8px 0 6px; padding:3px; border-radius:12px; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-wx-seg button, #castleDriveOverlay .cd-wx-kinds button { border:0; background:transparent; color:var(--cd-muted); font:300 13px Inter,sans-serif; cursor:pointer; border-radius:9px; padding:7px 4px; transition:background-color .3s ease, color .3s ease; }\n#castleDriveOverlay .cd-wx-seg button { flex:1; }\n#castleDriveOverlay .cd-wx-kinds { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 2px; }\n#castleDriveOverlay .cd-wx-kinds[hidden] { display:none; }\n#castleDriveOverlay .cd-wx-kinds button { flex:1 1 28%; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-wx-seg button[aria-checked=true], #castleDriveOverlay .cd-wx-kinds button[aria-checked=true] { background:var(--cd-gold-soft); color:var(--cd-ink); box-shadow:inset 0 0 0 1px var(--cd-gold); }\n#castleDriveOverlay .cd-wx-note { min-height:14px; margin-top:6px; font-size:11px; color:var(--cd-muted); }\n";
     document.head.appendChild(s);
   }
 
@@ -344,8 +344,49 @@
   function grKindOf(c) {
     if (c === 95 || c === 96 || c === 99) return 'storm';
     if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+    if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snow';
+    if (c === 45 || c === 48) return 'fog';
     return 'other';
   }
+
+  // ---- Game weather setting: Auto follows live weather (incl. radar) at the player's location ----
+  var GAME_WX_KEY = 'castle_maps_game_weather_v1';
+  var GAME_WX_KINDS = ['clear', 'rain', 'snow', 'fog', 'storm'];
+  var gwx = { mode: 'auto', kind: 'clear', current: null };
+  function loadGameWeather() {
+    gwx.mode = 'auto'; gwx.kind = 'clear';
+    try {
+      var v = JSON.parse(localStorage.getItem(GAME_WX_KEY) || 'null');
+      if (v && typeof v === 'object') {
+        if (v.mode === 'manual') gwx.mode = 'manual';
+        if (GAME_WX_KINDS.indexOf(v.kind) !== -1) gwx.kind = v.kind;
+      }
+    } catch (e) {}
+  }
+  function saveGameWeather() {
+    try { localStorage.setItem(GAME_WX_KEY, JSON.stringify({ mode: gwx.mode, kind: gwx.kind })); } catch (e) {}
+  }
+  function liveGameWeather() {
+    var k = grReadWeather();
+    return GAME_WX_KINDS.indexOf(k) !== -1 ? k : 'clear';
+  }
+  function resolveGameWeather() {
+    return gwx.mode === 'manual' ? gwx.kind : liveGameWeather();
+  }
+  function publishGameWeather() {
+    var k = resolveGameWeather();
+    if (k === gwx.current) return k;
+    gwx.current = k;
+    try { window.dispatchEvent(new CustomEvent('castlegameweatherchange', { detail: { kind: k, mode: gwx.mode } })); } catch (e) {}
+    return k;
+  }
+  loadGameWeather();
+  window.CastleGameWeather = {
+    current: function() { loadGameWeather(); return resolveGameWeather(); },
+    mode: function() { loadGameWeather(); return gwx.mode; },
+    setting: function() { loadGameWeather(); return { mode: gwx.mode, kind: gwx.kind }; },
+    set: function(mode, kind) { setGameWeather(mode, kind); }
+  };
   function grReadWeather() {
     var forced = null;
     try { forced = new URLSearchParams(location.search).get('fxWeather'); } catch (e) {}
@@ -538,7 +579,7 @@
       if (!gr.saved) { gr.saved = {}; gr.added = []; grAddLayers(m); }
       else if (!m.getLayer(GR_PREFIX + 'lane-major')) grAddLayers(m);
       var night = isNightMode();
-      var kind = grReadWeather();
+      var kind = publishGameWeather();
       var raining = kind === 'rain' || kind === 'storm';
       var phase = grSkyPhase();
       try { var fl = new URLSearchParams(location.search).get('gameLight'); if (fl) phase = fl; } catch (e) {}
@@ -860,6 +901,25 @@
   }
   function soundWeather(raining) { snd.raining = !!raining; }
 
+  // Big storm: a soft thunder roll after each lightning flash, only if Rain sound is on.
+  function thunderRoll(delay) {
+    var ctx = snd.ctx;
+    if (!ctx || !snd.rain || !st.open || document.hidden || ctx.state !== 'running') return;
+    try {
+      var t0 = ctx.currentTime + delay;
+      var src = ctx.createBufferSource(); src.buffer = noiseBuffer(ctx);
+      var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(160, t0); lp.frequency.exponentialRampToValueAtTime(55, t0 + 2.6);
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.18);
+      g.gain.exponentialRampToValueAtTime(0.08, t0 + 0.7);
+      g.gain.exponentialRampToValueAtTime(0.14, t0 + 1.1);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.0);
+      src.connect(lp); lp.connect(g); g.connect(snd.master);
+      src.start(t0); src.stop(t0 + 3.1);
+    } catch (e) {}
+  }
+
   // The game script loads after the unlock taps, so a context created at open can start suspended.
   // Resume it on the next touch or key press, and after the app comes back to the foreground.
   function resumeAudio() {
@@ -918,6 +978,58 @@
     });
     panel.appendChild(wrap);
     refreshSoundToggles();
+    buildWeatherControl(panel);
+  }
+
+  function setGameWeather(mode, kind) {
+    gwx.mode = mode === 'manual' ? 'manual' : 'auto';
+    if (GAME_WX_KINDS.indexOf(kind) !== -1) gwx.kind = kind;
+    saveGameWeather();
+    publishGameWeather();
+    refreshWeatherControl();
+  }
+  function refreshWeatherControl() {
+    if (!st.garageEl) return;
+    var root = st.garageEl.querySelector('.cd-weather');
+    if (!root) return;
+    root.querySelectorAll('[data-wxmode]').forEach(function(b) {
+      b.setAttribute('aria-checked', String(b.getAttribute('data-wxmode') === gwx.mode));
+    });
+    var kinds = root.querySelector('.cd-wx-kinds');
+    kinds.hidden = gwx.mode !== 'manual';
+    kinds.querySelectorAll('[data-wx]').forEach(function(b) {
+      b.setAttribute('aria-checked', String(b.getAttribute('data-wx') === gwx.kind));
+    });
+    var note = root.querySelector('.cd-wx-note');
+    var live = liveGameWeather();
+    var names = { clear: 'clear', rain: 'rain', snow: 'snow', fog: 'fog', storm: 'storm' };
+    note.textContent = gwx.mode === 'auto' ? 'Following live weather · now ' + names[live] : '';
+  }
+  function buildWeatherControl(panel) {
+    var wrap = document.createElement('div');
+    wrap.className = 'cd-sound cd-weather';
+    wrap.innerHTML = '<div class="cd-sound-label">Weather</div>' +
+      '<div class="cd-wx-seg" role="radiogroup" aria-label="Weather mode">' +
+      '<button type="button" role="radio" data-wxmode="auto">Auto</button>' +
+      '<button type="button" role="radio" data-wxmode="manual">Manual</button></div>' +
+      '<div class="cd-wx-kinds" role="radiogroup" aria-label="Weather" hidden>' +
+      [['clear', 'Clear'], ['rain', 'Rain'], ['snow', 'Snow'], ['fog', 'Fog'], ['storm', 'Big storm']].map(function(it) {
+        return '<button type="button" role="radio" data-wx="' + it[0] + '">' + it[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="cd-wx-note"></div>';
+    wrap.addEventListener('click', function(e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      if (b.hasAttribute('data-wxmode')) {
+        var m = b.getAttribute('data-wxmode');
+        // Switching to Manual starts from whatever the live weather is now.
+        setGameWeather(m, m === 'manual' && gwx.mode === 'auto' ? liveGameWeather() : gwx.kind);
+      } else if (b.hasAttribute('data-wx')) {
+        setGameWeather('manual', b.getAttribute('data-wx'));
+      }
+    });
+    panel.appendChild(wrap);
+    refreshWeatherControl();
   }
 
   var GAME_BUILDINGS = 'castle-drive-buildings';
@@ -1205,7 +1317,7 @@
     st.garageEl.setAttribute('aria-hidden',on?'false':'true');
     st.overlay.querySelector('#cdGarageBtn').setAttribute('aria-expanded',on?'true':'false');
     resetInputs();
-    if(on)refreshGarage();
+    if(on){ refreshGarage(); loadGameWeather(); refreshWeatherControl(); }
   }
   function refreshGarage() {
     var root=st.garageEl;
@@ -2568,7 +2680,7 @@
 
 
   // ---- Game screen weather: rain, snow and fog landing on the phone glass (like the cockpit windshield) ----
-  var gw = { canvas: null, ctx: null, kind: 'clear', drops: [], pool: [], mist: [], t: 0, spawn: 0, last: 0,
+  var gw = { canvas: null, ctx: null, kind: 'clear', drops: [], pool: [], mist: [], t: 0, spawn: 0, last: 0, wind: 0,
     night: null, sprites: {}, w: 0, h: 0, dpr: 1, flash: 0, flashAt: 7, drift: 0, seed: 11, drawn: false };
   function gwRnd() { gw.seed = (gw.seed * 16807) % 2147483647; return (gw.seed - 1) / 2147483646; }
   function gwEnabled() {
@@ -2577,7 +2689,7 @@
   }
   function gwKind() {
     if (!gwEnabled()) return 'clear';
-    var k = grReadWeather();
+    var k = resolveGameWeather();
     return (k === 'rain' || k === 'storm' || k === 'snow' || k === 'fog') ? k : 'clear';
   }
   function gwSprite(kind, night) {
@@ -2588,19 +2700,18 @@
       x.beginPath(); x.ellipse(32, 32, 13, 15, 0, 0, TAU);
       if (night) {
         var g = x.createRadialGradient(32, 34, 2, 32, 32, 16);
-        g.addColorStop(0, 'rgba(255,214,140,.30)'); g.addColorStop(1, 'rgba(255,200,120,.06)');
-        g.addColorStop(0.75, 'rgba(255,226,170,.22)');
+        g.addColorStop(0, 'rgba(255,236,200,.42)'); g.addColorStop(0.7, 'rgba(255,222,165,.30)'); g.addColorStop(1, 'rgba(255,210,140,.16)');
         x.fillStyle = g; x.fill();
-        x.lineWidth = 2.2; x.strokeStyle = 'rgba(255,236,205,.62)'; x.stroke();
+        x.lineWidth = 2.6; x.strokeStyle = 'rgba(255,240,215,.88)'; x.stroke();
         // shaded lower rim gives the bead a glassy, lens-like depth
         x.beginPath(); x.ellipse(32, 32, 12, 14, 0, 0.25, Math.PI - 0.25);
         x.lineWidth = 2.2; x.strokeStyle = 'rgba(40,30,20,.45)'; x.stroke();
         x.fillStyle = 'rgba(255,240,205,.95)';
       } else {
         var g2 = x.createRadialGradient(30, 30, 2, 32, 32, 16);
-        g2.addColorStop(0, 'rgba(255,255,255,.62)'); g2.addColorStop(1, 'rgba(210,200,185,.30)');
+        g2.addColorStop(0, 'rgba(255,255,255,.80)'); g2.addColorStop(1, 'rgba(225,218,205,.50)');
         x.fillStyle = g2; x.fill();
-        x.lineWidth = 2.6; x.strokeStyle = 'rgba(70,52,40,.50)'; x.stroke();
+        x.lineWidth = 3.2; x.strokeStyle = 'rgba(52,38,28,.82)'; x.stroke();
         x.beginPath(); x.ellipse(32, 32, 11.5, 13.5, 0, 0.2, Math.PI - 0.2);
         x.lineWidth = 2.4; x.strokeStyle = 'rgba(120,60,46,.40)'; x.stroke();
         x.fillStyle = '#FFFFFF';
@@ -2655,7 +2766,7 @@
     d.x = -10 + gwRnd() * (w + 20);
     d.y = -10 + gwRnd() * (h + 20);
     var big = gwRnd();
-    d.s = kind === 'snow' ? 3.4 + big * big * 6 : (2.4 + big * big * 4.6) * (storm ? 1.15 : 1);
+    d.s = kind === 'snow' ? 3.4 + big * big * 6 : (3.0 + big * big * 5.0) * (storm ? 1.15 : 1);
     d.age = age || 0;
     d.life = kind === 'snow' ? 5 + gwRnd() * 4 : 2.2 + gwRnd() * 3.2;
     d.trail = 0; d.phase = gwRnd() * 6.28; d.slide = gwRnd() < 0.45;
@@ -2695,9 +2806,9 @@
       d.age += dt;
       var alive = d.age < d.life;
       if (snow) {
-        // Snow settles on the glass, then is brushed back by the airflow; gentle sway when slow.
-        var sv = 8 + 230 * k * k;
-        d.vx = bx * sv; d.vy = by * sv + 10 * (1 - k);
+        // Snowflakes fall gently onto and past the screen, swaying; speed brushes them back.
+        var sv = 230 * k * k;
+        d.vx = bx * sv; d.vy = by * sv + (16 + d.s * 3) * (1 - 0.6 * k);
         d.x += d.vx * dt + Math.sin(d.age * 1.3 + d.phase) * 7 * (1 - k) * dt;
         d.y += d.vy * dt;
         d.trail = Math.min(40, 46 * k);
@@ -2714,6 +2825,7 @@
         var wob = Math.sin(d.age * 5 + d.phase) * 0.10 * k; // slight sideways wander, like real rivulets
         var cs = Math.cos(wob), sn = Math.sin(wob);
         d.vx = (bx * cs - by * sn) * sp; d.vy = (bx * sn + by * cs) * sp;
+        if (kind === 'storm') { d.x += gw.wind * dt; d.vx = d.vx * 0.8 + gw.wind * 0.6; } // storm wind pushes drops sideways
         d.x += d.vx * dt; d.y += d.vy * dt;
         d.trail = Math.min(16 + 150 * k, d.trail + sp * dt * 0.9);
         d.life = Math.max(d.life, d.age + 0.6);
@@ -2723,7 +2835,8 @@
     }
     gw.drops.length = keep;
     if (kind === 'storm') {
-      if (gw.flash <= 0 && gw.t >= gw.flashAt) gw.flash = 0.0001;
+      gw.wind = Math.sin(gw.t * 0.45) * 38 + Math.sin(gw.t * 1.3) * 14; // gusting crosswind
+      if (gw.flash <= 0 && gw.t >= gw.flashAt) { gw.flash = 0.0001; thunderRoll(0.6 + gwRnd() * 1.4); }
       if (gw.flash > 0) {
         gw.flash += dt;
         if (gw.flash > 0.7) { gw.flash = 0; gw.flashAt = gw.t + 8 + gwRnd() * 9; }
@@ -2739,10 +2852,15 @@
     if (kind === 'fog') {
       // Fog on the glass: soft mist, thicker toward the edges, slowly breathing.
       var a = Math.min(1, gw.drift / 1.5);
-      var edge = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.max(w, h) * 0.72);
       var fc = night ? '200,184,150' : '232,226,214';
-      edge.addColorStop(0, 'rgba(' + fc + ',' + (0.05 * a).toFixed(3) + ')');
-      edge.addColorStop(1, 'rgba(' + fc + ',' + ((night ? 0.30 : 0.42) * a).toFixed(3) + ')');
+      var depth = ctx.createLinearGradient(0, 0, 0, h);
+      depth.addColorStop(0, 'rgba(' + fc + ',' + ((night ? 0.46 : 0.58) * a).toFixed(3) + ')');
+      depth.addColorStop(0.45, 'rgba(' + fc + ',' + ((night ? 0.22 : 0.30) * a).toFixed(3) + ')');
+      depth.addColorStop(1, 'rgba(' + fc + ',' + ((night ? 0.08 : 0.12) * a).toFixed(3) + ')');
+      ctx.fillStyle = depth; ctx.fillRect(0, 0, w, h);
+      var edge = ctx.createRadialGradient(w / 2, h * 0.62, Math.min(w, h) * 0.35, w / 2, h * 0.62, Math.max(w, h) * 0.75);
+      edge.addColorStop(0, 'rgba(' + fc + ',0)');
+      edge.addColorStop(1, 'rgba(' + fc + ',' + ((night ? 0.16 : 0.22) * a).toFixed(3) + ')');
       ctx.fillStyle = edge; ctx.fillRect(0, 0, w, h);
       for (i = 0; i < gw.mist.length; i++) {
         var m = gw.mist[i];
@@ -2823,7 +2941,7 @@
     if (kind === 'storm' && gw.flash > 0) {
       var ft = gw.flash;
       var fl = ft < 0.07 ? ft / 0.07 : ft < 0.18 ? 1 - (ft - 0.07) / 0.11 * 0.6 : ft < 0.26 ? 0.4 + (ft - 0.18) / 0.08 * 0.4 : Math.max(0, 0.8 * (1 - (ft - 0.26) / 0.44));
-      ctx.fillStyle = 'rgba(' + (night ? '255,226,170' : '255,250,235') + ',' + (fl * 0.10).toFixed(3) + ')';
+      ctx.fillStyle = 'rgba(' + (night ? '255,236,200' : '255,250,235') + ',' + (fl * (night ? 0.24 : 0.30)).toFixed(3) + ')';
       ctx.fillRect(0, 0, w, h);
     }
   }
@@ -3119,6 +3237,7 @@
 
     injectStyles();
     loadSoundPrefs();
+    loadGameWeather();
     try { if (typeof window.closeRoutePanel === 'function') window.closeRoutePanel(); } catch (e) {}
     try { if (typeof window.dismissSplash === 'function') window.dismissSplash(true); } catch (e) {}
 
