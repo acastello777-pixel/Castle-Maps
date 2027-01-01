@@ -93,34 +93,34 @@
   function easterArt(svg, night) {
     var g = backLayer(svg);
     if (!g) return null;
-    var hill = night ? '#2A231C' : '#E3D2B6';
-    var hillEdge = night ? '#6E5A40' : '#B98A6A';
-    var sil = night ? '#0F0C09' : '#6B4A38';
-    var glow = night ? '#F3C98B' : '#F6B77A';
+    var hill = night ? '#211B15' : '#CFAF8E';
+    var hill2 = night ? '#2E251D' : '#DCC3A5';
+    var edge = night ? '#A9875C' : '#A9785A';
+    var sil = night ? '#0E0B08' : '#5E4030';
+    var glow = night ? '#F6C98A' : '#F2A96A';
     g.innerHTML =
       '<defs>' +
-        '<radialGradient id="castle-easter-dawn"><stop offset="0" stop-color="' + glow + '" stop-opacity="' + (night ? '.42' : '.62') + '"/><stop offset=".55" stop-color="' + glow + '" stop-opacity="' + (night ? '.14' : '.22') + '"/><stop offset="1" stop-color="' + glow + '" stop-opacity="0"/></radialGradient>' +
-        '<linearGradient id="castle-easter-ray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + glow + '" stop-opacity="0"/><stop offset="1" stop-color="' + glow + '" stop-opacity="' + (night ? '.16' : '.28') + '"/></linearGradient>' +
+        '<radialGradient id="castle-easter-dawn"><stop offset="0" stop-color="' + (night ? '#FFE2B0' : '#FFE3B8') + '" stop-opacity="' + (night ? '.78' : '.95') + '"/><stop offset=".3" stop-color="' + glow + '" stop-opacity="' + (night ? '.48' : '.65') + '"/><stop offset=".65" stop-color="' + glow + '" stop-opacity="' + (night ? '.18' : '.28') + '"/><stop offset="1" stop-color="' + glow + '" stop-opacity="0"/></radialGradient>' +
+        '<linearGradient id="castle-easter-base" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--camp-hill)"/><stop offset=".72" style="stop-color:var(--camp-ground)"/><stop offset="1" style="stop-color:var(--camp-ground)" stop-opacity="0"/></linearGradient>' +
+        '<linearGradient id="castle-easter-tomb-light" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + (night ? '#FFE8B8' : '#FFF8E6') + '"/><stop offset="1" stop-color="' + (night ? '#D9A968' : '#F3D7AC') + '"/></linearGradient>' +
       '</defs>' +
-      // Dawn glow rising behind the hill, with a few soft rays.
-      '<ellipse cx="45" cy="292" rx="62" ry="50" fill="url(#castle-easter-dawn)" stroke="none"/>' +
-      '<g fill="url(#castle-easter-ray)" stroke="none" opacity=".9">' +
-        '<path d="M45 290 L30 222 L38 222 Z"/><path d="M45 290 L43 216 L48 216 Z"/><path d="M45 290 L54 222 L61 223 Z"/>' +
+      // Sunrise behind the distant hill.
+      '<ellipse cx="39" cy="265" rx="86" ry="76" fill="url(#castle-easter-dawn)" stroke="none"/>' +
+      '<circle cx="36" cy="270" r="17" fill="' + (night ? '#F3D3A0' : '#F8D4A8') + '" opacity="' + (night ? '.55' : '.8') + '" stroke="none"/>' +
+      // A low distant ridge carries both the cross and the tomb, above the trees.
+      '<path d="M0 298 C18 294 44 295 62 296 C80 294 98 296 116 299 L112 304 C88 303 40 304 0 304 Z" fill="' + hill2 + '" stroke="none"/>' +
+      '<path id="castle-easter-hill" d="M0 302 C12 300 17 282 27 272 C32 266 41 265 47 271 C57 280 62 295 76 301 Z" fill="' + hill + '" stroke="' + edge + '" stroke-width=".9" stroke-linejoin="round"/>' +
+      '<path id="castle-easter-cross" d="M35.2 268 L35.2 234 L26.5 234 L26.5 230.8 L35.2 230.8 L35.2 219 L38.6 219 L38.6 230.8 L47.3 230.8 L47.3 234 L38.6 234 L38.6 268 Z" fill="' + sil + '" stroke="' + (night ? '#C9A878' : sil) + '" stroke-width="' + (night ? '.65' : '.3') + '" stroke-linejoin="round"/>' +
+      // Beside the hill: an empty rock tomb, with its round stone rolled to the side.
+      '<g id="castle-easter-tomb" transform="translate(158 0) scale(-1 1)">' +
+        '<path d="M58 302 L60 286 C61 276 67 270 76 269 C86 268 94 274 97 283 L102 302 Z" fill="' + hill2 + '" stroke="' + edge + '" stroke-width=".9" stroke-linejoin="round"/>' +
+        '<path d="M66 269 L70 276 M91 276 L87 280 M62 291 L65 289" fill="none" stroke="' + edge + '" stroke-width=".6" opacity=".65"/>' +
+        '<path d="M70 302 L70 286 C70 273 85 273 85 286 L85 302 Z" fill="url(#castle-easter-tomb-light)" stroke="' + sil + '" stroke-width=".9"/>' +
+        '<path d="M72.5 302 L72.5 286.5 C72.5 277.5 82.5 277.5 82.5 286.5 L82.5 302 Z" fill="' + (night ? '#3C2D1D' : '#8A654B') + '" stroke="none" opacity=".55"/>' +
+        '<circle cx="105" cy="295.5" r="6.5" fill="' + (night ? '#4A3C2E' : '#E8D6BA') + '" stroke="' + sil + '" stroke-width=".9"/>' +
+        '<path d="M101.5 294 A4 4 0 0 1 107.5 292" fill="none" stroke="' + edge + '" stroke-width=".7"/>' +
       '</g>' +
-      // The hill, in the ridge line style.
-      '<path d="M4 322 C14 318 22 300 36 293 C42 290 50 290 56 293 C68 300 76 316 88 321 Z" fill="' + hill + '" stroke="' + hillEdge + '" stroke-width=".8" opacity=".98"/>' +
-      // Three crosses on the hill, the centre one tallest.
-      '<g fill="' + sil + '" stroke="none">' +
-        '<path d="M44.1 292 L45.9 292 L45.9 262 L44.1 262 Z M39.5 268.2 L50.5 268.2 L50.5 270 L39.5 270 Z"/>' +
-        '<path d="M31.4 297.5 L32.6 297.5 L32.6 276 L31.4 276 Z M28.2 280.6 L35.8 280.6 L35.8 281.9 L28.2 281.9 Z" opacity=".9"/>' +
-        '<path d="M57.4 297.5 L58.6 297.5 L58.6 276 L57.4 276 Z M54.2 280.6 L61.8 280.6 L61.8 281.9 L54.2 281.9 Z" opacity=".9"/>' +
-      '</g>' +
-      // Next to the hill: the empty tomb, stone rolled away, soft light from within.
-      '<path d="M14 334 C14 322 22 316 32 316 C42 316 50 322 50 334 Z" fill="' + hill + '" stroke="' + hillEdge + '" stroke-width=".8"/>' +
-      '<path d="M25 334 L25 327.5 A4.2 4.2 0 0 1 33.4 327.5 L33.4 334 Z" fill="' + (night ? '#F8DDA6' : '#FFF3D6') + '" stroke="none" opacity="' + (night ? '.92' : '.98') + '"/>' +
-      '<path d="M25 334 L25 327.5 A4.2 4.2 0 0 1 33.4 327.5 L33.4 334" fill="none" stroke="' + sil + '" stroke-width=".9"/>' +
-      '<circle cx="55.5" cy="330.2" r="4" fill="' + (night ? '#3A3128' : '#D9C6A6') + '" stroke="' + sil + '" stroke-width=".8"/>' +
-      '<path d="M53.5 328.4 A2.6 2.6 0 0 1 56.6 327.6" fill="none" stroke="' + hillEdge + '" stroke-width=".6"/>';
+      '<path d="M0 302.3 C28 301 62 302.5 113 302.2" fill="none" stroke="' + edge + '" stroke-width=".8" opacity=".7"/>';
     return g;
   }
 
@@ -230,6 +230,11 @@
   }
 
   function startScene(plan) {
+    // introfix builds the map first and starts the intro through this gate; wait for it when present.
+    if (window.CastleIntroGate && !window.CastleIntroGate.released() && !window.CastleSkipIntro) {
+      window.CastleIntroGate.hold(function () { startScene(plan); });
+      return;
+    }
     var screen = document.getElementById('splashScreen');
     var svg = document.getElementById('cm-emblem');
     if (!splashAlive(screen) || !svg || window.CastleSkipIntro) return;
@@ -303,7 +308,7 @@
       S.rockets = [];
       S.sparks = [];
       for (i = 0; i < 240; i++) S.sparks.push({ live: false });
-      var pal = kind === 'july4' ? ['#F4F1EA', '#E2554F', '#6E8FD6', '#FFFFFF', '#D94A45'] :
+      var pal = kind === 'july4' ? (night ? ['#F4F1EA', '#E2554F', '#6E8FD6', '#FFFFFF', '#D94A45'] : ['#B83A32', '#315A9E', '#A62B22', '#3E67AA', '#C94A40']) :
         night ? ['#FFD27A', '#F6E7C1', '#FFC24A', '#FFF4D6', '#E9A63B'] : ['#C8922F', '#D9A441', '#B5651D', '#E0B85A', '#A62B22'];
       S.palette = pal;
       var spots = [[.24, .16], [.74, .13], [.5, .09], [.3, .24], [.7, .22], [.52, .18]];
