@@ -55,7 +55,7 @@ self.addEventListener('activate', function(event) {
           var requests = await old.keys();
           for (var j = 0; j < requests.length; j++) {
             var req = requests[j];
-            if (MAP_LIBRARY.indexOf(req.url) !== -1 || FONT_ORIGINS.indexOf(new URL(req.url).origin) !== -1) {
+            if (MAP_LIBRARY.indexOf(req.url) !== -1 || FONT_ORIGINS.indexOf(new URL(req.url).origin) !== -1 || req.url === appUrl('./vendor/three.module.min.js')) {
               if (!(await current.match(req))) {
                 var saved = await old.match(req);
                 if (saved) await current.put(req, saved);
@@ -305,6 +305,25 @@ self.addEventListener('fetch', function(event) {
 
   if (isIndex || cleanUrl === appUrl('./manifest.json') || cleanUrl === appUrl('./sw.js') || cleanUrl === appUrl('./castle-drive.js') || cleanUrl === appUrl('./castle-rally.js')) {
     networkFirst(event, isIndex ? appUrl('./index.html') : cleanUrl, isIndex);
+    return;
+  }
+
+  // Cache the 3D library only after the player first opens the rally track.
+  if (cleanUrl === appUrl('./vendor/three.module.min.js')) {
+    event.respondWith(
+      caches.open(CACHE_VERSION).then(function(cache) {
+        return cache.match(cleanUrl).then(function(cached) {
+          if (cached) return cached;
+          return fetch(request).then(function(response) {
+            if (cacheable(response)) {
+              var saving = cache.put(cleanUrl, response.clone()).catch(function() {});
+              return saving.then(function() { return response; });
+            }
+            return response;
+          });
+        });
+      })
+    );
     return;
   }
 

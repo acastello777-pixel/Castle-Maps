@@ -219,7 +219,7 @@
     return track;
   }
 
-  function nearestTrackSample(x, y, hintIdx) {
+  function nearestTrackSample(x, y, hintIdx, out) {
     var tr = buildTrack();
     var samples = tr.samples, n = tr.n;
     var bestIdx = 0, bestD2 = 1e18;
@@ -232,7 +232,7 @@
         if (d2 < bestD2) { bestD2 = d2; bestIdx = idx; }
       }
       if (bestD2 < 2400) {
-        return makeTrackQuery(samples, bestIdx, x, y);
+        return makeTrackQuery(samples, bestIdx, x, y, out);
       }
     }
     for (var i = 0; i < n; i++) {
@@ -240,23 +240,24 @@
       var d22 = dx2 * dx2 + dy2 * dy2;
       if (d22 < bestD2) { bestD2 = d22; bestIdx = i; }
     }
-    return makeTrackQuery(samples, bestIdx, x, y);
+    return makeTrackQuery(samples, bestIdx, x, y, out);
   }
 
-  function makeTrackQuery(samples, idx, x, y) {
+  var queryBefore = {}, queryAfter = {}, idleInput = { steer: 0, gas: 0, brake: 0, handbrake: false };
+  function makeTrackQuery(samples, idx, x, y, out) {
     var s = samples[idx];
     var dx = x - s.x, dy = y - s.y;
     var signedLat = dx * s.nx + dy * s.ny;
     var dist = Math.abs(signedLat);
     var surf = dist <= TRACK_HALF_W ? s.surface : 'offtrack';
-    return {
-      idx: idx,
-      sample: s,
-      sNorm: s.sNorm,
-      signedLat: signedLat,
-      dist: dist,
-      surface: surf
-    };
+    var result = out || {};
+    result.idx = idx;
+    result.sample = s;
+    result.sNorm = s.sNorm;
+    result.signedLat = signedLat;
+    result.dist = dist;
+    result.surface = surf;
+    return result;
   }
 
   function traceLoopPath(ctx, samples, scale, offsetDist) {
@@ -596,6 +597,7 @@
     p.life = 0; p.maxLife = maxLife;
     p.kind = kind;
     p.alpha = 1;
+    p.height = roadProfile ? elevation(x, y, st.trackIdx, true) : 0;
   }
 
   var MAX_SKIDS = 420;
@@ -613,6 +615,8 @@
     s.angle = angle;
     s.surface = surface;
     s.alpha = clamp(strength, 0.15, 0.75);
+    s.height = roadProfile ? (st.ground || 0) : 0;
+    s.slope = Math.tan(st.bodyPitch || 0);
   }
 
   // Screen-space rain droplets pool
@@ -743,6 +747,7 @@
     st.dustAccum = 0;
     for (var i = 0; i < MAX_PARTICLES; i++) particles[i].active = false;
     for (var j = 0; j < MAX_SKIDS; j++) skids[j].active = false;
+    resetVertical();
   }
 
   // ---- HUD & Styles ----
@@ -842,22 +847,1283 @@
     lapEl = null; timerEl = null; bestEl = null; surfEl = null;
   }
 
+  function setHudText(el, value) { if (el && el.textContent !== value) el.textContent = value; }
   function syncHudDom() {
     if (host && host.setHudSpeed) {
       host.setHudSpeed(Math.round(Math.abs(st.speed) * 2.23694));
     }
-    if (lapEl) lapEl.textContent = String(st.lap);
-    if (timerEl) timerEl.textContent = fmtTime(st.lapTime);
-    if (bestEl) bestEl.textContent = fmtTime(st.bestLap);
-    if (surfEl) {
-      surfEl.textContent = st.airborne ? 'AIR' : (SURFACES[st.surface] ? SURFACES[st.surface].label : 'GRAVEL');
+    setHudText(lapEl, String(st.lap));
+    setHudText(timerEl, fmtTime(st.lapTime));
+    setHudText(bestEl, fmtTime(st.bestLap));
+    setHudText(surfEl, st.airborne ? 'AIR' : (SURFACES[st.surface] ? SURFACES[st.surface].label : 'GRAVEL'));
+  }
+
+  // ---- True 3D rally stage (three.js, loaded only on entry) ----------------
+  var THREE = null, threeLoading = null, R3 = null;
+  var SCRIPT_BASE = (function() {
+    try {
+      var cs = document.currentScript;
+      return new URL('.', cs && cs.src ? cs.src : location.href).href;
+    } catch (e) { return './'; }
+  })();
+
+  function prepare() {
+    if (THREE) return Promise.resolve(true);
+    if (threeLoading) return threeLoading;
+    threeLoading = import(new URL('vendor/three.module.min.js', SCRIPT_BASE).href).then(function(mod) {
+      THREE = mod; threeLoading = null; return true;
+    }, function(err) {
+      threeLoading = null; throw err;
+    });
+    return threeLoading;
+  }
+
+  var roadProfile = null, PROFILE_N = 0;
+  var HQ = { idx: 0, sn: 0, lat: 0, dist: 0 };
+  var CRESTS = [
+    { at: .075, width: 48, height: 5.5 },
+    { at: .145, width: 55, height: -3.5 },
+    { at: .300, width: 43, height: 5.0 },
+    { at: .555, width: 45, height: 5.5 },
+    { at: .715, width: 42, height: 4.5 },
+    { at: .778, width: 30, height: -2.2 },
+    { at: .955, width: 50, height: 3.8 }
+  ];
+
+  function smooth3(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+  function trackDelta(a, b) {
+    var d = a - b;
+    if (d > .5) d -= 1; else if (d < -.5) d += 1;
+    return d;
+  }
+
+  function wildHeight(x, y) {
+    return 13 + 8 * Math.sin(x * .0052 + 1.2) * Math.cos(y * .0061 - .3)
+      + 5 * Math.sin(x * .011 + y * .008 + .7)
+      + 2.4 * Math.sin(x * .024 - y * .019)
+      + 1.1 * Math.cos(x * .047 + y * .038);
+  }
+
+  function initElevation() {
+    if (roadProfile) return;
+    var tr = buildTrack();
+    // Add a third ramp on the north-western part of the stage.
+    if (JUMPS.length < 3) JUMPS.push({ name: 'Forest Jump', sStart: .525, sCrest: .555, sEnd: .585, slope: .27, rampH: 2.8 });
+    // Keep the third ramp ahead of the mud and remove the conflicting forest crest.
+    for (var j = 0; j < JUMPS.length; j++) {
+      JUMPS[j].sStart = JUMPS[j].sCrest - 24 / tr.totalLen;
+      JUMPS[j].sEnd = JUMPS[j].sCrest + 48 / tr.totalLen;
+      JUMPS[j].rampH = j === 0 ? 3.2 : 2.8;
+      JUMPS[j].slope = .27;
     }
+    CRESTS[3].height = 1.5;
+    // Match the water handling zone to the visible creek.
+    for (var zwi = 0; zwi < ZONES.length; zwi++) if (ZONES[zwi].type === 'water') {
+      ZONES[zwi].start = .778 - 22 / tr.totalLen;
+      ZONES[zwi].end = .778 + 22 / tr.totalLen;
+    }
+    for (var zsi = 0; zsi < tr.n; zsi++) tr.samples[zsi].surface = surfaceAtSNorm(tr.samples[zsi].sNorm);
+
+    PROFILE_N = Math.ceil(tr.totalLen);
+    roadProfile = new Float32Array(PROFILE_N + 1);
+    for (var i = 0; i <= PROFILE_N; i++) {
+      var sn = i / PROFILE_N, a = sn * Math.PI * 2;
+      var h = 11 + 5.0 * Math.sin(a * 2 + .4) + 3.3 * Math.sin(a * 3 + 1.7) + 1.6 * Math.sin(a * 7 + .2);
+      for (var c = 0; c < CRESTS.length; c++) {
+        var cr = CRESTS[c], d = trackDelta(sn, cr.at) * tr.totalLen / cr.width;
+        h += cr.height * Math.exp(-.5 * d * d);
+      }
+      // Gentle landing mounds just beyond each ramp.
+      for (var k = 0; k < JUMPS.length; k++) {
+        var jd = trackDelta(sn, JUMPS[k].sCrest) * tr.totalLen;
+        var ld = (jd - 48) / 22;
+        h -= 1.5 * Math.exp(-.5 * ((jd - 20) / 17) * ((jd - 20) / 17));
+        h += 1.8 * Math.exp(-.5 * ld * ld);
+      }
+      roadProfile[i] = h;
+    }
+    // Level the creek ford so the water covers the entire crossing.
+    var fordHeight = roadProfile[Math.round(.778 * PROFILE_N)];
+    for (var fi = 0; fi <= PROFILE_N; fi++) {
+      var fd = Math.abs(trackDelta(fi / PROFILE_N, .778)) * tr.totalLen;
+      if (fd < 100) roadProfile[fi] = lerp(fordHeight, roadProfile[fi], smooth3((fd - 32) / 68));
+    }
+  }
+
+  function baseRoad(sn) {
+    sn = sn - Math.floor(sn);
+    var f = sn * PROFILE_N, i = Math.floor(f);
+    if (i >= PROFILE_N) return roadProfile[0];
+    return roadProfile[i] + (roadProfile[i + 1] - roadProfile[i]) * (f - i);
+  }
+
+  function rampElevation(sn) {
+    for (var i = 0; i < JUMPS.length; i++) {
+      var j = JUMPS[i];
+      if (sn >= j.sStart && sn <= j.sCrest) {
+        var t = (sn - j.sStart) / (j.sCrest - j.sStart);
+        return j.rampH * t * t * (1.65 - .65 * t);
+      }
+    }
+    return 0;
+  }
+
+  function locateHeight(x, y, hint) {
+    var tr = track, arr = tr.samples, n = tr.n;
+    var best = 0, bd = Infinity, i, dx, dy, d;
+    if (typeof hint === 'number' && hint >= 0) {
+      for (var o = -12; o <= 12; o++) {
+        i = (hint + o + n) % n;
+        dx = x - arr[i].x; dy = y - arr[i].y; d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = i; }
+      }
+    }
+    if (typeof hint !== 'number' || hint < 0 || bd > 2500) {
+      bd = Infinity;
+      for (i = 0; i < n; i += 4) {
+        dx = x - arr[i].x; dy = y - arr[i].y; d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = i; }
+      }
+      var coarse = best;
+      for (var r = -4; r <= 4; r++) {
+        i = (coarse + r + n) % n;
+        dx = x - arr[i].x; dy = y - arr[i].y; d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = i; }
+      }
+    }
+    var a = arr[best];
+    var along = (x - a.x) * a.tx + (y - a.y) * a.ty;
+    var i0 = along < 0 ? (best - 1 + n) % n : best;
+    var i1 = i0 + 1 === n ? 0 : i0 + 1;
+    var p = arr[i0], q = arr[i1];
+    var sx = q.x - p.x, sy = q.y - p.y;
+    var ll = sx * sx + sy * sy || 1;
+    var t = clamp(((x - p.x) * sx + (y - p.y) * sy) / ll, 0, 1);
+    var cx = p.x + sx * t, cy = p.y + sy * t;
+    dx = x - cx; dy = y - cy;
+    HQ.idx = best;
+    HQ.sn = (p.s + t * Math.sqrt(ll)) / tr.totalLen;
+    HQ.lat = (dx * -sy + dy * sx) / Math.sqrt(ll);
+    HQ.dist = Math.sqrt(dx * dx + dy * dy);
+    return HQ;
+  }
+
+  function elevation(x, y, hint, includeRamp) {
+    var h = locateHeight(x, y, hint);
+    var road = baseRoad(h.sn);
+    var d = h.dist;
+    if (includeRamp) road += rampElevation(h.sn) * (1 - smooth3((d - TRACK_HALF_W) / 5));
+    if (d <= 16.5) return road;
+    var blend = smooth3((d - 16.5) / 85);
+    var rough = (Math.sin(x * .083 + y * .031) + Math.cos(y * .071 - x * .027)) * .32;
+    return lerp(road, wildHeight(x, y), blend) + rough * smooth3((d - 16.5) / 12);
+  }
+
+  var trackPoint = { x: 0, y: 0, nx: 0, ny: 0, tx: 0, ty: 0 };
+  function pointOnTrack(sn, out) {
+    var tr = track, arr = tr.samples;
+    sn -= Math.floor(sn);
+    var d = sn * tr.totalLen, lo = 0, hi = tr.n - 1;
+    while (lo < hi) {
+      var mid = (lo + hi + 1) >> 1;
+      if (arr[mid].s <= d) lo = mid; else hi = mid - 1;
+    }
+    var a = arr[lo], b = arr[lo + 1 === tr.n ? 0 : lo + 1];
+    var end = lo + 1 === tr.n ? tr.totalLen : b.s;
+    var t = clamp((d - a.s) / Math.max(.001, end - a.s), 0, 1);
+    out.x = lerp(a.x, b.x, t); out.y = lerp(a.y, b.y, t);
+    var tx = lerp(a.tx, b.tx, t), ty = lerp(a.ty, b.ty, t), len = Math.sqrt(tx * tx + ty * ty) || 1;
+    out.tx = tx / len; out.ty = ty / len;
+    out.nx = -out.ty; out.ny = out.tx;
+    return out;
+  }
+
+  function resetVertical() {
+    initElevation();
+    st.ground = elevation(st.x, st.y, st.trackIdx, true);
+    st.worldY = st.ground;
+    st.z = 0; st.vz = 0;
+    st.bodyPitch = 0; st.bodyRoll = 0;
+    st.camHeight = st.worldY;
+    st.camX = st.x; st.camY = st.y; st.camAngle = st.heading;
+    st.camAngleVel = 0; st.camSpeed = 0; st.camLift = 0;
+    st.prevVerticalSurface = st.sNorm;
+    st.vertPrevS = st.sNorm;
+    st.airTime = 0; st.coolLand = 0;
+    st.prevSpeed3 = 0;
+  }
+
+  function landingBurst(impact) {
+    st.squashVel = -clamp(impact * .065, .22, .65);
+    st.squash = Math.min(st.squash, -.015);
+    st.shake = clamp(impact * .28, .7, 2.8);
+    var kind = st.surface === 'water' ? 'water' : (st.surface === 'mud' ? 'mud' : 'dust');
+    for (var b = 0; b < 20; b++) {
+      var a = b / 20 * Math.PI * 2 + fastRand() * .3;
+      var sp = 3 + fastRand() * 7;
+      spawnParticle(st.x + (fastRand() - .5) * 2, st.y + (fastRand() - .5) * 2,
+        st.vx * .25 + Math.cos(a) * sp, st.vy * .25 + Math.sin(a) * sp,
+        1.2 + fastRand() * 1.2, 2.4, .45 + fastRand() * .4, kind);
+    }
+  }
+
+  function stepVertical3(dt) {
+    var ground = elevation(st.x, st.y, st.trackIdx, true);
+    var sn = HQ.sn, dist = HQ.dist;
+    var prev = st.prevVerticalSurface;
+    var delta = trackDelta(sn, prev);
+    var launch = null;
+    if (delta > 0 && delta < .03 && dist <= TRACK_HALF_W + 1) {
+      for (var j = 0; j < JUMPS.length; j++) {
+        var jp = JUMPS[j];
+        if (prev <= jp.sCrest && sn >= jp.sCrest) launch = jp;
+        else {
+          // Crossing exactly between the stored positions is handled above.
+        }
+      }
+    }
+    var horizontal = Math.hypot(st.vx, st.vy);
+    st.coolLand = Math.max(0, (st.coolLand || 0) - dt);
+
+    if (!st.airborne && launch && horizontal > 9) {
+      st.airborne = true;
+      st.worldY = Math.max(st.worldY, baseRoad(launch.sCrest) + launch.rampH);
+      st.vz = clamp(horizontal * launch.slope, 4.5, 11.5);
+      st.jumpCount++;
+      st.airTime = 0;
+    } else if (!st.airborne) {
+      var predicted = st.worldY + st.vz * dt - .5 * 12.5 * dt * dt;
+      // Fast crests let the suspension unload and the car leave the ground.
+      if (horizontal > 19 && st.coolLand <= 0 && st.vz > 1.2 && predicted - ground > .12 && rampElevation(sn) === 0) {
+        st.airborne = true;
+        st.worldY = predicted;
+        st.vz -= 12.5 * dt;
+        st.jumpCount++;
+        st.airTime = 0;
+      } else {
+        var newVz = (ground - st.worldY) / dt;
+        st.vz = lerp(st.vz, clamp(newVz, -16, 16), 1 - Math.exp(-18 * dt));
+        st.worldY = ground;
+      }
+    } else {
+      st.airTime += dt;
+      st.vz -= 12.5 * dt;
+      st.worldY += st.vz * dt;
+    }
+
+    if (st.airborne && st.airTime > .06 && st.worldY <= ground) {
+      var impact = Math.max(0, st.vz * -1);
+      st.worldY = ground;
+      st.vz = 0;
+      st.airborne = false;
+      st.wasAirborne = true;
+      st.coolLand = .45;
+      landingBurst(impact);
+    }
+    if (!st.airborne) {
+      // Keep wheels on the road after normal contact.
+      st.worldY = ground;
+    }
+    st.ground = ground;
+    st.z = Math.max(0, st.worldY - ground);
+    if (st.airborne && st.z > st.maxAirZ) st.maxAirZ = st.z;
+    st.prevVerticalSurface = sn;
+
+    // Body attitude sampled at the front, rear and sides of the chassis.
+    var fx = Math.sin(st.heading), fy = -Math.cos(st.heading);
+    var rx = Math.cos(st.heading), ry = Math.sin(st.heading);
+    var pitchTarget, rollTarget;
+    var acceleration = clamp((st.speed - (st.prevSpeed3 || 0)) / dt, -40, 40);
+    st.prevSpeed3 = st.speed;
+    if (st.airborne) {
+      pitchTarget = clamp(Math.atan2(st.vz, Math.max(horizontal, 8)) * .65, -.28, .30);
+      rollTarget = 0;
+    } else {
+      var front = elevation(st.x + fx * 1.35, st.y + fy * 1.35, st.trackIdx, true);
+      var rear = elevation(st.x - fx * 1.35, st.y - fy * 1.35, st.trackIdx, true);
+      var right = elevation(st.x + rx * .85, st.y + ry * .85, st.trackIdx, true);
+      var left = elevation(st.x - rx * .85, st.y - ry * .85, st.trackIdx, true);
+      pitchTarget = Math.atan2(front - rear, 2.7) + acceleration * .0018;
+      rollTarget = Math.atan2(right - left, 1.7) + st.steer * clamp(st.speed / 25, 0, 1) * .065;
+      if (st.surface === 'gravel' || st.surface === 'mud' || st.surface === 'offtrack') {
+        var rough = st.surface === 'gravel' ? .009 : .018;
+        pitchTarget += Math.sin(st.lapTime * 31) * rough * clamp(st.speed / 20, 0, 1);
+        rollTarget += Math.sin(st.lapTime * 23 + 1.3) * rough * clamp(st.speed / 20, 0, 1);
+      }
+    }
+    st.bodyPitch += (pitchTarget - st.bodyPitch) * (1 - Math.exp(-(st.airborne ? 5 : 13) * dt));
+    st.bodyRoll += (rollTarget - st.bodyRoll) * (1 - Math.exp(-9 * dt));
+
+    // Gravity slows uphill driving and adds a little speed downhill.
+    if (!st.airborne && Math.abs(st.speed) > 1) {
+      var slope = Math.sin(st.bodyPitch);
+      var change = clamp(-9.81 * slope * dt * .32, -.15, .15);
+      st.vx += fx * change; st.vy += fy * change;
+    }
+  }
+
+  function updateCamera3(dt) {
+    // Keep the car centred; camera rotation and elevation are damped below.
+    st.camX = st.x;
+    st.camY = st.y;
+
+    var target = st.heading;
+    var fwd = st.vx * Math.sin(st.heading) - st.vy * Math.cos(st.heading);
+    if (st.speed > 5 && fwd > 2) {
+      var slip = wrapAngle(Math.atan2(st.vx, -st.vy) - st.heading);
+      if (Math.abs(slip) < 1.25) target += slip * .55;
+    }
+    var diff = wrapAngle(target - st.camAngle), omega = 5.0;
+    var vel = st.camAngleVel || 0, c = vel - omega * diff;
+    var decay = Math.exp(-omega * dt);
+    st.camAngleVel = (vel - omega * c * dt) * decay;
+    st.camAngle = wrapAngle(target + (-diff + c * dt) * decay);
+
+    var sp = clamp((st.speed - 5) / 47, 0, 1);
+    st.camSpeed += (sp - st.camSpeed) * (1 - Math.exp(-2.5 * dt));
+    var heightTarget = st.ground + st.z * .35;
+    st.camHeight += (heightTarget - st.camHeight) * (1 - Math.exp(-5.5 * dt));
+  }
+
+  // Geometry builder used only during scene creation.
+  function makeBuilder(T) {
+    var positions = [], colors = [];
+    var color = new T.Color(), obj = new T.Object3D(), v = new T.Vector3();
+    var B = {
+      tri: function(ax,ay,az,bx,by,bz,cx,cy,cz,col) {
+        color.set(col);
+        positions.push(ax,ay,az,bx,by,bz,cx,cy,cz);
+        for(var i=0;i<3;i++) colors.push(color.r,color.g,color.b);
+      },
+      quad: function(a,b,c,d,col) {
+        B.tri(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2],col);
+        B.tri(a[0],a[1],a[2],c[0],c[1],c[2],d[0],d[1],d[2],col);
+      },
+      add: function(g,col,x,y,z,sx,sy,sz,rx,ry,rz) {
+        obj.position.set(x||0,y||0,z||0);
+        obj.rotation.set(rx||0,ry||0,rz||0);
+        obj.scale.set(sx===undefined?1:sx,sy===undefined?1:sy,sz===undefined?1:sz);
+        obj.updateMatrix();
+        var p=g.attributes.position, idx=g.index;
+        var count=idx?idx.count:p.count;
+        color.set(col);
+        for(var i=0;i<count;i++){
+          v.fromBufferAttribute(p,idx?idx.getX(i):i).applyMatrix4(obj.matrix);
+          positions.push(v.x,v.y,v.z); colors.push(color.r,color.g,color.b);
+        }
+        return B;
+      },
+      merge: function(other) {
+        for(var i=0;i<other.positions.length;i++)positions.push(other.positions[i]);
+        for(var j=0;j<other.colors.length;j++)colors.push(other.colors[j]);
+      },
+      positions:positions, colors:colors,
+      geometry:function() {
+        var g=new T.BufferGeometry();
+        g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+        g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+        g.computeVertexNormals();
+        g.computeBoundingSphere();
+        g.computeBoundingBox();
+        return g;
+      }
+    };
+    return B;
+  }
+
+  function addChunked3D(T,scene,geometry,material,renderOrder) {
+    var pos=geometry.attributes.position,col=geometry.attributes.color,idx=geometry.index;
+    var count=idx?idx.count:pos.count;
+    var chunks=[];
+    for(var c=0;c<4;c++)chunks.push([]);
+    for(var t=0;t<count;t+=3){
+      var a=idx?idx.getX(t):t,b=idx?idx.getX(t+1):t+1,d=idx?idx.getX(t+2):t+2;
+      var x=(pos.getX(a)+pos.getX(b)+pos.getX(d))/3;
+      var z=(pos.getZ(a)+pos.getZ(b)+pos.getZ(d))/3;
+      var ci=(x>=WORLD_W*.5?1:0)+(z>=WORLD_H*.5?2:0);
+      chunks[ci].push(a,b,d);
+    }
+    for(c=0;c<4;c++){
+      var list=chunks[c];if(!list.length)continue;
+      var p=new Float32Array(list.length*3),colors=new Float32Array(list.length*3);
+      for(var k=0;k<list.length;k++){
+        var v=list[k],o=k*3;
+        p[o]=pos.getX(v);p[o+1]=pos.getY(v);p[o+2]=pos.getZ(v);
+        colors[o]=col.getX(v);colors[o+1]=col.getY(v);colors[o+2]=col.getZ(v);
+      }
+      var g=new T.BufferGeometry();
+      g.setAttribute('position',new T.BufferAttribute(p,3));
+      g.setAttribute('color',new T.BufferAttribute(colors,3));
+      g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();
+      var mesh=new T.Mesh(g,material);mesh.renderOrder=renderOrder||0;scene.add(mesh);
+    }
+    geometry.dispose();
+  }
+
+  function init3D() {
+    if(R3)return;
+    var T=THREE, tr=buildTrack();
+    initElevation();
+    var renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+    renderer.setSize(window.innerWidth,window.innerHeight,false);
+    renderer.outputColorSpace=T.SRGBColorSpace;
+    renderer.toneMapping=T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure=1.15;
+    var dom=renderer.domElement;
+    dom.id='cr3dCanvas';
+    dom.setAttribute('aria-hidden','true');
+    dom.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;';
+    host.overlay.insertBefore(dom,host.canvas);
+
+    var scene=new T.Scene();
+    var camera=new T.PerspectiveCamera(72,window.innerWidth/window.innerHeight,.3,1100);
+    scene.background=new T.Color('#d6e2dc');
+    scene.fog=new T.Fog('#d6e2dc',150,650);
+    var hemi=new T.HemisphereLight('#edf4ff','#82765d',1.85);
+    scene.add(hemi);
+    var sun=new T.DirectionalLight('#fff3d8',2.9);
+    sun.position.set(-80,140,60);
+    scene.add(sun);
+    var mat=new T.MeshLambertMaterial({vertexColors:true,flatShading:true});
+    var doubleMat=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide});
+    var rng=seededRand(1983037);
+    var cA=new T.Color(),cB=new T.Color();
+    var i,j,k;
+
+    // Heightmap terrain.
+    var x0=-180,y0=-180,step=12,nx=164,ny=131;
+    var terrainPos=new Float32Array((nx+1)*(ny+1)*3);
+    var terrainCol=new Float32Array((nx+1)*(ny+1)*3);
+    var terrainH=new Float32Array((nx+1)*(ny+1));
+    var grassA=new T.Color('#829b68'),grassB=new T.Color('#a6ad79'),grassC=new T.Color('#718c62');
+    for(j=0;j<=ny;j++)for(i=0;i<=nx;i++){
+      var id=j*(nx+1)+i;
+      var x=x0+i*step,y=y0+j*step;
+      var h=elevation(x,y,-1,false),d=HQ.dist;
+      // Lower terrain beneath the road ribbon to prevent z-fighting.
+      if(d<16.5)h-=1.15;
+      else if(d<29)h-=1.15*(1-smooth3((d-16.5)/12.5));
+      terrainH[id]=h;
+      terrainPos[id*3]=x;terrainPos[id*3+1]=h;terrainPos[id*3+2]=y;
+      var n=.5+.25*Math.sin(x*.018+y*.011)+.25*Math.cos(y*.021-x*.009);
+      cA.copy(grassA).lerp(grassB,clamp(n,0,1));
+      if(h>23)cA.lerp(grassC,clamp((h-23)/16,0,.65));
+      cA.offsetHSL(0,0,(rng()-.5)*.035);
+      terrainCol[id*3]=cA.r;terrainCol[id*3+1]=cA.g;terrainCol[id*3+2]=cA.b;
+    }
+    var terrainIdx=new Uint32Array(nx*ny*6),ti=0;
+    for(j=0;j<ny;j++)for(i=0;i<nx;i++){
+      var a=j*(nx+1)+i,b=a+1,c=a+nx+1,d0=c+1;
+      terrainIdx[ti++]=a;terrainIdx[ti++]=c;terrainIdx[ti++]=b;
+      terrainIdx[ti++]=b;terrainIdx[ti++]=c;terrainIdx[ti++]=d0;
+    }
+    var terrainGeo=new T.BufferGeometry();
+    terrainGeo.setAttribute('position',new T.BufferAttribute(terrainPos,3));
+    terrainGeo.setAttribute('color',new T.BufferAttribute(terrainCol,3));
+    terrainGeo.setIndex(new T.BufferAttribute(terrainIdx,1));
+    terrainGeo.computeVertexNormals();terrainGeo.computeBoundingSphere();
+    addChunked3D(T,scene,terrainGeo,mat,0);
+
+    function terrainMeshHeight(x,y) {
+      var gx=clamp((x-x0)/step,0,nx-.0001),gy=clamp((y-y0)/step,0,ny-.0001);
+      var ix=Math.floor(gx),iy=Math.floor(gy),u=gx-ix,v=gy-iy;
+      var id=iy*(nx+1)+ix;
+      var ha=terrainH[id],hb=terrainH[id+1],hc=terrainH[id+nx+1],hd=terrainH[id+nx+1];
+      hd=terrainH[id+nx+2];
+      if(u+v<=1)return ha+(hb-ha)*u+(hc-ha)*v;
+      return hd+(hc-hd)*(1-u)+(hb-hd)*(1-v);
+    }
+
+    // Road ribbon, shoulders, ruts and raised ramp walls merged into one mesh.
+    var road=makeBuilder(T);
+    var A={x:0,y:0,nx:0,ny:0,tx:0,ty:0},B0={x:0,y:0,nx:0,ny:0,tx:0,ty:0};
+    function roadV(p,sn,l,extra) {
+      var rh=baseRoad(sn)+rampElevation(sn)*(1-smooth3((Math.abs(l)-TRACK_HALF_W)/5));
+      return [p.x+p.nx*l,rh+(extra||0)+.10,p.y+p.ny*l];
+    }
+    function strip(sn0,sn1,l0,l1,col,extra) {
+      pointOnTrack(sn0,A);pointOnTrack(sn1,B0);
+      var a1=roadV(A,sn0,l0,extra),a2=roadV(A,sn0,l1,extra);
+      var b1=roadV(B0,sn1,l0,extra),b2=roadV(B0,sn1,l1,extra);
+      road.quad(a1,a2,b2,b1,col);
+    }
+
+    // Build sampling cuts, including exact ramp and surface boundaries.
+    var cuts=[];
+    var count=Math.ceil(tr.totalLen/3);
+    for(i=0;i<count;i++)cuts.push(i/count);
+    for(i=0;i<JUMPS.length;i++){
+      cuts.push(JUMPS[i].sStart,JUMPS[i].sCrest,JUMPS[i].sCrest+.000001);
+      for(j=1;j<24;j++)cuts.push(lerp(JUMPS[i].sStart,JUMPS[i].sCrest,j/24));
+    }
+    for(i=0;i<ZONES.length;i++)cuts.push(ZONES[i].start,ZONES[i].end);
+    cuts.push(1);cuts.sort(function(a,b){return a-b;});
+    var clean=[];
+    for(i=0;i<cuts.length;i++)if(!clean.length||cuts[i]-clean[clean.length-1]>.0000001)clean.push(cuts[i]);
+    cuts=clean;
+
+    var roadBands=[-11.5,-3.6,-2.9,2.9,3.6,11.5];
+    for(i=0;i<cuts.length-1;i++){
+      var s0=cuts[i],s1=cuts[i+1],sm=(s0+s1)*.5;
+      var surf=surfaceAtSNorm(sm);
+      var base=surf==='tarmac'?'#696861':surf==='mud'?'#76583e':surf==='water'?'#527f83':'#be9d70';
+      cA.set(base);cA.offsetHSL(0,0,(rng()-.5)*.018);
+      var mainColor='#'+cA.getHexString();
+      strip(s0,s1,-17.5,-11.5,'#cbb99a',-.02);
+      strip(s0,s1,11.5,17.5,'#cbb99a',-.02);
+      for(k=0;k<roadBands.length-1;k++){
+        var rut=(k===1||k===3)&&(surf==='gravel'||surf==='mud');
+        var col=mainColor;
+        if(rut)col=surf==='mud'?'#654832':'#ad8d62';
+        else if(surf==='gravel'&&k===2)col=i%3===0?'#c5a578':'#c2a274';
+        strip(s0,s1,roadBands[k],roadBands[k+1],col,0);
+      }
+      // Skirts hide the gap between road and terrain, and form the sides of ramps.
+      pointOnTrack(s0,A);pointOnTrack(s1,B0);
+      for(var side=-1;side<=1;side+=2){
+        var l=side*17.5;
+        var p1=roadV(A,s0,l,-.02),p2=roadV(B0,s1,l,-.02);
+        var p3=[p2[0],Math.min(p2[1]-1.5,baseRoad(s1)-1.8),p2[2]];
+        var p4=[p1[0],Math.min(p1[1]-1.5,baseRoad(s1)-1.8),p1[2]];
+        p4[1]=Math.min(p1[1]-1.5,baseRoad(s0)-1.8);
+        if(side>0)road.quad(p1,p4,p3,p2,rampElevation(sm)>0?'#967958':'#bfae90');
+        else road.quad(p2,p3,p4,p1,rampElevation(sm)>0?'#967958':'#bfae90');
+        if(rampElevation(sm)>0){
+          var e0=side*TRACK_HALF_W,e1=side*(TRACK_HALF_W-.65);
+          strip(s0,s1,Math.min(e0,e1),Math.max(e0,e1),(Math.floor(sm*tr.totalLen/3)%2)?'#efe5cd':'#bd4d3d',.035);
+        }else if(surf!=='water'&&(surf==='tarmac'||Math.floor(sm*tr.totalLen/8)%2===0)){
+          var m0=side*(TRACK_HALF_W-.22),m1=side*TRACK_HALF_W;
+          strip(s0,s1,Math.min(m0,m1),Math.max(m0,m1),surf==='tarmac'?'#e8dfc9':'#d9c5a2',.018);
+        }
+      }
+    }
+
+    // Ramp lips, chevrons and start line.
+    for(j=0;j<JUMPS.length;j++){
+      var jp=JUMPS[j];
+      pointOnTrack(jp.sCrest,A);
+      var edges=[-17.5,-11.5,11.5,17.5];
+      for(k=0;k<edges.length-1;k++){
+        var top1=roadV(A,jp.sCrest,edges[k],0),top2=roadV(A,jp.sCrest,edges[k+1],0);
+        var bot1=[top1[0],baseRoad(jp.sCrest)-.2,top1[2]],bot2=[top2[0],baseRoad(jp.sCrest)-.2,top2[2]];
+        road.quad(top1,bot1,bot2,top2,'#806444');
+      }
+      strip(jp.sCrest-.45/tr.totalLen,jp.sCrest,-11.5,11.5,'#f2e7cb',.045);
+      for(k=0;k<3;k++){
+        var cs=jp.sStart+(jp.sCrest-jp.sStart)*(.32+k*.24);
+        pointOnTrack(cs,A);
+        for(var ch=-1;ch<=1;ch+=2){
+          var pts=[[0,1.5],[ch*5,-1.7],[ch*5,-.55],[0,2.65]];
+          var vv=[];
+          for(var q=0;q<4;q++){
+            var f=pts[q][1],l2=pts[q][0],sn2=cs+f/tr.totalLen;
+            vv.push([A.x+A.tx*f+A.nx*l2,baseRoad(sn2)+rampElevation(sn2)+.16,A.y+A.ty*f+A.ny*l2]);
+          }
+          road.quad(vv[0],vv[1],vv[2],vv[3],'#f3e8cc');
+        }
+      }
+    }
+    for(i=0;i<12;i++)for(j=0;j<2;j++){
+      var lStart=-11.5+i*23/12;
+      strip((j-1)*1.15/tr.totalLen,j*1.15/tr.totalLen,lStart,lStart+23/12,(i+j)%2?'#302e29':'#f2eddf',.04);
+    }
+    // Negative normalized distances wrap through floor in the lookup functions.
+    addChunked3D(T,scene,road.geometry(),doubleMat,0);
+
+    // Creek and shallow ford.
+    var water=makeBuilder(T),banks=makeBuilder(T);
+    var cp=pointOnTrack(.778,{x:0,y:0,nx:0,ny:0,tx:0,ty:0});
+    var creek=[];
+    for(i=0;i<=80;i++){
+      var off=-230+i*460/80;
+      var bend=Math.sin(off*.018)*9-Math.sin(0);
+      var xx=cp.x+cp.nx*off+cp.tx*bend;
+      var yy=cp.y+cp.ny*off+cp.ty*bend;
+      creek.push([xx,yy]);
+    }
+    var waterLevel=baseRoad(.778)+.24;
+    for(i=0;i<creek.length-1;i++){
+      var pA=creek[i],pB=creek[i+1];
+      var dx=pB[0]-pA[0],dy=pB[1]-pA[1],dl=Math.hypot(dx,dy)||1;
+      var wx=-dy/dl,wy=dx/dl;
+      var offA=-230+i*460/80,offB=-230+(i+1)*460/80;
+      function creekHeight(p,o) {
+        if(Math.abs(o)<19)return waterLevel;
+        var th=terrainMeshHeight(p[0],p[1])+.32;
+        return lerp(waterLevel,th,smooth3((Math.abs(o)-19)/24));
+      }
+      var hA=creekHeight(pA,offA),hB=creekHeight(pB,offB);
+      water.quad([pA[0]-wx*22,hA,pA[1]-wy*22],[pB[0]-wx*22,hB,pB[1]-wy*22],
+                 [pB[0]+wx*22,hB,pB[1]+wy*22],[pA[0]+wx*22,hA,pA[1]+wy*22],i%3===0?'#5d9fae':i%3===1?'#62a5b2':'#579aaa');
+      for(var bs=-1;bs<=1;bs+=2){
+        banks.quad([pA[0]+wx*bs*21,hA-.18,pA[1]+wy*bs*21],
+          [pB[0]+wx*bs*21,hB-.18,pB[1]+wy*bs*21],
+          [pB[0]+wx*bs*29,hB-.55,pB[1]+wy*bs*29],
+          [pA[0]+wx*bs*29,hA-.55,pA[1]+wy*bs*29],'#cdbf9e');
+      }
+      if(i%2===0){
+        var ripple=(rng()-.5)*18;
+        var rx0=(pA[0]+pB[0])*.5+wx*ripple,ry0=(pA[1]+pB[1])*.5+wy*ripple;
+        var rh0=(hA+hB)*.5+.035;
+        water.quad([rx0-wx*1.8,rh0,ry0-wy*1.8],[rx0-wx*1.8+dx/dl*.18,rh0,ry0-wy*1.8+dy/dl*.18],
+          [rx0+wx*1.8+dx/dl*.18,rh0,ry0+wy*1.8+dy/dl*.18],[rx0+wx*1.8,rh0,ry0+wy*1.8],'#c5ded7');
+      }
+    }
+    // Water overlay following the curved road through the ford.
+    var fordA={x:0,y:0,nx:0,ny:0,tx:0,ty:0},fordB={x:0,y:0,nx:0,ny:0,tx:0,ty:0};
+    for(i=0;i<22;i++){
+      var fa=.778+(-22+i*2)/tr.totalLen,fb=.778+(-20+i*2)/tr.totalLen;
+      pointOnTrack(fa,fordA);pointOnTrack(fb,fordB);
+      var ha=baseRoad(fa)+.23,hb=baseRoad(fb)+.23;
+      water.quad([fordA.x-fordA.nx*11.5,ha,fordA.y-fordA.ny*11.5],
+        [fordA.x+fordA.nx*11.5,ha,fordA.y+fordA.ny*11.5],
+        [fordB.x+fordB.nx*11.5,hb,fordB.y+fordB.ny*11.5],
+        [fordB.x-fordB.nx*11.5,hb,fordB.y-fordB.ny*11.5],'#5d9fae');
+    }
+    var bankMesh=new T.Mesh(banks.geometry(),doubleMat);scene.add(bankMesh);
+    var waterMat=new T.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:.9,depthWrite:false,side:T.DoubleSide,flatShading:true});
+    var waterMesh=new T.Mesh(water.geometry(),waterMat);waterMesh.renderOrder=2;scene.add(waterMesh);
+
+    // Low-poly instanced scenery.
+    var box=new T.BoxGeometry(1,1,1);
+    var pine=makeBuilder(T);
+    var trunk=new T.CylinderGeometry(.22,.34,1,5);
+    var cone=new T.ConeGeometry(1,1,7,1);
+    pine.add(trunk,'#806449',0,1.25,0,1,2.5,1);
+    pine.add(cone,'#527455',0,3.25,0,2.65,4.1,2.65);
+    pine.add(cone,'#60835d',0,4.85,0,2.12,3.65,2.12);
+    pine.add(cone,'#71936a',0,6.35,0,1.48,3.1,1.48);
+    var rock=makeBuilder(T),dodeca=new T.DodecahedronGeometry(1,0);
+    rock.add(dodeca,'#aaa598',0,.40,0,1,.72,.78,.1,.3,.08);
+    var hay=makeBuilder(T);
+    hay.add(box,'#d1ae61',0,.72,0,3.5,1.44,1.8);
+    hay.add(box,'#a98443',- .95,.73,0,.12,1.48,1.84);
+    hay.add(box,'#a98443',.95,.73,0,.12,1.48,1.84);
+    hay.add(box,'#dfbd72',0,1.45,0,3.35,.04,1.65);
+    var tires=makeBuilder(T);
+    var torus=new T.TorusGeometry(.57,.27,3,7);
+    for(k=0;k<3;k++){
+      var tx=(k-1)*1.65;
+      tires.add(torus,k===1?'#eee5d2':'#353532',tx,.28,0,1,1,1,Math.PI/2,0,0);
+      tires.add(torus,k===1?'#bd4b3e':'#ded6c4',tx,.80,0,1,1,1,Math.PI/2,0,0);
+    }
+    var placements={tree:[],rock:[],hay:[],tire:[]};
+    function place(kind,x,y,scale,rot,hint) {
+      var hh=locateHeight(x,y,hint).dist;
+      if(hh<17.4)return false;
+      var creekSide=(x-cp.x)*cp.nx+(y-cp.y)*cp.ny;
+      var creekAlong=(x-cp.x)*cp.tx+(y-cp.y)*cp.ty-Math.sin(creekSide*.018)*9;
+      if(Math.abs(creekSide)<235&&Math.abs(creekAlong)<27)return false;
+      var height=terrainMeshHeight(x,y);
+      placements[kind].push({x:x,y:height-.08,z:y,s:scale,r:rot,shade:rng()});
+      return true;
+    }
+    for(i=0;i<tr.props.length;i++){
+      var pr=tr.props[i];
+      var kind=pr.kind==='tires'?'tire':pr.kind;
+      // Original random scenery; reduce oversized tree and rock footprints.
+      place(kind,pr.x,pr.y,kind==='tree'?.8+rng()*.65:kind==='rock'?.8+rng()*1.4:1,
+        kind==='hay'||kind==='tire'?-pr.angle:rng()*Math.PI*2,-1);
+    }
+    for(i=0;i<tr.n;i++){
+      var smp=tr.samples[i];
+      for(side=-1;side<=1;side+=2){
+        var roll=rng();
+        if(roll<.30)continue;
+        var kk=roll<.76?'tree':roll<.84?'rock':roll<.93?'hay':'tire';
+        if(smp.surface==='tarmac'&&kk==='hay')kk='tire';
+        if(smp.surface==='water'&&kk!=='tree')continue;
+        if((kk==='hay'||kk==='tire')&&i%3!==0)kk='tree';
+        var distance=kk==='tree'?18.5+rng()*24:kk==='rock'?18+rng()*10:18.3;
+        place(kk,smp.x+smp.nx*side*distance,smp.y+smp.ny*side*distance,
+          kk==='tree'?1.0+rng()*1.05:kk==='rock'?.65+rng()*1.25:1,
+          kk==='hay'||kk==='tire'?-Math.atan2(smp.ty,smp.tx):rng()*Math.PI*2,i);
+      }
+    }
+    var dummy=new T.Object3D();
+    var geometries={tree:pine.geometry(),rock:rock.geometry(),hay:hay.geometry(),tire:tires.geometry()};
+    var shadowBuilder=makeBuilder(T);
+    function addShadow(x,y,z,rx,rz) {
+      var seg=7;
+      for(var q=0;q<seg;q++){
+        var a0=q/seg*Math.PI*2,a1=(q+1)/seg*Math.PI*2;
+        var ax=x+Math.cos(a0)*rx,az=z+Math.sin(a0)*rz;
+        var bx=x+Math.cos(a1)*rx,bz=z+Math.sin(a1)*rz;
+        shadowBuilder.tri(x,terrainMeshHeight(x,z)+.09,z,
+          bx,terrainMeshHeight(bx,bz)+.09,bz,ax,terrainMeshHeight(ax,az)+.09,az,'#263024');
+      }
+    }
+    // Spatial chunks let the camera cull scenery behind and beside the car.
+    var names=['tree','rock','hay','tire'];
+    for(j=0;j<names.length;j++){
+      var name=names[j],all=placements[name];
+      var chunks=[[],[],[],[],[],[]];
+      for(i=0;i<all.length;i++){
+        var objItem=all[i];
+        var chunkX=clamp(Math.floor(objItem.x/WORLD_W*3),0,2);
+        var chunkZ=clamp(Math.floor(objItem.z/WORLD_H*2),0,1);
+        chunks[chunkZ*3+chunkX].push(objItem);
+      }
+      for(var ci=0;ci<chunks.length;ci++){
+        var list=chunks[ci];
+        if(!list.length)continue;
+        var inst=new T.InstancedMesh(geometries[name],mat,list.length);
+        for(i=0;i<list.length;i++){
+          var it=list[i];
+          dummy.position.set(it.x,it.y,it.z);
+          dummy.rotation.set(0,it.r,0);
+          dummy.scale.set(it.s,it.s*(name==='tree'?.9+it.shade*.25:1),it.s);
+          dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);
+          var shade=.86+it.shade*.14;
+          cB.setRGB(shade,shade+(name==='tree'?.03:0),shade);
+          inst.setColorAt(i,cB);
+          var sr=name==='tree'?2.5*it.s:name==='rock'?1.25*it.s:2.2;
+          addShadow(it.x+sr*.35,it.y,it.z+sr*.22,sr,sr*.65);
+        }
+        inst.instanceMatrix.needsUpdate=true;
+        if(inst.instanceColor)inst.instanceColor.needsUpdate=true;
+        inst.computeBoundingSphere();
+        scene.add(inst);
+      }
+    }
+    var shadowMat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.17,depthWrite:false,side:T.DoubleSide});
+    addChunked3D(T,scene,shadowBuilder.geometry(),shadowMat,1);
+
+    // Start/finish gantry, merged into one mesh plus lamps.
+    var gantry=makeBuilder(T),gantryLamps=makeBuilder(T);
+    var start=tr.samples[0],gh=baseRoad(0);
+    var gRot=-Math.atan2(start.tx,-start.ty);
+    // Local gantry coordinates: x across the road, z along it.
+    function gadd(Bld,geo,col,x,y,z,sx,sy,sz) {
+      var co=Math.cos(gRot),si=Math.sin(gRot);
+      var wx2=start.x+co*x+si*z,wz2=start.y-si*x+co*z;
+      Bld.add(geo,col,wx2,gh+y,wz2,sx,sy,sz,0,gRot,0);
+    }
+    for(side=-1;side<=1;side+=2){
+      gadd(gantry,box,'#454139',side*14.3,4.1,0,1.05,8.2,1.15);
+      gadd(gantry,box,'#d8cfb9',side*14.3,.55,0,1.8,1.1,1.8);
+      gadd(gantry,box,'#b94c3d',side*14.3,2.0,.59,1.08,.45,.06);
+    }
+    gadd(gantry,box,'#302e29',0,7.65,0,30.1,2.0,1.0);
+    gadd(gantry,box,'#e8dcc0',0,8.72,0,30.5,.18,1.15);
+    gadd(gantry,box,'#e8dcc0',0,6.58,0,30.5,.18,1.15);
+    for(i=0;i<28;i++)for(j=0;j<2;j++){
+      if((i<7||i>20)||j===0&&false){
+        gadd(gantry,box,(i+j)%2?'#302e29':'#eee6d3',-13.5+i,7.15+j*1.0,.53,1,1,.06);
+        gadd(gantry,box,(i+j)%2?'#302e29':'#eee6d3',-13.5+i,7.15+j*1.0,-.53,1,1,.06);
+      }
+    }
+    for(i=-2;i<=2;i++)gadd(gantryLamps,box,'#fff0c7',i*5.2,6.42,0,1.2,.16,.65);
+
+    // Trackside marker posts and striped jump markers, merged with the gantry.
+    var post=new T.CylinderGeometry(.13,.16,1,4,1,true);
+    for(i=0;i<tr.n;i+=6){
+      var ps=tr.samples[i];
+      for(side=-1;side<=1;side+=2){
+        var px=ps.x+ps.nx*side*16.5,py=ps.y+ps.ny*side*16.5;
+        var ph=baseRoad(ps.sNorm);
+        gantry.add(post,'#eee5d0',px,ph+.48,py,1,.96,1);
+        gantry.add(post,'#b65a43',px,ph+.90,py,1.08,.22,1.08);
+      }
+    }
+    addChunked3D(T,scene,gantry.geometry(),mat,0);
+    var lampMat=new T.MeshBasicMaterial({vertexColors:true});
+    var gantryLight=new T.Mesh(gantryLamps.geometry(),lampMat);scene.add(gantryLight);
+
+    // Double-sided start/finish lettering.
+    var signCanvas=document.createElement('canvas');signCanvas.width=1024;signCanvas.height=128;
+    var signCtx=signCanvas.getContext('2d');
+    signCtx.fillStyle='#f3ead5';signCtx.font='bold 76px sans-serif';signCtx.textAlign='center';signCtx.textBaseline='middle';
+    signCtx.fillText('START / FINISH',512,66,980);
+    var signTex=new T.CanvasTexture(signCanvas);signTex.colorSpace=T.SRGBColorSpace;
+    var signMat=new T.MeshBasicMaterial({map:signTex,transparent:true,depthWrite:false});
+    var signGeo=new T.PlaneGeometry(13,1.625);
+    for(side=-1;side<=1;side+=2){
+      var sign=new T.Mesh(signGeo,signMat);
+      var sz=side*.565;
+      sign.position.set(start.x+Math.sin(gRot)*sz,gh+7.65,start.y+Math.cos(gRot)*sz);
+      sign.rotation.y=gRot+(side<0?Math.PI:0);
+      scene.add(sign);
+    }
+
+    // Continuous, irregular low-poly mountain ridge on the horizon.
+    var mountains=makeBuilder(T);
+    function mountainPoint(idx,l){
+      idx=(idx+72)%72;
+      var a=idx/72*Math.PI*2;
+      var h=50+17*Math.sin(a*3+1)+15*Math.sin(a*7+.4)+10*Math.cos(a*11)+7*Math.sin(a*17);
+      h=Math.max(25,h);
+      var rad=l===0?485:l===1?530+Math.sin(idx*2.7)*16:570;
+      var yy=l===0?-25:l===1?h*.40:h*.78;
+      return [Math.cos(a)*rad,yy,Math.sin(a)*rad];
+    }
+    for(i=0;i<72;i++){
+      var b0=mountainPoint(i,0),b1=mountainPoint(i+1,0);
+      var m0=mountainPoint(i,1),m1=mountainPoint(i+1,1);
+      var t0=mountainPoint(i,2),t1=mountainPoint(i+1,2);
+      mountains.quad(b0,b1,m1,m0,i%2?'#8fa392':'#93a695');
+      mountains.quad(m0,m1,t1,t0,i%3===0?'#9cafa0':i%2?'#96a99b':'#99ac9c');
+    }
+    var mountainMat=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,fog:false,side:T.DoubleSide});
+    var mountainMesh=new T.Mesh(mountains.geometry(),mountainMat);mountainMesh.frustumCulled=false;scene.add(mountainMesh);
+
+    // Lancia 037-style car. Local -Z is forward.    // Lancia 037-style car. Local -Z is forward.
+    var carRoot=new T.Group(),carBody=new T.Group();
+    carRoot.rotation.order='YXZ';
+    carRoot.add(carBody);scene.add(carRoot);
+    var body=makeBuilder(T),frontLights=makeBuilder(T),fogLights=makeBuilder(T),tailLights=makeBuilder(T);
+
+    function hull(Bld,sections,top,sideCol,endCol) {
+      // section: z, bottom half width, top half width, bottom height, top height
+      var centerZ=(sections[0][0]+sections[sections.length-1][0])*.5;
+      var centerY=0;
+      for(var q=0;q<sections.length;q++)centerY+=(sections[q][3]+sections[q][4])*.5;
+      centerY/=sections.length;
+      function face(points,col) {
+        for(var q=1;q<points.length-1;q++){
+          var a=points[0],b=points[q],c=points[q+1];
+          var ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+          var vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+          var nx2=uy*vz-uz*vy,ny2=uz*vx-ux*vz,nz2=ux*vy-uy*vx;
+          var mx2=(a[0]+b[0]+c[0])/3,my2=(a[1]+b[1]+c[1])/3-centerY,mz2=(a[2]+b[2]+c[2])/3-centerZ;
+          if(nx2*mx2+ny2*my2+nz2*mz2<0)Bld.tri(a[0],a[1],a[2],c[0],c[1],c[2],b[0],b[1],b[2],col);
+          else Bld.tri(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2],col);
+        }
+      }
+      for(var q=0;q<sections.length-1;q++){
+        var a=sections[q],b=sections[q+1];
+        face([[-a[2],a[4],a[0]],[-b[2],b[4],b[0]],[b[2],b[4],b[0]],[a[2],a[4],a[0]]],top);
+        face([[a[1],a[3],a[0]],[b[1],b[3],b[0]],[b[2],b[4],b[0]],[a[2],a[4],a[0]]],sideCol);
+        face([[-a[1],a[3],a[0]],[-b[1],b[3],b[0]],[-b[2],b[4],b[0]],[-a[2],a[4],a[0]]],sideCol);
+        face([[-a[1],a[3],a[0]],[-b[1],b[3],b[0]],[b[1],b[3],b[0]],[a[1],a[3],a[0]]],'#302f2b');
+      }
+      var e=sections[0],f=sections[sections.length-1];
+      face([[-e[1],e[3],e[0]],[e[1],e[3],e[0]],[e[2],e[4],e[0]],[-e[2],e[4],e[0]]],endCol||sideCol);
+      face([[-f[1],f[3],f[0]],[f[1],f[3],f[0]],[f[2],f[4],f[0]],[-f[2],f[4],f[0]]],endCol||sideCol);
+    }
+    var carSections=[
+      [-2.16,.79,.74,.32,.55],
+      [-.72,.91,.80,.29,.82],
+      [1.03,.94,.85,.29,.94],
+      [2.15,.94,.86,.32,.89]
+    ];
+    hull(body,carSections,'#f2eddf','#d8d1c0','#e5dece');
+    function bodyTop(z) {
+      for(var q=0;q<carSections.length-1;q++){
+        var a=carSections[q],b=carSections[q+1];
+        if(z>=a[0]&&z<=b[0])return lerp(a[4],b[4],(z-a[0])/(b[0]-a[0]));
+      }
+      return z<carSections[0][0]?carSections[0][4]:carSections[carSections.length-1][4];
+    }
+    function topStrip(Bld,za,zb,xa,xb,col,lift) {
+      var cuts2=[za];
+      for(var q=1;q<carSections.length-1;q++)if(carSections[q][0]>za&&carSections[q][0]<zb)cuts2.push(carSections[q][0]);
+      cuts2.push(zb);
+      for(var k2=0;k2<cuts2.length-1;k2++){
+        var z0=cuts2[k2],z1=cuts2[k2+1];
+        Bld.quad([xa,bodyTop(z0)+(lift||.012),z0],[xa,bodyTop(z1)+(lift||.012),z1],
+          [xb,bodyTop(z1)+(lift||.012),z1],[xb,bodyTop(z0)+(lift||.012),z0],col);
+      }
+    }
+    topStrip(body,-2.14,2.13,-.30,-.15,'#315f9c');
+    topStrip(body,-2.14,2.13,-.15,.15,'#c94439');
+    topStrip(body,-2.14,2.13,.15,.30,'#315f9c');
+
+    // Cabin glass, roof and pillars.
+    hull(body,[[-.79,.72,.70,.81,.84],[-.18,.70,.55,.84,1.36],[.51,.72,.55,.90,1.34],[1.03,.74,.70,.93,.96]],
+      '#3b4850','#35444d','#34434b');
+    body.add(box,'#f2eddf',0,1.375,.165,1.16,.075,.75);
+    body.add(box,'#315f9c',-.225,1.417,.165,.14,.012,.75);
+    body.add(box,'#c94439',0,1.417,.165,.31,.012,.75);
+    body.add(box,'#315f9c',.225,1.417,.165,.14,.012,.75);
+    body.add(box,'#35332e',0,1.47,.12,.30,.12,.29);
+    for(side=-1;side<=1;side+=2){
+      // Front and rear pillars follow the windscreen and rear window slopes.
+      pillar(body,[side*.70,.84,-.78],[side*.55,1.36,-.18],.075,'#eee8d9');
+      pillar(body,[side*.72,.95,1.01],[side*.55,1.34,.51],.12,'#eee8d9');
+      pillar(body,[side*.72,.89,.10],[side*.56,1.36,.08],.065,'#e6dfcf');
+      for(k=0;k<2;k++){
+        var wz=k?1.34:-1.34;
+        var ax=side*.94;
+        hullOffset(body,[[wz-.53,.13,.10,.47,.72],[wz-.35,.16,.14,.55,.84],[wz+.35,.16,.14,.55,.84],[wz+.53,.13,.10,.47,.72]],ax);
+      }
+      body.add(box,'#c94439',side*.935,.62,.10,.025,.12,1.45);
+      body.add(box,'#315f9c',side*.94,.51,.10,.025,.07,1.45);
+      body.add(box,'#d8d1c0',side*1.00,.96,-.48,.20,.10,.15);
+      body.add(box,'#fff8e7',side*.59,.445,-2.175,.30,.13,.035);
+      frontLights.add(box,'#ffffff',side*.59,.445,-2.195,.28,.11,.025);
+      tailLights.add(box,'#ff3026',side*.59,.66,2.17,.43,.17,.035);
+      body.add(box,'#35332e',side*.48,1.02,1.91,.10,.25,.16);
+      body.add(box,'#c94439',side*.99,1.17,1.98,.07,.27,.43);
+    }
+
+    function pillar(Bld,a,b,width,col) {
+      var va=new T.Vector3(a[0],a[1],a[2]),vb=new T.Vector3(b[0],b[1],b[2]);
+      var dir=vb.clone().sub(va),len=dir.length();
+      var o=new T.Object3D();
+      o.position.copy(va).add(vb).multiplyScalar(.5);
+      o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize());
+      o.scale.set(width,len,width);o.updateMatrix();
+      var g=box.clone();g.applyMatrix4(o.matrix);
+      Bld.add(g,col,0,0,0);g.dispose();
+    }
+    function hullOffset(Bld,sections,offset) {
+      var tmp=makeBuilder(T);
+      hull(tmp,sections,'#f2eddf','#d5cdbb','#ded6c5');
+      for(var q=0;q<tmp.positions.length;q+=3)tmp.positions[q]+=offset;
+      Bld.merge(tmp);
+    }
+
+    for(k=0;k<5;k++){
+      var lz=1.16+k*.17;
+      topStrip(body,lz,lz+.075,-.66,.66,'#302f2b',.025);
+    }
+    topStrip(body,-1.45,-1.13,-.32,.32,'#35332e',.025);
+    body.add(box,'#35332e',0,.36,2.18,1.91,.16,.13);
+    body.add(box,'#35332e',0,.32,-2.18,1.65,.13,.12);
+    body.add(box,'#e9e3d4',0,.55,2.17,.35,.13,.025);
+    body.add(box,'#f2eddf',0,1.17,1.98,1.94,.09,.38);
+    var exhaust=new T.CylinderGeometry(.065,.065,.25,6);
+    body.add(exhaust,'#45423c',.52,.29,2.25,1,1,1,Math.PI/2,0,0);
+    body.add(box,'#2e2d29',0,.43,-2.30,1.18,.27,.13);
+    var lens=new T.CylinderGeometry(.115,.115,.055,10);
+    for(k=0;k<4;k++)fogLights.add(lens,'#ffd94d',-.435+k*.29,.44,-2.385,1,1,1,Math.PI/2,0,0);
+
+    // Livery strips use upward winding; double-sided body material handles all decals.
+    var carMat=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide});
+    carBody.add(new T.Mesh(body.geometry(),carMat));
+    var whiteMat=new T.MeshBasicMaterial({color:'#e7e5da'});
+    var yellowMat=new T.MeshBasicMaterial({color:'#dfc56d'});
+    var redMat=new T.MeshBasicMaterial({color:'#b92e27'});
+    // Basic single-colour materials are combined below; retain vertex colours for grouping.
+    var headCombined=makeBuilder(T);
+    headCombined.merge(frontLights);headCombined.merge(fogLights);
+    var headMat=new T.MeshBasicMaterial({vertexColors:true,color:'#ffffff'});
+    carBody.add(new T.Mesh(headCombined.geometry(),headMat));
+    var tailGeoBuilder=makeBuilder(T);
+    for(i=0;i<tailLights.positions.length;i+=3){
+      tailGeoBuilder.positions.push(tailLights.positions[i],tailLights.positions[i+1],tailLights.positions[i+2]);
+    }
+    var tailGeometry=new T.BufferGeometry();
+    tailGeometry.setAttribute('position',new T.Float32BufferAttribute(tailGeoBuilder.positions,3));
+    tailGeometry.computeVertexNormals();
+    var tailMesh=new T.Mesh(tailGeometry,redMat);carBody.add(tailMesh);
+    whiteMat.dispose();yellowMat.dispose();
+
+    var wheelBuilder=makeBuilder(T),wheelCylinder=new T.CylinderGeometry(.37,.37,.32,10);
+    wheelBuilder.add(wheelCylinder,'#242421',0,0,0,1,1,1,0,0,Math.PI/2);
+    var hub=new T.CylinderGeometry(.20,.20,.335,8);
+    wheelBuilder.add(hub,'#b9a47c',0,0,0,1,1,1,0,0,Math.PI/2);
+    var wheels=new T.InstancedMesh(wheelBuilder.geometry(),mat,4);
+    wheels.frustumCulled=false;carRoot.add(wheels);
+    var wheelAngle=0;
+
+    // Soft circular shadow beneath the car.
+    var shadowCanvas=document.createElement('canvas');shadowCanvas.width=64;shadowCanvas.height=64;
+    var shctx=shadowCanvas.getContext('2d');
+    var shgrad=shctx.createRadialGradient(32,32,4,32,32,32);
+    shgrad.addColorStop(0,'rgba(15,13,10,.95)');shgrad.addColorStop(.62,'rgba(15,13,10,.78)');shgrad.addColorStop(1,'rgba(15,13,10,0)');
+    shctx.fillStyle=shgrad;shctx.fillRect(0,0,64,64);
+    var shadowTex=new T.CanvasTexture(shadowCanvas);
+    var carShadowMat=new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:.8,polygonOffset:true,polygonOffsetFactor:-2});
+    var carShadow=new T.Mesh(new T.PlaneGeometry(3.1,5.5,2,6),carShadowMat);
+carShadow.frustumCulled=false;
+var shadowAttr=carShadow.geometry.attributes.position;
+shadowAttr.setUsage(T.DynamicDrawUsage);
+var shadowBase=new Float32Array(shadowAttr.array);
+    carShadow.rotation.order='YXZ';carShadow.renderOrder=3;scene.add(carShadow);
+
+    // Actual night spotlights: two white corner headlights and two yellow fog lamps.
+    var spots=[];
+    for(k=0;k<4;k++){
+      var yellow=k>=2,sgn=k%2?1:-1;
+      var light=new T.SpotLight(yellow?0xffc938:0xfff8ed,0,yellow?48:105,yellow?.72:.43,yellow?.7:.5,1.05);
+      light.position.set(yellow?sgn*.30:sgn*.63,1.05,-2.30);
+      light.target.position.set(yellow?sgn*5.5:sgn*1.4,-.3,yellow?-17:-32);
+      carBody.add(light);carBody.add(light.target);
+      spots.push(light);
+    }
+    // Tire tracks.
+    var skidPos=new Float32Array(MAX_SKIDS*6*3),skidAlpha=new Float32Array(MAX_SKIDS*6);
+    var skidGeo=new T.BufferGeometry();
+    var skidPosAttr=new T.BufferAttribute(skidPos,3).setUsage(T.DynamicDrawUsage);
+    var skidAlphaAttr=new T.BufferAttribute(skidAlpha,1).setUsage(T.DynamicDrawUsage);
+    skidGeo.setAttribute('position',skidPosAttr);skidGeo.setAttribute('alpha',skidAlphaAttr);
+    var skidMat=new T.ShaderMaterial({
+      transparent:true,depthWrite:false,side:T.DoubleSide,
+      uniforms:{fogColor:{value:scene.fog.color}},
+      vertexShader:'attribute float alpha; varying float vAlpha; varying float vDepth; void main(){vAlpha=alpha;vec4 mv=modelViewMatrix*vec4(position,1.0);vDepth=-mv.z;gl_Position=projectionMatrix*mv;}',
+      fragmentShader:'varying float vAlpha; varying float vDepth; void main(){gl_FragColor=vec4(0.20,0.15,0.10,vAlpha*.55);}'
+    });
+    var skidMesh=new T.Mesh(skidGeo,skidMat);skidMesh.frustumCulled=false;scene.add(skidMesh);
+
+    // One pooled point cloud for dust, mud, water, rain and snow.
+    var WEATHER_N=140,TOTAL_P=MAX_PARTICLES+WEATHER_N;
+    var pp=new Float32Array(TOTAL_P*3),pcol=new Float32Array(TOTAL_P*3);
+    var psize=new Float32Array(TOTAL_P),palpha=new Float32Array(TOTAL_P);
+    var pgeo=new T.BufferGeometry();
+    var attrs={
+      position:new T.BufferAttribute(pp,3),color:new T.BufferAttribute(pcol,3),
+      size:new T.BufferAttribute(psize,1),alpha:new T.BufferAttribute(palpha,1)
+    };
+    for(var key in attrs){attrs[key].setUsage(T.DynamicDrawUsage);pgeo.setAttribute(key,attrs[key]);}
+    var pmat=new T.ShaderMaterial({
+      transparent:true,depthWrite:false,
+      uniforms:{scale:{value:500},brightness:{value:1}},
+      vertexShader:'attribute float size; attribute float alpha; attribute vec3 color; varying vec3 vColor; varying float vAlpha; uniform float scale; void main(){vColor=color;vAlpha=alpha;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=clamp(size*scale/max(.5,-mv.z),0.0,96.0);gl_Position=projectionMatrix*mv;if(size<=0.0)gl_Position=vec4(2.0,2.0,2.0,1.0);}',
+      fragmentShader:'varying vec3 vColor; varying float vAlpha; uniform float brightness; void main(){vec2 d=gl_PointCoord-vec2(.5);float r=length(d)*2.0;if(r>1.0)discard;float a=(1.0-smoothstep(.25,1.0,r))*vAlpha;gl_FragColor=vec4(vColor*brightness,a);}'
+    });
+    var points=new T.Points(pgeo,pmat);points.frustumCulled=false;points.renderOrder=5;scene.add(points);
+    var weatherSeeds=new Float32Array(WEATHER_N*3);
+    for(i=0;i<WEATHER_N*3;i++)weatherSeeds[i]=rng();
+
+    // Dispose primitive geometries after copying them into merged/instanced meshes.
+    box.dispose();trunk.dispose();cone.dispose();dodeca.dispose();torus.dispose();
+    post.dispose();exhaust.dispose();lens.dispose();wheelCylinder.dispose();hub.dispose();
+
+    R3={
+      renderer:renderer,scene:scene,camera:camera,hemi:hemi,sun:sun,mat:mat,mountains:mountainMesh,mountainMat:mountainMat,
+      carRoot:carRoot,carBody:carBody,wheels:wheels,shadowAttr:shadowAttr,shadowBase:shadowBase,dummy:dummy,carShadow:carShadow,carShadowMat:carShadowMat,
+      spots:spots,headMat:headMat,redMat:redMat,shadowMat:shadowMat,
+      skidGeo:skidGeo,skidPos:skidPos,skidAlpha:skidAlpha,skidPosAttr:skidPosAttr,skidAlphaAttr:skidAlphaAttr,
+      pgeo:pgeo,pp:pp,pcol:pcol,psize:psize,palpha:palpha,attrs:attrs,pmat:pmat,weatherSeeds:weatherSeeds,
+      w:window.innerWidth,h:window.innerHeight,dpr:Math.min(window.devicePixelRatio||1,2),
+      night:null,weather:'',weatherRaw:undefined,weatherCheck:-100,wheelAngle:0,
+      color:new T.Color(),target:new T.Vector3(),probe:new T.Vector3(),probe2:new T.Vector3(),
+      frames:0,lastNow:0,time:0,terrainMeshHeight:terrainMeshHeight
+    };
+  }
+
+  var PARTICLE_COLORS={
+    dust:[.79,.68,.49],water:[.88,.97,1],mud:[.36,.25,.16],smoke:[.78,.77,.73]
+  };
+
+  function normalizeWeather(v) {
+    if(v===null||v===undefined)return '';
+    var k=String(v).toLowerCase();
+    if(k==='thunder'||k==='thunderstorm')k='storm';
+    if(k==='foggy'||k==='mist')k='fog';
+    return (k==='clear'||k==='rain'||k==='snow'||k==='fog'||k==='storm')?k:'';
+  }
+
+  function readWeather3(now) {
+    var r=R3;
+    if(now-r.weatherCheck<500 && r.weather)return r.weather;
+    r.weatherCheck=now;
+    var raw=null,result='';
+    try{raw=localStorage.getItem('castle_maps_game_weather_v1');}catch(e){}
+    if(raw){
+      if(raw.charAt(0)==='{'){
+        try{
+          var o=JSON.parse(raw);
+          if(o){
+            if(o.mode==='manual')result=normalizeWeather(o.kind||o.weather);
+            else if(o.mode==='auto')result=normalizeWeather(host&&host.getWeather?host.getWeather():'clear')||'clear';
+            else result=normalizeWeather(o.kind||o.weather||o.current);
+          }
+        }catch(e){}
+      }else if(raw!=='auto')result=normalizeWeather(raw);
+    }
+    if(!result)result=normalizeWeather(host&&host.getWeather?host.getWeather():'clear')||'clear';
+    return result;
+  }
+
+  function applyEnvironment3(night,weather) {
+    var r=R3;
+    if(r.night===night&&r.weather===weather)return;
+    r.night=night;r.weather=weather;
+    var foggy=weather==='fog',wet=weather==='rain'||weather==='storm';
+    var sky=night?(foggy?'#29313a':'#111b29'):(foggy?'#c6cbc4':wet?'#aeb9b8':weather==='snow'?'#d5dcda':'#bdd4d8');
+    r.scene.background.set(sky);r.scene.fog.color.set(sky);
+    r.scene.fog.near=foggy?18:wet?90:150;
+    r.scene.fog.far=foggy?145:wet?430:night?480:680;
+    r.hemi.color.set(night?'#829bbd':'#f6f3df');
+    r.hemi.groundColor.set(night?'#252a32':'#82765d');
+    r.hemi.intensity=night?.78:foggy?1.9:1.85;
+    r.sun.color.set(night?'#8ca7d1':'#fff3d8');
+    r.sun.intensity=night?.42:foggy?1.35:wet?1.6:2.55;
+    r.renderer.toneMappingExposure=night?1.25:1.15;
+    r.mountains.visible=!foggy;
+    r.mountainMat.color.set(night?'#71809a':wet?'#c5cccc':'#ffffff');
+    for(var i=0;i<r.spots.length;i++){
+      r.spots[i].visible=night;
+      r.spots[i].intensity=night?(i<2?150:95):0;
+    }
+    r.headMat.color.set(night?'#ffffff':'#c8c5b8');
+    r.shadowMat.opacity=night?.10:.17;
+    r.pmat.uniforms.brightness.value=night?.38:1;
+  }
+
+  var skidCorners=[0,1,2,0,2,3];
+  function render3D(ctx,w,h,now) {
+    var r=R3,T=THREE;
+    if(!r)return;
+    var dpr=Math.min(window.devicePixelRatio||1,2);
+    if(r.w!==w||r.h!==h||r.dpr!==dpr){
+      r.w=w;r.h=h;r.dpr=dpr;
+      r.renderer.setPixelRatio(dpr);r.renderer.setSize(w,h,false);
+    }
+    var dt=r.lastNow?clamp((now-r.lastNow)/1000,0,.1):0;
+    r.lastNow=now;r.time+=dt;
+    var night=!!(host&&host.isNightMode&&host.isNightMode());
+    var weather=readWeather3(now);
+    applyEnvironment3(night,weather);
+
+    r.carRoot.position.set(st.x,st.worldY+.10,st.y);
+    r.carRoot.rotation.set(st.bodyPitch,-st.heading,st.bodyRoll,'YXZ');
+    r.carBody.position.y=st.squash*.32;
+    r.carBody.scale.set(1-st.squash*.08,1+st.squash*.28,1);
+    var tailColor=st.braking?0xff4030:night?0xe7352b:0xa92e27;
+    if(r.tailColor!==tailColor){r.tailColor=tailColor;r.redMat.color.setHex(tailColor);}
+
+    r.wheelAngle-=st.speed*dt/.37;
+    for(var wi=0;wi<4;wi++){
+      var front=wi<2;
+      r.dummy.position.set(wi%2?.91:-.91,.37,front?-1.34:1.34);
+      r.dummy.rotation.set(r.wheelAngle,front?-st.steer*.38:0,0,'YXZ');
+      r.dummy.scale.set(1,1,1);r.dummy.updateMatrix();
+      r.wheels.setMatrixAt(wi,r.dummy.matrix);
+    }
+    r.wheels.instanceMatrix.needsUpdate=true;
+
+    var spread=1+st.z*.07;
+    var sh=r.shadowAttr.array,sb=r.shadowBase;
+    var shx=Math.sin(st.heading),shy=-Math.cos(st.heading);
+    var srx=Math.cos(st.heading),sry=Math.sin(st.heading);
+    for(var shi=0;shi<sh.length;shi+=3){
+      var slx=sb[shi]*spread,sly=sb[shi+1]*spread;
+      var swx=st.x+.12+srx*slx+shx*sly,swy=st.y+.08+sry*slx+shy*sly;
+      sh[shi]=swx;sh[shi+1]=elevation(swx,swy,st.trackIdx,true)+.22;sh[shi+2]=swy;
+    }
+    r.shadowAttr.needsUpdate=true;
+    r.carShadowMat.opacity=clamp(.95-st.z*.035,.7,.95);
+
+    // Camera behind and above the car, using a shifted projection to frame it low.
+    var portrait=h>=w;
+    var vfov=portrait?78:58;
+    var aspect=w/h;
+    var focal=(h*.5)/Math.tan(vfov*Math.PI/360);
+    var unit=portrait?Math.min(w,h*.56):Math.min(w,h*.72);
+    var desiredWidth=unit*.123;
+    var distance=focal*2.09/desiredWidth;
+    distance*=1+(st.camSpeed||0)*.16;
+    var pitch=53-(st.camSpeed||0)*1.5;
+    var alpha=(90-pitch)*Math.PI/180;
+    var fx=Math.sin(st.camAngle),fy=-Math.cos(st.camAngle);
+    var tx=st.camX,tz=st.camY,ty=st.camHeight+.65;
+    var cam=r.camera;
+    cam.position.set(tx-fx*distance*Math.cos(alpha),ty+distance*Math.sin(alpha),tz-fy*distance*Math.cos(alpha));
+    var terrainAtCam=r.terrainMeshHeight(cam.position.x,cam.position.z);
+    if(cam.position.y<terrainAtCam+2)cam.position.y=terrainAtCam+2;
+    if(st.shake>.05){
+      cam.position.y+=Math.sin(now*.09)*st.shake*.018;
+      cam.position.x+=Math.cos(now*.11)*st.shake*.018;
+    }
+    r.target.set(tx,ty,tz);cam.lookAt(r.target);
+    cam.fov=vfov;cam.aspect=aspect;
+    cam.updateProjectionMatrix();
+    // Move the projected target into the lower third without changing camera pitch.
+    var anchor=portrait?.725:.72;
+    var shift=(anchor-.5)*2;
+    cam.projectionMatrix.elements[9]+=shift;
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    cam.updateMatrixWorld();
+
+    // Tire marks
+    var sp=r.skidPos,sa=r.skidAlpha;
+    for(var si=0;si<MAX_SKIDS;si++){
+      var sk=skids[si],base=si*6;
+      if(!sk.active){
+        for(var z=0;z<6;z++)sa[base+z]=0;
+        continue;
+      }
+      var sf=Math.sin(sk.angle),sc=-Math.cos(sk.angle),sr=Math.cos(sk.angle),ss=Math.sin(sk.angle);
+      for(var c=0;c<6;c++){
+        var corner=skidCorners[c];
+        var across=(corner===0||corner===3)?-.17:.17;
+        var along=corner<2?-.8:.8;
+        var vi=(base+c)*3;
+        sp[vi]=sk.x+sr*across+sf*along;
+        sp[vi+1]=(sk.height===undefined?st.ground:sk.height)+(corner<2?-1:1)*(sk.slope||0)*.8+.19;
+        sp[vi+2]=sk.y+ss*across+sc*along;
+        sa[base+c]=sk.alpha;
+      }
+    }
+    r.skidPosAttr.needsUpdate=true;r.skidAlphaAttr.needsUpdate=true;
+
+    // Pooled particles
+    for(var pi=0;pi<MAX_PARTICLES;pi++){
+      var p=particles[pi],p3=pi*3;
+      if(!p.active){r.psize[pi]=0;r.palpha[pi]=0;continue;}
+      var life=p.life,t=life/p.maxLife;
+      var water=p.kind==='water';
+      var rise=water?((4.5+(pi%5)*.65)*life-7.5*life*life):(p.kind==='mud'?2.2*life-3.5*life*life:.35+.85*life);
+      r.pp[p3]=p.x;r.pp[p3+1]=(p.height===undefined?st.ground:p.height)+.25+Math.max(0,rise);r.pp[p3+2]=p.y;
+      var pc=PARTICLE_COLORS[p.kind]||PARTICLE_COLORS.dust;
+      r.pcol[p3]=pc[0];r.pcol[p3+1]=pc[1];r.pcol[p3+2]=pc[2];
+      r.psize[pi]=p.size*(water?(pi%3===0?.50:.30):.72);
+      r.palpha[pi]=(1-t)*(water?.98:(st.airborne?.28:.48))*Math.min(1,life*18+.25);
+    }
+    for(var q=0;q<140;q++){
+      var id=MAX_PARTICLES+q,j3=id*3;
+      if(weather!=='rain'&&weather!=='storm'&&weather!=='snow'){
+        r.psize[id]=0;r.palpha[id]=0;continue;
+      }
+      var a=r.weatherSeeds[q*3],b=r.weatherSeeds[q*3+1],cc=r.weatherSeeds[q*3+2];
+      var snow=weather==='snow';
+      var forward=a*65-8,lateral=(b-.5)*48;
+      var fall=(cc*18-r.time*(snow?1.5:13+a*5));
+      fall=((fall%18)+18)%18;
+      r.pp[j3]=st.x+fx*forward+Math.cos(st.camAngle)*lateral+(snow?Math.sin(r.time+a*9)*.8:0);
+      r.pp[j3+1]=st.camHeight+fall;
+      r.pp[j3+2]=st.y+fy*forward+Math.sin(st.camAngle)*lateral;
+      r.pcol[j3]=.82;r.pcol[j3+1]=.88;r.pcol[j3+2]=.91;
+      r.psize[id]=snow?.16:.09;
+      r.palpha[id]=snow?.85:.65;
+    }
+    r.attrs.position.needsUpdate=true;r.attrs.color.needsUpdate=true;
+    r.attrs.size.needsUpdate=true;r.attrs.alpha.needsUpdate=true;
+    r.pmat.uniforms.scale.value=focal*dpr;
+
+    r.mountains.position.set(cam.position.x,0,cam.position.z);
+    r.renderer.render(r.scene,cam);
+    r.frames++;
+    ctx.clearRect(0,0,w,h);
+  }
+
+  function dispose3D() {
+    if(!R3)return;
+    var r=R3;R3=null;
+    var geometries=new Set(),materials=new Set(),textures=new Set();
+    r.scene.traverse(function(obj){
+      if(obj.geometry)geometries.add(obj.geometry);
+      if(obj.isInstancedMesh)obj.dispose();
+      if(obj.material){
+        if(Array.isArray(obj.material)){for(var i=0;i<obj.material.length;i++)materials.add(obj.material[i]);}
+        else materials.add(obj.material);
+      }
+      if(obj.isLight&&obj.shadow&&obj.shadow.map)obj.shadow.map.dispose();
+    });
+    materials.forEach(function(m){
+      if(m.map)textures.add(m.map);
+      m.dispose();
+    });
+    textures.forEach(function(t){t.dispose();});
+    geometries.forEach(function(g){g.dispose();});
+    r.scene.clear();
+    r.renderer.renderLists.dispose();
+    r.renderer.dispose();
+    r.renderer.forceContextLoss();
+    if(r.renderer.domElement.parentNode)r.renderer.domElement.parentNode.removeChild(r.renderer.domElement);
+    if(offDay){offDay.width=0;offDay.height=0;offDay=null;}
+    if(offNight){offNight.width=0;offNight.height=0;offNight=null;}
   }
 
   // ---- Fixed-Timestep Rally Physics ----
   function stepPhysics(dt, inp) {
     var tr = buildTrack();
-    var q = nearestTrackSample(st.x, st.y, st.trackIdx);
+    var q = nearestTrackSample(st.x, st.y, st.trackIdx, queryBefore);
     st.trackIdx = q.idx;
     st.prevSNorm = st.sNorm;
     st.sNorm = q.sNorm;
@@ -883,62 +2149,12 @@
     var vFwd = st.vx * fx + st.vy * fy;
     var vLat = st.vx * rx + st.vy * ry;
 
-    // Check jump ramp elevation & launch
-    var jp = (q.dist <= TRACK_HALF_W + 1.0) ? jumpAtSNorm(st.sNorm) : null;
-    var movingTrackFwd = (fx * q.sample.tx + fy * q.sample.ty) > 0.25;
-
-    if (!st.airborne) {
-      if (jp && movingTrackFwd && st.sNorm >= jp.sStart && st.sNorm <= jp.sCrest) {
-        var frac = (st.sNorm - jp.sStart) / Math.max(0.001, jp.sCrest - jp.sStart);
-        st.z = frac * jp.rampH;
-        // Crossing crest at speed -> launch!
-        if (frac > 0.78 && vFwd > 11.5) {
-          st.airborne = true;
-          st.vz = clamp(vFwd * jp.slope, 4.2, 13.5);
-          st.jumpCount++;
-        }
-      } else if (st.z > 0) {
-        // Gentle settle if not launched
-        st.z = Math.max(0, st.z - dt * 6);
-      }
-    }
-
     if (st.airborne) {
-      // Airborne: zero tire grip, gravity pulls car down
-      st.vz -= GRAVITY * dt;
-      st.z += st.vz * dt;
-      if (st.z > st.maxAirZ) st.maxAirZ = st.z;
-      // Air drag is very light, yaw decays gently
+      // Airborne: zero tire grip. Vertical motion is integrated after moving.
       st.vx *= (1 - 0.06 * dt);
       st.vy *= (1 - 0.06 * dt);
       st.yawRate *= (1 - 1.8 * dt);
       st.heading = wrapAngle(st.heading + st.yawRate * dt);
-
-      if (st.z <= 0) {
-        st.z = 0;
-        var impact = Math.abs(st.vz);
-        st.vz = 0;
-        st.airborne = false;
-        st.wasAirborne = true;
-        st.squashVel = -clamp(impact * 0.055, 0.12, 0.36);
-        st.shake = clamp(impact * 0.55, 1.8, 5.5);
-        // Landing dust/gravel burst from all four wheels
-        var burstKind = st.surface === 'water' ? 'water' : (st.surface === 'mud' ? 'mud' : 'dust');
-        for (var bi = 0; bi < 18; bi++) {
-          var ba = (bi / 18) * Math.PI * 2 + fastRand() * 0.3;
-          var bspd = 4 + fastRand() * 9;
-          spawnParticle(
-            st.x + (fastRand() - 0.5) * 2.2,
-            st.y + (fastRand() - 0.5) * 2.2,
-            st.vx * 0.25 + Math.cos(ba) * bspd,
-            st.vy * 0.25 + Math.sin(ba) * bspd,
-            1.6 + fastRand() * 1.6,
-            3.2,
-            0.45 + fastRand() * 0.35,
-            burstKind
-          );
-        }
-      }
     } else {
       // Grounded loose-surface rally physics
       var accel = 24.5; // crisp Group B turbo/supercharged launch
@@ -1023,11 +2239,11 @@
               spawnParticle(
                 rwx + rx * side * 0.78,
                 rwy + ry * side * 0.78,
-                -fx * speedNow * 0.14 + rx * side * (1.2 + fastRand() * spread) + (fastRand() - 0.5) * 2,
-                -fy * speedNow * 0.14 + ry * side * (1.2 + fastRand() * spread) + (fastRand() - 0.5) * 2,
+                (pKind === 'water' ? fx * speedNow * 0.78 : -fx * speedNow * 0.14) + rx * side * (1.2 + fastRand() * spread) + (fastRand() - 0.5) * 2,
+                (pKind === 'water' ? fy * speedNow * 0.78 : -fy * speedNow * 0.14) + ry * side * (1.2 + fastRand() * spread) + (fastRand() - 0.5) * 2,
                 pKind === 'water' ? (1.1 + fastRand() * 1.0) : (1.3 + fastRand() * 1.2),
-                pKind === 'water' ? 2.4 : 3.0,
-                pKind === 'water' ? 0.38 : 0.58,
+                pKind === 'water' ? 1.2 : 3.0,
+                pKind === 'water' ? 0.55 : 0.58,
                 pKind
               );
             }
@@ -1042,7 +2258,7 @@
     st.speed = Math.hypot(st.vx, st.vy);
 
     // Outer barrier containment (smooth wall slide along hay bales / tire walls)
-    var qAfter = nearestTrackSample(st.x, st.y, st.trackIdx);
+    var qAfter = nearestTrackSample(st.x, st.y, st.trackIdx, queryAfter);
     var maxLat = TRACK_HALF_W + SHOULDER_W;
     if (Math.abs(qAfter.signedLat) > maxLat) {
       var sgn = Math.sign(qAfter.signedLat);
@@ -1058,6 +2274,8 @@
         if (vn > 4) st.shake = Math.max(st.shake, clamp(vn * 0.3, 1, 3.5));
       }
     }
+
+    stepVertical3(dt);
 
     // Suspension squash spring & camera shake decay
     var springK = 140, dampC = 14;
@@ -1105,24 +2323,10 @@
       if (sk.alpha <= 0.01) sk.active = false;
     }
 
-    // Smooth camera chase (follows car, turns with car by default, zooms out subtly with speed & jump)
-    var lookAhead = clamp(st.speed * 0.35, 0, 14);
-    var targetCamX = st.x + fx * lookAhead;
-    var targetCamY = st.y + fy * lookAhead;
-    st.camX += (targetCamX - st.camX) * Math.min(1, dt * 10);
-    st.camY += (targetCamY - st.camY) * Math.min(1, dt * 10);
-
-    var camMode = (host && host.getCameraMode) ? host.getCameraMode() : 'car';
-    var targetAngle = camMode === 'north' ? 0 : st.heading;
-    var angDiff = wrapAngle(targetAngle - st.camAngle);
-    st.camAngle = wrapAngle(st.camAngle + angDiff * Math.min(1, dt * 7.5));
-
-    var speedZoomOut = clamp((st.speed - 8) / 48, 0, 1) * 1.45;
-    var airZoomOut = clamp(st.z * 0.28, 0, 0.9);
-    var targetZoom = 6.2 - speedZoomOut - airZoomOut;
-    st.camZoom += (targetZoom - st.camZoom) * Math.min(1, dt * 4.5);
+    updateCamera3(dt);
   }
 
+  // ---- Legacy car drawing for the optional overview ----
   // ---- Drawing: Lancia 037-inspired Group B Rally Car ----
   function drawRallyCar(ctx, pxPerM, night) {
     var s = pxPerM;
@@ -1402,110 +2606,8 @@
   // ---- Main Render ----
   function renderTo(ctx, w, h, now) {
     var night = host && host.isNightMode ? host.isNightMode() : false;
-    var weather = host && host.getWeather ? host.getWeather() : 'clear';
-    var staticCanvas = getStaticCanvas(night);
-
     ctx.save();
-    ctx.fillStyle = night ? '#181B20' : '#E6DFCE';
-    ctx.fillRect(0, 0, w, h);
-
-    // Camera transform: car sits slightly below center in chase view (like castle-drive.js)
-    var camMode = (host && host.getCameraMode) ? host.getCameraMode() : 'car';
-    var anchorX = w * 0.5;
-    var anchorY = camMode === 'north' ? h * 0.5 : h * 0.62;
-    var shakeX = st.shake > 0.05 ? (Math.sin(now * 0.09) * st.shake) : 0;
-    var shakeY = st.shake > 0.05 ? (Math.cos(now * 0.11) * st.shake) : 0;
-    var zoom = st.camZoom;
-
-    ctx.save();
-    ctx.translate(anchorX + shakeX, anchorY + shakeY);
-    ctx.rotate(-st.camAngle);
-    ctx.scale(zoom, zoom);
-    ctx.translate(-st.camX, -st.camY);
-
-    // 1. Pre-rendered static track & terrain in one fast drawImage call!
-    ctx.drawImage(staticCanvas, 0, 0, WORLD_W, WORLD_H);
-
-    // 2. Persistent fading tire / drift marks
-    for (var si = 0; si < MAX_SKIDS; si++) {
-      var sk = skids[si];
-      if (!sk.active) continue;
-      ctx.save();
-      ctx.translate(sk.x, sk.y);
-      ctx.rotate(sk.angle);
-      if (sk.surface === 'tarmac') {
-        ctx.fillStyle = 'rgba(20, 18, 16, ' + (sk.alpha * 0.65).toFixed(2) + ')';
-      } else if (sk.surface === 'mud') {
-        ctx.fillStyle = 'rgba(42, 28, 18, ' + (sk.alpha * 0.72).toFixed(2) + ')';
-      } else {
-        ctx.fillStyle = night
-          ? 'rgba(22, 18, 14, ' + (sk.alpha * 0.62).toFixed(2) + ')'
-          : 'rgba(130, 96, 56, ' + (sk.alpha * 0.52).toFixed(2) + ')';
-      }
-      ctx.fillRect(-0.22, -0.55, 0.44, 1.1);
-      ctx.restore();
-    }
-
-    // 3. Object-pooled dust, gravel, mud, water splash particles
-    for (var pi = 0; pi < MAX_PARTICLES; pi++) {
-      var p = particles[pi];
-      if (!p.active) continue;
-      if (p.kind === 'water') {
-        ctx.fillStyle = night
-          ? 'rgba(180, 224, 245, ' + (p.alpha * 0.62).toFixed(2) + ')'
-          : 'rgba(242, 250, 255, ' + (p.alpha * 0.78).toFixed(2) + ')';
-      } else if (p.kind === 'mud') {
-        ctx.fillStyle = 'rgba(72, 48, 30, ' + (p.alpha * 0.72).toFixed(2) + ')';
-      } else if (p.kind === 'smoke') {
-        ctx.fillStyle = 'rgba(215, 212, 206, ' + (p.alpha * 0.45).toFixed(2) + ')';
-      } else {
-        ctx.fillStyle = night
-          ? 'rgba(116, 102, 82, ' + (p.alpha * 0.45).toFixed(2) + ')'
-          : 'rgba(218, 192, 146, ' + (p.alpha * 0.58).toFixed(2) + ')';
-      }
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size * 0.48, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 4. Lancia 037-inspired Rally Car
-    ctx.save();
-    ctx.translate(st.x, st.y);
-    ctx.rotate(st.heading);
-    drawRallyCar(ctx, 1, night);
-    ctx.restore();
-
-    // 5. Overhead Start/Finish gantry (car passes underneath)
-    drawStartGantry(ctx, night);
-
-    ctx.restore(); // end world transform
-
-    // 6. Night subtle ambient vignette (focuses attention on the 4-lamp light pod beams)
-    if (night) {
-      var vig = ctx.createRadialGradient(anchorX, anchorY - 40, Math.min(w, h) * 0.25, anchorX, anchorY, Math.max(w, h) * 0.78);
-      vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      vig.addColorStop(1, 'rgba(8, 10, 14, 0.42)');
-      ctx.fillStyle = vig;
-      ctx.fillRect(0, 0, w, h);
-    }
-
-    // 7. Screen-space rain overlay when raining/storming
-    if (weather === 'rain' || weather === 'storm') {
-      ctx.save();
-      var spdFactor = 1 + clamp(st.speed / 35, 0, 1.5);
-      ctx.strokeStyle = night ? 'rgba(195, 220, 245, 0.34)' : 'rgba(235, 245, 255, 0.44)';
-      for (var ri = 0; ri < RAIN_COUNT; ri++) {
-        var rd = rainDrops[ri];
-        var ry = ((rd.y + (now * 0.00085 * rd.spd * spdFactor)) % 1.15) * h - 20;
-        var rx = ((rd.x + (now * 0.00012 * rd.spd)) % 1) * w;
-        ctx.lineWidth = rd.w;
-        ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(rx - 3.5, ry + rd.len * spdFactor);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
+    render3D(ctx, w, h, now);
 
     // 8. Teleport warp transition effect (smooth fade + radial speed warp)
     if (st.transMode !== 'none') {
@@ -1569,7 +2671,7 @@
     }
 
     if (!paused && st.transMode !== 'out') {
-      var inp = host.readInput ? host.readInput() : { steer: 0, gas: 0, brake: 0, handbrake: false };
+      var inp = host.readInput ? host.readInput() : idleInput;
       st.accum = Math.min(st.accum + dt, 0.1);
       while (st.accum >= FIXED_DT) {
         stepPhysics(FIXED_DT, inp);
@@ -1598,7 +2700,16 @@
     host = hostApi;
     active = true;
     buildTrack();
+    initElevation();
     resetCarAtStart();
+    try { init3D(); }
+    catch (err) {
+      dispose3D();
+      var partial = host.overlay && host.overlay.querySelector('#cr3dCanvas');
+      if (partial && partial.parentNode) partial.parentNode.removeChild(partial);
+      active = false; host = null;
+      throw err;
+    }
     if (opts.instant) {
       st.transMode = 'none';
       st.transT = 0;
@@ -1628,6 +2739,8 @@
     st.transMode = 'none';
     st.transT = 0;
     unmountHud();
+    dispose3D();
+    if (host && host.ctx && host.canvas) host.ctx.clearRect(0, 0, host.canvas.width, host.canvas.height);
     host = null;
     if (typeof cb === 'function') cb();
   }
@@ -1659,19 +2772,23 @@
 
   function teleportTo(sNorm, speedMps) {
     var tr = buildTrack();
-    var idx = Math.floor(clamp(sNorm, 0, 0.999) * tr.n) % tr.n;
+    var targetS = clamp(sNorm, 0, 0.999) * tr.totalLen;
+    var idx = 0;
+    while (idx + 1 < tr.n && tr.samples[idx + 1].s <= targetS) idx++;
     var s = tr.samples[idx];
-    st.x = s.x; st.y = s.y;
-    st.heading = s.heading;
+    var p = pointOnTrack(clamp(sNorm, 0, 0.999), { x:0, y:0, nx:0, ny:0, tx:0, ty:0 });
+    st.x = p.x; st.y = p.y;
+    st.heading = Math.atan2(p.tx, -p.ty);
     var sp = typeof speedMps === 'number' ? speedMps : 0;
     st.vx = Math.sin(s.heading) * sp;
     st.vy = -Math.cos(s.heading) * sp;
     st.speed = sp;
     st.trackIdx = idx;
-    st.sNorm = s.sNorm;
-    st.prevSNorm = s.sNorm;
+    st.sNorm = clamp(sNorm, 0, 0.999);
+    st.prevSNorm = st.sNorm;
     st.z = 0; st.vz = 0; st.airborne = false;
     st.camX = s.x; st.camY = s.y; st.camAngle = s.heading;
+    resetVertical();
   }
 
   function stepDeterministic(dt, inp) {
@@ -1684,6 +2801,7 @@
   }
 
   window.CastleRally = {
+    prepare: prepare,
     CAR_DEF: CAR_DEF,
     JUMPS: JUMPS,
     ZONES: ZONES,
@@ -1699,6 +2817,37 @@
     trackInfo: function() {
       var tr = buildTrack();
       return { totalLen: Math.round(tr.totalLen), samples: tr.n, jumps: JUMPS.length, zones: ZONES.length };
+    },
+    trackPoint: function(sn) {
+      buildTrack(); initElevation();
+      var p = pointOnTrack(sn, { x:0, y:0, nx:0, ny:0, tx:0, ty:0 });
+      p.height = baseRoad(sn) + rampElevation(sn);
+      return p;
+    },
+    renderInfo: function() {
+      if (!R3) return { active:false, renderer:false };
+      var r=R3, c=r.camera;
+      r.carRoot.updateMatrixWorld(true);
+      r.probe.set(-1.06,.55,1.34); r.carRoot.localToWorld(r.probe); r.probe.project(c);
+      r.probe2.set(1.06,.55,1.34); r.carRoot.localToWorld(r.probe2); r.probe2.project(c);
+      var width=Math.abs(r.probe.x-r.probe2.x)*.5*r.w;
+      var minX=Infinity,maxX=-Infinity;
+      for(var i=0;i<8;i++){
+        r.probe.set(i&1?1.06:-1.06,i&2?1.42:.1,i&4?2.18:-2.35);
+        r.carRoot.localToWorld(r.probe);r.probe.project(c);
+        minX=Math.min(minX,r.probe.x);maxX=Math.max(maxX,r.probe.x);
+      }
+      width=(maxX-minX)*.5*r.w;
+      r.probe.set(0,.65,0);r.carRoot.localToWorld(r.probe);r.probe.project(c);
+      return {
+        active:true, renderer:true, calls:r.renderer.info.render.calls, triangles:r.renderer.info.render.triangles,
+        geometries:r.renderer.info.memory.geometries, textures:r.renderer.info.memory.textures,
+        pixelRatio:r.renderer.getPixelRatio(), frames:r.frames, weather:r.weather, night:r.night,
+        fog:{near:r.scene.fog.near,far:r.scene.fog.far},
+        spotlights:r.spots.map(function(l){return {visible:l.visible,intensity:l.intensity,color:l.color.getHexString()};}),
+        carWidth:width, carWidthFraction:width/r.w, carY:(1-r.probe.y)*.5,
+        camera:{x:c.position.x,y:c.position.y,z:c.position.z}
+      };
     },
     state: function() {
       return {
@@ -1722,7 +2871,13 @@
         sectors: st.sectors.slice(),
         transMode: st.transMode,
         transT: st.transT,
-        carId: CAR_DEF.id
+        carId: CAR_DEF.id,
+        worldY: st.worldY,
+        ground: st.ground,
+        bodyPitch: st.bodyPitch,
+        bodyRoll: st.bodyRoll,
+        squash: st.squash,
+        airTime: st.airTime
       };
     }
   };

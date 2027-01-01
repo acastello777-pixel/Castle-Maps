@@ -1111,6 +1111,11 @@
     if (t) t.textContent = st.rallyActive ? 'Return to city' : 'Rally track';
     if (sub) sub.textContent = st.rallyActive ? 'Back to map streets' : 'Dirt stage · jumps';
   }
+  var rallyInput = { steer: 0, gas: 0, brake: 0, handbrake: false };
+  function setRallyInput(steer, gas, brake, handbrake) {
+    rallyInput.steer = steer; rallyInput.gas = gas; rallyInput.brake = brake; rallyInput.handbrake = handbrake;
+    return rallyInput;
+  }
   function readRallyInput() {
     var steer = 0, gas = 0, brake = 0, handbrake = false;
     if (st.extInput) {
@@ -1118,7 +1123,7 @@
       gas = st.extInput.gas ? Number(st.extInput.gas) : 0;
       brake = st.extInput.brake ? Number(st.extInput.brake) : 0;
       handbrake = !!st.extInput.handbrake;
-      return { steer: steer, gas: gas, brake: brake, handbrake: handbrake };
+      return setRallyInput(steer, gas, brake, handbrake);
     }
     if (st.stick.active) {
       var dx = st.stick.dx;
@@ -1133,17 +1138,29 @@
     if (st.keys['arrowup'] || st.keys['w']) gas = 1;
     if (st.keys['arrowdown'] || st.keys['s']) brake = 1;
     if (st.keys[' ']) handbrake = true;
-    return { steer: steer, gas: gas, brake: brake, handbrake: handbrake };
+    return setRallyInput(steer, gas, brake, handbrake);
   }
   function loadRally(cb) {
-    if (window.CastleRally && typeof window.CastleRally.enter === 'function') { cb(); return; }
     if (st.rallyLoading) return;
     st.rallyLoading = true;
+    function failed() {
+      st.rallyLoading = false;
+      var sub = document.getElementById('cdRallyBtnSub');
+      if (sub) sub.textContent = 'Could not load · try again';
+    }
+    function ready() {
+      if (!window.CastleRally) { failed(); return; }
+      window.CastleRally.prepare().then(function() {
+        st.rallyLoading = false;
+        cb();
+      }, failed);
+    }
+    if (window.CastleRally && typeof window.CastleRally.enter === 'function') { ready(); return; }
     var s = document.createElement('script');
     s.src = './castle-rally.js';
     s.async = true;
-    s.onload = function() { st.rallyLoading = false; if (window.CastleRally) cb(); };
-    s.onerror = function() { st.rallyLoading = false; };
+    s.onload = ready;
+    s.onerror = failed;
     document.head.appendChild(s);
   }
   function enterRally(opts) {
@@ -1155,6 +1172,8 @@
     loadRally(function() {
       if (!st.open || !window.CastleRally) return;
       st.rallyActive = true;
+      st.rallySpeedText = null;
+      try {
       window.CastleRally.enter({
         overlay: st.overlay,
         canvas: st.canvas,
@@ -1163,13 +1182,19 @@
         getWeather: grReadWeather,
         getCameraMode: function() { return st.cameraMode; },
         readInput: readRallyInput,
-        setHudSpeed: function(mph) { if (st.speedEl) st.speedEl.textContent = String(mph); },
+        setHudSpeed: function(mph) { if (st.speedEl && st.rallySpeedText !== mph) { st.rallySpeedText = mph; st.speedEl.textContent = String(mph); st.speedText = String(mph); } },
         onExit: function() {
           st.rallyActive = false;
           resetInputs();
           refreshRallyRow();
         }
       }, opts || {});
+      } catch (err) {
+        window.CastleRally.forceExit();
+        st.rallyActive = false;
+        var sub = document.getElementById('cdRallyBtnSub');
+        if (sub) sub.textContent = '3D unavailable on this device';
+      }
       refreshRallyRow();
     });
     return true;
