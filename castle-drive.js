@@ -233,6 +233,7 @@
     ].join('\n');
     s.textContent += "\n#castleDriveOverlay .cd-garage-toggle { opacity:.72; font-size:16px; letter-spacing:1px; }\n#castleDriveOverlay .cd-garage-backdrop { position:absolute; inset:0; pointer-events:auto; background:rgba(12,10,8,.28); display:none; align-items:flex-end; justify-content:center; padding:14px; padding-bottom:max(14px,env(safe-area-inset-bottom,14px)); }\n#castleDriveOverlay.cd-garage-open .cd-garage-backdrop { display:flex; }\n#castleDriveOverlay .cd-garage { width:100%; max-width:420px; max-height:calc(100% - 60px); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; padding:18px; border-radius:22px; background:var(--cd-bg-strong); color:var(--cd-ink); border:1px solid var(--cd-border); box-shadow:var(--cd-shadow); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); font-weight:300; }\n#castleDriveOverlay .cd-garage-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }\n#castleDriveOverlay .cd-garage-title { font-size:19px; font-weight:300; }\n#castleDriveOverlay .cd-garage-done { border:0; background:transparent; color:var(--cd-ink); font:300 13px Inter,sans-serif; cursor:pointer; padding:8px 2px; }\n#castleDriveOverlay .cd-garage-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }\n#castleDriveOverlay .cd-car-option { min-width:0; display:flex; flex-direction:column; align-items:center; gap:3px; padding:9px 4px 10px; border-radius:13px; border:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); cursor:pointer; font:300 11px/1.25 Inter,sans-serif; }\n#castleDriveOverlay .cd-car-option[aria-checked=true] { border-color:var(--cd-gold); background:var(--cd-gold-soft); }\n#castleDriveOverlay .cd-car-option canvas { width:100%; height:66px; display:block; }\n#castleDriveOverlay .cd-garage-note { min-height:16px; margin:10px 0 14px; color:var(--cd-muted); font-size:11px; text-align:center; }\n#castleDriveOverlay .cd-paints { display:flex; justify-content:space-between; gap:4px; }\n#castleDriveOverlay .cd-paint { flex:0 1 36px; min-width:0; aspect-ratio:1; padding:3px; border-radius:50%; border:1px solid transparent; background:transparent; cursor:pointer; }\n#castleDriveOverlay .cd-paint span { display:block; width:100%; height:100%; border-radius:50%; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-paint[aria-checked=true] { border-color:var(--cd-gold); box-shadow:0 0 0 1px var(--cd-gold); }\n#castleDriveOverlay .cd-paint-label { margin-bottom:10px; font-size:12px; color:var(--cd-muted); }\n#castleDriveOverlay .cd-sound { margin-top:16px; border-top:1px solid var(--cd-border); padding-top:10px; }\n#castleDriveOverlay .cd-camchoice { margin-top:12px; }\n#castleDriveOverlay .cd-cam-opts { display:flex; gap:8px; }\n#castleDriveOverlay .cd-cam-opt { flex:1; padding:8px 6px; border-radius:12px; border:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); font:300 13px Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-cam-opt[aria-checked=true] { border-color:var(--cd-gold); background:var(--cd-gold-soft); }\n#castleDriveOverlay .cd-cam-note { margin-top:6px; font-size:11px; color:var(--cd-muted); }\n#castleDriveOverlay .cd-sound-label { font-size:12px; color:var(--cd-muted); margin-bottom:2px; }\n#castleDriveOverlay .cd-sound-row { width:100%; display:flex; justify-content:space-between; align-items:center; padding:9px 2px; border:0; background:transparent; color:var(--cd-ink); font:300 14px Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-switch { width:34px; height:20px; border-radius:10px; border:1px solid var(--cd-border); position:relative; transition:background-color .35s cubic-bezier(.22,.61,.36,1), border-color .35s cubic-bezier(.22,.61,.36,1); }\n#castleDriveOverlay .cd-switch::after { content:''; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:var(--cd-muted); transition:transform .4s cubic-bezier(.22,.61,.36,1), background-color .35s ease; }\n#castleDriveOverlay .cd-sound-row[aria-checked=true] .cd-switch { background:var(--cd-gold-soft); border-color:var(--cd-gold); }\n#castleDriveOverlay .cd-sound-row[aria-checked=true] .cd-switch::after { transform:translateX(14px); background:var(--cd-gold); }\n";
     s.textContent += '\n#castleDriveOverlay .cd-help-backdrop { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:22px; pointer-events:none; opacity:0; visibility:hidden; background:rgba(12,10,8,.22); transition:opacity .55s cubic-bezier(.22,.61,.36,1), visibility 0s linear .55s; }\n#castleDriveOverlay .cd-help-backdrop.on { opacity:1; visibility:visible; pointer-events:auto; transition:opacity .55s cubic-bezier(.22,.61,.36,1), visibility 0s; }\n#castleDriveOverlay .cd-help { width:100%; max-width:340px; padding:24px 22px 20px; border-radius:24px; background:var(--cd-bg-strong); color:var(--cd-ink); border:1px solid var(--cd-border); box-shadow:var(--cd-shadow); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); font-weight:300; transform:translateY(10px) scale(.985); transition:transform .6s cubic-bezier(.22,.61,.36,1); }\n#castleDriveOverlay .cd-help-backdrop.on .cd-help { transform:none; }\n#castleDriveOverlay .cd-help-title { font-size:20px; font-weight:300; letter-spacing:.01em; text-align:center; margin-bottom:16px; }\n#castleDriveOverlay .cd-help-rows { display:flex; flex-direction:column; gap:12px; }\n#castleDriveOverlay .cd-help-row { display:flex; align-items:center; gap:13px; font-size:13.5px; font-weight:300; line-height:1.35; }\n#castleDriveOverlay .cd-help-row svg { flex:0 0 24px; width:24px; height:24px; color:var(--cd-gold); }\n#castleDriveOverlay .cd-help-go { display:block; width:100%; margin-top:20px; padding:12px 16px; border-radius:999px; border:1px solid var(--cd-gold); background:var(--cd-gold-soft); color:var(--cd-ink); font:300 15px Inter,sans-serif; letter-spacing:.02em; cursor:pointer; }\n#castleDriveOverlay .cd-howto { width:100%; display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding:11px 2px 3px; border:0; border-top:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); font:300 14px Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-howto span:last-child { color:var(--cd-muted); }\n@media (prefers-reduced-motion: reduce) { #castleDriveOverlay .cd-help-backdrop, #castleDriveOverlay .cd-help { transition:none; } }\n';
+    s.textContent += "\n#castleDriveOverlay .cd-wx-seg { display:flex; gap:4px; margin:8px 0 6px; padding:3px; border-radius:12px; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-wx-seg button, #castleDriveOverlay .cd-wx-kinds button { border:0; background:transparent; color:var(--cd-muted); font:300 13px Inter,sans-serif; cursor:pointer; border-radius:9px; padding:7px 4px; transition:background-color .3s ease, color .3s ease; }\n#castleDriveOverlay .cd-wx-seg button { flex:1; }\n#castleDriveOverlay .cd-wx-kinds { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 2px; }\n#castleDriveOverlay .cd-wx-kinds[hidden] { display:none; }\n#castleDriveOverlay .cd-wx-kinds button { flex:1 1 28%; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-wx-seg button[aria-checked=true], #castleDriveOverlay .cd-wx-kinds button[aria-checked=true] { background:var(--cd-gold-soft); color:var(--cd-ink); box-shadow:inset 0 0 0 1px var(--cd-gold); }\n#castleDriveOverlay .cd-wx-note { min-height:14px; margin-top:6px; font-size:11px; color:var(--cd-muted); }\n";
     document.head.appendChild(s);
   }
 
@@ -355,8 +356,49 @@
   function grKindOf(c) {
     if (c === 95 || c === 96 || c === 99) return 'storm';
     if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+    if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snow';
+    if (c === 45 || c === 48) return 'fog';
     return 'other';
   }
+
+  // ---- Game weather setting: Auto follows live weather (incl. radar) at the player's location ----
+  var GAME_WX_KEY = 'castle_maps_game_weather_v1';
+  var GAME_WX_KINDS = ['clear', 'rain', 'snow', 'fog', 'storm'];
+  var gwx = { mode: 'auto', kind: 'clear', current: null };
+  function loadGameWeather() {
+    gwx.mode = 'auto'; gwx.kind = 'clear';
+    try {
+      var v = JSON.parse(localStorage.getItem(GAME_WX_KEY) || 'null');
+      if (v && typeof v === 'object') {
+        if (v.mode === 'manual') gwx.mode = 'manual';
+        if (GAME_WX_KINDS.indexOf(v.kind) !== -1) gwx.kind = v.kind;
+      }
+    } catch (e) {}
+  }
+  function saveGameWeather() {
+    try { localStorage.setItem(GAME_WX_KEY, JSON.stringify({ mode: gwx.mode, kind: gwx.kind })); } catch (e) {}
+  }
+  function liveGameWeather() {
+    var k = grReadWeather();
+    return GAME_WX_KINDS.indexOf(k) !== -1 ? k : 'clear';
+  }
+  function resolveGameWeather() {
+    return gwx.mode === 'manual' ? gwx.kind : liveGameWeather();
+  }
+  function publishGameWeather() {
+    var k = resolveGameWeather();
+    if (k === gwx.current) return k;
+    gwx.current = k;
+    try { window.dispatchEvent(new CustomEvent('castlegameweatherchange', { detail: { kind: k, mode: gwx.mode } })); } catch (e) {}
+    return k;
+  }
+  loadGameWeather();
+  window.CastleGameWeather = {
+    current: function() { loadGameWeather(); return resolveGameWeather(); },
+    mode: function() { loadGameWeather(); return gwx.mode; },
+    setting: function() { loadGameWeather(); return { mode: gwx.mode, kind: gwx.kind }; },
+    set: function(mode, kind) { setGameWeather(mode, kind); }
+  };
   function grReadWeather() {
     var forced = null;
     try { forced = new URLSearchParams(location.search).get('fxWeather'); } catch (e) {}
@@ -550,7 +592,7 @@
       if (!gr.saved) { gr.saved = {}; gr.added = []; grAddLayers(m); }
       else if (!m.getLayer(GR_PREFIX + 'lane-major')) grAddLayers(m);
       var night = isNightMode();
-      var kind = grReadWeather();
+      var kind = publishGameWeather();
       var raining = kind === 'rain' || kind === 'storm';
       var phase = grSkyPhase();
       try { var fl = new URLSearchParams(location.search).get('gameLight'); if (fl) phase = fl; } catch (e) {}
@@ -609,8 +651,203 @@
   }
   function noiseSource(ctx) { var s = ctx.createBufferSource(); s.buffer = noiseBuffer(ctx); s.loop = true; s.start(); return s; }
 
+
+  // ---- Engine voice: per-car synthesized engines (AudioWorklet, ScriptProcessor fallback) ----
+  // Pulse-train exhaust model: one pulse per cylinder firing, shaped by an exhaust resonance,
+  // driven through a waveshaper, with intake/mechanical noise. Muscle car = cross-plane V8.
+  // Keyed by the new roster ids. Existing v65 car ids are mapped onto it below.
+  // cyl/stroke set the firing rate (rpm/60*cyl/2 for 4-stroke, rpm/60 for a 2-stroke single).
+  // pattern = per-cylinder firing interval multipliers (cross-plane V8 is uneven); lope = idle lope depth.
+  var ENGINE_PROFILES = {
+    sports:  { cyl: 6, stroke: 4, pattern: [1.0, 0.92, 1.08, 1.0, 0.92, 1.08], idle: 850, red: 7800, decay: 0.011, body: 88, r1: 165, r2: 390, bright: 0.85, drive: 2.4, lope: 0.10, noise: 0.14, crackle: 0.4, whine: 0, lvl: 0.85, tone: 0.32, h1: 0.55, h2: 0.35, h3: 0.30, half: 0.55, quarter: 0.10, gears: [3.9, 2.5, 1.8, 1.4, 1.12, 0.92] }, // flat-6 wail, slightly throaty boxer beat
+    monster: { cyl: 8, stroke: 4, pattern: [1.0, 0.86, 1.14, 1.0, 0.86, 1.14, 1.0, 1.0], idle: 600, red: 5200, decay: 0.030, body: 42, r1: 68, r2: 150, bright: 0.35, drive: 3.0, lope: 0.35, noise: 0.12, crackle: 0.3, whine: 0.16, lvl: 1.0, tone: 0.34, h1: 0.75, h2: 0.25, h3: 0.10, half: 0.70, quarter: 0.55, gears: [3.4, 2.1, 1.4, 1.0, 0.8] },
+    kart:    { cyl: 1, stroke: 2, pattern: [1], idle: 1800, red: 12500, decay: 0.006, body: 160, r1: 420, r2: 1150, bright: 1.0, drive: 2.6, lope: 0.0, noise: 0.18, crackle: 0.15, whine: 0, lvl: 0.8, tone: 0.42, h1: 0.75, h2: 0.15, h3: 0.55, half: 0.0, quarter: 0.20, gears: [1] },
+    race:    { cyl: 12, stroke: 4, pattern: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], idle: 1100, red: 9000, decay: 0.006, body: 150, r1: 330, r2: 820, bright: 1.0, drive: 2.1, lope: 0.0, noise: 0.13, crackle: 0.9, whine: 0, lvl: 0.9, tone: 0.40, h1: 0.80, h2: 0.48, h3: 0.22, half: 0.10, quarter: 0.0, gears: [3.4, 2.5, 1.95, 1.6, 1.35, 1.15, 1.0] }, // naturally aspirated V12 shriek, sharp lift-off crackle
+    classic: { cyl: 8, stroke: 4, pattern: [1.0, 0.94, 1.06, 1.0, 0.94, 1.06, 1.0, 1.0], idle: 650, red: 6000, decay: 0.018, body: 60, r1: 105, r2: 240, bright: 0.5, drive: 1.7, lope: 0.14, noise: 0.06, crackle: 0.15, whine: 0, lvl: 0.8, tone: 0.28, h1: 0.65, h2: 0.20, h3: 0.05, half: 0.45, quarter: 0.25, gears: [3.6, 2.2, 1.5, 1.1, 0.85] },
+    muscle:  { cyl: 8, stroke: 4, pattern: [1.0, 0.76, 1.24, 1.0, 0.76, 1.24, 1.0, 1.0], idle: 720, red: 6500, decay: 0.022, body: 55, r1: 88, r2: 230, bright: 0.7, drive: 3.8, lope: 0.6, noise: 0.12, crackle: 1.0, whine: 0, lvl: 1.05, tone: 0.34, h1: 0.65, h2: 0.40, h3: 0.22, half: 0.80, quarter: 0.60, gears: [2.9, 2.0, 1.45, 1.1] }
+  };
+  // v65 ids: coupe (Sports coupe), convertible (Classic convertible), muscle; suv/pickup borrow the nearest voice.
+  var ENGINE_CAR_MAP = { sports: 'sports', coupe: 'sports', monster: 'monster', suv: 'monster', pickup: 'monster', kart: 'kart', race: 'race', classic: 'classic', convertible: 'classic', muscle: 'muscle' };
+  var ENGINE_WORKLET_SRC = [
+    'class CastleEngine extends AudioWorkletProcessor {',
+    ' static get parameterDescriptors() { return [',
+    '  { name: "rpm", defaultValue: 700, minValue: 0, maxValue: 20000, automationRate: "k-rate" },',
+    '  { name: "thr", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },',
+    '  { name: "load", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },',
+    '  { name: "lvl", defaultValue: 0, minValue: 0, maxValue: 2, automationRate: "k-rate" },',
+    '  { name: "crackle", defaultValue: 0, minValue: 0, maxValue: 2, automationRate: "k-rate" }',
+    ' ]; }',
+    ' constructor() { super(); this.cyc = 0; this.p = null; this.rpm = 700; this.thr = 0; this.load = 0; this.lvl = 0; this.shift = 0;',
+    '  this.until = 0; this.cyl = 0; this.env = 0; this.ph = 0; this.exc = 0; this.jit = 1; this.y1 = [0,0]; this.y2 = [0,0]; this.lp = 0;',
+    '  this.crack = 0; this.crackleAmt = 0; this.wph = 0; this.rnd = 12345; this.dc = 0; this.dcx = 0; this.out = 0;',
+    '  this.port.onmessage = (e) => { const d = e.data; if (d.profile) this.p = d.profile; if (d.rpm !== undefined) this.rpm = d.rpm;',
+    '   if (d.thr !== undefined) this.thr = d.thr; if (d.load !== undefined) this.load = d.load; if (d.lvl !== undefined) this.lvl = d.lvl;',
+    '   if (d.shift !== undefined) this.shift = d.shift; if (d.crackle !== undefined) this.crackleAmt = d.crackle; }; }',
+    ' rand() { this.rnd = (this.rnd * 16807) % 2147483647; return this.rnd / 2147483647; }',
+    ' process(inputs, outputs, parameters) {',
+    '  if (parameters && parameters.rpm) { this.rpm = parameters.rpm[0]; this.thr = parameters.thr[0]; this.load = parameters.load[0]; this.lvl = parameters.lvl[0]; this.crackleAmt = parameters.crackle[0]; }',
+    '  const o = outputs[0][0]; if (!o) return true; const P = this.p; if (!P) { o.fill(0); return true; }',
+    '  const sr = sampleRate;',
+    '  const w1 = 2 * Math.PI * P.r1 / sr, w2 = 2 * Math.PI * P.r2 / sr;',
+    '  const dec = Math.exp(-1 / (P.decay * sr * (1.25 - 0.5 * this.load)));',
+    '  const lpA = 1 - Math.exp(-2 * Math.PI * (700 + 5200 * P.bright * (0.35 + 0.65 * this.load)) / sr);',
+    '  const drive = P.drive * (0.75 + 0.6 * this.load);',
+    '  const norm = Math.tanh(drive);',
+    '  for (let i = 0; i < o.length; i++) {',
+    '   if (this.until <= 0) {',
+    '    const fireHz = Math.max(1, this.rpm / 60 * P.cyl / (P.stroke === 2 ? 1 : 2));',
+    '    const pat = P.pattern[this.cyl % P.cyl];',
+    '    const jitter = 1 + (this.rand() - 0.5) * 0.05;',
+    '    this.until += sr / fireHz * pat * jitter;',
+    '    const ampJ = 1 + (this.rand() - 0.5) * 0.22;',
+    '    const lope = 1 - P.lope * 0.5 * (1 - Math.cos(2 * Math.PI * (this.cyl % P.cyl) / P.cyl)) * (this.rpm < 1600 ? 1 : 0.35);',
+    '    this.jit = ampJ * lope * (0.55 + 0.45 * this.load + 0.25 * (1 - this.thr));',
+    '    this.env = 1; this.exc = 1;',
+    '    this.cyl++;',
+    '   }',
+    '   this.until -= 1;',
+    '   // excitation: short pulse plus a little noise',
+    '   const n = this.rand() * 2 - 1;',
+    '   const ex = this.exc * (1 + 0.35 * n); this.exc *= 0.86;',
+    '   // two exhaust resonances (damped resonators)',
+    '   const r1 = ex + 2 * 0.992 * Math.cos(w1) * this.y1[0] - 0.984064 * this.y1[1];',
+    '   this.y1[1] = this.y1[0]; this.y1[0] = r1;',
+    '   const r2 = ex + 2 * 0.955 * Math.cos(w2) * this.y2[0] - 0.912025 * this.y2[1];',
+    '   this.y2[1] = this.y2[0]; this.y2[0] = r2;',
+    '   // body thump at half firing rate-ish, follows pulse envelope',
+    '   this.env *= dec;',
+    '   let s = (r1 * 0.020 + r2 * 0.012 * (0.4 + 0.6 * P.bright)) * this.jit;',
+    '   s += Math.sin(this.ph) * this.env * 0.35 * this.jit; this.ph += 2 * Math.PI * P.body / sr; if (this.ph > 6.2832) this.ph -= 6.2832;',
+    '   // normalize pulse density so high-rpm pulses do not pile up and saturate',
+    '   const fh = Math.max(1, this.rpm / 60 * P.cyl / (P.stroke === 2 ? 1 : 2));',
+    '   s *= Math.min(1.15, Math.pow(P.idle / 60 * P.cyl / (P.stroke === 2 ? 1 : 2) / fh, 0.85));',
+    '   // intake / mechanical noise, louder on throttle',
+    '   this.lp += lpA * (n - this.lp);',
+    '   s += this.lp * P.noise * (0.25 + 0.75 * this.thr) * (0.5 + this.env);',
+    '   // overrun crackle and pops on lift-off',
+    '   if (this.crackleAmt > 0.01) {',
+    '    if (this.rand() < this.crackleAmt * 0.0016) this.crack = 0.6 + this.rand() * 0.9;',
+    '    if (this.crack > 0.001) { s += (n * 0.9 + r2 * 0.01) * this.crack * 0.5; this.crack *= 0.9965; }',
+    '   } else this.crack *= 0.99;',
+    '   // supercharger whine (monster truck): tone that rises with rpm, louder on throttle\n   if (P.whine) { this.wph += 2 * Math.PI * (this.rpm / 60 * 9.5) / sr; if (this.wph > 6.2832) this.wph -= 6.2832; s += (Math.sin(this.wph) + 0.35 * Math.sin(2 * this.wph)) * P.whine * (0.25 + 0.75 * this.thr) * Math.min(1, this.rpm / 2500); }',
+    '   // firing-order harmonics: pitch rises with rpm; each profile sets its own harmonic mix',
+    '   this.cyc += this.rpm / (P.stroke === 2 ? 60 : 120) / sr; if (this.cyc >= 1) this.cyc -= Math.floor(this.cyc);',
+    '   const cp = 6.283185 * this.cyc, cf = cp * P.cyl;',
+    '   const tone = P.h1 * Math.sin(cf) + P.h2 * Math.sin(cf * 2 + 0.4) + P.h3 * Math.sin(cf * 3) + P.half * Math.sin(cf * 0.5) + P.quarter * Math.sin(cp);',
+    '   s += tone * P.tone * (0.45 + 0.55 * this.load) * (1 - 0.35 * P.lope * (0.5 + 0.5 * Math.sin(cp)));',
+    '   // remove DC before distortion so overlapping pulses keep their rumble',
+    '   const hp = s - (this.px || 0) + 0.996 * (this.py || 0); this.px = s; this.py = hp; s = hp * 1.35;',
+    '   // waveshaper distortion for harmonics and growl',
+    '   s = Math.tanh(s * drive) / norm;',
+    '   // DC blocker',
+    '   const y = s - this.dcx + 0.995 * this.dc; this.dcx = s; this.dc = y;',
+    '   this.out += 0.002 * (this.lvl - this.out);',
+    '   o[i] = y * this.out * 0.36;',
+    '  }',
+    '  if (outputs[0][1]) outputs[0][1].set(o);',
+    '  return true;',
+    ' }',
+    '}',
+    'registerProcessor("castle-engine", CastleEngine);'
+  ].join('\n');
+
+  var eng = { node: null, kind: '', ready: false, loading: false, failed: false, gear: 0, rpm: 700, shiftT: 0, prevThr: 0, crackle: 0, liftT: 0, car: '' };
+
+  function engineProfile() { return ENGINE_PROFILES[ENGINE_CAR_MAP[garage.car] || 'sports']; }
+
+  function setupEngineNode(ctx) {
+    if (eng.ready || eng.loading || eng.failed || !snd.eng) return;
+    var attach = function(node, kind) {
+      eng.node = node; eng.kind = kind; eng.ready = true;
+      try { node.connect(snd.eng.gain); } catch (e) {}
+      // Retire the old dull tones.
+      try { snd.eng.o1.stop(); snd.eng.o2.stop(); } catch (e) {}
+      postEngine({ profile: engineProfile() });
+      if (st.open) updateSound(performance.now());
+    };
+    try {
+      if (ctx.audioWorklet && window.AudioWorkletNode && window.Blob && window.URL) {
+        var url = URL.createObjectURL(new Blob([ENGINE_WORKLET_SRC], { type: 'application/javascript' }));
+        eng.loading = true;
+        ctx.audioWorklet.addModule(url).then(function() {
+          eng.loading = false;
+          try { attach(new AudioWorkletNode(ctx, 'castle-engine', { outputChannelCount: [1], parameterData: { rpm: 700, thr: 0, load: 0, lvl: 0, crackle: 0 } }), 'worklet'); } catch (e) { fallback(); }
+          try { URL.revokeObjectURL(url); } catch (e) {}
+        }, function() { eng.loading = false; fallback(); });
+        return;
+      }
+    } catch (e) {}
+    fallback();
+    function fallback() {
+      try {
+        if (!ctx.createScriptProcessor) { eng.failed = true; return; }
+        var sp = ctx.createScriptProcessor(1024, 1, 1);
+        var voice = makeEngineVoice(ctx.sampleRate);
+        sp.onaudioprocess = function(ev) { voice.process(ev.outputBuffer.getChannelData(0)); };
+        sp.port = { postMessage: function(d) { voice.set(d); } };
+        attach(sp, 'script');
+      } catch (e) { eng.failed = true; }
+    }
+  }
+  // Same synthesis as the worklet, for browsers without AudioWorklet.
+  function makeEngineVoice(sr) {
+    var src = ENGINE_WORKLET_SRC.replace(/^registerProcessor.*$/m, '').replace('class CastleEngine extends AudioWorkletProcessor', 'class CastleEngine').replace('super();', '')
+      .replace('this.port.onmessage = (e) => { const d = e.data;', 'this.set = (d) => {')
+      .replace(/sampleRate/g, 'SR');
+    var f = new Function('SR', src + '\nreturn new CastleEngine();');
+    var v = f(sr);
+    return { set: function(d) { v.set(d); }, process: function(out) { v.process([], [[out]]); } };
+  }
+  var engMsg = { rpm: 700, thr: 0, load: 0, lvl: 0, crackle: 0 };
+  function postEngine(d) {
+    if (!eng.node) return;
+    try { eng.node.port.postMessage(d); } catch (e) {}
+  }
+  // Worklet parameters avoid cloning a message on every frame.
+  function sendEngine(rpm, thr, load, lvl, crackle) {
+    if (!eng.node) return;
+    try {
+      if (eng.kind === 'worklet') {
+        var ps = eng.node.parameters;
+        ps.get('rpm').value = rpm;
+        ps.get('thr').value = thr;
+        ps.get('load').value = load;
+        ps.get('lvl').value = lvl;
+        ps.get('crackle').value = crackle;
+      } else {
+        engMsg.rpm = rpm; engMsg.thr = thr; engMsg.load = load; engMsg.lvl = lvl; engMsg.crackle = crackle;
+        eng.node.port.postMessage(engMsg);
+      }
+    } catch (e) {}
+  }
+
+  function gearBound(i, n) { return 160 * (i + 1) / n * (i < n - 1 ? 0.92 : 1.0) + (i === 0 ? 4 : 0); }
+  // Simulated gearbox: rpm climbs within a gear, drops with a short bark on each upshift.
+  function engineRpm(mph, thr, dt, P) {
+    var g = P.gears, n = g.length;
+    if (eng.car !== garage.car) { eng.car = garage.car; eng.gear = 0; eng.shiftT = 0; postEngine({ profile: P }); }
+    var gear = eng.gear;
+    while (gear < n - 1 && mph > gearBound(gear, n) + 1.5) gear++;
+    while (gear > 0 && mph < gearBound(gear - 1, n) - 3) gear--;
+    if (gear > eng.gear && mph > 3) { eng.shiftT = 0.22; }
+    eng.gear = gear;
+    var lo = gear === 0 ? 0 : gearBound(gear - 1, n);
+    var hi = gearBound(gear, n);
+    var frac = clamp((mph - lo) / Math.max(1, hi - lo), 0, 1);
+    var rpm;
+    if (mph < 1) rpm = P.idle + thr * (P.red - P.idle) * 0.62; // standing rev
+    else rpm = (gear === 0 ? P.idle + 300 : P.red * 0.36) + frac * (P.red * (thr > 0.05 ? 0.58 : 0.46) - (gear === 0 ? P.idle : P.red * 0.36));
+    if (eng.shiftT > 0) {
+      eng.shiftT -= dt;
+      var q = clamp(eng.shiftT / 0.22, 0, 1);
+      rpm *= 1 - 0.22 * Math.sin(q * Math.PI); // rpm dip during the shift
+    }
+    eng.rpm += (rpm - eng.rpm) * Math.min(1, dt * 9);
+    return eng.rpm;
+  }
+
   function ensureAudio() {
-    if (snd.ctx) { if (snd.ctx.state === 'suspended') { try { snd.ctx.resume(); } catch (e) {} } return snd.ctx; }
+    if (snd.ctx) { resumeAudio(); return snd.ctx; }
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     try {
@@ -630,6 +867,7 @@
       o1.connect(lp); o2.connect(o2g); o2g.connect(lp); lp.connect(eg); eg.connect(master);
       o1.start(); o2.start();
       snd.eng = { gain: eg, o1: o1, o2: o2, lp: lp };
+      setupEngineNode(ctx);
 
       // Rain: filtered noise, very gentle.
       var rg = ctx.createGain(); rg.gain.value = 0;
@@ -672,11 +910,29 @@
     var ctx = snd.ctx, active = st.open && !document.hidden;
     if (snd.eng) {
       var mph = Math.abs(st.speed) * 2.23694;
-      var lvl = (active && snd.engine && st.phase !== 'pick') ? 0.035 + 0.075 * clamp(mph / 160, 0, 1) : 0;
-      ramp(snd.eng.gain.gain, lvl, 0.12);
-      if (lvl > 0) {
-        var f = 38 + mph * 0.42;
-        try { snd.eng.o1.frequency.setTargetAtTime(f, ctx.currentTime, 0.15); snd.eng.o2.frequency.setTargetAtTime(f * 2.01, ctx.currentTime, 0.15); snd.eng.lp.frequency.setTargetAtTime(180 + mph * 2.2, ctx.currentTime, 0.2); } catch (e) {}
+      var on = active && snd.engine && st.phase !== 'pick';
+      var P = engineProfile();
+      if (!eng.ready && !eng.failed) setupEngineNode(ctx);
+      if (eng.ready) {
+        var thr = clamp(st.gasNow || 0, 0, 1);
+        var dtS = snd.lastUpd ? Math.min(0.1, Math.max(0.005, (now - snd.lastUpd) / 1000)) : 0.016;
+        snd.lastUpd = now;
+        var rpm = engineRpm(mph, thr, dtS, P);
+        // Load: throttle plus speed; off-throttle at speed is overrun.
+        var load = clamp(thr * 0.8 + 0.2 * mph / 160, 0, 1);
+        if (eng.prevThr > 0.5 && thr < 0.1 && (mph > 25 || eng.rpm > P.idle * 1.8)) eng.liftT = 1.1;
+        eng.prevThr = thr;
+        if (eng.liftT > 0) eng.liftT -= dtS;
+        var crackle = eng.liftT > 0 && thr < 0.1 ? P.crackle * clamp(eng.liftT / 1.1, 0, 1) * clamp(eng.rpm / 2500, 0.3, 1) : 0;
+        var bark = eng.shiftT > 0 ? 1.15 : 1;
+        // Kept under the lo-fi radio: engine sits around the radio level, a bit louder on throttle.
+        var lvl = on ? P.lvl * (0.16 + 0.16 * load + 0.05 * mph / 160) * bark * (snd.radio ? 0.8 : 1) : 0;
+        sendEngine(rpm, thr, load, lvl, crackle);
+        ramp(snd.eng.gain.gain, eng.ready ? 1 : 0, 0.08);
+      } else {
+        // Fallback: original tones if neither engine synth could start.
+        var lvl0 = on ? 0.035 + 0.075 * clamp(mph / 160, 0, 1) : 0;
+        ramp(snd.eng.gain.gain, lvl0, 0.12);
       }
     }
     if (snd.rainN) ramp(snd.rainN.gain.gain, (active && snd.rain && snd.raining) ? 0.07 : 0, 0.6);
@@ -743,6 +999,46 @@
     } catch (e) {}
   }
 
+  // Big storm: a soft thunder roll after each lightning flash, only if Rain sound is on.
+  function thunderRoll(delay) {
+    var ctx = snd.ctx;
+    if (!ctx || !snd.rain || !st.open || document.hidden || ctx.state !== 'running') return;
+    try {
+      var t0 = ctx.currentTime + delay;
+      var src = ctx.createBufferSource(); src.buffer = noiseBuffer(ctx);
+      var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(160, t0); lp.frequency.exponentialRampToValueAtTime(55, t0 + 2.6);
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.18);
+      g.gain.exponentialRampToValueAtTime(0.08, t0 + 0.7);
+      g.gain.exponentialRampToValueAtTime(0.14, t0 + 1.1);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.0);
+      src.connect(lp); lp.connect(g); g.connect(snd.master);
+      src.start(t0); src.stop(t0 + 3.1);
+    } catch (e) {}
+  }
+
+  // The game script loads after the unlock taps, so a context created at open can start suspended.
+  // Resume it on the next touch or key press, and after the app comes back to the foreground.
+  function resumeAudio() {
+    var ctx = snd.ctx;
+    if (!ctx || !soundAny()) return;
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      try { var p = ctx.resume(); if (p && p.catch) p.catch(function() {}); } catch (e) {}
+    }
+  }
+  var audioGestureHooked = false;
+  function hookAudioGestures() {
+    if (audioGestureHooked) return;
+    audioGestureHooked = true;
+    var h = function() { if (st.open && snd.ctx) resumeAudio(); };
+    ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'click', 'keydown'].forEach(function(ev) {
+      window.addEventListener(ev, h, { capture: true, passive: true });
+    });
+    document.addEventListener('visibilitychange', function() { if (!document.hidden && st.open) resumeAudio(); });
+    window.addEventListener('pageshow', function() { if (st.open) resumeAudio(); });
+  }
+
   function stopSound() {
     if (!snd.ctx) return;
     if (snd.eng) ramp(snd.eng.gain.gain, 0, 0.08);
@@ -756,7 +1052,7 @@
     if (['engine', 'rain', 'radio'].indexOf(which) === -1) return;
     snd[which] = !!on;
     saveSoundPrefs();
-    if (snd[which]) ensureAudio();
+    if (snd[which]) { ensureAudio(); resumeAudio(); }
     updateSound(performance.now());
     refreshSoundToggles();
   }
@@ -786,6 +1082,60 @@
     panel.appendChild(how);
     refreshSoundToggles();
     if (window.CastleGameTheme && typeof window.CastleGameTheme.mountTimeControl === 'function') window.CastleGameTheme.mountTimeControl(panel);
+    buildWeatherControl(panel);
+  }
+
+  function setGameWeather(mode, kind) {
+    gwx.mode = mode === 'manual' ? 'manual' : 'auto';
+    if (GAME_WX_KINDS.indexOf(kind) !== -1) gwx.kind = kind;
+    saveGameWeather();
+    gwCache.dirty = true;
+    gr.checkAt = -1e9;
+    publishGameWeather();
+    refreshWeatherControl();
+  }
+  function refreshWeatherControl() {
+    if (!st.garageEl) return;
+    var root = st.garageEl.querySelector('.cd-weather');
+    if (!root) return;
+    root.querySelectorAll('[data-wxmode]').forEach(function(b) {
+      b.setAttribute('aria-checked', String(b.getAttribute('data-wxmode') === gwx.mode));
+    });
+    var kinds = root.querySelector('.cd-wx-kinds');
+    kinds.hidden = gwx.mode !== 'manual';
+    kinds.querySelectorAll('[data-wx]').forEach(function(b) {
+      b.setAttribute('aria-checked', String(b.getAttribute('data-wx') === gwx.kind));
+    });
+    var note = root.querySelector('.cd-wx-note');
+    var live = liveGameWeather();
+    var names = { clear: 'clear', rain: 'rain', snow: 'snow', fog: 'fog', storm: 'storm' };
+    note.textContent = gwx.mode === 'auto' ? 'Following live weather · now ' + names[live] : '';
+  }
+  function buildWeatherControl(panel) {
+    var wrap = document.createElement('div');
+    wrap.className = 'cd-sound cd-weather';
+    wrap.innerHTML = '<div class="cd-sound-label">Weather</div>' +
+      '<div class="cd-wx-seg" role="radiogroup" aria-label="Weather mode">' +
+      '<button type="button" role="radio" data-wxmode="auto">Auto</button>' +
+      '<button type="button" role="radio" data-wxmode="manual">Manual</button></div>' +
+      '<div class="cd-wx-kinds" role="radiogroup" aria-label="Weather" hidden>' +
+      [['clear', 'Clear'], ['rain', 'Rain'], ['snow', 'Snow'], ['fog', 'Fog'], ['storm', 'Big storm']].map(function(it) {
+        return '<button type="button" role="radio" data-wx="' + it[0] + '">' + it[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="cd-wx-note"></div>';
+    wrap.addEventListener('click', function(e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      if (b.hasAttribute('data-wxmode')) {
+        var m = b.getAttribute('data-wxmode');
+        // Switching to Manual starts from whatever the live weather is now.
+        setGameWeather(m, m === 'manual' && gwx.mode === 'auto' ? liveGameWeather() : gwx.kind);
+      } else if (b.hasAttribute('data-wx')) {
+        setGameWeather('manual', b.getAttribute('data-wx'));
+      }
+    });
+    panel.appendChild(wrap);
+    refreshWeatherControl();
   }
 
   var GAME_BUILDINGS = 'castle-drive-buildings';
@@ -1120,7 +1470,7 @@
     st.garageEl.setAttribute('aria-hidden',on?'false':'true');
     st.overlay.querySelector('#cdGarageBtn').setAttribute('aria-expanded',on?'true':'false');
     resetInputs();
-    if(on)refreshGarage();
+    if(on){ refreshGarage(); loadGameWeather(); refreshWeatherControl(); }
   }
   function refreshGarage() {
     var root=st.garageEl;
@@ -2915,6 +3265,7 @@
 
     if (st.cameraMode === 'car' && st.pedal.brake) gas = 0;
     st.braking = brake > 0.1 || handbrake;
+    st.gasNow = gas;
     st.steerVisual += (steer - st.steerVisual) * (1 - Math.exp(-dt * 12));
 
     var handling = vehicle();
@@ -3833,6 +4184,484 @@
   }
 
 
+
+  // ---- Game screen weather: rain, snow and fog landing on the phone glass (like the cockpit windshield) ----
+  var gw = { canvas: null, ctx: null, kind: 'clear', drops: [], pool: [], mist: [], t: 0, spawn: 0, last: 0, wind: 0,
+    night: null, sprites: {}, w: 0, h: 0, dpr: 1, flash: 0, flashAt: 7, drift: 0, seed: 11, drawn: false };
+  function gwRnd() { gw.seed = (gw.seed * 16807) % 2147483647; return (gw.seed - 1) / 2147483646; }
+  function gwEnabled() {
+    try { if (localStorage.getItem('castle_maps_map_weather_v1') === 'false') return false; } catch (e) {}
+    return true;
+  }
+  // Read stored weather at most once a second; menu changes refresh it immediately.
+  var gwCache = { at: -1e9, kind: 'clear', dirty: true };
+  function gwKind(now) {
+    if (gwCache.dirty || now - gwCache.at >= 1000 || now < gwCache.at) {
+      gwCache.dirty = false; gwCache.at = now;
+      var k = publishGameWeather();
+      if (gwx.mode === 'auto' && !gwEnabled()) k = 'clear';
+      gwCache.kind = (k === 'rain' || k === 'storm' || k === 'snow' || k === 'fog') ? k : 'clear';
+    }
+    return gwCache.kind;
+  }
+  // ---- Soft glass rain -------------------------------------------------------
+  // Warm cockpit highlights at night; subtle darker tint during the day.
+  var GW_TRAILS = 96;
+  gw.clusters = [];
+  for (var gwc = 0; gwc < 12; gwc++) gw.clusters.push({ x: 0, y: 0, left: 0 });
+  gw.trails = []; gw.trailHead = 0;
+  for (var gwt = 0; gwt < GW_TRAILS; gwt++) gw.trails.push({ on: false, x0: 0, y0: 0, x1: 0, y1: 0, age: 0, life: 1, alpha: 0, width: 1 });
+
+  var GW_TAIL_SCALE = [0, 0.35, 0.8, 1.4];
+  // Cached radial-gradient beads. Each moving sprite includes its own soft tail,
+  // so drawing still takes one image per drop and the bead stays round.
+  function gwRainSprite(night, shape) {
+    var c = document.createElement('canvas');
+    if (shape === 4) {
+      c.width = 32; c.height = 128;
+      var tx = c.getContext('2d');
+      // Soft residual trail; its front is at the top.
+      tx.translate(16, 0);
+      tx.scale(16 / 128, 1);
+      var tg = tx.createRadialGradient(0, 0, 0, 0, 0, 128);
+      var tc = night ? '255,239,211' : '92,74,56';
+      tg.addColorStop(0, 'rgba(' + tc + ',' + (night ? '.38' : '.40') + ')');
+      tg.addColorStop(0.25, 'rgba(' + tc + ',' + (night ? '.24' : '.27') + ')');
+      tg.addColorStop(0.6, 'rgba(' + tc + ',' + (night ? '.08' : '.10') + ')');
+      tg.addColorStop(1, 'rgba(' + tc + ',0)');
+      tx.fillStyle = tg; tx.fillRect(-128, 0, 256, 128);
+      return c;
+    }
+    var tails = GW_TAIL_SCALE;
+    var extra = tails[shape] * 40;
+    c.width = 48; c.height = Math.ceil(48 + extra);
+    var x = c.getContext('2d');
+    if (extra > 0) {
+      var full = 20 + extra;
+      var col = night ? '255,239,211' : '92,74,56';
+      x.save();
+      x.translate(24, 24);
+      x.scale(15 / full, 1);
+      var t = x.createRadialGradient(0, 0, 0, 0, 0, full);
+      t.addColorStop(0, 'rgba(' + col + ',' + (night ? '.34' : '.30') + ')');
+      t.addColorStop(0.25, 'rgba(' + col + ',' + (night ? '.25' : '.23') + ')');
+      t.addColorStop(0.55, 'rgba(' + col + ',' + (night ? '.11' : '.12') + ')');
+      t.addColorStop(0.82, 'rgba(' + col + ',' + (night ? '.03' : '.04') + ')');
+      t.addColorStop(1, 'rgba(' + col + ',0)');
+      x.fillStyle = t;
+      x.fillRect(-full, 0, full * 2, full);
+      x.restore();
+    }
+
+    var body = x.createRadialGradient(24, 24, 0, 24, 24, 20);
+    if (night) {
+      body.addColorStop(0, 'rgba(255,239,211,.10)');
+      body.addColorStop(0.40, 'rgba(255,239,211,.15)');
+      body.addColorStop(0.66, 'rgba(255,239,211,.36)');
+      body.addColorStop(0.82, 'rgba(255,239,211,.25)');
+      body.addColorStop(1, 'rgba(255,239,211,0)');
+    } else {
+      body.addColorStop(0, 'rgba(100,80,60,.20)');
+      body.addColorStop(0.40, 'rgba(100,80,60,.25)');
+      body.addColorStop(0.68, 'rgba(88,68,49,.37)');
+      body.addColorStop(0.84, 'rgba(88,68,49,.23)');
+      body.addColorStop(1, 'rgba(88,68,49,0)');
+    }
+    x.fillStyle = body;
+    x.fillRect(0, 0, 48, 48);
+
+    // Faint asymmetric darker rim, below and to the right.
+    var rim = x.createRadialGradient(21, 21, 10, 24, 24, 20);
+    rim.addColorStop(0, 'rgba(20,15,11,0)');
+    rim.addColorStop(0.55, night ? 'rgba(10,8,6,.10)' : 'rgba(70,52,36,.08)');
+    rim.addColorStop(0.80, night ? 'rgba(10,8,6,.26)' : 'rgba(70,52,36,.20)');
+    rim.addColorStop(1, 'rgba(20,15,11,0)');
+    x.fillStyle = rim;
+    x.beginPath(); x.arc(24, 24, 20, 0, Math.PI * 2); x.fill();
+
+    // Faint soft highlight on the upper-left side.
+    var hi = x.createRadialGradient(17.5, 16.5, 0, 17.5, 16.5, 8.5);
+    hi.addColorStop(0, night ? 'rgba(255,244,222,.78)' : 'rgba(255,252,242,.40)');
+    hi.addColorStop(0.45, night ? 'rgba(255,244,222,.36)' : 'rgba(255,252,242,.16)');
+    hi.addColorStop(1, night ? 'rgba(255,244,222,0)' : 'rgba(255,252,242,0)');
+    x.fillStyle = hi;
+    x.fillRect(8, 7, 20, 20);
+    c.gwHeightScale = c.height / 48;
+    return c;
+  }
+
+  function gwSprite(kind, night) {
+    var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    var x = c.getContext('2d'), TAU = Math.PI * 2;
+    if (kind === 'drop') {
+      return gwRainSprite(night, 0);
+    } else if (kind === 'flake') {
+      var rg = x.createRadialGradient(32, 32, 1, 32, 32, 22);
+      if (night) { rg.addColorStop(0, 'rgba(250,238,212,.95)'); rg.addColorStop(.45, 'rgba(245,228,196,.55)'); rg.addColorStop(1, 'rgba(245,228,196,0)'); }
+      else { rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(.5, 'rgba(255,255,255,.75)'); rg.addColorStop(1, 'rgba(150,130,110,0)'); }
+      x.fillStyle = rg; x.fillRect(0, 0, 64, 64);
+      if (!night) { x.beginPath(); x.arc(32, 32, 12, 0, TAU); x.lineWidth = 2; x.strokeStyle = 'rgba(120,98,80,.28)'; x.stroke(); }
+    } else if (kind === 'mist') {
+      var mg = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      var col = night ? '214,196,160' : '236,230,218';
+      mg.addColorStop(0, 'rgba(' + col + ',.55)'); mg.addColorStop(.6, 'rgba(' + col + ',.22)'); mg.addColorStop(1, 'rgba(' + col + ',0)');
+      x.fillStyle = mg; x.fillRect(0, 0, 64, 64);
+    }
+    return c;
+  }
+  function gwBuildSprites() {
+    var night = isNightMode();
+    if (gw.night === night && gw.sprites.drop) return;
+    gw.night = night;
+    var drops = [gwSprite('drop', night), gwRainSprite(night, 1), gwRainSprite(night, 2), gwRainSprite(night, 3)];
+    gw.sprites = { drop: drops[0], rain: drops, trail: gwRainSprite(night, 4), flake: gwSprite('flake', night), mist: gwSprite('mist', night) };
+  }
+  function gwEnsureCanvas() {
+    if (gw.canvas && gw.canvas.isConnected) return true;
+    if (!st.overlay) return false;
+    var c = document.createElement('canvas');
+    c.id = 'cdWeather'; c.setAttribute('aria-hidden', 'true');
+    c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;';
+    var base = st.overlay.querySelector('#cdCanvas');
+    if (base && base.nextSibling) st.overlay.insertBefore(c, base.nextSibling); else st.overlay.appendChild(c);
+    gw.canvas = c; gw.ctx = c.getContext('2d');
+    gw.w = 0;
+    return !!gw.ctx;
+  }
+  function gwResize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = window.innerWidth, h = window.innerHeight;
+    if (gw.w !== w || gw.h !== h || gw.dpr !== dpr) {
+      gw.w = w; gw.h = h; gw.dpr = dpr;
+      gw.canvas.width = Math.round(w * dpr); gw.canvas.height = Math.round(h * dpr);
+    }
+  }
+  var GW_MAX = 160;
+  function gwPrealloc() {
+    while (gw.pool.length + gw.drops.length < GW_MAX) gw.pool.push({ kind: '', x: 0, y: 0, s: 0, age: 0, life: 0, trail: 0, phase: 0, slide: false, vx: 0, vy: 0,
+      alpha: 1, variant: 0, runner: false, dead: false, tx: 0, ty: 0, wait: 0, jitter: 0, streak: 1 });
+    for (var i = gw.drops.length; i < GW_MAX; i++) gw.drops[i] = null;
+    gw.drops.length = 0;
+  }
+  function gwTake() { return gw.pool.length ? gw.pool.pop() : null; }
+  function gwAddDrop(kind, age) {
+    var w = gw.w, h = gw.h;
+    var d = gwTake();
+    if (!d) return;
+    var storm = kind === 'storm';
+    d.kind = kind;
+    d.age = age || 0;
+    d.trail = 0; d.phase = gwRnd() * 6.28;
+    d.vx = 0; d.vy = 0; d.dead = false;
+    d.alpha = 1; d.variant = 0; d.runner = false; d.wait = 0; d.jitter = 0; d.streak = 1;
+    var big = gwRnd();
+    if (kind === 'snow') {
+      d.x = -10 + gwRnd() * (w + 20);
+      d.y = -10 + gwRnd() * (h + 20);
+      d.s = 3.4 + big * big * 6;
+      d.life = 5 + gwRnd() * 4;
+      d.slide = gwRnd() < 0.45;
+    } else {
+      // Several random clusters remain active at once, with scattered drops between them.
+      if (gwRnd() < 0.72) {
+        var cl = gw.clusters[Math.floor(gwRnd() * gw.clusters.length)];
+        if (cl.left <= 0) {
+          cl.x = gwRnd() * w;
+          cl.y = gwRnd() * h;
+          cl.left = 3 + Math.floor(gwRnd() * 6);
+        }
+        var gx = gwRnd() + gwRnd() - 1, gy = gwRnd() + gwRnd() - 1;
+        d.x = clamp(cl.x + gx * 42, 0, w);
+        d.y = clamp(cl.y + gy * 55, 0, h);
+        cl.left--;
+      } else {
+        d.x = gwRnd() * w;
+        d.y = gwRnd() * h;
+      }
+      d.runner = gwRnd() < (storm ? 0.09 : 0.075);
+      // Mostly tiny beads with scattered larger drops and few middle sizes.
+      var group = gwRnd();
+      if (d.runner) d.s = 6.5 + big * 1.3;
+      else if (group < 0.60) d.s = 2 + big * 1.8;
+      else if (group < 0.71) d.s = 4 + big * 1.2;
+      else d.s = 6 + big * 2;
+      d.alpha = 0.34 + gwRnd() * 0.66;
+      d.variant = 0;
+      d.jitter = (gwRnd() * 2 - 1) * 0.38;
+      d.streak = 0.35 + gwRnd() * 0.95;
+      d.life = d.runner ? 3.5 + gwRnd() * 2.3 : 3.2 + gwRnd() * 3.8;
+      d.wait = d.runner ? 0.35 + gwRnd() * 0.8 : gwRnd() * 0.22;
+      d.slide = d.runner;
+    }
+    d.tx = d.x; d.ty = d.y;
+    gw.drops.push(d);
+  }
+  function gwLeaveTrail(d, force) {
+    var dx = d.x - d.tx, dy = d.y - d.ty;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 3) return;
+    if (!force && len < 16) return;
+    var t = gw.trails[gw.trailHead];
+    gw.trailHead = (gw.trailHead + 1) % GW_TRAILS;
+    t.on = true; t.x0 = d.tx; t.y0 = d.ty; t.x1 = d.x; t.y1 = d.y;
+    t.age = 0; t.life = 0.85 + (d.phase / 6.28) * 0.35;
+    t.alpha = 0.55 * d.alpha; t.width = Math.max(1.2, d.s * 0.28);
+    d.tx = d.x; d.ty = d.y;
+  }
+  function gwReset() {
+    for (var i = 0; i < gw.drops.length; i++) gw.pool.push(gw.drops[i]);
+    for (i = 0; i < gw.trails.length; i++) gw.trails[i].on = false;
+    for (i = 0; i < gw.clusters.length; i++) gw.clusters[i].left = 0;
+    gw.drops.length = 0; gw.spawn = 0; gw.t = 0; gw.drift = 0; gw.flash = 0; gw.flashAt = 6 + gwRnd() * 5;
+    gw.mist = [];
+    for (var j = 0; j < 7; j++) gw.mist.push({ x: gwRnd(), y: gwRnd(), r: 0.35 + gwRnd() * 0.45, p: gwRnd() * 6.28, v: 0.4 + gwRnd() * 0.6 });
+  }
+  var gwFwd = { x: 0, y: -1 };
+  // Screen direction the car travels: chase view keeps the car pointing up; north-up view follows the heading.
+  function gwForward() {
+    var a = st.cameraMode === 'north' ? st.heading - st.camBearing * Math.PI / 180 : 0;
+    if (st.speed < -0.3) a += Math.PI; // reversing: air flows the other way
+    gwFwd.x = Math.sin(a); gwFwd.y = -Math.cos(a);
+    return gwFwd;
+  }
+  function gwStep(dt, kind) {
+    var w = gw.w, h = gw.h, i, j;
+    var mph = Math.abs(st.speed) * 2.23694;
+    var k = clamp(mph / 160, 0, 1);
+    var area = (w * h) / (412 * 915);
+    var snow = kind === 'snow', fog = kind === 'fog';
+    gw.t += dt;
+    if (fog) { gw.drift = Math.min(1, gw.drift + dt); return; }
+    // Sparse when stopped, more drops as speed drives them onto the glass.
+    var rate = snow ? 7 + 16 * k : (kind === 'storm' ? 24 : 15) + (kind === 'storm' ? 80 : 48) * k + (kind === 'rain' ? 30 * k * k : 0);
+    var cap = Math.round((snow ? 34 + 40 * k : (kind === 'storm' ? 115 : 85) + (kind === 'storm' ? 45 : 55) * k) * Math.max(0.6, area));
+    gw.spawn += rate * Math.max(0.6, area) * dt;
+    if (cap > GW_MAX) cap = GW_MAX;
+    while (gw.spawn >= 1) { gw.spawn -= 1; if (gw.drops.length < cap) gwAddDrop(kind, 0); }
+    var f = gwForward();
+    var bx = f.x, by = f.y; // like the cockpit windshield, airflow carries drops forward; reverse flips it
+    var steer = clamp(st.steerSmooth || 0, -1, 1);
+    for (i = 0; i < gw.trails.length; i++) {
+      var tr = gw.trails[i];
+      if (tr.on) {
+        tr.age += dt;
+        if (tr.age >= tr.life || (!snow && k < 0.06)) tr.on = false;
+      }
+    }
+    for (i = 0; i < gw.drops.length; i++) {
+      var d = gw.drops[i];
+      d.age += dt;
+      d.dead = d.age >= d.life;
+      if (snow) {
+        // Snowflakes fall gently onto and past the screen, swaying; speed brushes them with the wind.
+        var sv = 230 * k * k;
+        d.vx = bx * sv; d.vy = by * sv + (16 + d.s * 3) * (1 - 0.6 * k);
+        d.x += d.vx * dt + Math.sin(d.age * 1.3 + d.phase) * 7 * (1 - k) * dt;
+        d.y += d.vy * dt;
+        d.trail = Math.min(40, 46 * k);
+      } else if (k < 0.06) {
+        // Stopped: most beads cling to the glass; only occasional larger drops slide down.
+        if (d.runner && d.age > d.wait) {
+          d.vx = Math.sin(d.age * 1.4 + d.phase) * 2;
+          d.vy = 13 + d.s * 2.2;
+          d.x += d.vx * dt; d.y += d.vy * dt;
+          d.trail = 0;
+          d.tx = d.x; d.ty = d.y;
+        } else {
+          d.vx = 0; d.vy = 0;
+          d.trail = 0;
+          d.tx = d.x; d.ty = d.y;
+        }
+      } else if (d.age > d.wait || k > 0.5) {
+        // Airflow fans drops outward as speed rises; turning shifts them to the outside.
+        var speedK = Math.sqrt(k);
+        var sp = (15 + 310 * Math.pow(k, 1.2)) * (0.65 + 0.35 * d.s / 8) * (d.runner ? 1.25 : 1);
+        var side = clamp((d.x / Math.max(1, w) - 0.5) * 2, -1, 1);
+        var a = side * (0.10 + 0.55 * speedK) - steer * (0.30 + 0.40 * speedK) + d.jitter;
+        if (kind === 'storm') a += gw.wind / 150;
+        var cs = Math.cos(a), sn = Math.sin(a);
+        var txv = (bx * cs - by * sn) * sp, tyv = (bx * sn + by * cs) * sp;
+        if (!d.vx && !d.vy) { d.vx = txv; d.vy = tyv; }
+        else {
+          var ease = Math.min(1, dt * 10);
+          d.vx += (txv - d.vx) * ease; d.vy += (tyv - d.vy) * ease;
+        }
+        d.x += d.vx * dt; d.y += d.vy * dt;
+        d.trail = Math.min(1, d.trail + dt * 4);
+      }
+      if (d.x < -40 || d.x > w + 40 || d.y < -40 || d.y > h + 40) d.dead = true;
+      if (!snow && d.runner && !d.dead && (d.vx || d.vy)) {
+        gwLeaveTrail(d, false);
+        // A sliding larger drop absorbs nearby small beads.
+        for (j = 0; j < gw.drops.length; j++) {
+          var o = gw.drops[j];
+          if (o === d || o.dead || o.runner) continue;
+          var mx = o.x - d.x, my = o.y - d.y, reach = (d.s + o.s) * 0.65 + 1;
+          if (mx > reach || mx < -reach || my > reach || my < -reach) continue;
+          if (mx * mx + my * my <= reach * reach) {
+            o.dead = true;
+            d.s = Math.min(8, Math.sqrt(d.s * d.s + o.s * o.s));
+            d.alpha = Math.min(1, d.alpha + 0.06);
+          }
+        }
+      }
+    }
+    var keep = 0;
+    for (i = 0; i < gw.drops.length; i++) {
+      var q = gw.drops[i];
+      if (!q.dead) gw.drops[keep++] = q;
+      else {
+        if (!snow && q.runner) gwLeaveTrail(q, true);
+        gw.pool.push(q);
+      }
+    }
+    gw.drops.length = keep;
+    if (kind === 'storm') {
+      gw.wind = Math.sin(gw.t * 0.45) * 38 + Math.sin(gw.t * 1.3) * 14; // gusting crosswind
+      if (gw.flash <= 0 && gw.t >= gw.flashAt) { gw.flash = 0.0001; thunderRoll(0.6 + gwRnd() * 1.4); }
+      if (gw.flash > 0) {
+        gw.flash += dt;
+        if (gw.flash > 0.7) { gw.flash = 0; gw.flashAt = gw.t + 8 + gwRnd() * 9; }
+      }
+    }
+  }
+  function gwDrawTrail(ctx, x0, y0, x1, y1, width, alpha) {
+    var dx = x1 - x0, dy = y1 - y0, len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 1 || alpha <= 0.005) return;
+    var ux = dx / len, uy = dy / len, dpr = gw.dpr;
+    ctx.globalAlpha = alpha;
+    ctx.setTransform(-uy * dpr, ux * dpr, -ux * dpr, -uy * dpr, x1 * dpr, y1 * dpr);
+    ctx.drawImage(gw.sprites.trail, -width, 0, width * 2, len);
+    gw.rotated = true;
+  }
+
+  function gwDraw(kind) {
+    var ctx = gw.ctx, w = gw.w, h = gw.h, dpr = gw.dpr, i;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    var night = gw.night;
+    var mph = Math.abs(st.speed) * 2.23694, k = clamp(mph / 160, 0, 1);
+    if (kind === 'fog') {
+      // Fog on the glass: soft mist, thicker far ahead and toward the edges.
+      var a = Math.min(1, gw.drift / 1.5);
+      if (!gw.fogDepth || gw.fogW !== w || gw.fogH !== h || gw.fogNight !== night || gw.fogCtx !== ctx) {
+        var fc = night ? '200,184,150' : '232,226,214';
+        var depth = ctx.createLinearGradient(0, 0, 0, h);
+        depth.addColorStop(0, 'rgba(' + fc + ',' + (night ? 0.46 : 0.58) + ')');
+        depth.addColorStop(0.45, 'rgba(' + fc + ',' + (night ? 0.22 : 0.30) + ')');
+        depth.addColorStop(1, 'rgba(' + fc + ',' + (night ? 0.08 : 0.12) + ')');
+        var edge = ctx.createRadialGradient(w / 2, h * 0.62, Math.min(w, h) * 0.35, w / 2, h * 0.62, Math.max(w, h) * 0.75);
+        edge.addColorStop(0, 'rgba(' + fc + ',0)');
+        edge.addColorStop(1, 'rgba(' + fc + ',' + (night ? 0.16 : 0.22) + ')');
+        gw.fogDepth = depth; gw.fogEdge = edge; gw.fogW = w; gw.fogH = h; gw.fogNight = night; gw.fogCtx = ctx;
+      }
+      ctx.globalAlpha = a;
+      ctx.fillStyle = gw.fogDepth; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = gw.fogEdge; ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1;
+      for (i = 0; i < gw.mist.length; i++) {
+        var m = gw.mist[i];
+        var mx = (m.x + Math.sin(gw.t * 0.05 * m.v + m.p) * 0.08) * w;
+        var my = (m.y + Math.cos(gw.t * 0.04 * m.v + m.p) * 0.06) * h;
+        var mr = m.r * Math.max(w, h) * 0.55;
+        ctx.globalAlpha = 0.55 * a;
+        ctx.drawImage(gw.sprites.mist, mx - mr, my - mr, mr * 2, mr * 2);
+      }
+      ctx.globalAlpha = 1;
+      return;
+    }
+    var snow = kind === 'snow';
+    // Very light wet-glass tint.
+    if (!snow) {
+      ctx.fillStyle = night ? 'rgba(8,6,4,.06)' : 'rgba(90,78,66,.045)';
+      ctx.fillRect(0, 0, w, h);
+    }
+    if (!snow && k >= 0.06) {
+      for (i = 0; i < gw.trails.length; i++) {
+        var tr = gw.trails[i];
+        if (tr.on) gwDrawTrail(ctx, tr.x0, tr.y0, tr.x1, tr.y1, tr.width, tr.alpha * (1 - tr.age / tr.life));
+      }
+    } else if (k > 0.25) {
+      ctx.beginPath();
+      for (i = 0; i < gw.drops.length; i++) {
+        var s = gw.drops[i];
+        var sn = Math.sqrt(s.vx * s.vx + s.vy * s.vy) || 1;
+        ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx / sn * s.trail, s.y - s.vy / sn * s.trail);
+      }
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = night ? 'rgba(245,230,200,.28)' : 'rgba(255,255,255,.45)';
+      ctx.stroke();
+    }
+    var frameSpeedK = Math.sqrt(k);
+    for (i = 0; i < gw.drops.length; i++) {
+      var e = gw.drops[i];
+      var fadeIn = Math.min(1, e.age / 0.14);
+      var fadeOut = Math.min(1, (e.life - e.age) / 0.7);
+      var al = Math.max(0, Math.min(fadeIn, fadeOut));
+      if (snow) {
+        var sz = e.s * 3.4;
+        ctx.globalAlpha = al * 0.85;
+        ctx.drawImage(gw.sprites.flake, e.x - sz / 2, e.y - sz / 2, sz, sz);
+        continue;
+      }
+      al *= e.alpha;
+      var sw = e.s * 48 / 40;
+      var level = 0;
+      var vn = e.vx * e.vx + e.vy * e.vy;
+      if (k >= 0.06 && vn > 0.0001 && e.trail > 0.01) {
+        var amount = frameSpeedK * e.trail * e.streak;
+        level = amount < 0.30 ? 0 : amount < 0.59 ? 1 : amount < 0.91 ? 2 : 3;
+      }
+      if (e.runner && k >= 0.06 && (e.tx !== e.x || e.ty !== e.y)) gwDrawTrail(ctx, e.tx, e.ty, e.x, e.y, Math.max(1.2, e.s * 0.28), al * 0.40);
+      ctx.globalAlpha = al;
+      if (level > 0) {
+        // Uniform scaling preserves the round bead; only the cached sprite changes with speed.
+        var inv = 1 / Math.sqrt(vn), ux = e.vx * inv, uy = e.vy * inv;
+        var spr = gw.sprites.rain[level];
+        ctx.setTransform(-uy * dpr, ux * dpr, -ux * dpr, -uy * dpr, e.x * dpr, e.y * dpr);
+        ctx.drawImage(spr, -sw / 2, -sw / 2, sw, spr.gwHeightScale * sw);
+        gw.rotated = true;
+      } else {
+        if (gw.rotated) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); gw.rotated = false; }
+        ctx.drawImage(gw.sprites.drop, e.x - sw / 2, e.y - sw / 2, sw, sw);
+      }
+    }
+    if (gw.rotated) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); gw.rotated = false; }
+    ctx.globalAlpha = 1;
+    if (kind === 'storm' && gw.flash > 0) {
+      var ft = gw.flash;
+      var fl = ft < 0.07 ? ft / 0.07 : ft < 0.18 ? 1 - (ft - 0.07) / 0.11 * 0.6 : ft < 0.26 ? 0.4 + (ft - 0.18) / 0.08 * 0.4 : Math.max(0, 0.8 * (1 - (ft - 0.26) / 0.44));
+      ctx.globalAlpha = fl * (night ? 0.24 : 0.30);
+      ctx.fillStyle = night ? 'rgb(255,236,200)' : 'rgb(255,250,235)';
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1;
+    }
+  }
+  function updateGameWeather(now) {
+    var kind = st.phase === 'pick' ? 'clear' : gwKind(now);
+    if (kind === 'clear') {
+      if (gw.canvas && gw.drawn && gw.ctx) { gw.ctx.setTransform(1, 0, 0, 1, 0, 0); gw.ctx.clearRect(0, 0, gw.canvas.width, gw.canvas.height); gw.drawn = false; }
+      if (gw.kind !== 'clear') { gw.kind = 'clear'; gwReset(); }
+      gw.last = now;
+      return;
+    }
+    if (!gwEnsureCanvas()) return;
+    if (!gw.pool.length && !gw.drops.length) gwPrealloc();
+    gwResize();
+    gwBuildSprites();
+    var dt = gw.last ? Math.min(0.1, Math.max(0, (now - gw.last) / 1000)) : 0.016;
+    gw.last = now;
+    if (gw.kind !== kind) {
+      gw.kind = kind; gwReset();
+      // Prime a few settled drops so weather is visible right away.
+      var n = kind === 'fog' ? 0 : kind === 'snow' ? 8 : 36;
+      for (var i = 0; i < n; i++) gwAddDrop(kind, 0.5 + gwRnd() * 1.5);
+    }
+    gwStep(dt, kind);
+    gwDraw(kind);
+    gw.drawn = true;
+  }
+
   function render(m, now) {
     var ctx = st.ctx;
     if (!ctx || !st.canvas) return;
@@ -3855,25 +4684,6 @@
     var carScreenAngle = st.heading - camRad;
     var night = isNightMode();
 
-    // Faint speed streaks at high speed.
-    var streakAmt = clamp((Math.abs(st.speed) * 2.23694 - 18) / 55, 0, 1);
-    if (streakAmt > 0.02 && st.phase === 'drive') {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(carScreenAngle);
-      var seed = Math.floor(now / 45);
-      for (var si = 0; si < 18; si++) {
-        var rnd = ((seed * 9301 + si * 49297) % 233280) / 233280;
-        var rnd2 = ((seed * 233 + si * 7919 + 17) % 1000) / 1000;
-        var sx = (si % 2 ? 1 : -1) * (34 + rnd * 120);
-        var sy = -220 + rnd2 * 420 + ((now / (3.2 - 1.6 * streakAmt)) % 90);
-        var sl = 30 + streakAmt * 90;
-        ctx.strokeStyle = night ? 'rgba(255,236,190,' + (0.30 * streakAmt).toFixed(3) + ')' : 'rgba(255,255,255,' + (0.55 * streakAmt).toFixed(3) + ')';
-        ctx.lineWidth = 1.4 + streakAmt * 1.2;
-        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, sy + sl); ctx.stroke();
-      }
-      ctx.restore();
-    }
 
     // Drift smoke (soft puffs that fade)
     if (st.smoke && st.smoke.length) {
@@ -4012,6 +4822,7 @@
 
     if (themeOverlay) window.CastleGameTheme.drawFront(ctx, m, st, now);
     drawGoldenWash(ctx, w, h);
+    updateGameWeather(now);
     // Suppress unused warning
     void pulse;
     ctx.restore();
@@ -4071,7 +4882,10 @@
     }
     ensureGameBuildings(m, now, false);
     updateGameRoads(m, now, false);
-    if (snd.ctx) updateSound(now);
+    if (snd.ctx) {
+      if (snd.ctx.state !== 'running' && !document.hidden && soundAny() && now - (snd.retryAt || 0) > 1000) { snd.retryAt = now; resumeAudio(); }
+      updateSound(now);
+    }
     if(st.alignStart){
       var input=st.pedal.gas||st.pedal.brake||st.stick.active||Object.keys(st.keys).some(function(k){return st.keys[k];})||st.extInput;
       if(st.phase==='pick'||(st.phase==='drive'&&input)||Math.abs(st.speed)>.1)st.alignStart=false;
@@ -4150,6 +4964,7 @@
 
     injectStyles();
     loadSoundPrefs();
+    loadGameWeather();
     try { if (typeof window.closeRoutePanel === 'function') window.closeRoutePanel(); } catch (e) {}
     try { if (typeof window.dismissSplash === 'function') window.dismissSplash(true); } catch (e) {}
 
@@ -4222,6 +5037,7 @@
     ensureGameBuildings(m, performance.now(), true);
     updateGameRoads(m, performance.now(), true);
     if (soundAny()) { ensureAudio(); updateSound(performance.now()); }
+    hookAudioGestures();
     buildDom();
     chooseCamera(st.cameraMode);
 
@@ -4272,6 +5088,8 @@
     if (st.overlay && st.overlay.parentNode) {
       st.overlay.parentNode.removeChild(st.overlay);
     }
+    gw.canvas = null; gw.ctx = null; gw.kind = 'clear'; gw.drawn = false; gwReset();
+    gw.fogDepth = null; gw.fogEdge = null; gw.fogCtx = null; gw.sprites = {}; gw.night = null; gwCache.dirty = true;
     st.overlay = null; st.canvas = null; st.ctx = null; st.garageEl = null; st.garageOpen = false;
     st.keys = {}; st.extInput = null;
     document.body.classList.remove('castle-drive-active');
@@ -4404,6 +5222,8 @@
       chooseCamera(mode);
 
     },
+    engineProfiles: ENGINE_PROFILES,
+    engineCarMap: ENGINE_CAR_MAP,
     state: function() {
       return {
         open: st.open,
@@ -4437,7 +5257,9 @@
         pausedForSafety: st.pausedForSafety,
         rafActive: st.raf !== 0,
         fps: st.fps,
-        introT: st.introT
+        introT: st.introT,
+        sound: { state: snd.ctx ? snd.ctx.state : 'none', engine: snd.engine, rain: snd.rain, radio: snd.radio },
+        weather: { kind: gw.kind, drops: gw.drops.length }
       };
     }
   };
