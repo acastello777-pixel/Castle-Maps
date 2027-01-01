@@ -7882,6 +7882,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
           }
           if (layer.type === 'fill-extrusion') {
             if (layer.id === '3d-buildings' && document.body.classList.contains('driver-view')) return;
+            if (layer.id === 'castle-drive-buildings') return; // the driving game paints its own buildings
             var bc = d === 'city' ? cmMix(p.bldg3d, p.ink, night ? 0.16 : 0.14) : p.bldg3d;
             map.setPaintProperty(layer.id, 'fill-extrusion-color', window.__castleFxTintBuilding ? window.__castleFxTintBuilding(bc) : bc); // COD-76 snow/fog/lightning tint
             if (d === 'nature') {
@@ -8753,7 +8754,9 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
           if (id.indexOf('castle-state-') === 0 || id.indexOf('castle-province-') === 0) return;
 
           if (layer.id === '3d-buildings' || layer.type === 'fill-extrusion') {
-            try { map.setLayoutProperty(layer.id, 'visibility', isSketch ? 'none' : 'visible'); } catch (e0) {}
+            // The driving game hides the normal 3D buildings and draws its own; don't turn them back on.
+            var gameHides = layer.id === '3d-buildings' && document.body.classList.contains('castle-drive-active');
+            try { map.setLayoutProperty(layer.id, 'visibility', (isSketch || gameHides) ? 'none' : 'visible'); } catch (e0) {}
             return;
           }
 
@@ -9191,6 +9194,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
           var isPier = type === 'fill' && (src === 'transportation' || (layer.id || '').toLowerCase().indexOf('pier') !== -1);
           var isExtrusion = type === 'fill-extrusion';
           if (!isAirport && !isPier && !isExtrusion) return;
+          if (isExtrusion && layer.id !== '3d-buildings') return; // e.g. the driving game's own buildings
           if (layer.id === '3d-buildings') {
             // The cockpit paints its own building color; don't fight it (it caused a set every frame).
             if (document.body.classList.contains('driver-view')) return;
@@ -17476,6 +17480,66 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       map.on('styledata', installAll);
       map.on('sourcedata', installAll);
       installAll();
+    })();
+
+    // tilefix: self-heal a basemap that stops loading. If the vector source stays paused
+    // (a layout change pauses it until the next style update), or tiles the current view
+    // needs stay missing or failed for ~4 s while online, resume the source, drop failed
+    // tiles so they can be requested again, and ask the source to update. Checked every
+    // 2 s on a timer; no per-frame work.
+    (function basemapLoadWatchdog() {
+      var badSince = 0, pausedSince = 0, lastFix = 0;
+      function related(a, b) {
+        if (a.z === b.z) return a.x === b.x && a.y === b.y;
+        if (a.z < b.z) return (b.x >> (b.z - a.z)) === a.x && (b.y >> (b.z - a.z)) === a.y;
+        return (a.x >> (a.z - b.z)) === b.x && (a.y >> (a.z - b.z)) === b.y;
+      }
+      function check() {
+        try {
+          if (!mapReady || document.hidden || navigator.onLine === false) { badSince = 0; return; }
+          var sc = map.style && map.style.sourceCaches && map.style.sourceCaches.openmaptiles;
+          if (!sc || !sc._sourceLoaded || !sc._tiles) return;
+          var now = Date.now();
+          if (sc._paused) { if (!pausedSince) pausedSince = now; } else pausedSince = 0;
+          var src = sc.getSource();
+          var ideal = map.transform.coveringTiles({ tileSize: src.tileSize || 512, minzoom: src.minzoom, maxzoom: src.maxzoom, roundZoom: src.roundZoom !== false });
+          var have = [];
+          for (var k in sc._tiles) { var t = sc._tiles[k]; if (t && t.hasData()) have.push(t.tileID.canonical); }
+          var missing = 0;
+          for (var i = 0; i < ideal.length; i++) {
+            var c = ideal[i].canonical, ok = false;
+            for (var j = 0; j < have.length && !ok; j++) ok = related(ideal[i].canonical, have[j]);
+            if (!ok) missing++;
+          }
+          var stuckPause = pausedSince && now - pausedSince > 1500;
+          if (ideal.length && missing > 0) { if (!badSince) badSince = now; } else badSince = 0;
+          var stuckTiles = badSince && now - badSince > 4000;
+          if (!stuckPause && !stuckTiles) return;
+          if (now - lastFix < 4000) return;
+          lastFix = now;
+          window.__castleTilefixRecoveries = (window.__castleTilefixRecoveries || 0) + 1;
+          if (sc._paused && typeof sc.resume === 'function') sc.resume();
+          // Failed tiles are never retried by a reload; drop them so the update requests them again.
+          for (var key in sc._tiles) {
+            var tt = sc._tiles[key];
+            if (tt && tt.state === 'errored') { try { delete sc._tiles[key]; tt.aborted = true; } catch (e1) {} }
+          }
+          if (sc.transform) sc.update(map.transform, map.terrain); else map._update(true);
+          map.triggerRepaint();
+          badSince = 0; pausedSince = 0;
+        } catch (e) {}
+      }
+      var timer = setInterval(check, 2000);
+      map.on('remove', function() { clearInterval(timer); });
+      map.on('webglcontextrestored', function() {
+        setTimeout(function() {
+          try {
+            var sc = map.style && map.style.sourceCaches && map.style.sourceCaches.openmaptiles;
+            if (sc && typeof sc.reload === 'function') { if (sc._paused) sc.resume(); sc.reload(); }
+            map.resize(); map.triggerRepaint();
+          } catch (e) {}
+        }, 300);
+      });
     })();
 
     map.on('load', function() {
@@ -35035,6 +35099,7 @@ try { localStorage.removeItem('castle_maps_home_castle_style_v1'); } catch (e) {
     }
     function syncBuildings() {
       if (!ready() || !map.getLayer('3d-buildings')) return;
+      if (document.body.classList.contains('castle-drive-active')) { setVis('3d-buildings', false); return; } // driving game draws its own buildings
       if (!st.buildings || st.satellite) setVis('3d-buildings', false);
       else if (!document.body.classList.contains('draw-mode')) setVis('3d-buildings', true);
     }
