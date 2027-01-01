@@ -4196,7 +4196,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
   const DURATION=4000; // v41: the build-up fills the full 4 s minimum splash.
   const easeOut=x=>1-Math.pow(1-x,3);
   const easeInOut=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
-  let raf=0,start=0,onDone=null,lastMs=0;
+  let raf=0,start=0,onDone=null,lastMs=0,moonClock=null;
   const clamp=x=>Math.max(0,Math.min(1,x));
   const seg=(t,a,b)=>clamp((t-a)/(b-a));
   const smooth=x=>x*x*(3-2*x);
@@ -5864,7 +5864,8 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     if(celestialRise){
       // v55: enter from the left (east) and travel along an arc to the current position.
       const cx=Number(celestial.dataset.x),cy=Number(celestial.dataset.y),rad=Number(celestial.dataset.r);
-      const q=reduced?1:seg(t,.15,1.75);
+      // The held camp scene is later in the timeline; the moon keeps its own clock and plays the full 1.6 s arc.
+      const q=reduced?1:(moonClock===null?seg(t,.15,1.75):seg(moonClock/1000,0,1.6));
       if(q>=1)tf(celestialRise,'translate(0 0)');
       else{
         // Circular arc from low off the left edge to the current position, bulging upward.
@@ -6085,7 +6086,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
   document.addEventListener('DOMContentLoaded',()=>{if(screen.isConnected)layoutScene();});
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(screen.isConnected)layoutScene();});
 
-  function finish(){cancelAnimationFrame(raf);raf=0;render(DURATION);}
+  function finish(){cancelAnimationFrame(raf);raf=0;moonClock=null;render(DURATION);}
   function stopAnimation(){cancelAnimationFrame(raf);raf=0;window.removeEventListener('resize',layoutScene);}
   // introfix: while the hidden map loads, hold the composed camp scene (not the blank opening),
   // then ease into the rest of the timeline so the moon arc, star and fire continue from there.
@@ -6097,6 +6098,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
   }
   function holdPoster(){
     if(media.matches){render(DURATION);return;}
+    moonClock=0;
     render(POSTER_MS);
     pauseStars();
   }
@@ -6108,6 +6110,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     onDone=typeof callback==='function'?callback:null;
     if(media.matches){finish();if(onDone){const cb=onDone;onDone=null;cb();}return;}
     const fromPoster=!!(window.CastleIntroGate&&!window.CastleSkipIntro);
+    moonClock=fromPoster?0:null;
     render(fromPoster?POSTER_MS:0);
     start=performance.now();
     function tick(now){
@@ -6120,6 +6123,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
           elapsed=POSTER_MS+EASE_MS*(u*u*u-0.5*u*u*u*u);
         }else elapsed=POSTER_MS+wall-EASE_MS/2;
       }
+      if(fromPoster)moonClock=Math.max(0,wall);
       render(Math.min(DURATION,elapsed));
       if(elapsed<DURATION){raf=requestAnimationFrame(tick);}
       else{
@@ -6130,7 +6134,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     }
     raf=requestAnimationFrame(tick);
   }
-  function seek(ms){cancelAnimationFrame(raf);raf=0;render(ms);}
+  function seek(ms){cancelAnimationFrame(raf);raf=0;moonClock=null;render(ms);}
   media.addEventListener('change',e=>{if(e.matches){finish();if(onDone){const cb=onDone;onDone=null;cb();}}});
   function dismiss(){
     if(!screen)return;
