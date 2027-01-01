@@ -14564,6 +14564,8 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       if (maplibregl.Popup) patch(maplibregl.Popup.prototype, true);
     })();
 
+  </script>
+  <script type="text/plain" id="castleDeferredMain" data-castle-after-splash="1">
     var map = new maplibregl.Map({
       container: 'map', style: 'https://tiles.openfreemap.org/styles/positron',
       center: [initialCenter.lon, initialCenter.lat], zoom: 14, pitch: 60, bearing: -15,
@@ -29770,7 +29772,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       else initialTimer = setTimeout(refresh, 600); // v49: fetch early so the intro can use fresh rain status
     })();
   </script>
-  <script id="castleMapFxScript">
+  <script type="text/plain" data-castle-after-splash="1" id="castleMapFxScript">
   /* Live weather that touches the map itself (fog/haze, lightning, wind). v59: birds removed.
      Self-contained: reads the weather the pill already stores (castle_maps_weather_v1) and only
      changes style when the weather state changes. Exposes window.CastleMapFx. */
@@ -30204,7 +30206,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
     };
   })();
   </script>
-  <script>
+  <script type="text/plain" data-castle-after-splash="1">
     /* Subtle weather effects over the live map. */
     (function () {
       var canvas = document.getElementById('mapWeatherCanvas');
@@ -30424,7 +30426,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       sync();
     })();
   </script>
-  <script>
+  <script type="text/plain" data-castle-after-splash="1">
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
       var VERSION = 'castle-maps-v65';
@@ -31036,7 +31038,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
     body.driver-view #driverView, #dvCabin.dv-moving, .dv-blink.on { animation: none; }
   }
   </style>
-  <script id="driverViewScript">
+  <script type="text/plain" data-castle-after-splash="1" id="driverViewScript">
 // ===== v41: Driver View =====
 var driverView = (function() {
   var KEY = 'castle_maps_driver_view_v1';
@@ -32116,7 +32118,7 @@ var driverView = (function() {
   #dvFx88 { position: absolute; transform: translate(-50%, -78%); font: 400 28px var(--font-ui); line-height: 1; color: #2F7FC4; text-shadow: 0 0 8px rgba(95,184,255,.8); pointer-events: none !important; }
   body.night #dvFx88 { color: #D6EEFF; text-shadow: 0 0 10px rgba(95,184,255,.95); }
   </style>
-  <script id="driverFxScript">
+  <script type="text/plain" data-castle-after-splash="1" id="driverFxScript">
 // ===== Driver View windshield effects: weather and the 88 mph surprise =====
 (function() {
   var dv = window.driverView, root = document.getElementById('driverView');
@@ -33216,7 +33218,7 @@ var CastleOdometer = (function() {
     }
   }
 </style>
-<script id="castleTourScript">
+<script type="text/plain" data-castle-after-splash="1" id="castleTourScript">
 (function () {
   var KEY = 'castle_maps_tour_v1';
   var root = null, spot = null, card = null, probe = null;
@@ -33840,7 +33842,7 @@ var CastleOdometer = (function() {
     #castleWhatsNew, #castleWhatsNew .wn-card { transition: none; transform: none; }
   }
 </style>
-<script id="castleWhatsNewScript">
+<script type="text/plain" data-castle-after-splash="1" id="castleWhatsNewScript">
 (function () {
   'use strict';
   // Update this list for each release. The version itself comes from the app.
@@ -34951,7 +34953,7 @@ body.night .wh-rule i, body.night .wh-rule b { background: #E9A63B; }
 try { localStorage.removeItem('castle_maps_home_castle_style_v1'); } catch (e) {}
 </script>
 
-<script>
+<script type="text/plain" data-castle-after-splash="1">
   // Quick layers: faint button above the location arrow opens the compact bottom strip.
   (function () {
     var btn = document.getElementById('layersBtn');
@@ -36719,7 +36721,7 @@ window.CastleScene={key:KEY,defaults:clone(DEF),get:function(){return clone(save
 })();
 </script>
 
-<script id="castleElevationScript">
+<script type="text/plain" data-castle-after-splash="1" id="castleElevationScript">
 /* Castle Maps: current elevation in the weather / sunrise / sunset pill. */
 (function () {
   var pill = document.getElementById('sunBox');
@@ -36954,7 +36956,7 @@ window.CastleScene={key:KEY,defaults:clone(DEF),get:function(){return clone(save
   }
 </style>
 
-  <script id="castleSkipIntroToggleScript">
+  <script type="text/plain" data-castle-after-splash="1" id="castleSkipIntroToggleScript">
   (function () {
     var fs = document.getElementById('fsBtn');
     var anchor = fs && fs.closest('#displaySection .sheet-toggle-row');
@@ -37497,7 +37499,7 @@ window.CastleScene={key:KEY,defaults:clone(DEF),get:function(){return clone(save
     }
 </style>
 
-  <script id="castleSkyScript">
+  <script type="text/plain" data-castle-after-splash="1" id="castleSkyScript">
   (function () {
     'use strict';
     var SCALE_KEY='castle_maps_scale_mode_v1', SKY_KEY='castle_maps_sky_life_v1';
@@ -37920,7 +37922,7 @@ var center=map.getCenter(), tr=map.transform;
   })();
   </script>
   <!-- ===== Map builder (lazy-loaded) ===== -->
-  <script>
+  <script type="text/plain" data-castle-after-splash="1">
   (function() {
     var cbLoading = false, cbQueue = [];
     function loadCastleBuilder(cb) {
@@ -38432,7 +38434,7 @@ html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip #end
  #bsSideBtn, #bsSidePanel { transition: none !important; }
 }
 </style>
-<script id="castleSideBarScript">
+<script type="text/plain" data-castle-after-splash="1" id="castleSideBarScript">
 (function(){
  var root=document.documentElement, body=document.body;
  function bottom(){return root.getAttribute('data-search-pos')==='bottom';}
@@ -38531,5 +38533,26 @@ html[data-search-pos="bottom"] body.navigating:not(.driver-view) #tripStrip #end
 })();
 </script>
 
+<script id="castleAfterSplashScripts">
+/* introfix: the map (MapLibre setup and first render) and the scripts that use it run only after the
+   launch splash has finished, so they cannot stall the intro animation. Scripts run in document order. */
+(function () {
+  function run() {
+    var list = document.querySelectorAll('script[data-castle-after-splash="1"]');
+    for (var i = 0; i < list.length; i++) {
+      var src = list[i];
+      if (src.getAttribute('data-castle-ran')) continue;
+      src.setAttribute('data-castle-ran', '1');
+      var s = document.createElement('script');
+      if (src.id) s.id = src.id;
+      s.text = src.textContent;
+      src.parentNode.insertBefore(s, src.nextSibling);
+    }
+    window.CastleMapScriptsRan = true;
+  }
+  if (window.CastleSkipIntro || !window.CastleAfterSplash) run();
+  else window.CastleAfterSplash(run);
+})();
+</script>
 </body>
 </html>
