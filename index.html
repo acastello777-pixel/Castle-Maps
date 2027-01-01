@@ -14812,6 +14812,10 @@ else CastleSplash.play();
         };
         real.once('idle', onLoaded);
         real.once('load', function () { setTimeout(function () { if (real.loaded()) onLoaded(); }, 0); });
+        // If the style or tiles cannot load (offline, blocked), do not hold the intro on its first frame.
+        real.on('error', function () {
+          if (!real.isStyleLoaded || !real.isStyleLoaded()) setTimeout(onLoaded, 0);
+        });
       } catch (e) { if (window.CastleIntroGate) window.CastleIntroGate.release('error'); }
     }
     var map;
