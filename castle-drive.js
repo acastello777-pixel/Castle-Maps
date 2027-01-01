@@ -900,7 +900,8 @@
 
   function resizeCanvas() {
     if (!st.canvas) return;
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var baseDpr = Math.min(window.devicePixelRatio || 1, 2);
+    var dpr = window.CastleGameTheme && window.CastleGameTheme.pixelRatio ? window.CastleGameTheme.pixelRatio(baseDpr) : baseDpr;
     var w = st.viewW || window.innerWidth;
     var h = st.viewH || window.innerHeight;
     if (st.canvas.width !== Math.round(w * dpr) || st.canvas.height !== Math.round(h * dpr)) {
@@ -2394,6 +2395,9 @@
   }
 
 
+  // MERGE NOTE (gamedrift): keep one smoke renderer. While CastleGameTheme.ownsSmoke() is true,
+  // retain the game theme's low-poly smoke and pass gamedrift's drift detection to CastleGameTheme.drift().
+  // Disable gamedrift's st.smoke emission and drawing in that case; use its soft sprites only as the unthemed fallback.
   // Golden hour: a faint warm wash over the scene.
   function drawGoldenWash(ctx, w, h) {
     if (gr.golden <= 0.01 || gr.night) return;
@@ -2410,7 +2414,8 @@
     var ctx = st.ctx;
     if (!ctx || !st.canvas) return;
     resizeCanvas();
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var baseDpr = Math.min(window.devicePixelRatio || 1, 2);
+    var dpr = window.CastleGameTheme && window.CastleGameTheme.pixelRatio ? window.CastleGameTheme.pixelRatio(baseDpr) : baseDpr;
     var w = window.innerWidth, h = window.innerHeight;
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -2615,7 +2620,10 @@
     var rawDt = st.lastTs ? Math.max(0.001, (now - st.lastTs) / 1000) : 0.016;
     var dt = Math.min(rawDt, 0.1);
     st.cameraDt = Math.min(rawDt, 0.25);
-    if (window.CastleGameTheme) window.CastleGameTheme.tick(m, now, false);
+    if (window.CastleGameTheme) {
+      window.CastleGameTheme.tick(m, now, false);
+      if (window.CastleGameTheme.qualityFrame) window.CastleGameTheme.qualityFrame(now, st.phase !== 'drive' || !!st.pausedForSafety || !!st.garageOpen);
+    }
     ensureGameBuildings(m, now, false);
     updateGameRoads(m, now, false);
     if (snd.ctx) updateSound(now);

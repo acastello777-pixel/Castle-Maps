@@ -1,4 +1,6 @@
 /* Castle Maps — Minimalist Low-Poly Game Map Theme (game-only, lazy-loaded) */
+/* gamedrift merge: use only one smoke renderer. Prefer this low-poly renderer while active;
+   see the MERGE NOTE before drift() and the CastleGameTheme.ownsSmoke() hook. */
 (function () {
   'use strict';
 
@@ -1006,15 +1008,15 @@
             'void main(){float c=cos(a_more.x),s=sin(a_more.x);vec3 p=a_pos*a_inst.z;' +
             'vec3 w=vec3(a_inst.x+p.x*c-p.y*s,a_inst.y+p.x*s+p.y*c,p.z*a_inst.w);' +
             'v_light=a_info.x;v_part=a_info.y;v_var=a_more.y;v_dist=distance(w.xy,u_car.xy);gl_Position=u_matrix*vec4(w,1.0);float iw=(u_matrix*vec4(a_inst.xy,0.0,1.0)).w;float cw=(u_matrix*vec4(u_car.xy,0.0,1.0)).w;if(u_car.z>.5&&iw<cw*.92){gl_Position=vec4(2.0,2.0,2.0,1.0);}}',
-            'precision mediump float;uniform vec3 u_fog;uniform vec3 u_time;varying float v_light;varying float v_part;varying float v_var;varying float v_dist;' +
+            'precision mediump float;uniform vec3 u_fog;uniform vec3 u_fogRange;uniform vec3 u_time;varying float v_light;varying float v_part;varying float v_var;varying float v_dist;' +
             'void main(){vec3 leaf=v_var<.34?vec3(.43,.61,.34):(v_var<.67?vec3(.55,.66,.36):vec3(.38,.56,.43));' +
             'vec3 c=leaf;if(v_part<.5)c=vec3(.52,.45,.34);else if(v_part>2.5)c=vec3(.91,.88,.76);else if(v_part>1.5)c=vec3(.40,.43,.43);' +
             'float n=u_time.x,d=u_time.y;vec3 dusk=c*vec3(.79,.73,.75);c=mix(c,dusk,d*.8);c=mix(c,c*vec3(.30,.36,.43),n);' +
             'if(v_part>2.5)c=mix(c,vec3(1.0,.84,.55),clamp(n+d*.55,0.0,1.0));else c*=v_light;' +
             'c=mix(c,vec3(dot(c,vec3(.333))),u_time.z*.18);' +
-            'float f=smoothstep(180.0,400.0,v_dist);gl_FragColor=vec4(mix(c,u_fog,f*.35),1.0);}',
+            'float f=smoothstep(u_fogRange.x,u_fogRange.y,v_dist);gl_FragColor=vec4(mix(c,u_fog,f*u_fogRange.z),1.0);}',
             ['a_pos', 'a_info', 'a_inst', 'a_more']);
-          ['u_matrix', 'u_car', 'u_fog', 'u_time'].forEach(function (k) { u[k] = gl.getUniformLocation(prog, k); });
+          ['u_matrix', 'u_car', 'u_fog', 'u_fogRange', 'u_time'].forEach(function (k) { u[k] = gl.getUniformLocation(prog, k); });
           meshes = sceneryMeshes().map(function (data) {
             var b = gl.createBuffer();
             gl.bindBuffer(gl.ARRAY_BUFFER, b);
@@ -1046,6 +1048,8 @@
           gl.uniform3f(u.u_car, carX, carY, st.map.getPitch() > 65 ? 1 : 0);
           var f = hexToRgb(st.sky ? st.sky.fog : SKY.day.fog);
           gl.uniform3f(u.u_fog, f[0] / 255, f[1] / 255, f[2] / 255);
+          if (quality.level >= 2) gl.uniform3f(u.u_fogRange, 110, 225, .72);
+          else gl.uniform3f(u.u_fogRange, 180, 400, .35);
           gl.uniform3f(u.u_time, st.nightT, st.duskT * (1 - st.nightT), st.rainT);
           for (var k = 0; k < meshes.length; k++) {
             var mesh = meshes[k];
@@ -1430,25 +1434,193 @@
       }
       limitList(trees, 110);
       limitList(lamps, 28);
-      var instances = [[], [], []], ground = [];
-      trees.forEach(function (t) {
-        instances[t.kind].push(t.x, t.y, t.size, t.size, t.rot, t.v);
-        groundQuad(ground, t.x, t.y, .8, .6, 4.0 * t.size, 2.6 * t.size, 0, true);
-      });
-      lamps.forEach(function (l) {
-        instances[2].push(l.x, l.y, 1, 1, l.rot, .5);
-        var dx = Math.cos(l.rot), dy = Math.sin(l.rot);
-        groundQuad(ground, l.x + dx * 3.0, l.y + dy * 3.0, dx, dy, 6.5, 6.5, 1, false);
-        groundQuad(ground, l.x + dx * 3.0, l.y + dy * 3.0, dy, -dx, 1.25, 5.2, 2, false);
-      });
-      st.scene = { origin:makeOrigin(c.lng, c.lat), instances:instances, ground:ground, version:++sceneVersion };
+      var geometry = sceneGeometry(trees, lamps);
+      st.scene = { origin:makeOrigin(c.lng, c.lat), instances:geometry.instances, ground:geometry.ground,
+        version:++sceneVersion, trees:trees, lamps:lamps, thinned:false };
       st.groveCount = trees.length;
       st.lampCount = lamps.length;
+      thinFarTrees();
       groveRebuilt = true;
       st.groveAt = { lng:c.lng, lat:c.lat, bearing:bearing, tilesLoaded:!!tilesLoaded, time:now };
     } catch (e) {
       st.groveError = String(e && e.message || e);
     }
+  }
+
+  // ---- Automatic quality ladder (same rolling-average approach as the rally) ----
+  // 0: new full-quality look; 1: pixel ratio 0.75; 2: fog and view distance of 700da4a;
+  // 3: half the clouds and far trees; 4: at most 12 smoke puffs.
+  // Quality only decreases during a game and resets to 0 on exit.
+  var QUALITY_WARMUP = 2000, QUALITY_WAIT = 1500, FAR_TREE = 80;
+  var qualityConfig = { automatic: true, baselineMs: 0 };
+  var quality = {
+    level: 0, frames: new Float32Array(30), index: 0, count: 0,
+    last: null, wait: QUALITY_WARMUP, savedRatio: null, changedRatio: false,
+    clouds: 5, avg: 0, farTrees: 0, farTreesRemoved: 0
+  };
+  function qualityThreshold() {
+    return qualityConfig.baselineMs > 0 ? qualityConfig.baselineMs * 1.15 : 20;
+  }
+  function smokeLimit() { return quality.level >= 4 ? 12 : 24; }
+  function pixelRatio(base) {
+    return st.active && quality.level >= 1 ? Math.min(base, .75) : base;
+  }
+  function resetQualitySamples() {
+    quality.index = 0; quality.count = 0;
+  }
+  function sceneGeometry(trees, lamps) {
+    var instances = [[], [], []], ground = [];
+    trees.forEach(function (t) {
+      instances[t.kind].push(t.x, t.y, t.size, t.size, t.rot, t.v);
+      groundQuad(ground, t.x, t.y, .8, .6, 4.0 * t.size, 2.6 * t.size, 0, true);
+    });
+    lamps.forEach(function (l) {
+      instances[2].push(l.x, l.y, 1, 1, l.rot, .5);
+      var dx = Math.cos(l.rot), dy = Math.sin(l.rot);
+      groundQuad(ground, l.x + dx * 3.0, l.y + dy * 3.0, dx, dy, 6.5, 6.5, 1, false);
+      groundQuad(ground, l.x + dx * 3.0, l.y + dy * 3.0, dy, -dx, 1.25, 5.2, 2, false);
+    });
+    return { instances: instances, ground: ground };
+  }
+  function thinFarTrees() {
+    var sc = st.scene, m = st.map;
+    if (!sc || !m || quality.level < 3 || sc.thinned || !sc.trees) return;
+    var c = m.getCenter();
+    toScene(sc, c.lng, c.lat);
+    var cx = carX, cy = carY;
+    var trees = sc.trees, far = 0;
+    for (var i = 0; i < trees.length; i++) {
+      if (Math.hypot(trees[i].x - cx, trees[i].y - cy) > FAR_TREE) far++;
+    }
+    var keepFar = Math.ceil(far / 2), seenFar = 0, kept = [], previousKept = 0;
+    for (var j = 0; j < trees.length; j++) {
+      var t = trees[j];
+      if (Math.hypot(t.x - cx, t.y - cy) > FAR_TREE) {
+        seenFar++;
+        var targetKept = Math.floor(seenFar * keepFar / far);
+        var keep = targetKept > previousKept;
+        previousKept = targetKept;
+        if (!keep) continue;
+      }
+      kept.push(t);
+    }
+    var geometry = sceneGeometry(kept, sc.lamps);
+    st.scene = { origin: sc.origin, instances: geometry.instances, ground: geometry.ground,
+      version: ++sceneVersion, trees: kept, lamps: sc.lamps, thinned: true };
+    st.groveCount = kept.length;
+    quality.farTrees = far;
+    quality.farTreesRemoved = trees.length - kept.length;
+  }
+  function trimSmoke() {
+    if (!effects) return;
+    var limit = smokeLimit(), length = effects.smoke.length;
+    if (limit >= length) return;
+    // Copy the newest puffs, oldest to newest, into the smaller active part of the pool.
+    var newest = [];
+    for (var a = 1; a <= length; a++) {
+      var idx = (effects.pi - a + length) % length;
+      if (effects.smoke[idx].life > 0) newest.push(Object.assign({}, effects.smoke[idx]));
+      if (newest.length >= limit) break;
+    }
+    for (var i = 0; i < length; i++) effects.smoke[i].life = 0;
+    newest.reverse();
+    for (var j = 0; j < newest.length; j++) Object.assign(effects.smoke[j], newest[j]);
+    effects.pi = newest.length % limit;
+  }
+  function lowerQuality() {
+    var m = st.map;
+    if (!st.active || !m || quality.level >= 4) return;
+    quality.level++;
+    if (quality.level === 1) {
+      if (typeof m.getPixelRatio === 'function' && typeof m.setPixelRatio === 'function') {
+        var current = m.getPixelRatio();
+        if (current > .75) {
+          quality.savedRatio = Object.prototype.hasOwnProperty.call(m, '_overridePixelRatio') ? m._overridePixelRatio : current;
+          quality.changedRatio = true;
+          m.setPixelRatio(.75);
+        }
+      }
+    } else if (quality.level === 2) {
+      var tr = m.transform;
+      if (tr && typeof tr._calcMatrices === 'function') tr._calcMatrices();
+      if (typeof m._update === 'function') m._update();
+      if (m.triggerRepaint) m.triggerRepaint();
+    } else if (quality.level === 3) {
+      quality.clouds = Math.floor(cloudDefs.length / 2);
+      thinFarTrees();
+      if (m.getLayer && m.getLayer(GT_PREFIX + 'trees-upright')) {
+        withOwnWrite(function () { m.setLayoutProperty(GT_PREFIX + 'trees-upright', 'symbol-spacing', 190); });
+      }
+    } else if (quality.level === 4) {
+      trimSmoke();
+    }
+    if (effects) {
+      effects.key = '';
+      if (effects.skyCache) effects.skyCache.key = '';
+    }
+    resetQualitySamples();
+    quality.wait = QUALITY_WAIT;
+  }
+  function restoreQuality(m) {
+    if (quality.changedRatio && m && typeof m.setPixelRatio === 'function') {
+      try { m.setPixelRatio(quality.savedRatio); } catch (e) {}
+    }
+    quality.level = 0; quality.last = null; quality.wait = QUALITY_WARMUP;
+    quality.savedRatio = null; quality.changedRatio = false;
+    quality.clouds = cloudDefs.length; quality.avg = 0;
+    quality.farTrees = 0; quality.farTreesRemoved = 0;
+    resetQualitySamples();
+  }
+  function sampleQuality(now, suspended) {
+    if (!st.active || quality.level >= 4) return;
+    if (suspended || (typeof document !== 'undefined' && document.hidden)) {
+      quality.last = null;
+      return;
+    }
+    if (quality.last === null) { quality.last = now; return; }
+    var dt = now - quality.last;
+    quality.last = now;
+    if (!(dt > 0)) return;
+    // Ignore a long interruption such as a suspended mobile browser.
+    if (dt > 5000) { resetQualitySamples(); quality.wait = Math.max(quality.wait, QUALITY_WAIT); return; }
+    if (quality.wait > 0) {
+      quality.wait -= dt;
+      return;
+    }
+    quality.frames[quality.index] = dt;
+    quality.index = (quality.index + 1) % quality.frames.length;
+    if (quality.count < quality.frames.length) quality.count++;
+    if (quality.count < 20) return;
+    var sum = 0;
+    for (var i = 0; i < quality.count; i++) sum += quality.frames[i];
+    quality.avg = sum / quality.count;
+    if (quality.avg > qualityThreshold()) lowerQuality();
+  }
+  function qualityFrame(now, suspended) {
+    if (qualityConfig.automatic) sampleQuality(now, suspended);
+  }
+  // Test harnesses can supply the baseline frame time or drive the same sampler manually.
+  function configureQuality(opts) {
+    opts = opts || {};
+    if (Object.prototype.hasOwnProperty.call(opts, 'baselineMs')) {
+      qualityConfig.baselineMs = Number(opts.baselineMs) > 0 ? Number(opts.baselineMs) : 0;
+    }
+    if (Object.prototype.hasOwnProperty.call(opts, 'automatic')) {
+      qualityConfig.automatic = opts.automatic !== false;
+      quality.last = null;
+      resetQualitySamples();
+    }
+  }
+  function qualityState() {
+    return {
+      level: quality.level, thresholdMs: qualityThreshold(), averageMs: +quality.avg.toFixed(2),
+      samples: quality.count, waitMs: Math.max(0, Math.round(quality.wait)),
+      pixelRatio: st.map && st.map.getPixelRatio ? st.map.getPixelRatio() : null,
+      viewDistance: quality.level >= 2 ? 750 : 1600,
+      clouds: quality.clouds, smokeLimit: smokeLimit(),
+      trees: st.groveCount || 0, farTrees: quality.farTrees, farTreesRemoved: quality.farTreesRemoved,
+      automatic: qualityConfig.automatic
+    };
   }
 
   // ---- Low chase camera, tile budget and pooled driving effects ----
@@ -1488,6 +1660,7 @@
         var w = Math.max(0, Math.min(1, (pitch - 58) / 12));
         if (!w || !this.centerPoint) return base;
         // Move the sky line closer to the true horizon so distant buildings remain visible.
+        if (quality.level >= 2) return base - (this.centerPoint.y - this.height / 2) * w;
         return base * (1 + (.94 / .85 - 1) * w) - (this.centerPoint.y - this.height / 2) * w;
       };
     }
@@ -1502,7 +1675,7 @@
         // Retain the closest tiles (MapLibre returns them sorted by distance).
         var center = this.center;
         var mx = mercX(center.lng), my = mercY(center.lat);
-        var maxMerc = 1600 / (40075016.686 * Math.cos(center.lat * Math.PI / 180));
+        var maxMerc = (quality.level >= 2 ? 750 : 1600) / (40075016.686 * Math.cos(center.lat * Math.PI / 180));
         var out = [];
         for (var i = 0; i < list.length && out.length < TILE_CAP; i++) {
           var t = list[i], can = t.canonical || t;
@@ -1593,6 +1766,14 @@
     return options;
   }
 
+  // MERGE NOTE (gamedrift): keep only ONE smoke renderer while this game theme is active.
+  // Prefer this file's pooled low-poly icosahedron smoke (CastleGameTheme.drift + drawFront).
+  // Its faceted, rotating puffs match the low-poly world, blend across day/dusk/night palettes,
+  // and honor the quality ladder (24 puffs by default, 12 at level 4).
+  // Keep gamedrift's drift physics and feed its sliding state into CastleGameTheme.drift.
+  // Guard gamedrift's st.smoke emission and its "Drift smoke (soft puffs that fade)" drawing
+  // with !CastleGameTheme.ownsSmoke(); leave those soft radial sprites as the fallback only
+  // when the theme is inactive. Avoid drawing both versions of the skid marks as well.
   // Physics reports drift state; rendering only reads these fixed pools.
   function drift(car, dt, drifting, now) {
     if (!st.active || !effects) return;
@@ -1615,11 +1796,11 @@
       sk.life = 1;
       effects.lastX = lon; effects.lastY = lat;
     }
-    if (now - effects.smokeAt > 120) {
+    if (now - effects.smokeAt > (quality.level >= 4 ? 240 : 120)) {
       effects.smokeAt = now;
       for (var tire = -1; tire <= 1; tire += 2) {
         var p = effects.smoke[effects.pi];
-        effects.pi = (effects.pi + 1) % effects.smoke.length;
+        effects.pi = (effects.pi + 1) % smokeLimit();
         var side = tire * (1.35 + rnd() * .25);
         p.x = lon + Math.cos(car.heading) * side / kx;
         p.y = lat - Math.sin(car.heading) * side / 111320;
@@ -1734,7 +1915,9 @@
       ctx.drawImage(skyDecor.stars, 0, 0, overlayW, hy * .88);
     }
     var bearing = m.getBearing() / 360;
-    for (var i = 0; i < cloudDefs.length; i++) {
+    for (var q = 0; q < quality.clouds; q++) {
+      // Spread the reduced set across the sky: clouds 1 and 4 of the original five.
+      var i = quality.level >= 3 ? (q === 0 ? 0 : 3) : q;
       var c = cloudDefs[i];
       var cw = Math.max(150, overlayW * c.w), ch = cw * .4167;
       var span = overlayW + cw;
@@ -1756,7 +1939,7 @@
     var dec = effects.skyCache;
     var h = Math.ceil(Math.min(hy, overlayH));
     if (h <= 0) return;
-    var scale = Math.min(2, window.devicePixelRatio || 1);
+    var scale = quality.level >= 1 ? Math.min(window.devicePixelRatio || 1, 2, .75) : Math.min(2, window.devicePixelRatio || 1);
     var wpx = Math.ceil(overlayW * scale), hpx = Math.ceil(h * scale);
     if (!dec) {
       dec = effects.skyCache = { canvas:makeCanvas(wpx, hpx), ctx:null, key:'', at:-1000, bearing:0 };
@@ -1866,22 +2049,35 @@
       if (key !== effects.key || !effects.bg) {
         effects.key = key;
         var top = Math.max(0, Math.min(overlayH, hy));
-        var depth = Math.max(60, overlayH * .11);
-        var g = ctx.createLinearGradient(0, top, 0, top + depth);
-        var density = 1 + (st.wet || 0) * .18;
-        g.addColorStop(0, rgba(st.sky.fog, Math.min(1, .78 * density)));
-        g.addColorStop(.08, rgba(st.sky.fog, .58 * density));
-        g.addColorStop(.20, rgba(st.sky.fog, .34 * density));
-        g.addColorStop(.40, rgba(st.sky.fog, .16 * density));
-        g.addColorStop(.70, rgba(st.sky.fog, .05 * density));
-        g.addColorStop(1, rgba(st.sky.fog, 0));
-        effects.bg = g;
-        effects.depth = depth;
-        var seam = ctx.createLinearGradient(0, top, 0, top + 16);
-        seam.addColorStop(0, rgba(st.sky.horizon, .95));
-        seam.addColorStop(.35, rgba(st.sky.horizon, .45));
-        seam.addColorStop(1, rgba(st.sky.horizon, 0));
-        effects.seam = seam;
+        var depth, g;
+        if (quality.level >= 2) {
+          // Restore the fog used by 700da4a.
+          depth = Math.max(100, overlayH * .17);
+          g = ctx.createLinearGradient(0, top - 8, 0, top + depth);
+          g.addColorStop(0, rgba(st.sky.fog, 1));
+          g.addColorStop(.08, rgba(st.sky.fog, .97));
+          g.addColorStop(.28, rgba(st.sky.fog, .43));
+          g.addColorStop(.62, rgba(st.sky.fog, .13));
+          g.addColorStop(1, rgba(st.sky.fog, 0));
+          effects.seam = null;
+        } else {
+          var depth = Math.max(60, overlayH * .11);
+          var g = ctx.createLinearGradient(0, top, 0, top + depth);
+          var density = 1 + (st.wet || 0) * .18;
+          g.addColorStop(0, rgba(st.sky.fog, Math.min(1, .78 * density)));
+          g.addColorStop(.08, rgba(st.sky.fog, .58 * density));
+          g.addColorStop(.20, rgba(st.sky.fog, .34 * density));
+          g.addColorStop(.40, rgba(st.sky.fog, .16 * density));
+          g.addColorStop(.70, rgba(st.sky.fog, .05 * density));
+          g.addColorStop(1, rgba(st.sky.fog, 0));
+          effects.bg = g;
+          effects.depth = depth;
+          var seam = ctx.createLinearGradient(0, top, 0, top + 16);
+          seam.addColorStop(0, rgba(st.sky.horizon, .95));
+          seam.addColorStop(.35, rgba(st.sky.horizon, .45));
+          seam.addColorStop(1, rgba(st.sky.horizon, 0));
+          effects.seam = seam;
+        }
         var rg = ctx.createLinearGradient(0, top, 0, overlayH);
         rg.addColorStop(0, 'rgba(190,207,215,0)');
         rg.addColorStop(.18, 'rgba(190,207,215,' + (.15*wet).toFixed(3) + ')');
@@ -1899,7 +2095,7 @@
       }
       ctx.save();
       ctx.globalAlpha = tilt;
-      var start = Math.max(0, hy);
+      var start = Math.max(0, quality.level >= 2 ? hy - 8 : hy);
       var end = Math.min(overlayH, Math.max(0, hy) + effects.depth);
       if (end > start) {
         ctx.fillStyle = effects.bg;
@@ -2004,7 +2200,7 @@
     var dt = Math.min(.25, Math.max(0, car.cameraDt || .016));
     var ppm = car.pxPerM || 8;
     ctx.save();
-    for (var i = 0; i < effects.smoke.length; i++) {
+    for (var i = 0; i < smokeLimit(); i++) {
       var p = effects.smoke[i];
       if (p.life <= 0) continue;
       p.life -= dt;
@@ -2615,6 +2811,7 @@
     st.savedPaint = null;
     st.savedLight = null;
     st.savedFog = undefined;
+    restoreQuality(m);
     st.map = null;
 
     // 5. Re-apply user's active Castle Maps theme / Map Builder custom style if present
@@ -2652,6 +2849,20 @@
     collisionCamera: collisionCamera,
     collision: collision,
     drift: drift,
+    // Merge hook: when true, render smoke only through CastleGameTheme.
+    ownsSmoke: function () { return !!st.active; },
+    qualityFrame: qualityFrame,
+    pixelRatio: pixelRatio,
+    configureQuality: configureQuality,
+    qualityState: qualityState,
+    simulateQualityFrame: function (now) { if (!qualityConfig.automatic) sampleQuality(now, false); return quality.level; },
+    holdQualityForTest: function (level) {
+      if (!st.active) return false;
+      configureQuality({ automatic: false });
+      level = Math.max(0, Math.min(4, Math.floor(Number(level) || 0)));
+      while (quality.level < level) lowerQuality();
+      return quality.level;
+    },
     drawBehind: drawBehind,
     drawFront: drawFront,
     drawContactShadow: drawContactShadow,
