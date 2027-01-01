@@ -965,12 +965,12 @@
     var y=st.y-fy*1.35+ry*side*1.12;
     p.active=true;p.x=x;p.z=y;
     p.y=elevation(x,y,st.trackIdx,true)+.48;
-    var outward=1.0+smokeRand()*1.1;
-    p.vx=st.vx*.90+rx*side*outward;
-    p.vz=st.vy*.90+ry*side*outward;
-    p.vy=.45+smokeRand()*.45;
-    p.life=0;p.maxLife=1.15+smokeRand()*.4;
-    p.size=.30+smokeRand()*.12;
+    var outward=0.7+smokeRand()*1.0;
+    p.vx=st.vx*.24+rx*side*outward;
+    p.vz=st.vy*.24+ry*side*outward;
+    p.vy=.55+smokeRand()*.55;
+    p.life=0;p.maxLife=1.05+smokeRand()*.45;
+    p.size=.48+smokeRand()*.24;
     p.rot=smokeRand()*Math.PI*2;
     p.spin=(smokeRand()-.5)*1.8;
     var isWater = st.surface === 'water';
@@ -1006,8 +1006,9 @@
     var sliding=ground&&angle<75&&angle>(drift.active&&drift.fadeTime<=.4?5.5:8);
     var waterSplash = !st.airborne && st.surface === 'water' && speed > 6;
     var smokeSlide = ground && (sliding || st.drifting || (st.handbrake && speed > 7));
-    if (smokeSlide || waterSplash) {
-      var rate = waterSplash ? 34 : 27;
+    var gravelWake = ground && (st.surface === 'gravel' || st.surface === 'offtrack') && speed > 13;
+    if (smokeSlide || waterSplash || gravelWake) {
+      var rate = waterSplash ? 34 : smokeSlide ? 26 : 12;
       smokeAccum += dt * rate * (smokeLimit() / MAX_SMOKE);
       while (smokeAccum >= 1) {
         smokeAccum -= 1;
@@ -1931,7 +1932,7 @@
     function roadV(p,sn,l,extra) {
       var bankH=clamp(l,-VERGE_W,VERGE_W)*bankAtSNorm(sn);
       var rh=baseRoad(sn)+bankH+rampElevation(sn)*(1-smooth3((Math.abs(l)-TRACK_HALF_W)/3.5));
-      return [p.x+p.nx*l,rh+.06+(extra||0),p.y+p.ny*l];
+      return [p.x+p.nx*l,rh+(extra||0)+.10,p.y+p.ny*l];
     }
     var roadDetail=[];
     function strip(sn0,sn1,l0,l1,col,extra,detail) {
@@ -2531,8 +2532,8 @@ var shadowBase=new Float32Array(shadowAttr.array);
     var pmat=new T.ShaderMaterial({
       transparent:true,depthWrite:false,
       uniforms:{scale:{value:500},pr:{value:1},brightness:{value:1}},
-      vertexShader:'attribute float size; attribute float alpha; attribute vec3 color; varying vec3 vColor; varying float vAlpha; uniform float scale; uniform float pr; void main(){vColor=color;vAlpha=alpha;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=clamp(size*scale/max(.5,-mv.z),0.0,42.0*pr);gl_Position=projectionMatrix*mv;if(size<=0.0)gl_Position=vec4(2.0,2.0,2.0,1.0);}',
-      fragmentShader:'varying vec3 vColor; varying float vAlpha; uniform float brightness; void main(){vec2 d=gl_PointCoord-vec2(.5);float r=length(d)*2.0;if(r>1.0)discard;float a=(1.0-smoothstep(.25,1.0,r))*vAlpha;gl_FragColor=vec4(vColor*brightness,a);}'
+      vertexShader:'attribute float size; attribute float alpha; attribute vec3 color; varying vec3 vColor; varying float vAlpha; uniform float scale; uniform float pr; void main(){vColor=color;vAlpha=alpha;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=clamp(size*scale/max(.5,-mv.z),0.0,96.0*pr);gl_Position=projectionMatrix*mv;if(size<=0.0)gl_Position=vec4(2.0,2.0,2.0,1.0);}',
+      fragmentShader:'varying vec3 vColor; varying float vAlpha; uniform float brightness; void main(){vec2 d=gl_PointCoord-vec2(.5);float r=length(d)*2.0;if(r>1.0)discard;float soft=pow(1.0-r,1.85);float a=soft*vAlpha;gl_FragColor=vec4(vColor*brightness,a);}'
     });
     var points=new T.Points(pgeo,pmat);points.frustumCulled=false;points.renderOrder=5;scene.add(points);
     var weatherSeeds=new Float32Array(WEATHER_N*3);
@@ -2838,7 +2839,7 @@ var shadowBase=new Float32Array(shadowAttr.array);
     for(var shi=0;shi<sh.length;shi+=3){
       var slx=sb[shi]*spread,sly=sb[shi+1]*spread;
       var swx=st.x+.10+sunShiftX+srx*slx+shx*sly,swy=st.y+.08+sunShiftZ+sry*slx+shy*sly;
-      sh[shi]=swx;sh[shi+1]=elevation(swx,swy,st.trackIdx,true)+.05;sh[shi+2]=swy;
+      sh[shi]=swx;sh[shi+1]=elevation(swx,swy,st.trackIdx,true)+.13;sh[shi+2]=swy;
     }
     r.shadowAttr.needsUpdate=true;
     r.carShadowMat.opacity=clamp((r.shadowsEnabled?.58:.82)*Math.exp(-st.z*.28),.08,.85);
@@ -2923,14 +2924,15 @@ var shadowBase=new Float32Array(shadowAttr.array);
       if(!p.active){r.psize[pi]=0;r.palpha[pi]=0;continue;}
       var life=p.life,t=life/p.maxLife;
       var water=p.kind==='water';
-      var rise=water?((4.5+(pi%5)*.65)*life-7.5*life*life):(p.kind==='mud'?2.2*life-3.5*life*life:.35+.85*life);
-      r.pp[p3]=p.x;r.pp[p3+1]=(p.height===undefined?st.ground:p.height)+.25+Math.max(0,rise);r.pp[p3+2]=p.y;
+      var rise=water?((4.5+(pi%5)*.65)*life-7.5*life*life):(p.kind==='mud'?2.2*life-3.5*life*life:.22+1.25*life);
+      r.pp[p3]=p.x;r.pp[p3+1]=(p.height===undefined?st.ground:p.height)+.22+Math.max(0,rise);r.pp[p3+2]=p.y;
       var pc=PARTICLE_COLORS[p.kind]||PARTICLE_COLORS.dust;
       r.pcol[p3]=pc[0];r.pcol[p3+1]=pc[1];r.pcol[p3+2]=pc[2];
-      r.psize[pi]=p.size*(water?(pi%3===0?.30:.19):.48);
+      r.psize[pi]=p.size*(water?(pi%3===0?.30:.19):.82);
       var pdx=r.pp[p3]-r.camera.position.x,pdz=r.pp[p3+2]-r.camera.position.z;
       var pcam=Math.sqrt(pdx*pdx+pdz*pdz);
-      r.palpha[pi]=(1-t)*(water?.98:(st.airborne?.28:.38))*Math.min(1,life*18+.25)*clamp((pcam-1.0)/2.5,0,1);
+      var fadeOut=(1-t)*(1-t*.45);
+      r.palpha[pi]=fadeOut*(water?.98:(st.airborne?.22:.32))*Math.min(1,life*10+.15)*clamp((pcam-1.2)/2.8,0,1);
     }
     for(var q=0;q<140;q++){
       var id=MAX_PARTICLES+q,j3=id*3;
@@ -3157,25 +3159,26 @@ var shadowBase=new Float32Array(shadowAttr.array);
           spawnSkid(rearX + rx * 0.72, rearY + ry * 0.72, st.heading, st.surface, absLat / 10 + 0.25);
         }
       }
-      if (speedNow > 5) {
-        st.dustAccum += dt * (1 + absLat * 0.22 + (st.surface === 'water' ? 2.2 : 0));
-        var interval = st.surface === 'water' ? 0.015 : (st.surface === 'tarmac' ? 0.06 : 0.026);
+      if (speedNow > 4) {
+        st.dustAccum += dt * (1 + absLat * 0.25 + clamp(speedNow / 24, 0, 1.2) * 0.5 + (st.surface === 'water' ? 2.2 : 0));
+        var interval = st.surface === 'water' ? 0.015 : (st.surface === 'tarmac' ? 0.045 : 0.018);
         if (st.dustAccum >= interval) {
           st.dustAccum = 0;
-          var pKind = st.surface === 'water' ? 'water' : (st.surface === 'tarmac' ? (absLat > 3.2 ? 'smoke' : null) : 'dust');
+          var pKind = st.surface === 'water' ? 'water' : (st.surface === 'tarmac' ? (absLat > 2.8 ? 'smoke' : null) : 'dust');
           if (pKind) {
-            var rwx = st.x - fx * 1.75;
-            var rwy = st.y - fy * 1.75;
+            var rwx = st.x - fx * 1.95;
+            var rwy = st.y - fy * 1.95;
             for (var side = -1; side <= 1; side += 2) {
-              var spread = st.surface === 'water' ? 8.0 : 3.2;
+              var spread = st.surface === 'water' ? 8.0 : 2.6;
+              var isDust = pKind === 'dust' || pKind === 'smoke';
               spawnParticle(
-                rwx + rx * side * 0.78,
-                rwy + ry * side * 0.78,
-                (pKind === 'water' ? fx * speedNow * 0.78 : -fx * speedNow * 0.14) + rx * side * (1.2 + fastRand() * spread) + (fastRand() - 0.5) * 2,
-                (pKind === 'water' ? fy * speedNow * 0.78 : -fy * speedNow * 0.14) + ry * side * (1.2 + fastRand() * spread) + (fastRand() - 0.5) * 2,
-                pKind === 'water' ? (1.1 + fastRand() * 1.0) : (1.3 + fastRand() * 1.2),
-                pKind === 'water' ? 1.2 : 3.0,
-                pKind === 'water' ? 0.55 : 0.58,
+                rwx + rx * side * (0.72 + (fastRand() - 0.5) * 0.35),
+                rwy + ry * side * (0.72 + (fastRand() - 0.5) * 0.35),
+                (pKind === 'water' ? fx * speedNow * 0.78 : fx * speedNow * 0.16) + rx * side * (0.8 + fastRand() * spread) + (fastRand() - 0.5) * 1.8,
+                (pKind === 'water' ? fy * speedNow * 0.78 : fy * speedNow * 0.16) + ry * side * (0.8 + fastRand() * spread) + (fastRand() - 0.5) * 1.8,
+                pKind === 'water' ? (1.1 + fastRand() * 1.0) : (2.3 + fastRand() * 1.5),
+                pKind === 'water' ? 1.2 : 5.2,
+                pKind === 'water' ? 0.55 : (1.05 + fastRand() * 0.42),
                 pKind
               );
             }
