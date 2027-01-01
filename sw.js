@@ -12,6 +12,7 @@ var APP_SHELL = [
   appUrl('./manifest.json'),
   appUrl('./sw.js'),
   appUrl('./castle-drive.js'),
+  appUrl('./castle-cars.js'),
   appUrl('./castle-builder.js'),
   appUrl('./castle-vehicle.js'),
   appUrl('./icon-192.png'),

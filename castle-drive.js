@@ -1016,9 +1016,12 @@
       var kind=btn.getAttribute('data-car');
       btn.setAttribute('aria-checked',String(kind===garage.car));
       var c=btn.querySelector('canvas');
-      c.width=180;c.height=132;
+      var dpr=Math.min(window.devicePixelRatio||1,3);
+      c.width=Math.round(180*dpr);c.height=Math.round(132*dpr);
       var ctx=c.getContext('2d');
-      drawModel(ctx,90,78,kind,paintColor(),57,2.15,0,0,true);
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      var cv=CARS[kind], fit=NEW_CARS?Math.min(2.15,104/(cv.h+10),150/(cv.w+8)):2.15;
+      drawModel(ctx,90,NEW_CARS?70:78,kind,paintColor(),57,fit,0,0,true);
     });
     root.querySelectorAll('[data-paint]').forEach(function(btn) {
       btn.setAttribute('aria-checked',String(btn.getAttribute('data-paint')===garage.paint));
@@ -1966,14 +1969,22 @@
     { id: 'green', name: 'Forest green', color: '#466B59' },
     { id: 'silver', name: 'Silver', color: '#A7AAAC' }
   ];
-  var garage = { car: 'coupe', paint: 'auto' };
+  var NEW_CARS = window.CastleCars && window.CastleCars.cars;
+  if (NEW_CARS) CARS = NEW_CARS;
+  var DEFAULT_CAR = NEW_CARS ? 'sports' : 'coupe';
+  function resolveCar(id) {
+    if (id && Object.prototype.hasOwnProperty.call(CARS, id)) return id;
+    if (NEW_CARS && window.CastleCars.legacy[id]) return window.CastleCars.legacy[id];
+    return null;
+  }
+  var garage = { car: DEFAULT_CAR, paint: 'auto' };
   try {
     var savedGarage = JSON.parse(localStorage.getItem(CAR_KEY) || '{}');
-    if (savedGarage && Object.prototype.hasOwnProperty.call(CARS, savedGarage.car)) garage.car = savedGarage.car;
+    if (savedGarage && resolveCar(savedGarage.car)) garage.car = resolveCar(savedGarage.car);
     if (savedGarage && PAINTS.some(function(p) { return p.id === savedGarage.paint; })) garage.paint = savedGarage.paint;
   } catch (e) {}
 
-  function vehicle() { return CARS[garage.car] || CARS.coupe; }
+  function vehicle() { return CARS[garage.car] || CARS[DEFAULT_CAR]; }
   function paintColor(paint) {
     var p = PAINTS.find(function(item) { return item.id === (paint || garage.paint); });
     if (p && p.color) return p.color;
@@ -1987,7 +1998,7 @@
     return 'rgb(' + out.join(',') + ')';
   }
   function setGarage(car, paint) {
-    if (car && Object.prototype.hasOwnProperty.call(CARS, car)) garage.car = car;
+    if (car && resolveCar(car)) garage.car = resolveCar(car);
     if (paint && PAINTS.some(function(p) { return p.id === paint; })) garage.paint = paint;
     try { localStorage.setItem(CAR_KEY, JSON.stringify(garage)); } catch (e) {}
     refreshGarage();
@@ -2089,9 +2100,11 @@
     }
     for (var side = -1; side <= 1; side += 2) {
       // Tuck the narrow base just under the front lamps; the car is drawn on top.
-      var lampX = side * (v.w / 2 - 4.5);
-      var inner = spritePoint(lampX - side * 2.4, -v.h / 2 + 1.2, v.z + .1);
-      var outer = spritePoint(side * (v.w / 2 - 1), -v.h / 2 + 1.2, v.z + .1);
+      var lamp = v.lamps && v.lamps[side < 0 ? 0 : 1];
+      var lampX = lamp ? lamp[0] : side * (v.w / 2 - 4.5);
+      var lampY = lamp ? lamp[1] : -v.h / 2 + 1.2;
+      var inner = spritePoint(lampX - side * 2.4, lampY, v.z + .1);
+      var outer = spritePoint(lamp ? lampX + side * 2.2 : side * (v.w / 2 - 1), lampY, v.z + .1);
       var a = { x: (inner.x + outer.x) / 2, y: (inner.y + outer.y) / 2 };
       var end = m.project(groundPoint(len, side * 5));
       if ([inner, outer, end].some(function(p) { return !isFinite(p.x) || !isFinite(p.y); })) continue;
@@ -2126,6 +2139,11 @@
 
   // Shared model: top-down at pitch 0, rear three-quarter view as the camera tilts.
   function drawModel(ctx, cx, cy, kind, color, pitch, scale, doorOpenAmt, blinkPower, preview) {
+    if (NEW_CARS) {
+      window.CastleCars.draw(ctx, cx, cy, kind, color, pitch, scale, doorOpenAmt, blinkPower, preview,
+        { night: isNightMode(), braking: !!st.braking });
+      return;
+    }
     var v = CARS[kind];
     var night = isNightMode();
     var t = clamp(pitch / 57, 0, 1);
