@@ -2738,70 +2738,87 @@
     return gwCache.kind;
   }
   // ---- Soft glass rain -------------------------------------------------------
-  // Cached per-pixel lens sprites. Warm cockpit highlights, transparent body,
-  // no stroked outlines. Teardrops point upward; their tails fade to nothing.
+  // Warm cockpit highlights at night; subtle darker tint during the day.
   var GW_TRAILS = 96;
   gw.clusters = [];
   for (var gwc = 0; gwc < 12; gwc++) gw.clusters.push({ x: 0, y: 0, left: 0 });
   gw.trails = []; gw.trailHead = 0;
   for (var gwt = 0; gwt < GW_TRAILS; gwt++) gw.trails.push({ on: false, x0: 0, y0: 0, x1: 0, y1: 0, age: 0, life: 1, alpha: 0, width: 1 });
 
+  var GW_TAIL_SCALE = [0, 0.35, 0.8, 1.4];
+  // Cached radial-gradient beads. Each moving sprite includes its own soft tail,
+  // so drawing still takes one image per drop and the bead stays round.
   function gwRainSprite(night, shape) {
-    var tear = shape === 3, residual = shape === 4;
     var c = document.createElement('canvas');
-    var W = tear || residual ? 32 : 48, H = tear || residual ? 128 : 48;
-    c.width = W; c.height = H;
-    var x = c.getContext('2d'), img = x.createImageData(W, H), px = img.data;
-    var light = night ? [255, 239, 211] : [255, 255, 250];
-    var dark = night ? [12, 10, 8] : [60, 44, 32];
-    var rx = shape === 1 ? 17 : 22, ry = shape === 1 ? 22 : shape === 2 ? 18 : 22;
-    for (var y = 0; y < H; y++) {
-      for (var xx = 0; xx < W; xx++) {
-        var u, v, r, cover, fade = 1;
-        if (tear || residual) {
-          var cy = 16, rad = 14;
-          var half;
-          if (y + 0.5 <= cy) {
-            var yy = (y + 0.5 - cy) / rad;
-            half = rad * Math.sqrt(Math.max(0, 1 - yy * yy));
-            v = yy;
-          } else {
-            var t = (y + 0.5 - cy) / (H - 2 - cy);
-            half = t >= 1 ? 0 : rad * Math.pow(1 - t, residual ? 1.0 : 1.65);
-            v = Math.min(1, t * 2);
-            fade = Math.pow(Math.max(0, 1 - t), residual ? 1.25 : (night ? 1.45 : 0.9));
-          }
-          var dist = Math.abs(xx + 0.5 - W / 2);
-          cover = clamp(half - dist + 0.7, 0, 1);
-          u = clamp((xx + 0.5 - W / 2) / Math.max(0.5, half), -1.2, 1.2);
-          r = y + 0.5 <= cy ? Math.sqrt(u * u + v * v) : Math.abs(u);
-        } else {
-          u = (xx + 0.5 - W / 2) / rx;
-          v = (y + 0.5 - H / 2) / ry;
-          r = Math.sqrt(u * u + v * v);
-          cover = clamp((1 - r) * 10, 0, 1);
-        }
-        if (cover <= 0) continue;
-        var edge = clamp((r - 0.35) / 0.65, 0, 1);
-        var shadow = (0.10 + 0.90 * edge) * (0.28 + 0.72 * clamp(0.55 - 0.65 * v, 0, 1)) * (night ? 0.42 : 0.86);
-        var hu = (u + 0.30) / 0.34, hv = (v + 0.34) / 0.28;
-        var hi = Math.exp(-1.7 * (hu * hu + hv * hv)) * (night ? 0.88 : 0.96);
-        var cu = (u - 0.12) / 0.52, cv2 = (v - 0.57) / 0.25;
-        var caustic = Math.exp(-1.6 * (cu * cu + cv2 * cv2)) * (night ? 0.55 : 0.28);
-        var bright = Math.min(0.96, hi + caustic + (night ? 0.30 + (tear || residual ? 0.16 : 0) : 0));
-        var aDark = shadow, aLight = bright;
-        var a = aLight + aDark * (1 - aLight);
-        var o = (y * W + xx) * 4;
-        if (!night) a = aDark + aLight * (1 - aDark);
-        for (var ch = 0; ch < 3; ch++) {
-          px[o + ch] = a <= 0 ? 0 : night
-            ? (light[ch] * aLight + dark[ch] * aDark * (1 - aLight)) / a
-            : (dark[ch] * aDark + light[ch] * aLight * (1 - aDark)) / a;
-        }
-        px[o + 3] = Math.round(255 * a * cover * fade);
-      }
+    if (shape === 4) {
+      c.width = 32; c.height = 128;
+      var tx = c.getContext('2d');
+      // Soft residual trail; its front is at the top.
+      tx.translate(16, 0);
+      tx.scale(16 / 128, 1);
+      var tg = tx.createRadialGradient(0, 0, 0, 0, 0, 128);
+      var tc = night ? '255,239,211' : '92,74,56';
+      tg.addColorStop(0, 'rgba(' + tc + ',' + (night ? '.38' : '.40') + ')');
+      tg.addColorStop(0.25, 'rgba(' + tc + ',' + (night ? '.24' : '.27') + ')');
+      tg.addColorStop(0.6, 'rgba(' + tc + ',' + (night ? '.08' : '.10') + ')');
+      tg.addColorStop(1, 'rgba(' + tc + ',0)');
+      tx.fillStyle = tg; tx.fillRect(-128, 0, 256, 128);
+      return c;
     }
-    x.putImageData(img, 0, 0);
+    var tails = GW_TAIL_SCALE;
+    var extra = tails[shape] * 40;
+    c.width = 48; c.height = Math.ceil(48 + extra);
+    var x = c.getContext('2d');
+    if (extra > 0) {
+      var full = 20 + extra;
+      var col = night ? '255,239,211' : '92,74,56';
+      x.save();
+      x.translate(24, 24);
+      x.scale(15 / full, 1);
+      var t = x.createRadialGradient(0, 0, 0, 0, 0, full);
+      t.addColorStop(0, 'rgba(' + col + ',' + (night ? '.34' : '.30') + ')');
+      t.addColorStop(0.25, 'rgba(' + col + ',' + (night ? '.25' : '.23') + ')');
+      t.addColorStop(0.55, 'rgba(' + col + ',' + (night ? '.11' : '.12') + ')');
+      t.addColorStop(0.82, 'rgba(' + col + ',' + (night ? '.03' : '.04') + ')');
+      t.addColorStop(1, 'rgba(' + col + ',0)');
+      x.fillStyle = t;
+      x.fillRect(-full, 0, full * 2, full);
+      x.restore();
+    }
+
+    var body = x.createRadialGradient(24, 24, 0, 24, 24, 20);
+    if (night) {
+      body.addColorStop(0, 'rgba(255,239,211,.10)');
+      body.addColorStop(0.40, 'rgba(255,239,211,.15)');
+      body.addColorStop(0.66, 'rgba(255,239,211,.36)');
+      body.addColorStop(0.82, 'rgba(255,239,211,.25)');
+      body.addColorStop(1, 'rgba(255,239,211,0)');
+    } else {
+      body.addColorStop(0, 'rgba(100,80,60,.20)');
+      body.addColorStop(0.40, 'rgba(100,80,60,.25)');
+      body.addColorStop(0.68, 'rgba(88,68,49,.37)');
+      body.addColorStop(0.84, 'rgba(88,68,49,.23)');
+      body.addColorStop(1, 'rgba(88,68,49,0)');
+    }
+    x.fillStyle = body;
+    x.fillRect(0, 0, 48, 48);
+
+    // Faint asymmetric darker rim, below and to the right.
+    var rim = x.createRadialGradient(21, 21, 10, 24, 24, 20);
+    rim.addColorStop(0, 'rgba(20,15,11,0)');
+    rim.addColorStop(0.55, night ? 'rgba(10,8,6,.10)' : 'rgba(70,52,36,.08)');
+    rim.addColorStop(0.80, night ? 'rgba(10,8,6,.26)' : 'rgba(70,52,36,.20)');
+    rim.addColorStop(1, 'rgba(20,15,11,0)');
+    x.fillStyle = rim;
+    x.beginPath(); x.arc(24, 24, 20, 0, Math.PI * 2); x.fill();
+
+    // Faint soft highlight on the upper-left side.
+    var hi = x.createRadialGradient(17.5, 16.5, 0, 17.5, 16.5, 8.5);
+    hi.addColorStop(0, night ? 'rgba(255,244,222,.78)' : 'rgba(255,252,242,.40)');
+    hi.addColorStop(0.45, night ? 'rgba(255,244,222,.36)' : 'rgba(255,252,242,.16)');
+    hi.addColorStop(1, night ? 'rgba(255,244,222,0)' : 'rgba(255,252,242,0)');
+    x.fillStyle = hi;
+    x.fillRect(8, 7, 20, 20);
     return c;
   }
 
@@ -2828,7 +2845,8 @@
     var night = isNightMode();
     if (gw.night === night && gw.sprites.drop) return;
     gw.night = night;
-    gw.sprites = { drop: gwSprite('drop', night), drop2: gwRainSprite(night, 1), drop3: gwRainSprite(night, 2), tear: gwRainSprite(night, 3), trail: gwRainSprite(night, 4), flake: gwSprite('flake', night), mist: gwSprite('mist', night) };
+    var drops = [gwSprite('drop', night), gwRainSprite(night, 1), gwRainSprite(night, 2), gwRainSprite(night, 3)];
+    gw.sprites = { drop: drops[0], rain: drops, trail: gwRainSprite(night, 4), flake: gwSprite('flake', night), mist: gwSprite('mist', night) };
   }
   function gwEnsureCanvas() {
     if (gw.canvas && gw.canvas.isConnected) return true;
@@ -2853,7 +2871,7 @@
   var GW_MAX = 160;
   function gwPrealloc() {
     while (gw.pool.length + gw.drops.length < GW_MAX) gw.pool.push({ kind: '', x: 0, y: 0, s: 0, age: 0, life: 0, trail: 0, phase: 0, slide: false, vx: 0, vy: 0,
-      alpha: 1, variant: 0, runner: false, dead: false, tx: 0, ty: 0, wait: 0 });
+      alpha: 1, variant: 0, runner: false, dead: false, tx: 0, ty: 0, wait: 0, jitter: 0, streak: 1 });
     for (var i = gw.drops.length; i < GW_MAX; i++) gw.drops[i] = null;
     gw.drops.length = 0;
   }
@@ -2867,7 +2885,7 @@
     d.age = age || 0;
     d.trail = 0; d.phase = gwRnd() * 6.28;
     d.vx = 0; d.vy = 0; d.dead = false;
-    d.alpha = 1; d.variant = 0; d.runner = false; d.wait = 0;
+    d.alpha = 1; d.variant = 0; d.runner = false; d.wait = 0; d.jitter = 0; d.streak = 1;
     var big = gwRnd();
     if (kind === 'snow') {
       d.x = -10 + gwRnd() * (w + 20);
@@ -2893,9 +2911,16 @@
         d.y = gwRnd() * h;
       }
       d.runner = gwRnd() < (storm ? 0.09 : 0.075);
-      d.s = d.runner ? 6.8 + big * 1.0 : 2 + 5.6 * Math.pow(big, 1.15);
-      d.alpha = 0.55 + gwRnd() * 0.45;
-      d.variant = Math.floor(gwRnd() * 3);
+      // Mostly tiny beads with scattered larger drops and few middle sizes.
+      var group = gwRnd();
+      if (d.runner) d.s = 6.5 + big * 1.3;
+      else if (group < 0.60) d.s = 2 + big * 1.8;
+      else if (group < 0.71) d.s = 4 + big * 1.2;
+      else d.s = 6 + big * 2;
+      d.alpha = 0.34 + gwRnd() * 0.66;
+      d.variant = 0;
+      d.jitter = (gwRnd() * 2 - 1) * 0.38;
+      d.streak = 0.35 + gwRnd() * 0.95;
       d.life = d.runner ? 3.5 + gwRnd() * 2.3 : 3.2 + gwRnd() * 3.8;
       d.wait = d.runner ? 0.35 + gwRnd() * 0.8 : gwRnd() * 0.22;
       d.slide = d.runner;
@@ -2950,7 +2975,10 @@
     var steer = clamp(st.steerSmooth || 0, -1, 1);
     for (i = 0; i < gw.trails.length; i++) {
       var tr = gw.trails[i];
-      if (tr.on) { tr.age += dt; if (tr.age >= tr.life) tr.on = false; }
+      if (tr.on) {
+        tr.age += dt;
+        if (tr.age >= tr.life || (!snow && k < 0.06)) tr.on = false;
+      }
     }
     for (i = 0; i < gw.drops.length; i++) {
       var d = gw.drops[i];
@@ -2969,17 +2997,19 @@
           d.vx = Math.sin(d.age * 1.4 + d.phase) * 2;
           d.vy = 13 + d.s * 2.2;
           d.x += d.vx * dt; d.y += d.vy * dt;
-          d.trail = Math.min(1, d.trail + dt * 2);
+          d.trail = 0;
+          d.tx = d.x; d.ty = d.y;
         } else {
           d.vx = 0; d.vy = 0;
-          d.trail = Math.max(0, d.trail - dt * 3);
+          d.trail = 0;
+          d.tx = d.x; d.ty = d.y;
         }
       } else if (d.age > d.wait || k > 0.5) {
         // Airflow fans drops outward as speed rises; turning shifts them to the outside.
         var speedK = Math.sqrt(k);
         var sp = (15 + 310 * Math.pow(k, 1.2)) * (0.65 + 0.35 * d.s / 8) * (d.runner ? 1.25 : 1);
         var side = clamp((d.x / Math.max(1, w) - 0.5) * 2, -1, 1);
-        var a = side * (0.10 + 0.55 * speedK) - steer * (0.30 + 0.40 * speedK);
+        var a = side * (0.10 + 0.55 * speedK) - steer * (0.30 + 0.40 * speedK) + d.jitter;
         if (kind === 'storm') a += gw.wind / 150;
         var cs = Math.cos(a), sn = Math.sin(a);
         var txv = (bx * cs - by * sn) * sp, tyv = (bx * sn + by * cs) * sp;
@@ -3033,7 +3063,7 @@
     var ux = dx / len, uy = dy / len, dpr = gw.dpr;
     ctx.globalAlpha = alpha;
     ctx.setTransform(-uy * dpr, ux * dpr, -ux * dpr, -uy * dpr, x1 * dpr, y1 * dpr);
-    ctx.drawImage(gw.sprites.trail, -width, -len * 16 / 112, width * 2, len * 128 / 112);
+    ctx.drawImage(gw.sprites.trail, -width, 0, width * 2, len);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
@@ -3078,7 +3108,7 @@
       ctx.fillStyle = night ? 'rgba(8,6,4,.06)' : 'rgba(90,78,66,.045)';
       ctx.fillRect(0, 0, w, h);
     }
-    if (!snow) {
+    if (!snow && k >= 0.06) {
       for (i = 0; i < gw.trails.length; i++) {
         var tr = gw.trails[i];
         if (tr.on) gwDrawTrail(ctx, tr.x0, tr.y0, tr.x1, tr.y1, tr.width, tr.alpha * (1 - tr.age / tr.life));
@@ -3106,29 +3136,24 @@
         continue;
       }
       al *= e.alpha;
-      var vn = Math.sqrt(e.vx * e.vx + e.vy * e.vy);
-      if (e.runner && (e.tx !== e.x || e.ty !== e.y)) gwDrawTrail(ctx, e.tx, e.ty, e.x, e.y, Math.max(1.2, e.s * 0.28), al * 0.55);
-      if (vn > 0.01 && e.trail > 0.01) {
-        // One continuous teardrop: rounded leading edge, tail tapering into nothing.
-        var ux = e.vx / vn, uy = e.vy / vn;
-        var motion = e.trail * (k >= 0.06 ? Math.min(1, 0.35 + Math.sqrt(k) * 0.85) : 0.35);
-        var width = Math.max(2, e.s * (1 - 0.20 * motion));
-        var length = e.s + motion * (e.s * 0.6 + (k >= 0.06 ? 4 + 17 * k : 2) * (0.55 + 0.45 * e.s / 8));
-        var sw = width * 32 / 28;
-        var head = sw * 16 / 32;
-        var sh = (length - head) * 128 / 112;
-        ctx.globalAlpha = al;
+      var sw = e.s * 48 / 40;
+      var level = 0;
+      var vn = e.vx * e.vx + e.vy * e.vy;
+      if (k >= 0.06 && vn > 0.0001 && e.trail > 0.01) {
+        var amount = Math.sqrt(k) * e.trail * e.streak;
+        level = amount < 0.30 ? 0 : amount < 0.59 ? 1 : amount < 0.91 ? 2 : 3;
+      }
+      if (e.runner && k >= 0.06 && (e.tx !== e.x || e.ty !== e.y)) gwDrawTrail(ctx, e.tx, e.ty, e.x, e.y, Math.max(1.2, e.s * 0.28), al * 0.40);
+      ctx.globalAlpha = al;
+      if (level > 0) {
+        // Uniform scaling preserves the round bead; only the cached sprite changes with speed.
+        var inv = 1 / Math.sqrt(vn), ux = e.vx * inv, uy = e.vy * inv;
+        var spr = gw.sprites.rain[level];
         ctx.setTransform(-uy * dpr, ux * dpr, -ux * dpr, -uy * dpr, e.x * dpr, e.y * dpr);
-        ctx.drawImage(gw.sprites.tear, -sw / 2, -head, sw, sh);
+        ctx.drawImage(spr, -sw / 2, -sw / 2, sw, spr.height * sw / 48);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       } else {
-        // Soft settling impact, without a splash ring.
-        var imp = e.age < 0.14 ? 1 - e.age / 0.14 : 0;
-        var bw = Math.min(8, e.s * (1 + 0.10 * imp)) * 48 / 44;
-        var bh = e.s * (1 - 0.10 * imp) * 48 / 44;
-        ctx.globalAlpha = al;
-        ctx.drawImage(e.variant === 1 ? gw.sprites.drop2 : e.variant === 2 ? gw.sprites.drop3 : gw.sprites.drop,
-          e.x - bw / 2, e.y - bh / 2, bw, bh);
+        ctx.drawImage(gw.sprites.drop, e.x - sw / 2, e.y - sw / 2, sw, sw);
       }
     }
     ctx.globalAlpha = 1;
