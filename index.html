@@ -7838,6 +7838,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       if (isSketch || (t === 'castle' && d === 'both')) return;
       (map.getStyle().layers || []).forEach(function(layer) {
         var id = (layer.id || '').toLowerCase(), src = (layer['source-layer'] || '').toLowerCase();
+          if (id.indexOf('cb-detail-') === 0) { if (!(window.CastleBuilder && window.CastleBuilder.isActive())) { try { map.setPaintProperty(layer.id, layer.type === 'fill' ? 'fill-opacity' : 'line-opacity', 0); } catch (e) {} } return; }
         if (id === 'cm-green' || id === 'cm-pitch' || id === 'cm-classic-arterial') return;
         if (id === 'castle-traffic' || id === 'castle-traffic-glow' || id === 'castle-traffic-inner') return;
         if (id === 'route-line' || id === 'route-line-casing' || id === 'route-line-glow' || id.indexOf('castle-ink-') === 0) return;
@@ -8391,9 +8392,9 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
             'motorway',0,'trunk',0,'primary',1,'secondary',2,'tertiary',3,5]);
           layout(layer,'symbol-z-order','auto');
           if (!sketch) {
-            var majorColor = cmMix(palette.label,palette.accent,night ? 0.32 : 0.42);
+            var majorColor = palette.labelMajor || cmMix(palette.label,palette.accent,night ? 0.32 : 0.42);
             var minorColor = palette.label;
-            var tertiaryColor = cmMix(palette.label,palette.accent,night ? 0.18 : 0.22);
+            var tertiaryColor = palette.labelTertiary || cmMix(palette.label,palette.accent,night ? 0.18 : 0.22);
             paint(layer,'text-color',['match',['to-string',['coalesce',['get','class'],'']],
               ['motorway','trunk','primary','secondary'],majorColor,'tertiary',tertiaryColor,minorColor]);
             paint(layer,'text-halo-color',palette.halo);
@@ -9177,6 +9178,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       try {
         (map.getStyle().layers || []).forEach(function(layer) {
           var id = (layer.id || '').toLowerCase(), srcLayer = (layer['source-layer'] || '').toLowerCase();
+          if (id.indexOf('cb-detail-') === 0) { if (!(window.CastleBuilder && window.CastleBuilder.isActive())) { try { map.setPaintProperty(layer.id, layer.type === 'fill' ? 'fill-opacity' : 'line-opacity', 0); } catch (e) {} } return; }
           if (id === 'castle-traffic' || id === 'castle-traffic-glow' || id === 'castle-traffic-inner') return;
           if (id === 'route-line' || id === 'route-line-casing' || id === 'route-line-glow' || id.indexOf('castle-ink-') === 0) return;
           if (id.indexOf('castle-state-') === 0 || id.indexOf('castle-province-') === 0) return;
@@ -34283,6 +34285,7 @@ var CastleOdometer = (function() {
   // Update this list for each release. The version itself comes from the app.
   var FEATURES = [
     { icon: '<path d="M4 6h16M7 12h10M10 18h4"/>', text: 'Fewer labels improved, county lines hidden' },
+    { icon: '<path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2.5-5 .1 2 1 3 2 3 1-2 1-5 .5-8z"/>', text: 'Map builder colors keep every detail visible' },
     { icon: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', text: 'Bottom search + side bar: traffic, satellite, radar' },
     { icon: '<path d="m4 5 5-2 6 2 5-2v16l-5 2-6-2-5 2zM9 3v16m6-14v16"/>', text: 'Draw your own map style with Map builder' },
     { icon: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><path d="m9.5 11 5-3-2 5.5-1-1.5z"/>', text: 'Location icon: arrow, car, Harley or paper plane' },
