@@ -24976,26 +24976,7 @@ if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash
       if (!layoutBody.contains('driver-view') && !layoutBody.contains('draw-mode') && !layoutBody.contains('cx-exits-open')) {
         if (hudAttribution.style.left) hudAttribution.style.removeProperty('left');
         if (hudAttribution.style.bottom) hudAttribution.style.removeProperty('bottom');
-        if (!hudAttr.classList.contains('maplibregl-compact-show')) return;
-        // Expanded credits open above all visible lower controls.
-        var highest = window.innerHeight;
-        ['bottomLeft','bottomRight','speedBox','scaleBox','recenterBtn','bsSideBtn','bsSidePanel','tripStrip','cxHudTools'].forEach(function(id) {
-          var el = document.getElementById(id);
-          if (!el) return;
-          var targets = id === 'bottomLeft' || id === 'bottomRight' ? Array.prototype.slice.call(el.querySelectorAll('button, #scaleBox, #speedBox, .cx-pill')) : [el];
-          targets.forEach(function(child) {
-            var r = child.getBoundingClientRect();
-            if (!r.width || !r.height) return;
-            for (var e = child; e; e = e.parentElement) {
-              var cs = getComputedStyle(e);
-              if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) < .05) return;
-            }
-            highest = Math.min(highest, r.top);
-          });
-        });
-        var expandedBottom = Math.ceil(window.innerHeight - highest + 8) + 'px';
-        if (hudAttribution.style.getPropertyValue('--bh-credit-expanded') !== expandedBottom)
-          hudAttribution.style.setProperty('--bh-credit-expanded', expandedBottom);
+        // Both compact and expanded credits are positioned by CSS.
         return;
       }
       var container = hudBottom.getBoundingClientRect();
@@ -38544,7 +38525,6 @@ html[data-search-pos] body:not(.driver-view):not(.draw-mode):not(.cx-exits-open)
  --bh-gap: 8px;
  --bh-base: var(--hud-bottom);
  --bh-side: 42px;
- --bh-credit: 18px;
  --bh-ease: cubic-bezier(.22,1,.36,1);
 }
 html[data-search-pos="bottom"] body:not(.driver-view):not(.draw-mode):not(.cx-exits-open) {
@@ -38616,34 +38596,25 @@ html[data-search-pos="bottom"] body:not(.driver-view):not(.draw-mode):not(.cx-ex
  margin: 0;
  align-self: flex-end;
 }
-html[data-search-pos="top"] body:not(.driver-view):not(.draw-mode):not(.cx-exits-open) #bottomHud {
- --bh-right-slot: max(112px, calc(clamp(60px, calc(20vw + 1px), 110px) + 20px));
-}
 html[data-search-pos="top"] body:not(.driver-view):not(.draw-mode):not(.cx-exits-open) #bottomHud #scaleBox {
  position: relative;
  inset: auto;
  margin: 0;
 }
-html[data-search-pos] body:not(.driver-view):not(.draw-mode):not(.cx-exits-open) #bottomHud #hudAttribution {
+/* Keep the required map credits in a quiet top-left corner, away from bottom controls. */
+html[data-search-pos] body:not(.driver-view):not(.draw-mode):not(.cx-exits-open) #bottomHud #hudAttribution,
+html[data-search-pos] body:not(.driver-view):not(.draw-mode):not(.cx-exits-open) #bottomHud #hudAttribution:has(.maplibregl-compact-show) {
  position: fixed;
- top: auto;
- left: auto;
+ top: var(--panel-top, calc(var(--hud-top) + 44px));
+ bottom: auto;
+ left: var(--hud-left);
+ right: auto;
  transform: none;
- bottom: calc(var(--bh-base) + 4px);
- right: calc(var(--hud-right) + var(--bh-right-slot, 112px) + var(--bh-gap));
  margin: 0;
  z-index: 3;
- transition: bottom .42s var(--bh-ease), right .42s var(--bh-ease), opacity .38s var(--bh-ease), visibility .38s ease;
+ transition: top .38s var(--bh-ease), opacity .38s var(--bh-ease), visibility .38s ease;
 }
-html[data-search-pos="bottom"] body:not(.driver-view):not(.draw-mode):not(.cx-exits-open) #bottomHud #hudAttribution {
- right: calc(var(--hud-right) + (var(--bh-side) - var(--bh-credit)) / 2);
- bottom: calc(var(--bh-base) + var(--bh-side) + var(--bh-gap));
-}
-html[data-search-pos] body:not(.driver-view):not(.draw-mode):not(.cx-exits-open) #bottomHud #hudAttribution:has(.maplibregl-compact-show) {
- right: var(--hud-right);
- bottom: var(--bh-credit-expanded, calc(var(--bh-base) + 220px));
- z-index: 16;
-}
+html[data-search-pos] body:not(.driver-view):not(.draw-mode):not(.cx-exits-open) #bottomHud #hudAttribution:has(.maplibregl-compact-show) { z-index: 16; }
 html[data-search-pos="bottom"] body:not(.driver-view):not(.draw-mode):not(.cx-exits-open) #bottomHud #speedBox {
  transition: bottom .42s var(--bh-ease), opacity .55s var(--bh-ease), visibility .55s ease;
 }
@@ -38655,6 +38626,7 @@ html[data-search-pos="bottom"] body:not(.driver-view):not(.draw-mode):not(.cx-ex
 }
 @media (prefers-reduced-motion: reduce) {
  html[data-search-pos] body:not(.driver-view):not(.draw-mode):not(.cx-exits-open) #bottomHud #hudAttribution,
+ html[data-search-pos] body:not(.driver-view):not(.draw-mode):not(.cx-exits-open) #bottomHud #hudAttribution:has(.maplibregl-compact-show),
  html[data-search-pos="bottom"] body:not(.driver-view):not(.draw-mode):not(.cx-exits-open) #bottomHud #speedBox,
  html[data-search-pos="bottom"] body:not(.driver-view):not(.draw-mode):not(.cx-exits-open) #bottomHud #bottomRight,
  html[data-search-pos="bottom"] body:not(.driver-view):not(.draw-mode):not(.cx-exits-open) #bsSideBtn { transition: none !important; }
@@ -38708,7 +38680,7 @@ html[data-search-pos="bottom"] body.driver-view #recenterBtn {
    animations.forEach(function(a){try{a.cancel();}catch(e){}});
    animations=[];
    if(reduced.matches || body.classList.contains('driver-view') || body.classList.contains('castle-drive-active') || body.classList.contains('draw-mode') || body.classList.contains('cx-exits-open'))return;
-   ['scaleBox','speedBox','recenterBtn','hudAttribution'].forEach(function(id,i){
+   ['scaleBox','speedBox','recenterBtn'].forEach(function(id,i){
     // Speed and credits move through CSS transitions; recenter keeps its own position
     // in bottom mode. Fade every control gently when the arrangement changes.
     var el=document.getElementById(id);
