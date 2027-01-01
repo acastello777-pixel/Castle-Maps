@@ -33835,6 +33835,7 @@ var CastleOdometer = (function() {
     { icon: '<path d="m5 19 7-15 7 15-7-4z"/>', text: 'A steadier map that turns with your drive' },
     { icon: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M8 10.5h5m-2.5-2.5v5"/>', text: 'Smoother zoom, cleaner streets, better search' },
     { icon: '<path d="M4 20 10 8l3.5 6L16 10l4 10z"/><path d="M3 13h2m14-8h.01"/><circle cx="15" cy="5" r="2"/>', text: 'Height readout and sky life when zoomed out' },
+    { icon: '<path d="M4 15c0-2 1.6-3.5 3.6-3.5.5-2.3 2.5-4 5-4 2.2 0 4.1 1.4 4.8 3.4 1.9.1 3.6 1.7 3.6 3.6 0 1.9-1.6 3.5-3.5 3.5H7.5C5.6 18 4 16.7 4 15z"/>', text: 'Clouds, planes and satellites now appear at their real-life heights' },
     { icon: '<path d="M12 3 20 6v5c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V6z"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/>', text: 'Safety & rules, plus an option to skip the intro' }
   ];
 
@@ -37460,6 +37461,12 @@ window.CastleScene={key:KEY,defaults:clone(DEF),get:function(){return clone(save
     #skyLife.paused, body:has(> #splashScreen:not(.hide)) > #skyLife { visibility:hidden; }
     #skyLife.paused { transition:none; }
     #skyLife > * { position:absolute; left:0; top:0; pointer-events:none; will-change:transform; }
+    #skyLife > .sky-clip { position:absolute; inset:0; overflow:hidden; }
+    #skyLife .sky-layer { position:absolute; inset:0; }
+    #skyLife .sky-layer > * { position:absolute; left:0; top:0; pointer-events:none; will-change:transform; transform-origin:0 0; }
+    #skyLife .sky-flight { transform-origin:16px 16px; }
+    #skyLife .sky-sat { width:24px; height:12px; }
+    #skyLife .sky-wisp { opacity:0; }
     #skyLife .sky-art { display:block; position:absolute; inset:0; width:100%; height:100%; background-size:100% 100%; background-repeat:no-repeat; }
     #skyLife .sky-night { opacity:0; transition:opacity .8s cubic-bezier(.22,1,.36,1); }
     #skyLife .sky-day { opacity:1; transition:opacity .8s cubic-bezier(.22,1,.36,1); }
@@ -37522,7 +37529,7 @@ window.CastleScene={key:KEY,defaults:clone(DEF),get:function(){return clone(save
 var center=map.getCenter(), tr=map.transform;
       var h=(tr&&tr.height)||window.innerHeight;
       var fov=tr&&typeof tr._fov==='number'&&tr._fov>0?tr._fov:2*Math.atan(1/3);
-      var distance=.5/Math.tan(fov/2)*h;
+      var distance=tr&&typeof tr.cameraToCenterDistance==='number'&&tr.cameraToCenterDistance>0?tr.cameraToCenterDistance:.5/Math.tan(fov/2)*h;
       var mpp=40075016.68557849*Math.cos(center.lat*Math.PI/180)/(512*Math.pow(2,map.getZoom()));
       var alt=distance*mpp*Math.cos((map.getPitch()||0)*Math.PI/180);
       return Math.max(0,alt);
@@ -37599,7 +37606,6 @@ var center=map.getCenter(), tr=map.transform;
     function cloudSprite(night,variant){
       var shape=cloudShapes[variant||0],pal=cloudPalette(night),path=new Path2D(shape.d);
       var s=canvas(240,160),g=s.g;
-      // Pre-rendered ground shadow, offset below and to the right.
       g.save();
       g.shadowColor=pal.shadow;
       g.shadowBlur=12;
@@ -37626,6 +37632,18 @@ var center=map.getCenter(), tr=map.transform;
       g.drawImage(body.c,0,0,240,160);
       return s.c;
     }
+    // Thin, stretched cirrus wisp used once the camera is well above the cumulus layer.
+    function wispSprite(night){
+      var s=canvas(240,60),g=s.g;
+      var col=night?'233,190,121':'112,96,73';
+      g.lineCap='round';
+      g.strokeStyle='rgba('+col+','+(night?'.55':'.48')+')';g.lineWidth=1.3;
+      g.beginPath();g.moveTo(14,34);g.bezierCurveTo(60,22,110,40,160,28);g.bezierCurveTo(185,22,205,26,226,20);g.stroke();
+      g.strokeStyle='rgba('+col+','+(night?'.32':'.28')+')';g.lineWidth=1;
+      g.beginPath();g.moveTo(40,44);g.bezierCurveTo(90,38,140,48,196,38);g.stroke();
+      g.beginPath();g.moveTo(70,18);g.bezierCurveTo(100,14,130,20,156,15);g.stroke();
+      return s.c;
+    }
     function planeSprite(night){
       var s=canvas(32,32),g=s.g;
       g.translate(16,16);g.rotate(Math.PI/2);
@@ -37645,9 +37663,24 @@ var center=map.getCenter(), tr=map.transform;
       var s=canvas(164,4),g=s.g,grad=g.createLinearGradient(0,0,164,0);
       var col=night?'233,190,121':'112,96,73';
       grad.addColorStop(0,'rgba('+col+',0)');
-      grad.addColorStop(.65,'rgba('+col+','+(night?'.40':'.40')+')');
+      grad.addColorStop(.65,'rgba('+col+',.40)');
       grad.addColorStop(1,'rgba('+col+','+(night?'.75':'.70')+')');
       g.fillStyle=grad;g.fillRect(0,1,164,2);
+      return s.c;
+    }
+    // Tiny line-art satellite: body with two solar panels.
+    function satSprite(night){
+      var s=canvas(24,12),g=s.g;
+      var line=night?'rgba(240,199,127,.85)':'rgba(80,68,52,.8)';
+      var fill=night?'rgba(240,199,127,.22)':'rgba(255,252,244,.75)';
+      g.strokeStyle=line;g.lineWidth=1;g.lineJoin='round';
+      g.fillStyle=fill;
+      g.strokeRect(2.5,3.5,6,5);g.fillRect(2.5,3.5,6,5);
+      g.strokeRect(15.5,3.5,6,5);g.fillRect(15.5,3.5,6,5);
+      g.beginPath();g.moveTo(8.5,6);g.lineTo(10,6);g.moveTo(14,6);g.lineTo(15.5,6);g.stroke();
+      g.fillStyle=night?'#F0C77F':'#655844';
+      g.fillRect(10,3.5,4,5);
+      g.beginPath();g.moveTo(5.5,3.5);g.lineTo(5.5,8.5);g.moveTo(18.5,3.5);g.lineTo(18.5,8.5);g.stroke();
       return s.c;
     }
     function div(cls,parent){var d=document.createElement('div');d.className=cls;parent.appendChild(d);return d;}
@@ -37658,24 +37691,117 @@ var center=map.getCenter(), tr=map.transform;
         d.getContext('2d').drawImage(src,0,0);parent.appendChild(d);
       });
     }
+
+    /*
+      Real-world sky layers, keyed to the camera altitude shown by the Height readout.
+      Heights above mean sea level (sources: NOAA/NWS cloud classification; FAA/ICAO cruise levels;
+      NASA ISS / orbit references):
+        Clouds  - cumulus bases ~2,000-6,500 ft (~0.4-1.2 mi); tops of towering cumulus ~20,000 ft;
+                  cirrus ~20,000-40,000 ft, up to the tropopause ~8 mi (42,000 ft). We look down on
+                  clouds once the camera is above ~1 mi (6,500 ft is used as the "above the clouds" line,
+                  fading in 5,000-8,000 ft). Individual clouds shrink with distance and give way to thin
+                  cirrus wisps; from ~40 mi up clouds are only a faint texture and are gone by ~90 mi.
+        Planes  - airliners cruise ~31,000-41,000 ft (FL310-FL410, ~6-8 mi). They appear once the camera
+                  is above them (~38,000 ft, fading in to ~48,000 ft), shrink as the camera climbs and are
+                  gone by ~45 mi (from there a 70 m airliner is far below one screen pixel).
+        Satellites - low Earth orbit ~100-1,200 mi; the ISS flies ~250 mi (400 km). LEO satellites fade in
+                  ~150-260 mi and fade out ~1,500-3,000 mi as they become specks against the Earth.
+                  GPS satellites orbit at ~12,550 mi (20,200 km): fade in ~12,600-14,500 mi.
+                  Geostationary orbit is ~22,236 mi (35,786 km): fade in ~22,300-25,000 mi.
+      All positions are in screen space and advance only with the sky clock, never with map movement.
+    */
+    var FT=0.3048, MI=1609.344;
+    var BANDS={
+      cloudIn:[5000*FT,8000*FT], cloudOut:[40*MI,90*MI],
+      puff:[6*MI,16*MI], wispIn:[10*MI,18*MI],
+      planeIn:[38000*FT,48000*FT], planeOut:[22*MI,45*MI],
+      leoIn:[150*MI,260*MI], leoOut:[1500*MI,3000*MI],
+      gpsIn:[12550*MI,14500*MI], geoIn:[22236*MI,25000*MI]
+    };
+    function smooth(a,b,x){var t=(x-a)/(b-a);t=t<0?0:t>1?1:t;return t*t*(3-2*t);}
+    function band(alt,inn,out){var v=smooth(inn[0],inn[1],alt);if(out)v*=1-smooth(out[0],out[1],alt);return v;}
+    var layerOut={alt:0,cloud:0,puff:0,wisp:0,plane:0,leo:0,gps:0,geo:0};
+    function layerAlphas(alt){
+      var cloud=band(alt,BANDS.cloudIn,BANDS.cloudOut);
+      var puffMix=1-smooth(BANDS.puff[0],BANDS.puff[1],alt);
+      var wispMix=smooth(BANDS.wispIn[0],BANDS.wispIn[1],alt);
+      layerOut.alt=alt;layerOut.cloud=cloud;layerOut.puff=cloud*puffMix;layerOut.wisp=cloud*wispMix;
+      layerOut.plane=band(alt,BANDS.planeIn,BANDS.planeOut);
+      layerOut.leo=band(alt,BANDS.leoIn,BANDS.leoOut);
+      layerOut.gps=smooth(BANDS.gpsIn[0],BANDS.gpsIn[1],alt);
+      layerOut.geo=smooth(BANDS.geoIn[0],BANDS.geoIn[1],alt);
+      return layerOut;
+
+    }
+    // Apparent size shrinks as the camera climbs above a layer (reference height / camera height).
+    // Real footprints: a cumulus is ~0.5-2 km across; cirrus streaks are longer, ~3-6 km.
+    // Apparent width = footprint / metres-per-pixel, enlarged slightly when the camera is only just
+    // above the cloud layer (clouds are closer than the ground). Capped so a cloud never dominates
+    // the screen when zoomed in close above the layer; shrinks naturally as the camera climbs.
+    var PUFF_CAP=.34, WISP_CAP=.30;
+    var CLOUD_LAYER_M=2000, WISP_LAYER_M=8000;
+    function metersPerPixel(){
+      var tr=map.transform||{};
+      var world=tr.worldSize||512*Math.pow(2,map.getZoom());
+      return 40075016.68557849*Math.cos(map.getCenter().lat*Math.PI/180)/world;
+    }
+    var footPuff={pxPerMetre:0,cap:0}, footWisp={pxPerMetre:0,cap:0};
+    function footprintScale(mpp,alt,layer,cap){
+      var near=alt>layer+200?alt/(alt-layer):4;
+      var pxPerMetre=Math.min(near,4)/Math.max(mpp,1e-6);
+      // returned as a multiplier of the 1 km reference width, applied per cloud below
+      var o=layer===CLOUD_LAYER_M?footPuff:footWisp;
+      o.pxPerMetre=pxPerMetre;o.cap=Math.min(W,H)*cap;
+      return o;
+    }
+    function shrink(alt,ref,min){return Math.max(min,Math.min(1,ref/Math.max(alt,1)));}
+
+    var clip=null, cloudLayer=null, planeLayer=null, satLayer=null;
+    var sats=[], flights=[];
+    var layerState={cloud:0,puff:0,wisp:0,plane:0,leo:0,gps:0,geo:0,alt:0};
     function build(){
       if(built)return;built=true;
+      clip=div('sky-clip',sky);
+      cloudLayer=div('sky-layer sky-clouds',clip);
+      planeLayer=div('sky-layer sky-planes',clip);
+      satLayer=div('sky-layer sky-sats',clip);
+      // Screen-space lanes. u is the position along the drift cycle (0..1); each wraps independently.
       var defs=[
-        {x:.16,y:.125,size:1,delay:0,period:84,speed:1.8},
-        {x:.72,y:.465,size:.86,delay:.25,period:96,speed:1.0},
-        {x:.18,y:.755,size:.64,delay:.5,period:76,speed:1.6}
+        {kind:'puff',v:0,u:.08,y:.14,size:1,speed:7.5,variant:0,km:1.6},
+        {kind:'puff',v:1,u:.55,y:.46,size:.84,speed:6,variant:1,km:1.1},
+        {kind:'puff',v:2,u:.32,y:.76,size:.66,speed:8.5,variant:2,km:.7},
+        {kind:'wisp',v:0,u:.2,y:.22,size:.9,speed:5,variant:0,km:5},
+        {kind:'wisp',v:1,u:.7,y:.58,size:.7,speed:6.5,variant:0,km:3.5},
+        {kind:'wisp',v:2,u:.45,y:.84,size:.8,speed:4.5,variant:0,km:4.2}
       ];
-      defs.forEach(function(d,i){
-        var el=div('sky-cloud',sky);
-        art(el,cloudSprite(false,i),cloudSprite(true,i));
+      defs.forEach(function(d){
+        var el=div('sky-cloud sky-'+d.kind,cloudLayer);
+        if(d.kind==='puff')art(el,cloudSprite(false,d.variant),cloudSprite(true,d.variant));
+        else art(el,wispSprite(false),wispSprite(true));
         el.style.opacity='0';
-        clouds.push({el:el,x:d.x,y:d.y,size:d.size,delay:d.delay,period:d.period,speed:d.speed,w:0,h:0,alpha:-1});
+        clouds.push({el:el,kind:d.kind,km:d.km,u:d.u,y:d.y,size:d.size,speed:d.speed,w:0,h:0,alpha:-1,x:0,sy:0,s:1});
       });
-      flight=div('sky-flight',sky);
-      trail=div('sky-contrail',flight);art(trail,trailSprite(false),trailSprite(true));
-      art(flight,planeSprite(false),planeSprite(true));
-      light=div('sky-light',flight);
-      flight.style.opacity='0';
+      for(var i=0;i<2;i++){
+        var f=div('sky-flight',planeLayer);
+        var tr=div('sky-contrail',f);art(tr,trailSprite(false),trailSprite(true));
+        art(f,planeSprite(false),planeSprite(true));
+        var lt=div('sky-light',f);
+        f.style.opacity='0';
+        flights.push({el:f,trail:tr,light:lt,active:false,start:0,path:null,next:0,count:i});
+      }
+      var satDefs=[
+        {orbit:'leo',u:.15,y:.30,angle:-.35,speed:9},
+        {orbit:'leo',u:.62,y:.68,angle:.28,speed:7.5},
+        {orbit:'gps',u:.40,y:.18,angle:.12,speed:4},
+        {orbit:'geo',u:.80,y:.52,angle:-.08,speed:2.2},
+        {orbit:'geo',u:.25,y:.86,angle:.05,speed:1.8}
+      ];
+      satDefs.forEach(function(d){
+        var el=div('sky-sat sky-'+d.orbit,satLayer);
+        art(el,satSprite(false),satSprite(true));
+        el.style.opacity='0';
+        sats.push({el:el,orbit:d.orbit,u:d.u,y:d.y,angle:d.angle,speed:d.speed,w:24,h:12,alpha:-1,x:0,sy:0});
+      });
       sizeClouds();
     }
     function dims(){
@@ -37686,61 +37812,198 @@ var center=map.getCenter(), tr=map.transform;
     function sizeClouds(){
       var d=dims();W=d.w;H=d.h;
       for(var i=0;i<clouds.length;i++){
-        var c=clouds[i],w=Math.min(320,Math.max(180,W*.49))*c.size,h=w*160/240;
-        c.w=w;c.h=h;c.el.style.width=w.toFixed(1)+'px';c.el.style.height=h.toFixed(1)+'px';
+        var c=clouds[i],w;
+        if(c.kind==='puff'){w=Math.min(300,Math.max(170,W*.46))*c.size;c.h=w*160/240;}
+        else {w=Math.min(220,Math.max(120,W*.36))*c.size;c.h=w*60/240;}
+        c.w=w;c.el.style.width=w.toFixed(1)+'px';c.el.style.height=c.h.toFixed(1)+'px';
       }
     }
-    function launchPlane(){
-      var dir=planeCount%2===0?1:-1;
+    function launchPlane(f,index){
+      var dir=(planeCount+index)%2===0?1:-1;
       var angle=dir>0?-.20:Math.PI+.16;
       var dx=Math.cos(angle),dy=Math.sin(angle);
       var margin=210;
       var length=(W+margin*2)/Math.abs(dx);
-      var midY=H*(planeCount%3===0?.43:planeCount%3===1?.27:.64);
+      var lane=(planeCount+index)%3;
+      var midY=H*(lane===0?.43:lane===1?.27:.64);
       var startX=dir>0?-margin:W+margin;
-      planePath={x:startX,y:midY-dy*length/2,dx:dx,dy:dy,length:length,angle:angle,duration:Math.max(9,length/64)};
-      planeCount++;planeActive=true;planeStart=elapsed;
+      f.path={x:startX,y:midY-dy*length/2,dx:dx,dy:dy,length:length,angle:angle,duration:Math.max(9,length/64)};
+      planeCount++;f.active=true;f.start=elapsed;
     }
-    var cloudStarted=0;
-    function easeCloud(v){v=Math.max(0,Math.min(1,v));return v*v*(3-2*v);}
-    function drawSky(){
-      for(var i=0;i<clouds.length;i++){
-        var c=clouds[i],age=elapsed-cloudStarted-c.delay;
-        var t=Math.max(0,age)%c.period;
-        var alpha=media.matches?1:easeCloud(age/2.4)*easeCloud((c.period-t)/3.2);
-        var travel=media.matches?0:t*c.speed;
-        var x=Math.max(8,Math.min(Math.max(8,W-c.w-8),c.x*(W-c.w)+travel));
-        var y=c.y*H;
-        c.el.style.transform='translate3d('+x.toFixed(2)+'px,'+y.toFixed(2)+'px,0)';
-        alpha=Math.round(alpha*1000)/1000;
-        if(alpha!==c.alpha){c.el.style.opacity=String(alpha);c.alpha=alpha;}
-      }
-      if(planeActive){
-        var p=planePath,t=(elapsed-planeStart)/p.duration;
-        if(t>=1){
-          planeActive=false;flight.style.opacity='0';
-          nextPlane=elapsed+8+Math.random()*8;
-        }else{
-          var px=p.x+p.dx*p.length*t,py=p.y+p.dy*p.length*t;
-          flight.style.transform='translate3d('+(px-16).toFixed(2)+'px,'+(py-16).toFixed(2)+'px,0) rotate('+p.angle.toFixed(4)+'rad)';
-          var fade=Math.min(1,t*12,(1-t)*12);
-          flight.style.opacity=String(Math.max(0,fade));
-          trail.style.opacity=(.72+.28*Math.cos(t*Math.PI)).toFixed(3);
-          trail.style.transform='scaleX('+Math.min(1,.35+t*8).toFixed(3)+')';
-          if(isNight){
-            var phase=(elapsed-planeStart)%1.6;
-            light.style.opacity=phase<.35?(Math.sin(phase/.35*Math.PI)).toFixed(3):'0';
-          }else if(light.style.opacity!=='0')light.style.opacity='0';
+    function wrap01(v){v=v%1;return v<0?v+1:v;}
+
+    // Clip the sky to the drawn map: nothing is drawn in the empty bands beyond the poles or above the horizon.
+    var clipKey='', clipDirty=true;
+    function updateClip(){
+      if(!clip)return;
+      var poly='',key='';
+      try{
+        var tr=map.transform, lng=map.getCenter().lng;
+        var pitch=map.getPitch()||0;
+        var n=map.project([lng,85.051129]), s=map.project([lng,-85.051129]);
+        var n2=map.project([lng+40,85.051129]), s2=map.project([lng+40,-85.051129]);
+        // Lines through the projected pole edges, extended well past the viewport.
+        var big=Math.max(W,H)*4;
+        function line(p,q){
+          var dx=q.x-p.x, dy=q.y-p.y, l=Math.hypot(dx,dy)||1;
+          dx/=l;dy/=l;
+          return [{x:p.x-dx*big,y:p.y-dy*big},{x:p.x+dx*big,y:p.y+dy*big}];
         }
+        var top=line(n,n2), bot=line(s,s2);
+        var pts=[top[0],top[1],bot[1],bot[0]];
+        // With pitch the pole edges collapse onto the horizon; only trust them when they are well apart.
+        if(pitch>0.5){
+          var sep=Math.abs(side(top,bot[0]))/Math.max(1,Math.hypot(top[1].x-top[0].x,top[1].y-top[0].y));
+          if(sep<Math.max(W,H)*1.5)pts=[{x:-big,y:-big},{x:big,y:-big},{x:big,y:big},{x:-big,y:big}];
+        }
+        if(pitch>0.5){
+          // Horizon: with pitch the sky shows above the horizon line. Its distance from the camera
+          // centre is cameraToCenterDistance / tan(pitch) px upward along the bearing direction.
+          var cd=tr.cameraToCenterDistance||(.5/Math.tan((tr._fov||2*Math.atan(1/3))/2)*H);
+          var dh=cd/Math.tan(pitch*Math.PI/180);
+          var b=(map.getBearing()||0)*Math.PI/180;
+          // Up on screen is -y; bearing rotates the view clockwise.
+          var ux=Math.sin(b), uy=-Math.cos(b);
+          var hx=W/2+ux*dh, hy=H/2+uy*dh;
+          // Horizon direction is perpendicular to the up vector.
+          var px=-uy, py=ux;
+          var hz=[{x:hx-px*big,y:hy-py*big},{x:hx+px*big,y:hy+py*big}];
+          pts=clipHalf(pts,hz,W/2,H/2);
+        }
+        var full=pts.length>=3&&coversViewport(pts);
+        if(!full&&pts.length>=3){
+          poly='polygon('+pts.map(function(p){return p.x.toFixed(1)+'px '+p.y.toFixed(1)+'px';}).join(',')+')';
+        }else if(!full){poly='polygon(0 0,0 0,0 0)';}
+      }catch(e){poly='';}
+      key=poly;
+      if(key!==clipKey){
+        clipKey=key;
+        clip.style.clipPath=poly;clip.style.webkitClipPath=poly;
       }
+    }
+    function side(l,p){return (l[1].x-l[0].x)*(p.y-l[0].y)-(l[1].y-l[0].y)*(p.x-l[0].x);}
+    function clipHalf(pts,l,ix,iy){
+      // Sutherland-Hodgman: keep the side of line l that contains (ix,iy).
+      var keep=side(l,{x:ix,y:iy})>=0, out=[];
+      for(var i=0;i<pts.length;i++){
+        var a=pts[i],b=pts[(i+1)%pts.length];
+        var sa=side(l,a), sb=side(l,b);
+        var ina=keep?sa>=0:sa<=0, inb=keep?sb>=0:sb<=0;
+        if(ina)out.push(a);
+        if(ina!==inb){var t=sa/(sa-sb);out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});}
+      }
+      return out;
+    }
+    function coversViewport(pts){
+      var corners=[{x:0,y:0},{x:W,y:0},{x:W,y:H},{x:0,y:H}];
+      for(var c=0;c<4;c++){
+        var p=corners[c], inside=true;
+        for(var i=0;i<pts.length&&inside;i++){
+          var a=pts[i],b=pts[(i+1)%pts.length];
+          // polygon orientation unknown; test both by checking consistent sign later
+        }
+        if(!pointIn(p,pts))return false;
+      }
+      return true;
+    }
+    function pointIn(p,pts){
+      var sign=0;
+      for(var i=0;i<pts.length;i++){
+        var a=pts[i],b=pts[(i+1)%pts.length];
+        var s=side([a,b],p);
+        if(Math.abs(s)<1e-6)continue;
+        var sg=s>0?1:-1;
+        if(!sign)sign=sg;else if(sg!==sign)return false;
+      }
+      return true;
+    }
+
+    var frozen=false;
+    function drawSky(){
+      var alt=altitudeMeters();
+      if(!isFinite(alt))alt=0;
+      var L=layerAlphas(alt);
+      layerState=L;
+      var t=media.matches?0:elapsed;
+      // On-screen size follows each cloud's real footprint at the current map scale.
+      var mpp=metersPerPixel();
+      var puffScale=footprintScale(mpp,alt,CLOUD_LAYER_M,PUFF_CAP);
+      var wispScale=footprintScale(mpp,alt,WISP_LAYER_M,WISP_CAP);
+      for(var i=0;i<clouds.length;i++){
+        var c=clouds[i];
+        var fs=c.kind==='puff'?puffScale:wispScale;
+        // The drawn cloud occupies ~88% of its sprite box.
+        var want=c.km*1000*fs.pxPerMetre/0.88;
+        // Keep the size variety between clouds even while the largest is capped.
+        var cap=fs.cap*c.km/(c.kind==='puff'?1.6:5);
+        var w=Math.max(6,Math.min(want,cap)), h=c.h*(w/c.w);
+        var sc=w/c.w;
+        // Drift steadily toward the right; a cloud leaving the right edge respawns at the left edge.
+        var span=W+w+40;
+        var u=wrap01(c.u - t*c.speed/span);
+        var x=W+20-u*span;
+        var y=c.y*H-h/2;
+        c.x=x;c.sy=y;c.s=sc;
+        c.el.style.transform='translate3d('+x.toFixed(2)+'px,'+y.toFixed(2)+'px,0) scale('+sc.toFixed(4)+')';
+        var a=c.kind==='puff'?L.puff:L.wisp;
+        a=Math.round(a*1000)/1000;
+        if(a!==c.alpha){c.el.style.opacity=String(a);c.alpha=a;}
+      }
+      var pScale=shrink(alt,9*MI,.45);
+      var anyPlane=false;
+      for(var j=0;j<flights.length;j++){
+        var f=flights[j];
+        if(L.plane<=0.001||media.matches){
+          if(f.active){f.active=false;}
+          if(f.el.style.opacity!=='0')f.el.style.opacity='0';
+          if(L.plane<=0.001)f.next=elapsed+.6+j*3.5;
+          continue;
+        }
+        if(!f.active&&elapsed>=f.next)launchPlane(f,j);
+        if(!f.active){if(f.el.style.opacity!=='0')f.el.style.opacity='0';continue;}
+        var p=f.path,pt=(elapsed-f.start)/p.duration;
+        if(pt>=1){
+          f.active=false;f.el.style.opacity='0';
+          f.next=elapsed+7+((planeCount*7)%9);
+          continue;
+        }
+        var px=p.x+p.dx*p.length*pt,py=p.y+p.dy*p.length*pt;
+        f.el.style.transform='translate3d('+(px-16).toFixed(2)+'px,'+(py-16).toFixed(2)+'px,0) rotate('+p.angle.toFixed(4)+'rad) scale('+pScale.toFixed(3)+')';
+        var fade=Math.min(1,pt*12,(1-pt)*12)*L.plane;
+        f.el.style.opacity=String(Math.max(0,fade).toFixed(3));
+        f.trail.style.opacity=((.72+.28*Math.cos(pt*Math.PI))*Math.min(1,pScale*1.2)).toFixed(3);
+        f.trail.style.transform='scaleX('+Math.min(1,.35+pt*8).toFixed(3)+')';
+        if(isNight){
+          var phase=(elapsed-f.start)%1.6;
+          f.light.style.opacity=phase<.35?(Math.sin(phase/.35*Math.PI)).toFixed(3):'0';
+        }else if(f.light.style.opacity!=='0')f.light.style.opacity='0';
+        anyPlane=true;
+      }
+      planeActive=anyPlane;
+      flight=flights[0]&&flights[0].el;
+      for(var k=0;k<sats.length;k++){
+        var s=sats[k];
+        var la=s.orbit==='leo'?L.leo:s.orbit==='gps'?L.gps:L.geo;
+        var sw=s.w, span2=W+sw+30;
+        var su=wrap01(s.u + t*s.speed/span2*(k%2?-1:1));
+        var sx=-sw-15+su*span2;
+        var syy=s.y*H+Math.sin(su*Math.PI)*H*.04*(k%2?1:-1);
+        s.x=sx;s.sy=syy;
+        s.el.style.transform='translate3d('+sx.toFixed(2)+'px,'+syy.toFixed(2)+'px,0) rotate('+s.angle.toFixed(3)+'rad)';
+        var sa=Math.round(la*1000)/1000;
+        if(sa!==s.alpha){s.el.style.opacity=String(sa);s.alpha=sa;}
+      }
+      if(clipDirty){clipDirty=false;updateClip();}
     }
     var isNight=document.body.classList.contains('night'),suppressed=false;
+    function anyLayer(L){return L.cloud>0.001||L.plane>0.001||L.leo>0.001||L.gps>0.001||L.geo>0.001;}
     function tick(now){
       skyRaf=0;
-      if(!skyVisible||document.hidden||media.matches)return;
+      if(!skyVisible||document.hidden||frozen)return;
       var dt=lastTime?Math.min(.1,Math.max(0,(now-lastTime)/1000)):0;
-      lastTime=now;elapsed+=dt;frames++;
-      if(!planeActive&&elapsed>=nextPlane)launchPlane();
+      lastTime=now;
+      if(!media.matches)elapsed+=dt;
+      frames++;
       drawSky();
       skyRaf=requestAnimationFrame(tick);
     }
@@ -37748,36 +38011,29 @@ var center=map.getCenter(), tr=map.transform;
       if(skyRaf)cancelAnimationFrame(skyRaf);
       skyRaf=0;lastTime=0;
     }
-    function skyThreshold(){
-      // Use a small hysteresis to avoid flicker when hovering at the boundary.
-      var z=map.getZoom();
-      if(z<=10)return true;
-      if(z>10.2)return false;
-      return skyVisible;
-    }
     function syncSky(){
       if(!started)return;
       var allowed=skyEnabled&&!document.hidden&&!suppressed;
-      var want=allowed&&skyThreshold();
+      var alt=altitudeMeters();
+      var want=allowed&&isFinite(alt)&&anyLayer(layerAlphas(alt));
       if(document.hidden){if(!sky.classList.contains('paused'))sky.classList.add('paused');}
       else if(sky.classList.contains('paused'))sky.classList.remove('paused');
       if(want!==skyVisible){
         skyVisible=want;
         if(want){
           build();sizeClouds();
-          cloudStarted=elapsed;
-          if(!planeActive)nextPlane=elapsed+.7;
           drawSky();
           sky.classList.add('visible');
         }else{
           sky.classList.remove('visible');
         }
+      }else if(want){
+        drawSky();
       }
-      if(want&&!media.matches){
+      if(want&&!frozen){
         if(!skyRaf){lastTime=0;skyRaf=requestAnimationFrame(tick);}
       }else stopSky();
     }
-
     function syncControls(){
       box.classList.toggle('cm-scale-off',mode==='off');
       box.classList.toggle('cm-height',mode==='height');
@@ -37818,12 +38074,14 @@ var center=map.getCenter(), tr=map.transform;
     }
     map.on('move',function(){
       if(typeof mapReady!=='undefined'&&mapReady){
+        clipDirty=true;
         if(mode!=='off')reveal();
         syncSky();
       }
     });
     map.on('moveend',function(){if(shown)reveal();syncSky();});
     map.on('resize',function(){
+      clipDirty=true;
       if(built){sizeClouds();if(skyVisible)drawSky();}
       requestReadout();
     });
@@ -37843,7 +38101,8 @@ var center=map.getCenter(), tr=map.transform;
         c.el.querySelectorAll('.sky-art').forEach(function(d){
           var g=d.getContext('2d');
           g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,d.width,d.height);
-          g.drawImage(cloudSprite(d.classList.contains('sky-night'),i),0,0);g.restore();
+          var nightArt=d.classList.contains('sky-night');
+          g.drawImage(c.kind==='wisp'?wispSprite(nightArt):cloudSprite(nightArt,i),0,0);g.restore();
         });
       });
     }).observe(document.documentElement,{attributes:true,attributeFilter:['data-color-theme']});
@@ -37882,16 +38141,33 @@ var center=map.getCenter(), tr=map.transform;
       altitudeMeters:altitudeMeters,formatHeight:formatHeight,
       previewPlane:function(){
         if(!skyVisible)return;
-        build();launchPlane();
-        var p=planePath;
+        build();
+        var f=flights[0];
+        if(!f)return;
+        launchPlane(f,0);
+        var p=f.path;
         // Place a preview plane within the viewport for captures.
         var targetX=W*.62, travelled=(targetX-p.x)/p.dx;
-        planeStart=elapsed-travelled/p.length*p.duration;
+        f.start=elapsed-travelled/p.length*p.duration;
         drawSky();
-        if(isNight)light.style.opacity='1';
+        if(isNight)f.light.style.opacity='1';
+      },
+      // Deterministic capture/testing: freeze the sky clock, then advance it by hand.
+      freeze:function(on){frozen=!!on;if(frozen)stopSky();else syncSky();if(built)drawSky();},
+      advance:function(sec){elapsed+=Math.max(0,+sec||0);if(built)drawSky();return elapsed;},
+      layers:function(){var L=layerAlphas(altitudeMeters());return L;},
+      bands:function(){return JSON.parse(JSON.stringify(BANDS));},
+      positions:function(){
+        return {
+          elapsed:elapsed,
+          clouds:clouds.map(function(c){return {kind:c.kind,x:c.x,y:c.sy,s:c.s,w:c.w*c.s,opacity:c.alpha};}),
+          sats:sats.map(function(q){return {orbit:q.orbit,x:q.x,y:q.sy,opacity:q.alpha};}),
+          planes:flights.map(function(f){return {active:f.active,opacity:f.el.style.opacity};}),
+          clip:clipKey
+        };
       },
       status:function(){return {mode:mode,shown:shown,skyEnabled:skyEnabled,skyVisible:skyVisible,running:!!skyRaf,frames:frames,updates:updates,
-        clouds:clouds.length,planes:planeActive?1:0,planeCount:planeCount,height:lastHeight};}
+        clouds:clouds.length,planes:planeActive?1:0,planeCount:planeCount,height:lastHeight,layers:layerState,frozen:frozen};}
     };
     syncControls();
     requestReadout();
