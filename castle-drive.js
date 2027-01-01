@@ -1421,7 +1421,14 @@
     if (!force && roads.ready) {
       // Rebuild only when the car nears the edge of the cached area, and do it off the frame.
       var pc = toLocal(st.lng, st.lat);
-      if (Math.hypot(pc[0], pc[1]) < 380) return;
+      var cacheDist = Math.hypot(pc[0], pc[1]);
+      if (cacheDist < 380) return;
+      // Never drive past the cached roads while waiting for an idle callback.
+      // Manual stepped runs rebuild at once so repeated runs are deterministic.
+      if (st.manual || cacheDist >= 500) {
+        if (now - roads.at >= 200 || (st.manual && cacheDist >= 380 && roads.at !== now)) buildRoads(m, now);
+        return;
+      }
       scheduleRoadRebuild(m);
       return;
     }
@@ -1636,6 +1643,38 @@
     }
     return best;
   }
+
+  // Nearby road lookup for lane assistance; reuses one result object.
+  var laneRoad = { d: 0, px: 0, py: 0, s: null, dir: 0 };
+  function alignedRoadNear(x, y, heading, maxDist, out) {
+    var hx = Math.sin(heading), hy = Math.cos(heading);
+    var cand = roads.grid ? gridNear(x, y) : null;
+    var n = cand ? cand.length : roads.segs.length;
+    var found = false, bestScore = 1e9;
+    for (var c = 0; c < n; c++) {
+      var sg = roads.segs[cand ? cand[c] : c];
+      if ((st.elev || 0) > 0.55) { if (!(sg.lvl === 1 || sg.ramp)) continue; }
+      else if ((st.elev || 0) < 0.4 && sg.lvl === 1) continue;
+      var dx = sg.bx - sg.ax, dy = sg.by - sg.ay, l2 = dx * dx + dy * dy;
+      if (!l2) continue;
+      var l = Math.sqrt(l2);
+      var align = (dx / l) * hx + (dy / l) * hy;
+      if (Math.abs(align) < 0.8) continue;
+      var u = clamp(((x - sg.ax) * dx + (y - sg.ay) * dy) / l2, 0, 1);
+      var px = sg.ax + u * dx, py = sg.ay + u * dy;
+      var d = Math.hypot(x - px, y - py);
+      if (d > maxDist) continue;
+      var score = d + (1 - Math.abs(align)) * 30;
+      if (score < bestScore) {
+        bestScore = score; found = true;
+        out.d = d; out.px = px; out.py = py; out.s = sg;
+        out.dir = align >= 0 ? Math.atan2(dx, dy) : Math.atan2(-dx, -dy);
+      }
+    }
+    return found ? out : null;
+  }
+  var laneScratch = { d: 0, px: 0, py: 0, s: null, dir: 0 };
+  var lanePullOut = [0, 0];
 
   // A short gap between road segments (or a side-street mouth) still counts as road
   // when the road continues a little farther along the direction of travel.
@@ -2242,6 +2281,8 @@
         if (st.score > 0) { st.score = Math.max(0, st.score - 1); if (st.scoreEl) st.scoreEl.textContent = String(st.score); }
         st.bumpFlash = 1;
       }
+      // Apply the bump once, not on every physics step while the cars still overlap.
+      if (c.bumpT <= 0) {
       // Gentle bump: lose some speed, share a little momentum, small spin.
       var keep = rel > 12 ? 0.55 : 0.72;
       st.vx = st.vx * keep + nx * Math.min(rel, 8) * 0.25;
@@ -2251,6 +2292,7 @@
       st.heading = normAngle(st.heading + clamp(cross, -1, 1) * 0.18);
       st.spinT = 0.5;
       c.v *= 0.5; c.bumpT = 1.0; c.spin = clamp(-cross, -1, 1) * 0.25;
+      }
     }
   }
   function drawTraffic(ctx, m, camRad, night) {
@@ -2772,6 +2814,8 @@
     // Longitudinal velocity follows the driven speed.
     vLong += (st.speed - vLong) * (1 - Math.exp(-7.0 * dt));
     var latGrip = (handbrake ? 2.4 : 7.5) * handling.grip;
+    // Normal (non-drift) steering stays planted as speed rises.
+    if (!handbrake && st.speed > 0) latGrip *= 1 + (1.5 * (1 - Math.min(1, dAmt / 0.25))) * clamp((mphNow - 50) / 60, 0, 1);
     if (st.offRoad) latGrip *= 0.72;
     if (wk === 'rain') latGrip *= 0.74;
     else if (wk === 'storm') latGrip *= 0.66;
@@ -2856,28 +2900,49 @@
     if (dAmt > 0.45 && !st.driftChiming) { st.driftChiming = true; driftChime(); }
     if (dAmt < 0.15) st.driftChiming = false;
 
-    // Gentle lane-keeping: with no steering, follow the road direction and ease toward its center.
-    // Only when nearly lined up, so a turn you just made is not pulled back toward the old road.
+    // Gentle lane-keeping: with no steering or only a light correction, follow the road
+    // direction and ease toward its center. A deliberate turn, a drift, or driving off
+    // the road is never pulled back.
     st.lanePull = null;
-    if (roads.ready && Math.abs(steer) < 0.04 && Math.abs(st.speed) > 1.5 && !handbrake && dAmt < 0.1) {
-      var lp = toLocal(st.lng, st.lat);
+    var highAssist = mphNow >= 55 && st.speed > 0;
+    var assistLimit = highAssist ? 0.2 : 0.04;
+    if (roads.ready && Math.abs(steer) < assistLimit && Math.abs(st.speed) > 1.5 && !handbrake && dAmt < 0.1) {
+      var lkx = (st.lng - roads.refLng) * roads.kx, lky = (st.lat - roads.refLat) * 111320;
       var travelHeading = st.speed >= 0 ? st.heading : normAngle(st.heading + Math.PI);
-      var ar = alignedRoad(lp[0], lp[1], travelHeading, 14);
-      if (ar && ar.d < ar.s.hw / 2 + 1.5 && onRoadAt(lp[0], lp[1])) {
-        var hdiff = normAngle(ar.dir - travelHeading);
-        if (Math.abs(hdiff) < 0.16) {
-          var hEase = (1 - Math.exp(-dt * 2.4)) * hdiff;
-          st.heading = normAngle(st.heading + hEase);
-          st.vx = Math.sin(st.heading) * st.speed;
-          st.vy = Math.cos(st.heading) * st.speed;
+      var ar = alignedRoadNear(lkx, lky, travelHeading, 14, laneRoad);
+      if (ar && ar.d < ar.s.hw / 2 + 1.5 && onRoadAt(lkx, lky)) {
+        var assistW = 1 - clamp(Math.abs(steer) / assistLimit, 0, 1);
+        if (highAssist) assistW = 0.35 + 0.65 * assistW;
+        var roadDir = ar.dir;
+        if (highAssist) {
+          // Look slightly ahead so the car eases into a bend before reaching it.
+          var aheadDist = Math.min(22, Math.abs(st.speed) * 0.3);
+          var ax2 = ar.px + Math.sin(roadDir) * aheadDist, ay2 = ar.py + Math.cos(roadDir) * aheadDist;
+          var ar2 = alignedRoadNear(ax2, ay2, roadDir, 10, laneScratch);
+          if (ar2) roadDir = normAngle(roadDir + normAngle(ar2.dir - roadDir) * 0.65);
         }
-        if (Math.abs(hdiff) < 0.3) {
-          var pullAmt = 1 - Math.exp(-dt * 1.8);
-          var prx = ar.px - lp[0], pry = ar.py - lp[1];
-          var thx = Math.sin(travelHeading), thy = Math.cos(travelHeading);
+        var hdiff = normAngle(roadDir - travelHeading);
+        var angleLimit = highAssist ? 0.32 : 0.16;
+        if (Math.abs(hdiff) < angleLimit) {
+          var hEase = (1 - Math.exp(-dt * (highAssist ? 4.2 : 2.4) * assistW)) * hdiff;
+          st.heading = normAngle(st.heading + hEase);
+          if (Math.abs(steer) < 0.04) {
+            st.vx = Math.sin(st.heading) * st.speed;
+            st.vy = Math.cos(st.heading) * st.speed;
+          } else {
+            st.vx += (Math.sin(st.heading) * st.speed - st.vx) * (1 - Math.exp(-dt * 10));
+            st.vy += (Math.cos(st.heading) * st.speed - st.vy) * (1 - Math.exp(-dt * 10));
+          }
+        }
+        if (Math.abs(hdiff) < (highAssist ? 0.4 : 0.3)) {
+          var pullAmt = (1 - Math.exp(-dt * (highAssist ? 3.0 : 1.8) * assistW));
+          var prx = ar.px - lkx, pry = ar.py - lky;
+          var thx = Math.sin(ar.dir), thy = Math.cos(ar.dir);
           var palong = prx * thx + pry * thy;
           // Lateral only: never pull the car backward toward a segment end.
-          st.lanePull = [(prx - palong * thx) * pullAmt, (pry - palong * thy) * pullAmt];
+          lanePullOut[0] = (prx - palong * thx) * pullAmt;
+          lanePullOut[1] = (pry - palong * thy) * pullAmt;
+          st.lanePull = lanePullOut;
         }
       }
     }
