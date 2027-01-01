@@ -682,7 +682,7 @@
   // If the app stays open across midnight Dec 31 -> Jan 1, a short finale plays.
   // Debug: ?holiday=nye (or newyear / newyearseve) forces the show; ?holiday=none disables it.
   var FW = null;
-  var FW_CAP = 600, FW_ROCK = 28, FW_TRAIL = 7;
+  var FW_CAP = 600, FW_ROCK = 28, FW_TRAIL = 16;
   var fwReduce = reduce;
 
   function fwMap() {
@@ -703,7 +703,8 @@
     var c = document.body.classList;
     if (c.contains('castle-drive-active')) return true;
     var s = document.getElementById('splashScreen');
-    return !!s && s.isConnected && !window.CastleSkipIntro;
+    if (s && s.isConnected && !window.CastleSkipIntro) return true;
+    return !!document.getElementById('castleWhatsNew');
   }
 
   function fwMakeParticle() {
@@ -808,13 +809,15 @@
     var R = null;
     for (var i = 0; i < FW_ROCK; i++) if (!F.rockets[i].live) { R = F.rockets[i]; break; }
     if (!R) return;
-    if (!F.fromBuildings && F.t - (F.lastCollect || 0) > 1.5) { F.lastCollect = F.t; fwCollectSites(F); }
+    if (F.t - (F.lastCollect || 0) > 2.5) { F.lastCollect = F.t; fwCollectSites(F); }
     var s = fwPickSite(F);
     var p = F.map.project(s);
     F.lastX = p.x;
     R.live = true; R.lng = s[0]; R.lat = s[1];
     R.t = 0; R.dur = 1.15 + Math.random() * 0.45;
     R.rise = F.H * (0.24 + Math.random() * 0.14);
+    var topRoom = p.y - F.H * 0.2;
+    if (R.rise > topRoom) R.rise = Math.max(F.H * 0.1, topRoom);
     R.drift = (Math.random() - 0.5) * 26;
     R.type = F.types[(Math.random() * F.types.length) | 0];
     R.col = F.palette[(Math.random() * F.palette.length) | 0];
@@ -972,12 +975,13 @@
     for (var i = 0; i < FW_CAP; i++) F.pool.push(fwMakeParticle());
     for (i = 0; i < FW_ROCK; i++) F.rockets.push({ live: false, lng: 0, lat: 0, t: 0, dur: 1, rise: 100, drift: 0, type: 'peony', col: '#fff', col2: '#fff', tx: new Float32Array(FW_TRAIL), ty: new Float32Array(FW_TRAIL), tn: 0, flash: 0, delay: 0, scale: 1 });
     F.palette = F.night ? ['#FFD98A', '#FF9A76', '#9CC4FF', '#FFF4DC', '#D7B4FF', '#8FE3C8', '#FFB6CF', '#FFE08A']
-                        : ['#C2413A', '#2F5DA8', '#B8862B', '#7A4AA8', '#2E8B74', '#C25C86', '#D06A2B', '#3C6E9E'];
+                        : ['#B3261E', '#1D4E9E', '#A8741A', '#6A3296', '#16705A', '#B03A70', '#C2541A', '#245E96'];
     F.types = ['peony', 'peony', 'ring', 'willow', 'crackle', 'peony'];
     fwResize(F);
     fwCollectSites(F);
     F.sprites = {};
     F.palette.concat(['#FFE2A6', '#FFF6E0', '#FFD98A']).forEach(function (c) { F.sprites[c] = fwSprite(c); });
+    if (!F.night) ['#B3261E', '#1D4E9E', '#A8741A', '#6A3296', '#16705A', '#B03A70', '#C2541A', '#245E96'].forEach(function (c) { F.sprites[c] = fwSprite(c); });
     F.onResize = function () { if (FW === F) fwResize(F); };
     window.addEventListener('resize', F.onResize);
     F.onVis = function () {
@@ -1053,12 +1057,27 @@
       if (R.tn < FW_TRAIL) R.tn++;
       if (R.flash > 0) {
         R.flash -= dt * 1.4;
-        ctx.globalAlpha = Math.max(0, R.flash) * (night ? 0.7 : 0.45);
-        ctx.fillStyle = night ? '#FFD98A' : '#C8922F';
-        ctx.beginPath(); ctx.arc(base.x, base.y, 5, 0, 6.2832); ctx.fill();
+        var lg = F.sprites && F.sprites[night ? '#FFD98A' : '#C2541A'];
+        ctx.globalAlpha = Math.max(0, R.flash) * (night ? 0.75 : 0.5);
+        if (lg) ctx.drawImage(lg, base.x - 6, base.y - 6, 12, 12);
+        ctx.fillStyle = night ? '#FFF1CC' : '#B8741E';
+        ctx.beginPath(); ctx.arc(base.x, base.y, 1.6, 0, 6.2832); ctx.fill();
       }
-      // Thin glowing trail.
-      var trailCol = night ? '#FFE2A6' : '#B8802A';
+      // Thin glowing trail from the rooftop up to the rocket.
+      var trailCol = night ? '#FFE2A6' : '#9A6A1C';
+      if (q < 1) {
+        // four short segments, fading toward the rooftop (no per-frame gradient objects)
+        ctx.strokeStyle = trailCol; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+        var vis = Math.min(1, (1 - q) * 1.6 + 0.2) * Math.min(1, q * 6);
+        for (k = 0; k < 4; k++) {
+          var u0 = k / 4, u1 = (k + 1) / 4;
+          ctx.globalAlpha = vis * (night ? 0.55 : 0.5) * u1;
+          ctx.beginPath();
+          ctx.moveTo(base.x + (x - base.x) * u0, base.y + (y - base.y) * u0);
+          ctx.lineTo(base.x + (x - base.x) * u1, base.y + (y - base.y) * u1);
+          ctx.stroke();
+        }
+      }
       for (k = 0; k < R.tn - 1; k++) {
         var a1 = (1 - k / FW_TRAIL);
         ctx.globalAlpha = a1 * (night ? 0.22 : 0.12);
@@ -1111,22 +1130,22 @@
         p.ph += dt * 14;
         al *= 0.75 + 0.25 * Math.sin(p.ph);
       }
-      var fadeOut = night ? 1 : 0.92;
+      var fadeOut = night ? 1 : 1;
       // soft glow
       var spr = F.sprites && F.sprites[p.col];
       if (spr) {
         var gr = p.size * (night ? 5.2 : 3.6);
-        ctx.globalAlpha = al * (night ? 0.55 : 0.28) * fadeOut;
+        ctx.globalAlpha = al * (night ? 0.55 : 0.22) * fadeOut;
         ctx.drawImage(spr, p.x - gr, p.y - gr, gr * 2, gr * 2);
       }
       // streak
-      ctx.globalAlpha = al * 0.55 * fadeOut;
-      ctx.strokeStyle = p.col; ctx.lineWidth = p.size * 0.8; ctx.lineCap = 'round';
+      ctx.globalAlpha = al * (night ? 0.55 : 0.7) * fadeOut;
+      ctx.strokeStyle = p.col; ctx.lineWidth = p.size * (night ? 0.8 : 1.1); ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(p.px, p.py); ctx.lineTo(p.x, p.y); ctx.stroke();
       // core
       ctx.globalAlpha = al * fadeOut;
       ctx.fillStyle = p.col;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1 - lq * 0.45), 0, 6.2832); ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (night ? 1 : 1.4) * (1 - lq * 0.45), 0, 6.2832); ctx.fill();
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
