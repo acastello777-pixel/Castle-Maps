@@ -2850,12 +2850,116 @@ var shadowBase=new Float32Array(shadowAttr.array);
     return base;
   }
 
+  // Hide only trees whose canopy or trunk surrounds the chase camera or blocks the car.
+  // A spatial grid keeps the per-frame work local, and buffers change only when visibility changes.
+  function restoreCameraTrees3(r) {
+    var hidden=r.cameraHiddenTrees;
+    if(!hidden||!hidden.length)return;
+    for(var i=0;i<hidden.length;i++){
+      var t=hidden[i],m=t.mesh.instanceMatrix,a=m.array,o=t.o;
+      for(var k=0;k<12;k++)a[o+k]=t.saved[k];
+      t.hidden=false;
+      m.needsUpdate=true;
+    }
+    hidden.length=0;
+  }
+
+  function buildCameraTrees3(r) {
+    var grid=new Map();
+    for(var c=0;c<r.treeChunks.length;c++){
+      var ch=r.treeChunks[c],m=ch.mesh,a=m.instanceMatrix.array;
+      for(var i=0;i<m.count;i++){
+        var o=i*16,x=a[o+12],z=a[o+14];
+        var key=(Math.floor(x/16)+1000)*4000+Math.floor(z/16)+1000;
+        var cell=grid.get(key);
+        if(!cell){cell=[];grid.set(key,cell);}
+        var sx=Math.sqrt(a[o]*a[o]+a[o+1]*a[o+1]+a[o+2]*a[o+2]);
+        cell.push({mesh:m,o:o,x:x,y:a[o+13],z:z,s:sx,sy:a[o+5],
+          broad:m.name==='broadleaf',hidden:false,seen:0,saved:new Float32Array(12)});
+      }
+    }
+    r.cameraTreeGrid=grid;
+    r.cameraHiddenTrees=[];
+    r.cameraTreeStamp=0;
+  }
+
+  function updateCameraTrees3(r) {
+    if(!r.cameraTreeGrid)buildCameraTrees3(r);
+    var grid=r.cameraTreeGrid,hidden=r.cameraHiddenTrees,c=r.camera.position;
+    var ax=c.x,az=c.z,bx=st.x-ax,bz=st.y-az,len2=bx*bx+bz*bz;
+    var reach=10;
+    var x0=Math.floor((Math.min(ax,st.x)-reach)/16),x1=Math.floor((Math.max(ax,st.x)+reach)/16);
+    var z0=Math.floor((Math.min(az,st.y)-reach)/16),z1=Math.floor((Math.max(az,st.y)+reach)/16);
+    // A reset can briefly leave the old camera far behind; keep the lookup bounded.
+    if(x1-x0>4||z1-z0>4){
+      x0=Math.floor((ax-reach)/16);x1=Math.floor((ax+reach)/16);
+      z0=Math.floor((az-reach)/16);z1=Math.floor((az+reach)/16);
+    }
+    var stamp=++r.cameraTreeStamp;
+    var n=0;
+    for(var i=0;i<hidden.length;i++)hidden[i].seen=0;
+    for(var gx=x0;gx<=x1;gx++){
+      for(var gz=z0;gz<=z1;gz++){
+        var cell=grid.get((gx+1000)*4000+gz+1000);
+        if(!cell)continue;
+        for(var j=0;j<cell.length;j++){
+          var t=cell[j],dx=ax-t.x,dz=az-t.z;
+          var extra=t.hidden?.6:0;
+          var radius=(t.broad?2.85:2.6)*t.s;
+          var bottom=t.y+(t.broad?3.3:1.7)*t.sy;
+          var top=t.y+(t.broad?8.6:9.2)*t.sy;
+          var near=radius+1.5+extra;
+          var block=c.y>=bottom-1.0-extra&&c.y<=top+1.0+extra&&dx*dx+dz*dz<near*near;
+          if(!block){
+            var trunk=.4*t.s+1.1+extra;
+            block=c.y>=t.y-1&&c.y<=top&&dx*dx+dz*dz<trunk*trunk;
+          }
+          if(!block&&len2>.01&&len2<900){
+            // Keep the car itself visible when a tree stands between it and the camera.
+            var u=((t.x-ax)*bx+(t.z-az)*bz)/len2;
+            if(u>0&&u<1){
+              var qx=ax+bx*u-t.x,qz=az+bz*u-t.z;
+              var qy=c.y+(st.ground+1.0-c.y)*u;
+              var rr=radius+.35+extra;
+              block=qy>=bottom-.3&&qy<=top&&qx*qx+qz*qz<rr*rr;
+              if(!block){
+                var tr=.4*t.s+.5+extra;
+                block=qy>=t.y&&qy<=top&&qx*qx+qz*qz<tr*tr;
+              }
+            }
+          }
+          if(block){
+            t.seen=stamp;
+            if(!t.hidden){
+              var m=t.mesh.instanceMatrix,a=m.array,o=t.o;
+              for(var k=0;k<12;k++){t.saved[k]=a[o+k];a[o+k]=0;}
+              m.needsUpdate=true;
+              t.hidden=true;
+              hidden.push(t);
+            }
+          }
+        }
+      }
+    }
+    for(i=0;i<hidden.length;i++){
+      var h=hidden[i];
+      if(h.seen===stamp){hidden[n++]=h;continue;}
+      var hm=h.mesh.instanceMatrix,ha=hm.array;
+      for(var q=0;q<12;q++)ha[h.o+q]=h.saved[q];
+      hm.needsUpdate=true;
+      h.hidden=false;
+    }
+    hidden.length=n;
+  }
+
   function updateTrees3(r,force) {
     if(!r.treesThinned)return;
     var dx=st.x-r.thinX,dy=st.y-r.thinY;
     if(!force&&dx*dx+dy*dy<144&&r.time-r.thinTime<2)return;
     if(!force&&r.time-r.thinTime<.35)return;
     r.thinX=st.x;r.thinY=st.y;r.thinTime=r.time;
+    restoreCameraTrees3(r);
+    r.cameraTreeGrid=null;
     for(var c=0;c<r.treeChunks.length;c++){
       var ch=r.treeChunks[c],m=ch.mesh;
       if(!ch.matrices){
@@ -3129,6 +3233,7 @@ var shadowBase=new Float32Array(shadowAttr.array);
       r.smokeAlpha.needsUpdate=true;
     }
     updateTrees3(r,false);
+    updateCameraTrees3(r);
     r.renderer.render(r.scene,cam);
     r.frames++;
     ctx.clearRect(0,0,w,h);
