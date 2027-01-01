@@ -15336,6 +15336,224 @@ else CastleSplash.play();
     var castleRevealDone = false;
     var castleRevealPrepared = false, castleRevealStart = null;
     function castleRevealMap() { if (castleRevealStart) castleRevealStart(); }
+
+    // dropfix2: building drop via feature-state. The height/base expressions are installed once.
+    // Per-frame motion only updates feature state, which rewrites vertex attributes in place
+    // and does not pause or reload vector tiles.
+    (function castleBuildingDrop() {
+      var LIFT = 140, DUR = 900, SRC = 'openmaptiles', SL = 'building';
+      var installed = false, origH = null, origB = null;
+      var reduced = false;
+      try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+      var seen = Object.create(null);
+      var active = []; // {ids:[], start:number, hold:boolean}
+      var raf = 0, failsafe = 0, introHold = false, in3d = false, primed = false;
+      function m() { return window.castleMapReal || window.map; }
+      function liftExpr() { return ['coalesce', ['feature-state', 'castleLift'], 0]; }
+      function install() {
+        var map = m();
+        if (installed || !map || !map.getLayer || !map.getLayer('3d-buildings')) return installed;
+        try {
+          origH = map.getPaintProperty('3d-buildings', 'fill-extrusion-height');
+          origB = map.getPaintProperty('3d-buildings', 'fill-extrusion-base');
+          if (origH === undefined) origH = ['coalesce', ['get', 'render_height'], ['get', 'height'], 10];
+          var B = origB === undefined || origB === null ? 0 : origB;
+          map.setPaintProperty('3d-buildings', 'fill-extrusion-height', ['+', origH, liftExpr()]);
+          map.setPaintProperty('3d-buildings', 'fill-extrusion-base', ['+', B, liftExpr()]);
+          installed = true;
+        } catch (e) {}
+        return installed;
+      }
+      function liftAt(u) {
+        if (u <= 0) return LIFT;
+        if (u >= 1) return 0;
+        if (u < 0.7) {
+          var x = u / 0.7;
+          var e = 1 - Math.pow(1 - x, 3);
+          return LIFT * (1 - e);
+        }
+        var w = (u - 0.7) / 0.3;
+        return LIFT * 0.10 * Math.sin(w * Math.PI * 2) * (1 - w);
+      }
+      function setLift(ids, lift) {
+        var map = m();
+        if (!map || !map.setFeatureState) return;
+        for (var i = 0; i < ids.length; i++) {
+          try { map.setFeatureState({ source: SRC, sourceLayer: SL, id: ids[i] }, { castleLift: lift }); } catch (e) {}
+        }
+      }
+      function clearAll() {
+        var map = m();
+        active = [];
+        introHold = false;
+        try { if (map && map.removeFeatureState) map.removeFeatureState({ source: SRC, sourceLayer: SL }); } catch (e) {}
+        window.CastleBuildingDropActive = false;
+      }
+      function buildingIds() {
+        var map = m();
+        var ids = [];
+        try {
+          var fs = map.querySourceFeatures(SRC, { sourceLayer: SL });
+          var got = Object.create(null);
+          for (var i = 0; i < fs.length; i++) {
+            var id = fs[i].id;
+            if (id === undefined || id === null || got[id]) continue;
+            got[id] = 1;
+            ids.push(id);
+          }
+        } catch (e) {}
+        return ids;
+      }
+      function tileKeys() {
+        var map = m();
+        var keys = [];
+        try {
+          var sc = map.style.sourceCaches.openmaptiles || map.style.sourceCaches[SRC];
+          if (!sc) return keys;
+          for (var k in sc._tiles) {
+            var t = sc._tiles[k];
+            if (!t || !t.buckets || !t.buckets['3d-buildings']) continue;
+            var c = t.tileID.canonical;
+            keys.push(c.z + '/' + c.x + '/' + c.y);
+          }
+        } catch (e) {}
+        return keys;
+      }
+      function idsForNewTiles() {
+        // Buildings currently in source features whose tile has not been seen.
+        var map = m();
+        var fresh = [];
+        var keys = tileKeys();
+        var anyNew = false;
+        for (var i = 0; i < keys.length; i++) if (!seen[keys[i]]) anyNew = true;
+        if (!anyNew) return fresh;
+        for (var j = 0; j < keys.length; j++) seen[keys[j]] = 1;
+        return buildingIds();
+      }
+      function markSeen() {
+        tileKeys().forEach(function (k) { seen[k] = 1; });
+      }
+      function armFailsafe() {
+        if (failsafe) clearTimeout(failsafe);
+        failsafe = setTimeout(function () { failsafe = 0; clearAll(); }, 2200);
+      }
+      function frame(now) {
+        raf = 0;
+        var still = [];
+        for (var i = 0; i < active.length; i++) {
+          var a = active[i];
+          if (a.hold) { setLift(a.ids, LIFT); still.push(a); continue; }
+          var u = (now - a.start) / DUR;
+          if (u >= 1) { setLift(a.ids, 0); continue; }
+          setLift(a.ids, liftAt(u));
+          still.push(a);
+        }
+        active = still;
+        if (active.length) raf = requestAnimationFrame(frame);
+        else {
+          clearAll();
+          if (failsafe) { clearTimeout(failsafe); failsafe = 0; }
+        }
+      }
+      function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+      function startDrop(ids, hold) {
+        if (!ids || !ids.length || reduced) return;
+        if (!install()) return;
+        setLift(ids, LIFT);
+        active.push({ ids: ids, start: performance.now(), hold: !!hold });
+        window.CastleBuildingDropActive = true;
+        armFailsafe();
+        kick();
+      }
+      window.CastleDropSet = function (t) {
+        // Intro path. t is 0..1 progress. Called every frame by the reveal.
+        if (reduced) return;
+        if (!install()) return;
+        var ids = buildingIds();
+        if (!ids.length) { introHold = t <= 0; return; }
+        introHold = false;
+        setLift(ids, liftAt(Math.max(0, Math.min(1, t))));
+        window.CastleBuildingDropActive = t < 1;
+        if (t >= 1) clearAll();
+      };
+      window.CastleDropHold = function () {
+        if (reduced) return;
+        introHold = true;
+        install();
+        var ids = buildingIds();
+        if (ids.length) setLift(ids, LIFT);
+      };
+      window.CastleDropFinish = function () {
+        introHold = false;
+        clearAll();
+        markSeen();
+      };
+      function onData() {
+        var map = m();
+        if (!map || !map.getPitch) return;
+        install();
+        if (introHold && !reduced) {
+          var ids = buildingIds();
+          if (ids.length) setLift(ids, LIFT);
+        }
+        var pitch = 0;
+        try { pitch = map.getPitch(); } catch (e) {}
+        var now3d = pitch >= 35;
+        if (!now3d) {
+          in3d = false;
+          markSeen();
+          return;
+        }
+        if (!in3d) {
+          in3d = true;
+          // Tiles already present when the view becomes 3D stay grounded.
+          markSeen();
+          primed = true;
+          return;
+        }
+        if (!window.CastleMapRevealDone && !window.CastleSkipIntro) return;
+        if (reduced) { markSeen(); return; }
+        var ids2 = [];
+        var got = Object.create(null);
+        try {
+          var sc = map.style.sourceCaches.openmaptiles;
+          for (var k in sc._tiles) {
+            var t = sc._tiles[k];
+            if (!t || !t.buckets || !t.buckets['3d-buildings']) continue;
+            var c = t.tileID.canonical;
+            var key = c.z + '/' + c.x + '/' + c.y;
+            if (seen[key]) continue;
+            seen[key] = 1;
+            var fm = t.buckets['3d-buildings'].programConfigurations && t.buckets['3d-buildings'].programConfigurations._featureMap;
+            var list = fm && fm.ids;
+            if (!list) continue;
+            for (var n = 0; n < list.length; n++) {
+              var id = list[n];
+              if (got[id]) continue;
+              got[id] = 1;
+              ids2.push(id);
+            }
+          }
+        } catch (e) {}
+        if (ids2.length) startDrop(ids2, false);
+      }
+      function bind() {
+        var map = m();
+        if (!map || !map.on || map.__castleDropBound) return;
+        map.__castleDropBound = true;
+        map.on('sourcedata', onData);
+        map.on('idle', function () {
+          if (!active.length && !introHold) clearAll();
+        });
+        map.on('pitchend', onData);
+      }
+      var tries = 0;
+      (function wait() {
+        bind();
+        if (!m() || !m().on) { if (tries++ < 200) setTimeout(wait, 100); }
+      })();
+    })();
+
     function castlePrepareReveal() {
       if (castleRevealPrepared || window.CastleSkipIntro) return;
       castleRevealPrepared = true;
@@ -15377,6 +15595,7 @@ else CastleSplash.play();
         setDrop(0);
       }
       function setDrop(t) {
+        if (window.CastleDropSet) { window.CastleDropSet(t); return; }
         if (!bSaved || !m.getLayer('3d-buildings')) return;
         var H = bSaved.h;
         var B = bSaved.b === undefined || bSaved.b === null ? 0 : bSaved.b;
@@ -15413,8 +15632,13 @@ else CastleSplash.play();
       function restoreBuildings() {
         if (!bSaved || !m.getLayer('3d-buildings')) return;
         try {
-          m.setPaintProperty('3d-buildings', 'fill-extrusion-height', bSaved.h);
-          m.setPaintProperty('3d-buildings', 'fill-extrusion-base', bSaved.b === undefined ? null : bSaved.b);
+          // Keep the feature-state lift expression. Clearing state grounds every building
+          // without rewriting data-driven height/base, which would reload tiles.
+          if (window.CastleDropFinish) window.CastleDropFinish();
+          else {
+            m.setPaintProperty('3d-buildings', 'fill-extrusion-height', bSaved.h);
+            m.setPaintProperty('3d-buildings', 'fill-extrusion-base', bSaved.b === undefined ? null : bSaved.b);
+          }
           if (bOpacityHeld) {
             m.setPaintProperty('3d-buildings', 'fill-extrusion-opacity', bOpacitySaved === undefined ? null : bOpacitySaved);
             bOpacityHeld = false;
