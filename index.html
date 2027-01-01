@@ -14815,11 +14815,13 @@ else CastleSplash.play();
           // At zoom 14 the night buildings are fully transparent, so the drop cannot be seen.
           // Show them while they fall, then restore the normal opacity.
           window.CastleBuildingDropActive = true;
-          m.setPaintProperty('3d-buildings', 'fill-extrusion-opacity', 0.78);
+          if (m.getPaintProperty('3d-buildings', 'fill-extrusion-opacity') !== 0.78)
+            m.setPaintProperty('3d-buildings', 'fill-extrusion-opacity', 0.78);
           if (bColorSaved === null) {
             try { bColorSaved = m.getPaintProperty('3d-buildings', 'fill-extrusion-color'); } catch (e) { bColorSaved = undefined; }
           }
-          m.setPaintProperty('3d-buildings', 'fill-extrusion-color', '#C4B49A');
+          if (m.getPaintProperty('3d-buildings', 'fill-extrusion-color') !== '#C4B49A')
+            m.setPaintProperty('3d-buildings', 'fill-extrusion-color', '#C4B49A');
         } catch (e) {}
       }
       function restoreBuildings() {
@@ -14899,8 +14901,9 @@ else CastleSplash.play();
           finished = false;
           window.CastleMapRevealStarted = false;
           window.CastleMapRevealDone = false;
+          // hideGround only hides layers it has not seen; reset the layers drawn during warm-up too.
           hideGround();
-          if (bSaved) setDrop(0);
+          setGround(0);
           restoreBuildings();
           if (bSaved) setDrop(0);
           var resetDrawn = false;
