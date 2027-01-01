@@ -1237,6 +1237,7 @@
       '.cr-reset-btn.visible { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }',
       '.cr-reset-btn:active { transform: translate(-50%, 0) scale(0.96); }',
       '.cr-reset-veil { position: absolute; inset: 0; background: #0f0e0d; opacity: 0; pointer-events: none; z-index: 7; transition: opacity 0.28s ease; }',
+      '.cd-garage-open .cr-hud-lap, .cd-garage-open .cr-mini-map, .cd-garage-open .cr-drift-hud, .cd-garage-open .cr-reset-btn { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.15s ease; }',
       '.cr-drift-hud { position:absolute; top:calc(max(14px, env(safe-area-inset-top, 14px)) + 102px); left:20px; display:flex; align-items:baseline; gap:8px; color:#fffaf0; font:300 24px/1 "Inter", -apple-system, BlinkMacSystemFont, sans-serif; font-variant-numeric:tabular-nums; text-shadow:0 1px 4px rgba(25,30,30,.55); opacity:0; pointer-events:none; z-index:6; white-space:nowrap; }',
       '.cr-drift-label { font-size:10px; font-weight:300; letter-spacing:.12em; }',
       '.cr-drift-angle { font-size:16px; font-weight:300; }',
