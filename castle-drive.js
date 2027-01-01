@@ -2854,7 +2854,7 @@
     if (cap > GW_MAX) cap = GW_MAX;
     while (gw.spawn >= 1) { gw.spawn -= 1; if (gw.drops.length < cap) gwAddDrop(kind, 0); }
     var f = gwForward();
-    var bx = -f.x, by = -f.y; // drops are swept away from the direction of travel
+    var bx = f.x, by = f.y; // like the cockpit windshield, airflow drags drops up the screen (forward); reverse flips it
     var keep = 0;
     for (i = 0; i < gw.drops.length; i++) {
       var d = gw.drops[i];
@@ -2946,7 +2946,7 @@
       ctx.fillRect(0, 0, w, h);
     }
     if (!snow) {
-      // Trails behind beads, pointing back toward where the drop came from (direction of travel).
+      // Trails behind beads, pointing back toward where the drop came from.
       ctx.beginPath();
       var any = false;
       for (i = 0; i < gw.drops.length; i++) {
@@ -3007,8 +3007,10 @@
     if (kind === 'storm' && gw.flash > 0) {
       var ft = gw.flash;
       var fl = ft < 0.07 ? ft / 0.07 : ft < 0.18 ? 1 - (ft - 0.07) / 0.11 * 0.6 : ft < 0.26 ? 0.4 + (ft - 0.18) / 0.08 * 0.4 : Math.max(0, 0.8 * (1 - (ft - 0.26) / 0.44));
-      ctx.fillStyle = 'rgba(' + (night ? '255,236,200' : '255,250,235') + ',' + (fl * (night ? 0.24 : 0.30)).toFixed(3) + ')';
+      ctx.globalAlpha = fl * (night ? 0.24 : 0.30);
+      ctx.fillStyle = night ? 'rgb(255,236,200)' : 'rgb(255,250,235)';
       ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1;
     }
   }
   function updateGameWeather(now) {
