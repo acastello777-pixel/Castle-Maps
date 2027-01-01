@@ -723,6 +723,14 @@
     F.ema += (delta - F.ema) * (1 - Math.exp(-Math.min(delta, 250) / 100));
     if (F.ema > 28) F.slow += Math.min(delta, 250);
     else { F.slow = 0; return; }
+    // Very slow frames (well under ~18 fps) will not recover by trimming quality.
+    // End the show after ~0.2 s instead of spending ~2 s stepping through levels 1-3.
+    if (F.ema > 55 && F.slow >= 200) {
+      F.slow = 0;
+      F.level = 4;
+      F.severe = true;
+      return;
+    }
     if (F.slow < 500) return;
     F.slow = 0;
     F.level++;
@@ -1035,6 +1043,13 @@
       if (F.level >= 4) {
         // Still slow: fade out the current frame without drawing anything more.
         F.raf = 0;
+        if (F.severe) {
+          cv.style.transition = 'none';
+          cv.style.opacity = '0';
+          cv.style.display = 'none';
+          fwStop();
+          return;
+        }
         cv.style.opacity = '0';
         F.timer = setTimeout(function () { if (FW === F) fwStop(); }, 1300);
         return;
