@@ -281,6 +281,9 @@
   }
 
   function saveActiveToStorage() {
+    if (window.CastleLabelDensity) {
+      window.CastleLabelDensity.set(!!(activeState && activeState.labelDensity === 'fewer'));
+    }
     try {
       if (!activeState) localStorage.removeItem(ACTIVE_STYLE_KEY);
       else localStorage.setItem(ACTIVE_STYLE_KEY, JSON.stringify(activeState));
@@ -474,8 +477,15 @@
   }
   function resetPaintCache() { lastPaint = Object.create(null); }
 
+  function syncLabelDensity(m) {
+    if ((!m || (typeof map !== 'undefined' && m === map)) && window.CastleLabelDensity) {
+      window.CastleLabelDensity.set(!!(activeState && activeState.labelDensity === 'fewer'));
+    }
+  }
+
   function applyMap(m, force) {
     m = m || (typeof map !== 'undefined' ? map : null);
+    syncLabelDensity(m);
     if (!activeState || !m || !m.getStyle || !m.getStyle()) return;
     if (typeof isDrawMode !== 'undefined' && isDrawMode) return;
     if (force) resetPaintCache();
@@ -526,8 +536,20 @@
       ['motorway', 'trunk', 'primary', 'secondary'], majorLbl, 'tertiary', tertLbl, p.label];
     for (i = 0; i < b.streetLabels.length; i++) { lid = b.streetLabels[i]; setPaintFast(m, lid, 'text-color', streetColorExpr); setPaintFast(m, lid, 'text-halo-color', p.halo); setPaintFast(m, lid, 'text-halo-width', night ? 1.6 : 1.15); }
     var minorOp = density === 'fewer' ? 0 : (density === 'more' ? 1 : 0.85);
-    for (i = 0; i < b.minorLabels.length; i++) setPaintFast(m, b.minorLabels[i], 'text-opacity', minorOp);
-    var mainOp = density === 'fewer' ? 0.78 : 1;
+    for (i = 0; i < b.minorLabels.length; i++) {
+      var minorLayer = m.getLayer(b.minorLabels[i]);
+      var opacity = minorOp;
+      if (density === 'fewer' && minorLayer && minorLayer.sourceLayer === 'poi') {
+        opacity = ['case',['all',
+          ['in',['to-string',['coalesce',['get','class'],'']],['literal',['airport','aerodrome']]],
+          ['has','iata'],
+          ['any',['in','international',['downcase',['to-string',['coalesce',['get','name_en'],['get','name'],'']]]],
+                 ['in','intl',['downcase',['to-string',['coalesce',['get','name_en'],['get','name'],'']]]]]],1,0];
+      }
+      setPaintFast(m,b.minorLabels[i],'text-opacity',opacity);
+    }
+    // Keep the remaining important names fully readable in Fewer mode.
+    var mainOp = 1;
     for (i = 0; i < b.labels.length; i++) {
       if (b.minorLabels.indexOf(b.labels[i]) === -1) setPaintFast(m, b.labels[i], 'text-opacity', mainOp);
     }
@@ -1469,6 +1491,7 @@
   }
 
   activeState = loadActiveFromStorage();
+  syncLabelDensity();
   syncMenuSubtitle();
   if (activeState && typeof mapReady !== 'undefined' && mapReady) applyNow(true);
 
