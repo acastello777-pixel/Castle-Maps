@@ -6367,10 +6367,19 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     for(const k of ['alex','wife']){
       const coat=$('camp-coat-'+k),breath=$('camp-breath-'+k),body=$('camp-'+k+'-body');
       if(!coat)continue;
+      if(body&&screen.dataset.crew==='custom'){
+        const cc=body.getAttribute('data-crew-color');
+        if(cc&&coat.dataset.crewColor!==cc){
+          const def=k==='alex'?'#5B7890':'#C6A078';
+          coat.dataset.crewColor=cc;
+          if(!coat.dataset.coatColor)coat.dataset.coatColor=coat.firstElementChild.getAttribute('fill');
+          coat.firstElementChild.setAttribute('fill',cc===def?coat.dataset.coatColor:cc);
+        }
+      }
       if(!cold){setShown(coat,false);setShown(breath,false);if(body&&body.dataset.wxShiver){body.dataset.wxShiver='';}continue;}
       const sh=reduced?0:Math.sin(a*30+(k==='wife'?1.3:0))*4.2*(1-smooth(seg(t,coatT0,coatT1)))*smooth(seg(t,shiverT0-.3,shiverT0));
       const cq=reduced?1:easeOut(seg(t,coatT0+(k==='wife'?.08:0),coatT1+(k==='wife'?.08:0)));
-      setShown(coat,cq>0);
+      setShown(coat,cq>0&&!(screen.dataset.crew==='custom'&&body&&body.hasAttribute('data-crew-own-choice')));
       if(cq>0){
         tf(coat,'translate(0 '+fmt((1-cq)*-26)+') scale('+fmt(mix(.8,1,cq))+' '+fmt(mix(.55,1,cq))+')');
         coat.style.transformOrigin='0px -60px';
@@ -35432,7 +35441,7 @@ function applySplash(crew){
  var day=screen.dataset.pose!=='night';
  var L=day?LAY.day:LAY.night;
  var ppl=crew.people,pets=crew.pets;
- var busy=!day&&ppl.slice(0,2).some(function(p){return !!p.habit;});
+ var busy=!day&&ppl.slice(0,2).some(function(p){return !!p.habit||!!p.wear||p.height!=='average';});
  var slots=[['alex','cm-cowboy'],['wife','cm-wife']];
  slots.forEach(function(s,i){
   var el=$(s[1]);if(!el)return;
@@ -35468,6 +35477,7 @@ function applySplash(crew){
   // Final wrapper ids were stripped; its visibility is restored below.
   c.removeAttribute('data-crew-flip');
   if(i===3)c.setAttribute('data-crew-flip','1');
+  if(i===2&&day)c.setAttribute('data-crew-seated','1');
   restylePerson(c,ppl[i],i===2?'alex':'wife');
   var q=L.p[i],n4=ppl.length>3;
   var w=document.createElementNS(NS,'g');
@@ -35705,23 +35715,57 @@ function hatArt(p){
  if(h==='headphones')return '<g class="crew-hat"><path d="M-13 -130 Q-14.5 -150 0 -150.5 Q14.5 -150 13 -130" fill="none" stroke="#2B2A2E" stroke-width="2.2" stroke-linecap="round"/><rect x="-15.2" y="-133" width="4.6" height="8.5" rx="2.2" fill="#3B3A40" '+o+'/><rect x="10.6" y="-133" width="4.6" height="8.5" rx="2.2" fill="#3B3A40" '+o+'/></g>';
  return '';
 }
-function wearArt(p,slot){
+function wearArt(p,slot,seated){
  var w=p.wear;if(!w)return '';
- var top=OUTFITS[p.outfit],dk=shade(top,-.28),lt=shade(top,.35),o='stroke="#3D3027" stroke-width="1" stroke-linejoin="round"',s='';
- if(slot==='alex'){
-  var body='M-6 -110 Q-19 -109 -22 -100 L-20 -62 Q0 -57 21 -62 L22 -100 Q18 -109 6 -110 Z';
-  if(w==='hoodie')s='<path d="'+body+'" fill="'+top+'" '+o+'/><path d="M-7 -110 Q0 -103 7 -110 Q5 -104 0 -103 Q-5 -104 -7 -110 Z" fill="'+dk+'" stroke="none"/><path d="M-3 -105 L-3.5 -96 M3 -105 L3.5 -96" stroke="'+lt+'" stroke-width="1"/><circle cx="-3.6" cy="-95.5" r=".8" fill="'+lt+'" stroke="none"/><circle cx="3.6" cy="-95.5" r=".8" fill="'+lt+'" stroke="none"/><path d="M-12 -74 Q0 -77 12 -74 L12 -64 Q0 -62 -12 -64 Z" fill="none" stroke="'+dk+'" stroke-width=".9"/>';
-  else if(w==='flannel')s='<path d="'+body+'" fill="'+top+'" '+o+'/><g stroke="'+dk+'" stroke-width="1.3" opacity=".75"><path d="M-21 -96 L21 -96 M-21 -84 L21 -84 M-21 -72 L20 -72"/><path d="M-12 -108 L-11 -60 M0 -104 L0 -59 M12 -108 L11 -60"/></g><path d="M-6 -110 L-11 -102 L-4 -98 L-2 -108 M6 -110 L11 -102 L4 -98 L2 -108 Z" fill="'+lt+'" '+o+'/><path d="M0 -98 L0 -60" stroke="'+dk+'" stroke-width=".7"/>';
-  else if(w==='jacket')s='<path d="'+body+'" fill="'+top+'" '+o+'/><path d="M-5 -109 L5 -109 L6 -61 L-5 -61 Z" fill="#EEE2C9" stroke="none"/><path d="M-7 -110 L-12 -101 L-5 -96 L-5 -109 M7 -110 L12 -101 L5 -96 M-17 -91 L-8 -91 L-8 -84 L-12 -81 L-17 -84 Z M9 -91 L18 -91 L18 -84 L13 -81 L9 -84 Z" fill="none" stroke="#E4D8C0" stroke-width=".85"/><path d="M0 -101 v.5 M0 -91 v.5 M0 -81 v.5 M0 -71 v.5" stroke="#6D5845" stroke-width="1.5"/>';
-  else if(w==='dress')s='<path d="M-6 -110 Q-19 -109 -22 -100 L-20 -70 L-27 -30 Q0 -25 27 -30 L20 -70 L22 -100 Q18 -109 6 -110 Z" fill="'+top+'" '+o+'/><path d="M-6 -110 Q0 -104 6 -110" fill="none" stroke="'+lt+'" stroke-width="1.2"/><path d="M-20 -70 Q0 -66 20 -70" fill="none" stroke="'+dk+'" stroke-width=".9"/><path d="M-24 -36 Q0 -31 24 -36" fill="none" stroke="'+lt+'" stroke-width=".8" opacity=".8"/>';
- } else {
-  var wb='M-20 -99 Q-7 -99 4 -105 L13 -111 Q23 -108 26 -97 L29 -72 Q13 -68 -5 -69 L-27 -72 Q-28 -83 -25 -94 Z';
-  if(w==='hoodie')s='<path d="M-17 -104 Q-4 -110 5 -110 Q16 -110 22 -103 L26 -97 L29 -72 Q13 -68 -5 -69 L-27 -72 Q-28 -83 -25 -94 Z" fill="'+top+'" '+o+'/><path d="M-8 -108 Q0 -101 9 -108 Q4 -103 0 -103 Q-4 -104 -8 -108 Z" fill="'+dk+'" stroke="none"/><path d="M-2 -104 L-2.5 -96 M4 -104 L4.5 -96" stroke="'+lt+'" stroke-width="1"/><path d="M-14 -80 Q0 -83 16 -80 L16 -72 Q0 -70 -14 -72 Z" fill="none" stroke="'+dk+'" stroke-width=".9"/>';
-  else if(w==='flannel')s='<path d="M-17 -104 Q-4 -110 5 -110 Q16 -110 22 -103 L26 -97 L29 -72 Q13 -68 -5 -69 L-27 -72 Q-28 -83 -25 -94 Z" fill="'+top+'" '+o+'/><g stroke="'+dk+'" stroke-width="1.3" opacity=".75"><path d="M-27 -94 L27 -95 M-27 -82 L28 -83"/><path d="M-14 -104 L-15 -70 M0 -108 L0 -69 M14 -106 L15 -70"/></g><path d="M-5 -109 L-10 -101 L-2 -99 L0 -108 M6 -109 L12 -102 L4 -99 L2 -108 Z" fill="'+lt+'" '+o+'"/>';
-  else if(w==='jacket')s='<path d="M-17 -104 Q-4 -110 5 -110 Q16 -110 22 -103 L26 -97 L29 -72 Q13 -68 -5 -69 L-27 -72 Q-28 -83 -25 -94 Z" fill="'+top+'" '+o+'/><path d="M-4 -109 L4 -109 L5 -69 L-4 -69 Z" fill="#EEE2C9" stroke="none"/><path d="M-5 -109 L-11 -101 L-4 -97 M5 -109 L12 -101 L5 -97" fill="none" stroke="#E4D8C0" stroke-width=".9"/><path d="M0 -100 v.5 M0 -90 v.5 M0 -80 v.5" stroke="#6D5845" stroke-width="1.5"/>';
-  else if(w==='dress')s='<path d="'+wb+'" fill="'+top+'" '+o+'/><path d="M-27 -72 Q-30 -52 -33 -34 Q0 -28 32 -34 Q30 -52 29 -72 Q13 -68 -5 -69 Z" fill="'+top+'" '+o+'/><path d="M-30 -40 Q0 -34 29 -40" fill="none" stroke="'+lt+'" stroke-width=".8" opacity=".8"/>';
+ var top=OUTFITS[p.outfit],dk=shade(top,-.34),lt=shade(top,.55),o='stroke="#3D3027" stroke-width="1" stroke-linejoin="round"',s='';
+ var body='M-6 -110 Q-19 -109 -22 -100 L-20 -62 Q0 -57 21 -62 L22 -100 Q18 -109 6 -110 Z';
+ if(w==='hoodie'){
+  s='<path d="M-8 -112 Q-17 -114 -17 -106 Q-15 -98 -7 -98 L7 -98 Q15 -98 17 -106 Q17 -114 8 -112 Z" fill="'+dk+'" '+o+'/>'+
+   '<path d="'+body+'" fill="'+top+'" '+o+'/>'+
+   '<path d="M-12 -111 Q-11 -98 0 -97 Q11 -98 12 -111 Q7 -106 0 -106 Q-7 -106 -12 -111 Z" fill="'+dk+'" '+o+'/>'+
+   '<path d="M-3.5 -102 L-4 -89 M3.5 -102 L4 -89" fill="none" stroke="#F4EBDD" stroke-width="1.5" stroke-linecap="round"/>'+
+   '<path d="M-8 -82 L8 -82 L15 -72 L14 -65 Q0 -63 -14 -65 L-15 -72 Z" fill="'+shade(top,-.12)+'" stroke="'+dk+'" stroke-width="1.1"/>'+
+   '<path d="M-20 -66 Q0 -61 21 -66 L21 -62 Q0 -57 -20 -62 Z" fill="'+dk+'" stroke="none"/>';
+ }else if(w==='flannel'){
+  s='<path d="'+body+'" fill="'+top+'" '+o+'/>'+
+   '<path d="M-21 -99 L21 -99 L21 -95 L-21 -95 Z M-21 -87 L21 -87 L21 -83 L-21 -83 Z M-20 -75 L20 -75 L21 -71 L-20 -71 Z M-14 -107 L-10 -108 L-10 -60 L-14 -61 Z M-2 -108 L2 -108 L2 -59 L-2 -59 Z M10 -108 L14 -107 L14 -61 L10 -60 Z" fill="'+dk+'" opacity=".8" stroke="none"/>'+
+   '<path d="M-21 -91 L21 -91 M-21 -79 L21 -79 M-20 -67 L20 -67 M-6 -106 L-6 -60 M6 -106 L6 -60" fill="none" stroke="'+lt+'" stroke-width=".65" opacity=".85"/>'+
+   '<path d="M-6 -110 L-12 -102 L-5 -96 L0 -104 L5 -96 L12 -102 L6 -110 L0 -105 Z" fill="#F1E6CF" '+o+'/>'+
+   '<path d="M-17 -90 L-6 -90 L-6 -83 L-11.5 -80 L-17 -83 Z M6 -90 L17 -90 L17 -83 L11.5 -80 L6 -83 Z" fill="'+top+'" stroke="'+dk+'" stroke-width=".9"/>'+
+   '<path d="M0 -94 v1 M0 -82 v1 M0 -70 v1" stroke="#F1E6CF" stroke-width="1.8" stroke-linecap="round"/>';
+ }else if(w==='jacket'){
+  // Padded hiking jacket: contrasting fur collar and full-length zip.
+  s='<path d="M-6 -110 Q-21 -110 -24 -99 L-22 -60 Q0 -55 23 -60 L24 -99 Q21 -110 6 -110 Z" fill="'+top+'" '+o+'/>'+
+   '<path d="M-22 -89 Q0 -85 23 -89 M-22 -78 Q0 -74 23 -78 M-22 -67 Q0 -63 23 -67" fill="none" stroke="'+dk+'" stroke-width="1.8"/>'+
+   '<path d="M0 -101 L0 -58" stroke="#3D3027" stroke-width="1.5"/><path d="M2 -97 L2 -91" stroke="#F1E6CF" stroke-width="2" stroke-linecap="round"/>'+
+   '<path d="M-7 -111 Q-18 -112 -18 -104 Q-14 -97 -6 -100 L0 -96 L6 -100 Q14 -97 18 -104 Q18 -112 7 -111 Q0 -106 -7 -111 Z" fill="#EADBC0" '+o+'/>'+
+   '<path d="M-17 -86 L-11 -79 M17 -86 L11 -79" stroke="#EADBC0" stroke-width="1.6" stroke-linecap="round"/>'+
+   '<path d="M-22 -62 Q0 -57 23 -62" fill="none" stroke="'+dk+'" stroke-width="3"/>';
+ }else if(w==='dress'){
+  var hem=seated?-48:-33;
+  s='<path d="M-6 -110 Q-17 -109 -20 -101 L-16 -85 L-28 '+hem+' Q0 '+(hem+6)+' 29 '+hem+' L17 -85 L21 -101 Q17 -109 6 -110 Z" fill="'+top+'" '+o+'/>'+
+   '<path d="M-7 -110 Q-5 -100 0 -99 Q6 -100 7 -110" fill="#F1E6CF" stroke="'+dk+'" stroke-width=".8"/>'+
+   '<path d="M-16 -87 Q0 -84 17 -87 L17 -82 Q0 -79 -16 -82 Z" fill="'+dk+'" stroke="none"/>'+
+   '<path d="M-7 -78 L-12 '+(hem-5)+' M7 -78 L13 '+(hem-5)+' M0 -77 L0 '+(hem-3)+'" fill="none" stroke="'+dk+'" stroke-width=".85" opacity=".65"/>'+
+   '<path d="M-27 '+(hem-5)+' Q0 '+(hem+1)+' 28 '+(hem-5)+'" fill="none" stroke="#F1E6CF" stroke-width="1.3"/>'+
+   '<circle cx="-16" cy="-62" r="1.2" fill="#F1E6CF"/><circle cx="17" cy="-57" r="1.2" fill="#F1E6CF"/><circle cx="-3" cy="-50" r="1.2" fill="#F1E6CF"/><circle cx="9" cy="-68" r="1.2" fill="#F1E6CF"/>';
  }
+ if(s&&slot==='wife')s='<g transform="translate(1 0) scale(1.25 1)">'+s+'</g>';
  return s?'<g class="crew-wear" data-wear="'+w+'">'+s+'</g>':'';
+}
+function wearAnchor(par,face){
+ // Put new clothing directly over the original torso, behind the neck and front arms.
+ var kids=Array.from(par.children),start=-1;
+ for(var i=0;i<kids.length;i++){var d=kids[i].getAttribute('d')||'';if(d.indexOf('M-6 -110')===0||d.indexOf('M-20 -99')===0){start=i;break;}}
+ if(start<0)return face;
+ for(var j=start+1;j<kids.length;j++){
+  var n=kids[j],nd=n.getAttribute('d')||'';
+  if(n===face)return face;
+  if(/^(M18 -101|M23 -101|M-21 -95|M0 -117)/.test(nd))return n;
+  if(n.localName==='g'&&(n.id.indexOf('rig')>=0||/^(camp-rig)/.test(n.id)))return n;
+  if(n.localName==='g'&&!n.classList.contains('crew-plus'))return n;
+ }
+ return face;
 }
 function clearPose(root){
  if(!root)return;
@@ -35833,13 +35877,27 @@ function plusPersonArt(root,p,slot,idx){
  applyHeightTo(root,p);
  var h=headInfo(root);if(!h.face)return;
  var sleep=!!(root.closest&&root.closest('#camp-sleep-tent'));
+ var cb=[];
+ if(/^(pv-)?camp-(alex|wife)-body$/.test(root.id))cb.push(root);
+ root.querySelectorAll('[id$="camp-alex-body"],[id$="camp-wife-body"]').forEach(function(n){cb.push(n);});
+ cb.forEach(function(body){
+  if(p.wear||p.habit)body.setAttribute('data-crew-own-choice','1');else body.removeAttribute('data-crew-own-choice');
+  body.setAttribute('data-crew-color',OUTFITS[p.outfit]);
+ });
  h.faces.forEach(function(face,fi){
   var par=face.parentNode;
   if(!sleep&&fi===0){
-   var wa=wearArt(p,slot);
-   if(wa){var wg=svgEl(wa);wg.firstChild.classList.add('crew-plus');par.insertBefore(wg.firstChild,face);}
-   // Night cuddle keeps its shared blanket and arms; settled people hold their own props.
+   var seated=/translate\(0 3[02]\)$/.test(par.getAttribute('transform')||'')||root.getAttribute('data-crew-seated')==='1';
+   var wa=wearArt(p,slot,seated);
    var cuddle=!!(root.closest&&root.closest('#camp-cuddle'));
+   // The cuddle overlay is only a second head; the body below already wears the outfit.
+   if(cuddle)wa='';
+   if(wa){var wg=svgEl(wa);wg.firstChild.classList.add('crew-plus');
+    par.insertBefore(wg.firstChild,wearAnchor(par,face));
+    par.querySelectorAll(':scope > path').forEach(function(n){if((n.getAttribute('d')||'').indexOf('M-3 -109 Q1 -104 5 -109')===0||(n.getAttribute('d')||'')==='M-12 -69 L12 -69 L12 -63 L-12 -63 Z')hidePose(n);});
+    par.querySelectorAll(':scope > rect').forEach(function(n){if(n.getAttribute('x')==='-3'&&n.getAttribute('y')==='-70')hidePose(n);});
+   }
+   // Night cuddle keeps its shared blanket and arms; settled people hold their own props.
    // Sit upright when occupied with a prop at night.
    if(!cuddle&&p.habit&&par.getAttribute('transform')==='rotate(-10 0 -32) translate(0 32)'){
     par.setAttribute('data-crew-pose-tf',par.getAttribute('transform'));
