@@ -198,6 +198,125 @@
     });
     return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
   }
+
+  // --- mbcolors: perceptual color (OKLCH) + guaranteed-contrast detail colors ---
+  function _lin(c) { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+  function _gam(c) { return 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055); }
+  function hexToOklch(hex) {
+    var rgb = hexToRgb(hex), r = _lin(rgb[0]), g = _lin(rgb[1]), b = _lin(rgb[2]);
+    var l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    var m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    var s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    var L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+    var A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+    var B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+    return [L, Math.sqrt(A * A + B * B), (Math.atan2(B, A) * 180 / Math.PI + 360) % 360];
+  }
+  function _oklchRaw(L, C, h) {
+    var a = C * Math.cos(h * Math.PI / 180), b = C * Math.sin(h * Math.PI / 180);
+    var l_ = L + 0.3963377774 * a + 0.2158037573 * b, m_ = L - 0.1055613458 * a - 0.0638541728 * b, s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+    var l = l_ * l_ * l_, m = m_ * m_ * m_, s = s_ * s_ * s_;
+    return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s];
+  }
+  function oklchToHex(L, C, h) {
+    L = Math.max(0, Math.min(1, L));
+    var c = Math.max(0, C), rgb = _oklchRaw(L, c, h), i = 0;
+    while (i < 28 && (rgb[0] < -0.0005 || rgb[1] < -0.0005 || rgb[2] < -0.0005 || rgb[0] > 1.0005 || rgb[1] > 1.0005 || rgb[2] > 1.0005)) { c *= 0.92; rgb = _oklchRaw(L, c, h); i++; }
+    return rgbToHex(_gam(Math.max(0, Math.min(1, rgb[0]))), _gam(Math.max(0, Math.min(1, rgb[1]))), _gam(Math.max(0, Math.min(1, rgb[2]))));
+  }
+  function contrastRatio(a, b) {
+    var x = luminance(a), y = luminance(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  }
+  // Shift a color's perceptual lightness by dL, keeping hue.
+  function shiftL(hex, dL, chromaScale) {
+    var o = hexToOklch(hex);
+    return oklchToHex(o[0] + dL, o[1] * (chromaScale == null ? 1 : chromaScale), o[2]);
+  }
+  // Detail color derived from `base` whose visible result (after opacity over `base`)
+  // keeps >= minCr contrast against base and every color in `against`.
+  // Preferred direction first, then the other; if unreachable, best worst-case candidate.
+  function detailColor(base, against, minCr, preferLighter, opacity) {
+    var op = opacity == null ? 1 : opacity;
+    against = against || [];
+    function score(cand) {
+      var shown = op < 1 ? mixHex(base, cand, op) : cand;
+      var sc = contrastRatio(shown, base);
+      for (var k = 0; k < against.length; k++) sc = Math.min(sc, contrastRatio(shown, against[k]));
+      return sc;
+    }
+    var dirs = preferLighter ? [1, -1] : [-1, 1];
+    var best = base, bestScore = score(base);
+    var baseL = hexToOklch(base)[0];
+    for (var d = 0; d < 2; d++) {
+      for (var step = 1; step <= 70; step++) {
+        var target = baseL + dirs[d] * step * 0.012;
+        var cand = shiftL(base, dirs[d] * step * 0.012);
+        var sc = score(cand);
+        if (sc >= minCr) return cand;
+        if (sc > bestScore + 1e-6) { bestScore = sc; best = cand; }
+        if (target > 1.0 || target < 0.0) break;
+      }
+    }
+    return best;
+  }
+  // Keep an existing detail color when it already has enough contrast; otherwise strengthen it.
+  function ensureDetail(existing, base, against, minCr, preferLighter, opacity) {
+    var op = opacity == null ? 1 : opacity;
+    var shown = op < 1 ? mixHex(base, existing, op) : existing;
+    var sc = contrastRatio(shown, base);
+    for (var k = 0; k < (against || []).length; k++) sc = Math.min(sc, contrastRatio(shown, against[k]));
+    if (sc >= minCr) return existing;
+    return detailColor(base, against, minCr, preferLighter, op);
+  }
+
+  // Usable lightness ranges (OKLCH L) per element and map character.
+  // dark = night mode, or a dark day preset (Blueprint / Futuristic).
+  var LIGHT_RANGES = {
+    dark:  { fill: [0.15, 0.47], road: [0.30, 0.84], label: [0.66, 0.97] },
+    light: { fill: [0.62, 0.95], road: [0.26, 0.76], label: [0.16, 0.52] }
+  };
+  function rangeGroup(key) {
+    if (key === 'label') return 'label';
+    if (key === 'major' || key === 'minor') return 'road';
+    return 'fill';
+  }
+  function darkCharacter(night) {
+    if (night) return true;
+    var preset = PRESET_MAP[activeState ? activeState.preset : 'classic'] || PRESET_MAP.classic;
+    return hexToOklch(preset.day.land)[0] < 0.52;
+  }
+  function lightnessRange(key, night) {
+    return LIGHT_RANGES[darkCharacter(night) ? 'dark' : 'light'][rangeGroup(key)];
+  }
+  function sliderFromColor(hex, key, night) {
+    var rg = lightnessRange(key, night), L = hexToOklch(hex)[0];
+    var t = (L - rg[0]) / (rg[1] - rg[0]);
+    return Math.round(Math.max(0, Math.min(1, t)) * 100);
+  }
+  // Chroma follows lightness the way the old HSL slider did (saturation held),
+  // so a tinted near-black park turns into a soft green, not gray, as it lightens.
+  // True grays (chroma ~0) stay gray.
+  function chromaAtLightness(C0, L0, L) {
+    if (C0 < 0.003) return C0;
+    var f = function(L) { return Math.max(0.06, 1 - Math.abs(2 * L - 1)); };
+    var c = C0 * f(L) / f(L0);
+    return Math.max(C0 * 0.6, Math.min(c, Math.max(C0, 0.11)));
+  }
+  function colorFromSlider(pct, key, night, baseHex) {
+    var rg = lightnessRange(key, night);
+    var L = rg[0] + (rg[1] - rg[0]) * Math.max(0, Math.min(100, pct)) / 100;
+    var o = hexToOklch(baseHex);
+    return oklchToHex(L, chromaAtLightness(o[1], o[0], L), o[2]);
+  }
+  // Swatches: keep hue, move lightness into the usable range so every swatch looks right in this mode.
+  function swatchForMode(sw, key, night) {
+    var rg = lightnessRange(key, night), o = hexToOklch(sw);
+    if (o[0] >= rg[0] - 0.005 && o[0] <= rg[1] + 0.005) return normHex(sw);
+    var L = rg[0] + Math.max(0, Math.min(1, o[0])) * (rg[1] - rg[0]);
+    return oklchToHex(L, o[1], o[2]);
+  }
+
   function adaptColorForMode(hex, key, targetNight) {
     var hsl = hexToHsl(hex);
     if (key === 'label') {
@@ -323,8 +442,57 @@
     return activeState;
   }
 
+
+  // --- mbcolors: derive detail colors with guaranteed contrast ---
+  var TREE_OPACITY = 0.8;
+  var MIN_TREE = 1.8, MIN_WALK = 1.45, MIN_EDGE = 1.38, MIN_BLDG_LINE = 1.32, MIN_CASE = 1.45, MIN_LABEL = 4.5;
+  function deriveDetails(p, night, edited) {
+    var dark = luminance(p.land) < 0.3;
+    // trees: lighter than the park on dark parks, darker on light parks; flip at extremes
+    var parkL = hexToOklch(p.park)[0];
+    var treePref = parkL < 0.62;
+    var tree0 = mixHex(p.park, p.label, 0.15);
+    p.tree = ensureDetail(tree0, p.park, [], MIN_TREE, treePref, TREE_OPACITY);
+    var walk0 = mixHex(p.park, p.land, 0.48);
+    p.park2 = ensureDetail(walk0, p.park, [], MIN_WALK, treePref, 1);
+    // park edge: contrast with the park itself, and with land when the park sits close to land
+    var parkShown = night ? mixHex(p.land, p.park, 0.68) : mixHex(p.land, p.park, 0.85);
+    var parkNearLand = contrastRatio(parkShown, p.land) < 1.2;
+    p.parkEdge = detailColor(p.park, parkNearLand ? [p.land] : [], MIN_EDGE, treePref, 1);
+    if (parkNearLand && contrastRatio(p.parkEdge, p.land) < 1.2) {
+      p.parkEdge = detailColor(p.park, [p.land], 1.22, treePref, 1);
+    }
+    // water edge
+    var waterL = hexToOklch(p.water)[0];
+    var waterNearLand = contrastRatio(p.water, p.land) < 1.2;
+    p.waterEdge = detailColor(p.water, waterNearLand ? [p.land] : [], MIN_EDGE, waterL < 0.62, 1);
+    // building outline + 3D side
+    var bldgPref = hexToOklch(p.bldg)[0] < 0.6 ? true : false;
+    p.bldgLine = ensureDetail(p.bldgLine || p.bldg, p.bldg, [], MIN_BLDG_LINE, bldgPref, 1);
+    if (contrastRatio(p.bldg3d || p.bldg, p.bldg) < 1.06) {
+      p.bldg3d = detailColor(p.bldg, [], 1.08, !bldgPref, 1);
+    }
+    // road casings: separate the road from the land
+    p.roadCase = ensureDetail(p.roadCase || p.land, p.major, [], MIN_CASE, luminance(p.major) < 0.4, 1);
+    p.motCase = ensureDetail(p.motCase || p.land, p.mot, [], MIN_CASE, luminance(p.mot) < 0.4, 1);
+    // minor roads: only rescue them when the user recolored them into the land
+    if (edited && edited.minor && contrastRatio(p.minor, p.land) < 1.3) {
+      p.minor = detailColor(p.minor, [p.land], 1.3, hexToOklch(p.land)[0] < 0.6, 1);
+    }
+    // labels: halo must contrast with the label text
+    var halo = p.halo || p.land;
+    if (contrastRatio(p.label, halo) < MIN_LABEL) {
+      halo = detailColor(p.label, [], MIN_LABEL, luminance(p.label) < 0.4, 1);
+    }
+    p.halo = halo;
+    if (contrastRatio(p.waterLabel || p.label, p.halo) < 3) {
+      p.waterLabel = detailColor(p.halo, [], 3.2, luminance(p.halo) < 0.4, 1);
+    }
+    return p;
+  }
+
   function resolvePaletteForState(st, night) {
-    if (!st) return Object.assign({}, PRESET_MAP.classic[night ? 'night' : 'day']);
+    if (!st) return deriveDetails(Object.assign({}, PRESET_MAP.classic[night ? 'night' : 'day']), night, {});
     var preset = PRESET_MAP[st.preset] || PRESET_MAP.classic;
     var p = Object.assign({}, preset[night ? 'night' : 'day']);
     var ov = st.overrides || {};
@@ -366,7 +534,7 @@
     if (minorOv) p.minor = minorOv;
     var labelOv = getOv('label');
     if (labelOv) p.label = labelOv;
-    return p;
+    return deriveDetails(p, night, { park: !!parkOv, water: !!waterOv, bldg: !!bldgOv, major: !!majorOv, minor: !!minorOv, land: !!landOv, label: !!labelOv });
   }
 
   function getResolvedPalette(forNight) {
@@ -495,9 +663,9 @@
 
     var i, lid;
     for (i = 0; i < b.bg.length; i++) setPaintFast(m, b.bg[i], 'background-color', p.land);
-    for (i = 0; i < b.water.length; i++) { setPaintFast(m, b.water[i], 'fill-color', p.water); setPaintFast(m, b.water[i], 'fill-outline-color', p.water); }
-    for (i = 0; i < b.waterway.length; i++) setPaintFast(m, b.waterway[i], 'line-color', p.water);
-    for (i = 0; i < b.park.length; i++) { setPaintFast(m, b.park[i], 'fill-color', p.park); setPaintFast(m, b.park[i], 'fill-opacity', night ? 0.68 : 0.85); }
+    for (i = 0; i < b.water.length; i++) { setPaintFast(m, b.water[i], 'fill-color', p.water); setPaintFast(m, b.water[i], 'fill-outline-color', p.waterEdge || p.water); }
+    for (i = 0; i < b.waterway.length; i++) setPaintFast(m, b.waterway[i], 'line-color', contrastRatio(p.water, p.land) < 1.2 ? (p.waterEdge || p.water) : p.water);
+    for (i = 0; i < b.park.length; i++) { setPaintFast(m, b.park[i], 'fill-color', p.park); setPaintFast(m, b.park[i], 'fill-opacity', night ? 0.68 : 0.85); setPaintFast(m, b.park[i], 'fill-outline-color', p.parkEdge || p.park); }
     var fillOp = isNav ? Math.min(bldgOp, 0.28) : bldgOp;
     for (i = 0; i < b.bldg.length; i++) {
       setPaintFast(m, b.bldg[i], 'fill-color', p.bldg);
@@ -843,11 +1011,11 @@
       '<defs><filter id="cbPinShadow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000" flood-opacity=".3"/></filter>',
       '<mask id="cbMinorMask" maskUnits="userSpaceOnUse" x="-550" y="-300" width="1650" height="1700"><rect x="-550" y="-300" width="1650" height="1700" fill="#fff"/>'+clip+'</mask></defs>',
       '<rect id="cbTownLand" x="-2000" y="-2000" width="5000" height="5000" class="cbp-f-land" fill="'+PRESET_MAP.classic.day.land+'"/>',
-      '<path d="'+parkPath+'" class="cbp-f-park"/>',
+      '<path d="'+parkPath+'" class="cbp-f-park cbp-s-parkEdge" stroke-width="1.3" stroke-linejoin="round"/>',
       '<path d="'+parkWalks+'" fill="none" class="cbp-s-park2" stroke-width="3.2" stroke-linecap="round"/>',
-      '<path d="'+trees+'" class="cbp-f-tree" opacity=".65"/>',
-      '<ellipse cx="58" cy="142" rx="37" ry="23" transform="rotate(-18 58 142)" class="cbp-f-water"/>',
-      '<polygon points="'+leftBank.concat(rightBank).join(' ')+'" class="cbp-f-water"/>',
+      '<path d="'+trees+'" class="cbp-f-tree" opacity="' + TREE_OPACITY + '"/>',
+      '<ellipse cx="58" cy="142" rx="37" ry="23" transform="rotate(-18 58 142)" class="cbp-f-water cbp-s-waterEdge" stroke-width="1.3"/>',
+      '<polygon points="'+leftBank.concat(rightBank).join(' ')+'" class="cbp-f-water cbp-s-waterEdge" stroke-width="1.3" stroke-linejoin="round"/>',
       '<g mask="url(#cbMinorMask)">'+road(minor,'roadCase',5.4)+road(minor,'minor',3.2)+'</g>',
       road(major,'roadCase',10)+road(major,'major',6.8),
       road(hwPath,'motCase',16)+road(hwPath,'mot',11.5),
@@ -918,11 +1086,13 @@
     var colors=Object.assign({},p,{
       bldg3d:p.bldg3d||p.bldg,
       bldgLine:p.bldgLine||p.bldg,
-      park2:mixHex(p.park,p.land,.48),
-      tree:mixHex(p.park,p.label,.15)
+      park2:p.park2 || mixHex(p.park,p.land,.48),
+      tree:p.tree || mixHex(p.park,p.label,.15),
+      parkEdge:p.parkEdge || p.park,
+      waterEdge:p.waterEdge || p.water
     });
     var css=[];
-    ['land','water','park','park2','tree','bldgLine','bldg3d','mot','motCase','major','minor','roadCase','label','halo','waterLabel','accent','surface','routeCase'].forEach(function(k){
+    ['land','water','park','park2','tree','parkEdge','waterEdge','bldgLine','bldg3d','mot','motCase','major','minor','roadCase','label','halo','waterLabel','accent','surface','routeCase'].forEach(function(k){
       css.push('--p-'+k+':'+colors[k]);
     });
     townPaintNodes.svg.setAttribute('style',css.join(';'));
@@ -1083,7 +1253,7 @@
       '#castleBuilderSheet .cbp-f-water{fill:var(--p-water)} #castleBuilderSheet .cbp-s-water{stroke:var(--p-water)}',
       '#castleBuilderSheet .cbp-f-park{fill:var(--p-park)} #castleBuilderSheet .cbp-s-park{stroke:var(--p-park)}',
       '#castleBuilderSheet .cbp-f-park2{fill:var(--p-park2)} #castleBuilderSheet .cbp-s-park2{stroke:var(--p-park2)}',
-      '#castleBuilderSheet .cbp-f-tree{fill:var(--p-tree)} #castleBuilderSheet .cbp-s-tree{stroke:var(--p-tree)}',
+      '#castleBuilderSheet .cbp-s-parkEdge{stroke:var(--p-parkEdge)} #castleBuilderSheet .cbp-s-waterEdge{stroke:var(--p-waterEdge)} #castleBuilderSheet .cbp-f-tree{fill:var(--p-tree)} #castleBuilderSheet .cbp-s-tree{stroke:var(--p-tree)}',
       '#castleBuilderSheet .cbp-f-bldgLine{fill:var(--p-bldgLine)} #castleBuilderSheet .cbp-s-bldgLine{stroke:var(--p-bldgLine)}',
       '#castleBuilderSheet .cbp-f-bldg3d{fill:var(--p-bldg3d)} #castleBuilderSheet .cbp-s-bldg3d{stroke:var(--p-bldg3d)}',
       '#castleBuilderSheet .cbp-f-mot{fill:var(--p-mot)} #castleBuilderSheet .cbp-s-mot{stroke:var(--p-mot)}',
@@ -1254,43 +1424,58 @@
     if (!uiEl) return;
     var key = getActiveColorKey();
     var hex = getCurrentElementHex(key);
-    var hsl = hexToHsl(hex);
     var hexEl = uiEl.querySelector('#cbHexVal');
     if (hexEl) hexEl.textContent = hex;
     var lSlider = uiEl.querySelector('#cbLightRange');
-    if (lSlider) {
-      lSlider.style.background = 'linear-gradient(90deg, ' + hslToHex(hsl[0], Math.max(hsl[1], 18), 8) + ' 0%, ' +
-        hslToHex(hsl[0], Math.max(hsl[1], 18), 50) + ' 50%, ' + hslToHex(hsl[0], Math.max(hsl[1], 18), 96) + ' 100%)';
-    }
+    if (lSlider) lSlider.style.background = lightGradient(key, hex);
     var undoBtn = uiEl.querySelector('#cbUndoBtn');
     if (undoBtn) undoBtn.disabled = undoStack.length === 0;
     var badge = uiEl.querySelector('#cbActiveBadge');
     if (badge) badge.textContent = activeState ? (activeState.name || (PRESET_MAP[activeState.preset] ? PRESET_MAP[activeState.preset].name : 'Custom')) : 'Classic';
   }
 
+  // mbcolors: the Lightness readout always shows the slider position, live.
+  function updateLightReadout() {
+    if (!uiEl) return;
+    var lSlider = uiEl.querySelector('#cbLightRange');
+    var out = uiEl.querySelector('#cbLightVal');
+    if (lSlider && out) out.textContent = Math.round(Number(lSlider.value)) + '%';
+  }
+
+  function lightGradient(key, hex) {
+    var o = hexToOklch(hex), rg = lightnessRange(key, previewNight);
+    var stops = [];
+    for (var i = 0; i <= 4; i++) {
+      var L = rg[0] + (rg[1] - rg[0]) * i / 4;
+      stops.push(oklchToHex(L, Math.max(o[1], 0.012), o[2]) + ' ' + (i * 25) + '%');
+    }
+    return 'linear-gradient(90deg, ' + stops.join(', ') + ')';
+  }
+
   function renderColorControlsHtml(key) {
     var curHex = getCurrentElementHex(key);
-    var hsl = hexToHsl(curHex);
+    var o = hexToOklch(curHex);
     var swList = SWATCHES[key] || SWATCHES.major;
     var hasOv = !!(activeState && activeState.overrides && activeState.overrides[key]);
+    var pos = sliderFromColor(curHex, key, previewNight);
     var swatches = swList.map(function(sw) {
-      var act = normHex(sw) === curHex;
-      return '<button type="button" class="cb-sw' + (act ? ' on' : '') + '" data-cb-swatch="' + sw + '" style="background:' + sw + '" aria-label="Color ' + sw + '"></button>';
+      var shown = swatchForMode(sw, key, previewNight);
+      var act = shown === curHex || normHex(sw) === curHex;
+      return '<button type="button" class="cb-sw' + (act ? ' on' : '') + '" data-cb-swatch="' + shown + '" style="background:' + shown + '" aria-label="Color ' + shown + '"></button>';
     }).join('');
-    var lGrad = 'linear-gradient(90deg, ' + hslToHex(hsl[0], Math.max(hsl[1], 18), 8) + ' 0%, ' +
-      hslToHex(hsl[0], Math.max(hsl[1], 18), 50) + ' 50%, ' + hslToHex(hsl[0], Math.max(hsl[1], 18), 96) + ' 100%)';
     return [
       '<div class="cb-swatch-row">' + swatches + '</div>',
-      '<div class="cb-slider-row"><span class="cb-slider-lbl">Hue</span><input type="range" class="cb-range hue" id="cbHueRange" min="0" max="359" value="' + hsl[0] + '"><span class="cb-slider-val" id="cbHexVal">' + curHex + '</span></div>',
-      '<div class="cb-slider-row"><span class="cb-slider-lbl">Lightness</span><input type="range" class="cb-range" id="cbLightRange" min="5" max="96" value="' + hsl[2] + '" style="background:' + lGrad + '">' +
-        (hasOv ? '<button type="button" class="cb-row-act" id="cbClearOvBtn" style="width:54px;height:24px;font-size:10.5px;">Reset</button>' : '<span class="cb-slider-val">' + hsl[2] + '%</span>') + '</div>'
+      '<div class="cb-slider-row"><span class="cb-slider-lbl">Hue</span><input type="range" class="cb-range hue" id="cbHueRange" min="0" max="359" value="' + Math.round(o[2]) + '"><span class="cb-slider-val" id="cbHexVal">' + curHex + '</span></div>',
+      '<div class="cb-slider-row"><span class="cb-slider-lbl">Lightness</span><input type="range" class="cb-range" id="cbLightRange" min="0" max="100" step="1" value="' + pos + '" style="background:' + lightGradient(key, curHex) + '">' +
+        '<span class="cb-slider-val" id="cbLightVal">' + pos + '%</span>' +
+        (hasOv ? '<button type="button" class="cb-row-act" id="cbClearOvBtn" style="height:24px;font-size:10.5px;padding:0 8px;">Reset</button>' : '') + '</div>'
     ].join('');
   }
 
   function wireColorControls(body, key) {
     var curHex = getCurrentElementHex(key);
-    var hsl = hexToHsl(curHex);
-    var curSat = Math.max(hsl[1], 36);
+    var base = hexToOklch(curHex);
+    var curL = base[0], curC = base[1], curH = base[2];
     body.querySelectorAll('[data-cb-swatch]').forEach(function(btn) {
       btn.addEventListener('click', function() {
         setElementColor(key, btn.getAttribute('data-cb-swatch'), true);
@@ -1300,10 +1485,23 @@
     var hueInp = body.querySelector('#cbHueRange');
     var lightInp = body.querySelector('#cbLightRange');
     var recorded = false;
-    var onSlide = function() {
-      var h = Number(hueInp.value), l = Number(lightInp.value);
-      setElementColor(key, hslToHex(h, curSat, l), !recorded);
+    var onSlide = function(e) {
+      var fromLight = e && e.target === lightInp;
+      if (fromLight) {
+        // Move perceptual lightness along the mode's usable range; keep hue + chroma.
+        var next = colorFromSlider(Number(lightInp.value), key, previewNight, oklchToHex(curL, curC, hueInp ? Number(hueInp.value) : curH));
+        setElementColor(key, next, !recorded);
+      } else {
+        // Hue in OKLCH keeps lightness steady while the hue changes.
+        var h = Number(hueInp.value);
+        var nowO = hexToOklch(getCurrentElementHex(key));
+        // Keep the lightness the color has right now (including an earlier lightness drag).
+        setElementColor(key, oklchToHex(nowO[0], nowO[1], h), !recorded);
+      }
       recorded = true;
+      updateLightReadout();
+      var hexEl = uiEl.querySelector('#cbHexVal');
+      if (hexEl) hexEl.textContent = getCurrentElementHex(key);
     };
     var onEnd = function() { recorded = false; };
     if (hueInp) { hueInp.addEventListener('input', onSlide); hueInp.addEventListener('change', onEnd); }
