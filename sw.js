@@ -13,6 +13,7 @@ var APP_SHELL = [
   appUrl('./sw.js'),
   appUrl('./castle-drive.js'),
   appUrl('./castle-cars.js'),
+  appUrl('./castle-gametheme.js'),
   appUrl('./castle-builder.js'),
   appUrl('./castle-vehicle.js'),
   appUrl('./icon-192.png'),
