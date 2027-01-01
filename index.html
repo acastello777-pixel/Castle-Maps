@@ -6079,18 +6079,40 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
 
   function finish(){cancelAnimationFrame(raf);raf=0;render(DURATION);}
   function stopAnimation(){cancelAnimationFrame(raf);raf=0;window.removeEventListener('resize',layoutScene);}
+  // introfix: while the hidden map loads, hold the composed camp scene (not the blank opening),
+  // then ease into the rest of the timeline so the moon arc, star and fire continue from there.
+  const POSTER_MS=1200, EASE_MS=480;
+  function pauseStars(){
+    svg.querySelectorAll('.camp-shooting-star').forEach(e=>{
+      if(e.getAnimations)e.getAnimations().forEach(animation=>{try{animation.pause();animation.currentTime=0;}catch(err){}});
+    });
+  }
+  function holdPoster(){
+    if(media.matches){render(DURATION);return;}
+    render(POSTER_MS);
+    pauseStars();
+  }
   function play(callback){
     cancelAnimationFrame(raf);
     svg.querySelectorAll('.camp-shooting-star').forEach(e=>{
-      if(e.getAnimations)e.getAnimations().forEach(animation=>{animation.currentTime=0;});
+      if(e.getAnimations)e.getAnimations().forEach(animation=>{try{animation.currentTime=0;animation.play();}catch(err){}});
     });
     onDone=typeof callback==='function'?callback:null;
     if(media.matches){finish();if(onDone){const cb=onDone;onDone=null;cb();}return;}
-    render(0);
+    const fromPoster=!!(window.CastleIntroGate&&!window.CastleSkipIntro);
+    render(fromPoster?POSTER_MS:0);
     start=performance.now();
     function tick(now){
-      const elapsed=now-start;
-      render(elapsed);
+      const wall=now-start;
+      let elapsed=wall;
+      if(fromPoster){
+        // Speed rises smoothly from 0 to 1 over EASE_MS (integral of smoothstep), then real time.
+        if(wall<EASE_MS){
+          const u=wall/EASE_MS;
+          elapsed=POSTER_MS+EASE_MS*(u*u*u-0.5*u*u*u*u);
+        }else elapsed=POSTER_MS+wall-EASE_MS/2;
+      }
+      render(Math.min(DURATION,elapsed));
       if(elapsed<DURATION){raf=requestAnimationFrame(tick);}
       else{
         if(onDone){const cb=onDone;onDone=null;cb();}
@@ -6704,9 +6726,10 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     if(savedTheme==='night'||savedTheme==='day')document.body.classList.toggle('night',savedTheme==='night');
   }catch(e){}
   render(media.matches?DURATION:0);
+  window.CastleSplashHoldPoster=holdPoster;
 })();
 if(window.CastleSkipIntro){CastleSplash.seek(CastleSplash.duration);CastleSplash.stop();}
-else if(window.CastleIntroGate){CastleSplash.seek(0);window.CastleIntroGate.hold(function(){CastleSplash.play();});}
+else if(window.CastleIntroGate){if(window.CastleSplashHoldPoster)window.CastleSplashHoldPoster();else CastleSplash.seek(0);window.CastleIntroGate.hold(function(){CastleSplash.play();});}
 else CastleSplash.play();
   </script>
 
