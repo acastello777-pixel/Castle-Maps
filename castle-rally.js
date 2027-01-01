@@ -1463,9 +1463,12 @@
     st.worldY = st.ground;
     st.z = 0; st.vz = 0;
     st.bodyPitch = 0; st.bodyRoll = 0;
+    st.suspPitch = 0; st.suspPitchVel = 0;
+    st.suspRoll = 0; st.suspRollVel = 0;
     st.camHeight = st.worldY;
     st.camX = st.x; st.camY = st.y; st.camAngle = st.heading;
     st.camAngleVel = 0; st.camSpeed = 0; st.camLift = 0;
+    st.camCornerLook = 0; st.camSideSwing = 0;
     st.shake = 0;
     st.prevVerticalSurface = st.sNorm;
     st.vertPrevS = st.sNorm;
@@ -1475,9 +1478,12 @@
   }
 
   function landingBurst(impact) {
-    st.squashVel = -clamp(impact * .065, .22, .65);
-    st.squash = Math.min(st.squash, -.015);
-    st.shake = clamp(impact * .28, .7, 2.8);
+    // Visible suspension compression & spring-damper rebound on landing
+    st.squashVel = -clamp(impact * .14, .55, 1.65);
+    st.squash = Math.min(st.squash, -.025);
+    st.suspPitchVel = (st.suspPitchVel || 0) - clamp(impact * .11, .35, 1.15);
+    st.suspRollVel = (st.suspRollVel || 0) + (fastRand() - .5) * clamp(impact * .08, .18, .65);
+    st.shake = clamp(impact * .30, .75, 2.9);
     var kind = st.surface === 'water' ? 'water' : (st.surface === 'mud' ? 'mud' : 'dust');
     for (var b = 0; b < 20; b++) {
       var a = b / 20 * Math.PI * 2 + fastRand() * .3;
@@ -1512,6 +1518,9 @@
       st.vz = clamp(horizontal * launch.slope, 4.5, 11.5);
       st.jumpCount++;
       st.airTime = 0;
+      // Unload suspension upward and kick nose slightly up at ramp lip
+      st.squashVel = Math.max(st.squashVel || 0, 0.55);
+      st.suspPitchVel = Math.max(st.suspPitchVel || 0, 0.65);
     } else if (!st.airborne) {
       var predicted = st.worldY + st.vz * dt - .5 * 12.5 * dt * dt;
       // Fast crests let the suspension unload and the car leave the ground.
@@ -1550,34 +1559,59 @@
     if (st.airborne && st.z > st.maxAirZ) st.maxAirZ = st.z;
     st.prevVerticalSurface = sn;
 
-    // Body attitude sampled at the front, rear and sides of the chassis.
+    // Chassis ground/air attitude + visual spring-damper suspension on carBody.
     var fx = Math.sin(st.heading), fy = -Math.cos(st.heading);
     var rx = Math.cos(st.heading), ry = Math.sin(st.heading);
     var pitchTarget, rollTarget;
+    var suspPitchTarget = 0, suspRollTarget = 0;
     var acceleration = clamp((st.speed - (st.prevSpeed3 || 0)) / dt, -40, 40);
     st.prevSpeed3 = st.speed;
     if (st.airborne) {
-      pitchTarget = clamp(Math.atan2(st.vz, Math.max(horizontal, 8)) * .65, -.28, .30);
-      rollTarget = 0;
+      // Car pitches naturally along its flight trajectory (nose up on launch, arcing over, dipping to land)
+      pitchTarget = clamp(Math.atan2(st.vz, Math.max(horizontal, 6)) * 1.05, -0.45, 0.42);
+      rollTarget = st.bodyRoll * 0.85;
     } else {
       var front = elevation(st.x + fx * 1.35, st.y + fy * 1.35, st.trackIdx, true);
       var rear = elevation(st.x - fx * 1.35, st.y - fy * 1.35, st.trackIdx, true);
       var right = elevation(st.x + rx * .85, st.y + ry * .85, st.trackIdx, true);
       var left = elevation(st.x - rx * .85, st.y - ry * .85, st.trackIdx, true);
-      pitchTarget = Math.atan2(front - rear, 2.7) + acceleration * .0018;
-      var rollStr = (carPhys && carPhys.config && carPhys.config.bodyRollStrength !== undefined) ? carPhys.config.bodyRollStrength : RALLY_HANDLING.bodyRollStrength;
-      var rollDrift = (carPhys && carPhys.config && carPhys.config.bodyRollDriftBonus !== undefined) ? carPhys.config.bodyRollDriftBonus : RALLY_HANDLING.bodyRollDriftBonus;
-      var steerRoll = st.steer * clamp(st.speed / 22, 0, 1) * rollStr;
-      var driftRoll = (st.driftDir || 0) * (st.driftBlend || 0) * clamp((st.driftAngleDeg || 0) / 30, 0, 1.2) * rollDrift;
-      rollTarget = Math.atan2(right - left, 1.7) + clamp(steerRoll + driftRoll, -(rollStr + rollDrift), rollStr + rollDrift);
+      pitchTarget = Math.atan2(front - rear, 2.7);
+      rollTarget = Math.atan2(right - left, 1.7);
+
+      // Nose dip under braking, squat on throttle (visual suspension pitch on carBody)
+      var longA = clamp(st.accelLong !== undefined ? st.accelLong : acceleration, -24, 18);
+      if (longA < 0) suspPitchTarget = clamp(longA * 0.0052 - (st.braking ? 0.022 : 0), -0.105, 0);
+      else suspPitchTarget = clamp(longA * 0.0040, 0, 0.068);
+
+      // Body roll away from turn + drift weight transfer (visual suspension roll on carBody)
+      var rollStr = RALLY_HANDLING.bodyRollStrength;
+      var rollDrift = RALLY_HANDLING.bodyRollDriftBonus;
+      var speedScale = clamp(st.speed / 19, 0, 1);
+      var steerRoll = st.steer * speedScale * rollStr;
+      var latRoll = clamp((st.accelLat || 0) * 0.0065, -0.075, 0.075);
+      var driftRoll = (st.driftDir || 0) * (st.driftBlend || 0) * clamp((st.driftAngleDeg || 0) / 28, 0, 1.25) * rollDrift;
+      suspRollTarget = clamp(steerRoll + latRoll * 0.45 + driftRoll, -(rollStr + rollDrift), rollStr + rollDrift);
+
       if (st.surface === 'gravel' || st.surface === 'mud' || st.surface === 'offtrack') {
-        var rough = st.surface === 'gravel' ? .009 : .018;
-        pitchTarget += Math.sin(st.lapTime * 31) * rough * clamp(st.speed / 20, 0, 1);
-        rollTarget += Math.sin(st.lapTime * 23 + 1.3) * rough * clamp(st.speed / 20, 0, 1);
+        var rough = st.surface === 'gravel' ? .012 : .022;
+        var spR = clamp(st.speed / 18, 0, 1);
+        suspPitchTarget += Math.sin(st.lapTime * 31) * rough * spR;
+        suspRollTarget += Math.sin(st.lapTime * 23 + 1.3) * rough * spR;
       }
     }
-    st.bodyPitch += (pitchTarget - st.bodyPitch) * (1 - Math.exp(-(st.airborne ? 5 : 13) * dt));
-    st.bodyRoll += (rollTarget - st.bodyRoll) * (1 - Math.exp(-9 * dt));
+    st.bodyPitch += (pitchTarget - st.bodyPitch) * (1 - Math.exp(-(st.airborne ? 10 : 14) * dt));
+    st.bodyRoll += (rollTarget - st.bodyRoll) * (1 - Math.exp(-(st.airborne ? 3.5 : 14) * dt));
+
+    // 2nd-order spring-damper for body suspension pitch & roll (responsive with natural rebound)
+    var spK = 78, spC = 10.5;
+    st.suspPitch = st.suspPitch || 0; st.suspPitchVel = st.suspPitchVel || 0;
+    st.suspPitchVel += (spK * (suspPitchTarget - st.suspPitch) - spC * st.suspPitchVel) * dt;
+    st.suspPitch = clamp(st.suspPitch + st.suspPitchVel * dt, -0.18, 0.16);
+
+    var srK = 66, srC = 9.2;
+    st.suspRoll = st.suspRoll || 0; st.suspRollVel = st.suspRollVel || 0;
+    st.suspRollVel += (srK * (suspRollTarget - st.suspRoll) - srC * st.suspRollVel) * dt;
+    st.suspRoll = clamp(st.suspRoll + st.suspRollVel * dt, -0.22, 0.22);
 
     // Gravity slows uphill driving and adds a little speed downhill.
     if (!st.airborne && Math.abs(st.speed) > 1) {
@@ -2409,7 +2443,7 @@
     shgrad.addColorStop(0,'rgba(15,13,10,.95)');shgrad.addColorStop(.62,'rgba(15,13,10,.78)');shgrad.addColorStop(1,'rgba(15,13,10,0)');
     shctx.fillStyle=shgrad;shctx.fillRect(0,0,64,64);
     var shadowTex=new T.CanvasTexture(shadowCanvas);
-    var carShadowMat=new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:.8,polygonOffset:true,polygonOffsetFactor:-2});
+    var carShadowMat=new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:.65,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
     var carShadow=new T.Mesh(new T.PlaneGeometry(3.1,5.5,2,6),carShadowMat);
 carShadow.frustumCulled=false;
 var shadowAttr=carShadow.geometry.attributes.position;
@@ -2737,8 +2771,9 @@ var shadowBase=new Float32Array(shadowAttr.array);
 
     r.carRoot.position.set(st.x,st.worldY+.10,st.y);
     r.carRoot.rotation.set(st.bodyPitch,-st.heading,st.bodyRoll,'YXZ');
-    r.carBody.position.y=st.squash*.32;
-    r.carBody.scale.set(1-st.squash*.08,1+st.squash*.28,1);
+    r.carBody.position.y=st.squash*.42;
+    r.carBody.rotation.set(st.suspPitch||0,0,st.suspRoll||0,'YXZ');
+    r.carBody.scale.set(1-st.squash*.06,1+st.squash*.22,1);
     var tailColor=st.braking?0xff4030:night?0xe7352b:0xa92e27;
     if(r.tailColor!==tailColor){r.tailColor=tailColor;r.redMat.color.setHex(tailColor);}
 
@@ -2752,17 +2787,18 @@ var shadowBase=new Float32Array(shadowAttr.array);
     }
     r.wheels.instanceMatrix.needsUpdate=true;
 
-    var spread=1+st.z*.07;
+    var spread=1+st.z*.14;
     var sh=r.shadowAttr.array,sb=r.shadowBase;
     var shx=Math.sin(st.heading),shy=-Math.cos(st.heading);
     var srx=Math.cos(st.heading),sry=Math.sin(st.heading);
+    var sunShiftX=-r.sunDir.x*st.z*.42,sunShiftZ=-r.sunDir.z*st.z*.42;
     for(var shi=0;shi<sh.length;shi+=3){
       var slx=sb[shi]*spread,sly=sb[shi+1]*spread;
-      var swx=st.x+.12+srx*slx+shx*sly,swy=st.y+.08+sry*slx+shy*sly;
-      sh[shi]=swx;sh[shi+1]=elevation(swx,swy,st.trackIdx,true)+.22;sh[shi+2]=swy;
+      var swx=st.x+.10+sunShiftX+srx*slx+shx*sly,swy=st.y+.08+sunShiftZ+sry*slx+shy*sly;
+      sh[shi]=swx;sh[shi+1]=elevation(swx,swy,st.trackIdx,true)+.05;sh[shi+2]=swy;
     }
     r.shadowAttr.needsUpdate=true;
-    r.carShadowMat.opacity=r.shadowsEnabled?clamp(.85-st.z*.02,.65,.75+st.z*.04):clamp(.95-st.z*.035,.7,.95);
+    r.carShadowMat.opacity=clamp((r.shadowsEnabled?.58:.82)*Math.exp(-st.z*.28),.08,.85);
 
     // Low, close Hardpack-style chase camera with soft yaw lag, corner look-ahead & subtle speed FOV
     var portrait=h>=w;
@@ -3130,11 +3166,11 @@ var shadowBase=new Float32Array(shadowAttr.array);
     stepVertical3(dt);
     if (carPhys) carPhys.state.airborne = st.airborne;
 
-    // Suspension squash spring & camera shake decay
-    var springK = 140, dampC = 14;
+    // Suspension squash spring & camera shake decay (underdamped for visible landing bounce)
+    var springK = 105, dampC = 9.5;
     var accSq = -springK * st.squash - dampC * st.squashVel;
     st.squashVel += accSq * dt;
-    st.squash += st.squashVel * dt;
+    st.squash = clamp(st.squash + st.squashVel * dt, -0.26, 0.16);
     st.shake *= Math.exp(-10 * dt);
 
     // Lap timer & checkpoint gates (25%, 50%, 75%)
