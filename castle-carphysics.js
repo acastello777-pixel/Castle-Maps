@@ -52,7 +52,7 @@
     gearShiftCutMul: 0.55,          // torque multiplier during upshift
     reverseAccel: 13.0,             // m/s^2 reverse acceleration
     brakeDecel: 34.0,               // m/s^2 normal straight-line braking deceleration
-    handbrakeDecel: 7.5,            // m/s^2 handbrake (HB / Space) longitudinal scrub, floored at driftHoldMinSpeed
+    handbrakeDecel: 3.6,            // m/s^2 handbrake (HB / Space) longitudinal scrub, floored at driftHoldMinSpeed
     maxReverseSpeed: 15.0,          // m/s max reverse speed
 
     // --- Calm Thumbstick Steering (full lock kept for low-speed hairpins) ---
