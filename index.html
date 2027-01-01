@@ -32502,12 +32502,11 @@ var driverView = (function() {
   function computeLayout() {
     var W = window.innerWidth, H = window.innerHeight, s = safeInsets();
     var br = hudBanner.getBoundingClientRect(), tr = hudTrip.getBoundingClientRect();
-    var top = br.height ? br.bottom : s.t + 90;
-    if (!hudNavigating) top = Math.max(top, cruiseTopFloor(s) + 8);
+    var top = br.height ? br.bottom : s.t + 26;
+    if (!hudNavigating) top = Math.max(top, cruiseTopFloor(s) + 4);
     var floor = tr.height ? tr.top : H - s.b; // v47: dash reaches the bottom edge while cruising
     var short = H < 560;
-    var roof = short ? Math.max(s.t, 0) + 8 : top + clamp(H * 0.032, 24, 34);
-    if (hudNavigating && !short) roof += 14; // v47: separation from the turn banner
+    var roof = short ? Math.max(s.t, 0) + 8 : (hudNavigating ? top + clamp(H * 0.032, 24, 34) + 14 : Math.max(s.t + 22, top + 6));
     var avail = floor - top;
     // cockpit2: generous lower-third tan dash + wood wheel framing the gauges, open sky & road above
     var dashH = short ? clamp(avail * 0.38, 92, 130) : clamp(Math.min(avail * 0.37, W * 0.69), 205, 296);
@@ -32667,9 +32666,11 @@ var driverView = (function() {
 
     // Curved instrument binnacle hood & recessed matte-charcoal 3-gauge well
     var bw = Math.min(R + 12, half - 4), cw = bw - 12;
-    o.push('<path class="dv-brow" d="M' + f1(-bw) + ' 230V104C' + f1(-bw) + ' 22 -84 -4 0 -4C84 -4 ' + f1(bw) + ' 22 ' + f1(bw) + ' 104V230Z"/>');
+    o.push('<path class="dv-brow" d="M' + f1(-bw) + ' 148V104C' + f1(-bw) + ' 22 -84 -4 0 -4C84 -4 ' + f1(bw) + ' 22 ' + f1(bw) + ' 104V148Q0 166 ' + f1(-bw) + ' 148Z"/>');
     o.push('<path class="dv-hilite" d="M' + f1(-bw + 16) + ' 52C' + f1(-bw * 0.65) + ' 12 -52 -1 0 -1C52 -1 ' + f1(bw * 0.65) + ' 12 ' + f1(bw - 16) + ' 52"/>');
-    o.push('<path class="dv-well" d="M' + f1(-cw) + ' 226V112C' + f1(-cw) + ' 40 -70 10 0 10C70 10 ' + f1(cw) + ' 40 ' + f1(cw) + ' 112V226Z"/>');
+    o.push('<path class="dv-well" d="M' + f1(-cw) + ' 140V112C' + f1(-cw) + ' 40 -70 10 0 10C70 10 ' + f1(cw) + ' 40 ' + f1(cw) + ' 112V140Q0 156 ' + f1(-cw) + ' 140Z"/>');
+    // Subtle dark steering column shroud behind the wheel hub
+    o.push('<path fill="#1B1917" stroke="var(--dv-line)" stroke-width="0.9" d="M-34 134H34L42 260H-42Z"/>');
     o.push('<ellipse class="dv-glow" cx="0" cy="' + gy + '" rx="126" ry="74" fill="url(#dvGlowG)"/>');
 
     // Left classic round sub-gauge: Speed Limit
@@ -32700,8 +32701,8 @@ var driverView = (function() {
       if (major) { var n = polar(0, gy, g - 14.5, a); o.push('<text class="dv-num" x="' + n[0] + '" y="' + n[1] + '">' + v + '</text>'); }
     }
     o.push('<g transform="translate(0 ' + gy + ')"><g id="dvNeedle"><path d="M-2 ' + (-(g - 11)) + 'L0 ' + (-(g + 4)) + 'L2 ' + (-(g - 11)) + 'Z"/></g></g>');
-    o.push('<text id="dvSpeed" x="0" y="' + (gy + 8) + '">0</text><text class="dv-label" x="0" y="' + (gy + 25) + '">MPH</text>');
-    o.push('<g id="dvOdoSlot" transform="translate(0 -6) scale(0.84)"></g>');
+    o.push('<text id="dvSpeed" x="0" y="' + (gy + 4) + '">0</text><text class="dv-label" style="font-size:6.4px" x="0" y="' + (gy + 16.5) + '">MPH</text>');
+    o.push('<g id="dvOdoSlot" transform="translate(0 18) scale(0.70)"></g>');
     // Blinker arrows inside the cluster brow
     var bx = g + 16, by = gy - 22;
     function blink(id, x, dir) {
