@@ -3860,7 +3860,7 @@ return function(fn){if(done){setTimeout(fn,0);}else q.push(fn);};})();
     release:function(why){ if(released)return; released=true; window.CastleIntroReleased=why||'ready';
       var f; while((f=cbs.shift())){ try{ f(); }catch(e){ console.warn('intro gate',e); } }
       window.CastleIntroAnimStartMs = Date.now();
-      setTimeout(function(){ if (typeof dismissSplash === 'function') dismissSplash(true); }, 5000); },
+    },
     released:function(){ return released; }
   };
   if(skip) return;
@@ -7431,7 +7431,9 @@ else CastleSplash.play();
       }
       var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       var minimum = reducedMotion ? 1000 : 4000;
-      var delay = immediate ? 0 : Math.max(0, minimum - (Date.now() - (window.CastleIntroAnimStartMs || splashStartMs)));
+      // introfix: keep v65's clock. The splash may fade once the 4 s minimum from page start has passed,
+      // not 4 s after the held intro motion begins.
+      var delay = immediate ? 0 : Math.max(0, minimum - (Date.now() - splashStartMs));
       setTimeout(function() {
         if (splashDismissed) return;
         splashDismissed = true;
@@ -7448,7 +7450,7 @@ else CastleSplash.play();
         setTimeout(function() { dismissSplash(true); }, 0);
       }
     } catch (e) {}
-    if (!(window.CastleIntroGate && !window.CastleSkipIntro)) setTimeout(function() { dismissSplash(true); }, 5000);
+    setTimeout(function() { dismissSplash(true); }, 5000);
 
     var errTimer = null;
     function showErr(msg) {
@@ -14893,32 +14895,29 @@ else CastleSplash.play();
           try { done(); } catch (e) {}
         };
         if (finished || started || !m || !m.getStyle) { finishWarm(); return; }
-        // Run the reveal once while the camp poster is held and the map is covered,
-        // then put the hidden start state back so the visible reveal can play at the fade.
-        var watch = function () {
-          if (!window.CastleMapRevealDone) { setTimeout(watch, 40); return; }
-          started = 0;
-          finished = false;
-          window.CastleMapRevealStarted = false;
-          window.CastleMapRevealDone = false;
-          // hideGround only hides layers it has not seen; reset the layers drawn during warm-up too.
-          hideGround();
-          setGround(0);
-          restoreBuildings();
-          if (bSaved) setDrop(0);
-          var resetDrawn = false;
-          var afterReset = function () {
-            if (resetDrawn) return;
-            resetDrawn = true;
-            finishWarm();
-          };
-          m.once('idle', afterReset);
-          m.triggerRepaint();
-          setTimeout(afterReset, 1500);
+        // One warm-up frame of the finished map, then put the hidden start state back.
+        // Do not play the reveal animation, and do not wait for idle.
+        try {
+          setGround(1);
+          // Draw the drop's visible building style once, so the fade does not pay that first paint.
+          if (bSaved) { showBuildingsForDrop(); setDrop(0); }
+        } catch (e) {}
+        var reset = function () {
+          if (finishedWarm) return;
+          if (started || finished) { finishWarm(); return; }
+          try {
+            hideGround();
+            setGround(0);
+            restoreBuildings();
+            if (bSaved) setDrop(0);
+          } catch (e) {}
+          try { m.triggerRepaint(); } catch (e) {}
+          finishWarm();
         };
-        begin();
-        setTimeout(watch, 40);
-        setTimeout(finishWarm, 6000);
+        // Reset only after the warm frame has actually been drawn.
+        m.once('render', function () { setTimeout(reset, 0); });
+        try { m.triggerRepaint(); } catch (e) { reset(); }
+        setTimeout(reset, 1800);
       };
       var splashEl = document.getElementById('splashScreen');
       if (!splashEl || splashEl.classList.contains('hide')) castleRevealStart();
@@ -14950,24 +14949,38 @@ else CastleSplash.play();
           if (!window.CastleIntroGate) return;
           window.CastleIntroGate.release('map loaded');
         };
-        // introfix: start the intro animation once the hidden map has finished loading.
+        // introfix: start the intro motion as soon as the hidden map can draw, before the full load,
+        // and warm the reveal with one frame that does not hold the motion back.
         var warming = false;
+        var warmed = false;
         var onLoaded = function () {
-          if (!window.CastleIntroGate || window.CastleIntroGate.released() || warming) return;
-          var ready = false;
-          try { ready = !!(real.loaded && real.loaded()); } catch (e) {}
-          if (!ready) {
-            // Style failed to load: start the intro without waiting for a draw.
-            if (!real.isStyleLoaded || !real.isStyleLoaded()) { warming = true; releaseWhenLoaded(); }
+          if (!window.CastleIntroGate || warming) return;
+          var styleReady = false;
+          try { styleReady = !!(real.isStyleLoaded && real.isStyleLoaded()); } catch (e) {}
+          if (!styleReady) {
+            warming = true;
+            releaseWhenLoaded();
             return;
           }
           warming = true;
-          var release = function () { releaseWhenLoaded(); };
-          if (typeof window.CastleWarmRevealDraw === 'function') window.CastleWarmRevealDraw(release);
-          else release();
+          if (!warmed && typeof window.CastleWarmRevealDraw === 'function') {
+            warmed = true;
+            window.CastleWarmRevealDraw(function () {});
+          }
+          releaseWhenLoaded();
         };
-        real.once('idle', onLoaded);
-        real.once('load', function () { setTimeout(function () { if (real.loaded()) onLoaded(); }, 0); });
+        // Start the motion once the map exists, so the moon arc can finish before v65's splash fade.
+        // Let the map constructor finish first, then start the motion while tiles are still loading.
+        setTimeout(function () { if (!warming) { warming = true; releaseWhenLoaded(); } }, 220);
+        real.on('render', function () {
+          if (warmed) return;
+          try {
+            if (!(real.isStyleLoaded && real.isStyleLoaded())) return;
+          } catch (e) { return; }
+          warmed = true;
+          if (typeof window.CastleWarmRevealDraw === 'function') window.CastleWarmRevealDraw(function () {});
+        });
+        real.once('load', function () { setTimeout(onLoaded, 0); });
         // If the style or tiles cannot load (offline, blocked), do not hold the intro on its first frame.
         real.on('error', function () {
           if (!real.isStyleLoaded || !real.isStyleLoaded()) setTimeout(onLoaded, 0);
