@@ -193,6 +193,7 @@
 
   // ---- Track geometry & pre-rendered offscreen layers ----
   var track = null;
+  var stageColliders = [];
   var offDay = null;
   var offNight = null;
 
@@ -2151,15 +2152,20 @@
     var postBld=makeBuilder(T);
     postBld.add(box,activeStage.id==='montecarlo'?'#e8e3d5':'#8c6b48',0,.72,0,.22,1.44,.22);
     postBld.add(box,activeStage.id==='montecarlo'?'#cf4436':'#efe6d2',0,1.22,0,.26,.30,.26);
+    stageColliders = [];
     var placements={tree:[],broadleaf:[],rock:[],hay:[],tire:[],post:[]};
     function place(kind,x,y,scale,rot,hint) {
       var hh=locateHeight(x,y,hint).dist;
-      if(hh<(kind==='post'?TRACK_HALF_W+1.0:TRACK_HALF_W+2.4))return false;
+      if(hh<(kind==='post'?TRACK_HALF_W+1.0:TRACK_HALF_W+2.1))return false;
       var creekSide=(x-cp.x)*cp.nx+(y-cp.y)*cp.ny;
       var creekAlong=(x-cp.x)*cp.tx+(y-cp.y)*cp.ty-Math.sin(creekSide*.018)*9;
       if(Math.abs(creekSide)<235&&Math.abs(creekAlong)<27)return false;
       var height=terrainMeshHeight(x,y);
       placements[kind].push({x:x,y:height-.08,z:y,s:scale,r:rot,shade:rng()});
+      if (kind !== 'post' && hh <= VERGE_W + 2.8) {
+        var colR = (kind === 'tree' || kind === 'broadleaf') ? (0.58 * scale) : kind === 'rock' ? (0.85 * scale) : 1.35;
+        stageColliders.push({ x: x, y: y, r: colR, kind: kind });
+      }
       return true;
     }
     for(i=0;i<tr.props.length;i++){
@@ -2180,7 +2186,7 @@
         if((kk==='hay'||kk==='tire')&&i%3!==0)kk='tree';
         if (kk === 'tree' && rng() < 0.38) kk = 'broadleaf';
         var isTreeKind = kk === 'tree' || kk === 'broadleaf';
-        var distance = isTreeKind ? (TRACK_HALF_W + 3.4 + rng() * 19) : kk === 'rock' ? (TRACK_HALF_W + 3.0 + rng() * 8) : (TRACK_HALF_W + 3.6);
+        var distance = isTreeKind ? (TRACK_HALF_W + (i % 5 === 0 ? 2.5 + rng() * 1.4 : 3.6 + rng() * 19)) : kk === 'rock' ? (TRACK_HALF_W + 2.4 + rng() * 8) : (TRACK_HALF_W + 3.1);
         place(kk,smp.x+smp.nx*side*distance,smp.y+smp.ny*side*distance,
           isTreeKind ? (1.15 + rng() * 1.05) : kk === 'rock' ? (.65 + rng() * 1.15) : 1,
           kk==='hay'||kk==='tire'?-Math.atan2(smp.ty,smp.tx):rng()*Math.PI*2,i);
@@ -3205,9 +3211,65 @@ var shadowBase=new Float32Array(shadowAttr.array);
       }
     }
 
-    // Outer barrier containment (smooth wall slide along hay bales / tire walls)
+    // Roadside tree/rock collisions: glancing deflection or firm head-on bounce-back, zero clipping
+    var carColR = 1.12;
+    for (var ci = 0; ci < stageColliders.length; ci++) {
+      var col = stageColliders[ci];
+      var cdx = st.x - col.x, cdy = st.y - col.y;
+      var minR = carColR + col.r;
+      var cd2 = cdx * cdx + cdy * cdy;
+      if (cd2 < minR * minR) {
+        var cd = Math.sqrt(cd2);
+        var cnx = cd > 1e-4 ? cdx / cd : -fx;
+        var cny = cd > 1e-4 ? cdy / cd : -fy;
+        // Push car cleanly outside obstacle (no penetration/clipping)
+        st.x = col.x + cnx * (minR + 0.03);
+        st.y = col.y + cny * (minR + 0.03);
+        var cvn = st.vx * cnx + st.vy * cny;
+        if (cvn < 0) {
+          var cSpd = Math.hypot(st.vx, st.vy);
+          var headOn = (-cvn) / Math.max(cSpd, 0.1);
+          // Tangential component along obstacle surface
+          var ctx2 = -cny, cty2 = cnx;
+          var cvt = st.vx * ctx2 + st.vy * cty2;
+          if (headOn >= 0.65) {
+            // Head-on impact: firm stop with crisp bounce-back
+            var bounce = clamp(-cvn * 0.28, 1.8, 5.2);
+            st.vx = cnx * bounce + ctx2 * cvt * 0.22;
+            st.vy = cny * bounce + cty2 * cvt * 0.22;
+            st.shake = Math.max(st.shake || 0, clamp(-cvn * 0.15, 1.3, 3.2));
+            st.suspPitchVel = (st.suspPitchVel || 0) - clamp(-cvn * 0.07, 0.4, 1.1);
+            st.squashVel = (st.squashVel || 0) - clamp(-cvn * 0.035, 0.18, 0.55);
+          } else {
+            // Glancing hit: deflect off obstacle with realistic scrape speed loss & small shake
+            var keepT = lerp(0.84, 0.62, headOn / 0.65);
+            var deflN = clamp(-cvn * 0.42, 0.9, 4.5);
+            st.vx = cnx * deflN + ctx2 * cvt * keepT;
+            st.vy = cny * deflN + cty2 * cvt * keepT;
+            st.shake = Math.max(st.shake || 0, clamp(-cvn * 0.12, 0.55, 2.0));
+            st.suspRollVel = (st.suspRollVel || 0) + (cvt >= 0 ? 0.55 : -0.55);
+          }
+          st.speed = Math.hypot(st.vx, st.vy);
+          for (var dp = 0; dp < 6; dp++) {
+            spawnParticle(
+              col.x + cnx * col.r, col.y + cny * col.r,
+              cnx * (2 + fastRand() * 5) + (fastRand() - 0.5) * 4,
+              cny * (2 + fastRand() * 5) + (fastRand() - 0.5) * 4,
+              1.6 + fastRand() * 1.2, 3.5, 0.55 + fastRand() * 0.3, 'dust'
+            );
+          }
+        }
+        if (carPhys) {
+          carPhys.state.x = st.x; carPhys.state.y = st.y;
+          carPhys.state.vx = st.vx; carPhys.state.vy = st.vy;
+          carPhys.state.speed = st.speed;
+        }
+      }
+    }
+
+    // Outer barrier containment (smooth wall slide along outer verge)
     var qAfter = nearestTrackSample(st.x, st.y, st.trackIdx, queryAfter);
-    var maxLat = TRACK_HALF_W + SHOULDER_W;
+    var maxLat = VERGE_W;
     if (Math.abs(qAfter.signedLat) > maxLat) {
       var sgn = Math.sign(qAfter.signedLat);
       var nx = qAfter.sample.nx, ny = qAfter.sample.ny;
@@ -3814,6 +3876,7 @@ var shadowBase=new Float32Array(shadowAttr.array);
     teleportTo: teleportTo,
     resetLap: resetCarAtStart,
     renderOverview: renderOverview,
+    colliders: function() { return stageColliders.slice(); },
     trackInfo: function() {
       var tr = buildTrack();
       return { totalLen: Math.round(tr.totalLen), samples: tr.n, jumps: JUMPS.length, zones: ZONES.length };
