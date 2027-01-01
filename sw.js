@@ -308,6 +308,24 @@ self.addEventListener('fetch', function(event) {
     return;
   }
 
+  // Holiday/birthday specials load on demand only; cache the file the first time it is requested (lazy, not precached).
+  if (cleanUrl === appUrl('./castle-holidays.js')) {
+    event.respondWith(
+      caches.open(CACHE_VERSION).then(function(cache) {
+        return cache.match(cleanUrl).then(function(cached) {
+          if (cached) return cached;
+          return fetch(request).then(function(response) {
+            if (!cacheable(response)) return response;
+            return cache.put(cleanUrl, response.clone()).catch(function() {}).then(function() {
+              return response;
+            });
+          });
+        });
+      })
+    );
+    return;
+  }
+
   if (APP_SHELL.indexOf(cleanUrl) === -1) return;
 
   event.respondWith(
