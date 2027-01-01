@@ -672,7 +672,7 @@
     fireworks: function (o) { return fwStart(o); },
     stopFireworks: fwStop,
     fireworksOn: function () { return !!FW; },
-    fireworksInfo: function () { return FW ? { sites: FW.sites.length, fromBuildings: FW.fromBuildings, t: FW.t, launched: FW.launched } : null; }
+    fireworksInfo: function () { return FW ? { sites: FW.sites.length, fromBuildings: FW.fromBuildings, t: FW.t, launched: FW.launched, level: FW.level, dpr: FW.dpr, particles: FW.used, ema: Math.round(FW.ema * 10) / 10 } : null; }
   };
 
 
@@ -711,8 +711,37 @@
     return { live: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, size: 1, drag: 1, grav: 0, col: '#fff', glow: 0, tw: 0, ph: 0, px: 0, py: 0 };
   }
   function fwAlloc(F) {
-    for (var i = 0; i < FW_CAP; i++) if (!F.pool[i].live) return F.pool[i];
+    if (F.used >= F.limit) return null;
+    for (var i = 0; i < FW_CAP; i++) if (!F.pool[i].live) { F.pool[i].live = true; F.used++; return F.pool[i]; }
     return null;
+  }
+
+  // Adaptive guard: if the smoothed frame time stays over ~28 ms for ~0.5 s, step quality down.
+  // 1: half the launches and particles. 2: canvas at DPR 1. 3: no glow, cheap dots. 4: fade out early.
+  function fwGuard(F, delta) {
+    if (!(delta > 0)) return;
+    F.ema += (delta - F.ema) * (1 - Math.exp(-Math.min(delta, 250) / 100));
+    if (F.ema > 28) F.slow += Math.min(delta, 250);
+    else { F.slow = 0; return; }
+    if (F.slow < 500) return;
+    F.slow = 0;
+    F.level++;
+    if (F.level === 1) {
+      F.limit = FW_CAP / 2;
+      // Drop every other existing spark so the shells stay even, and respect the new cap.
+      var seen = 0, kept = 0;
+      for (var i = 0; i < FW_CAP; i++) {
+        var p = F.pool[i];
+        if (!p.live) continue;
+        if ((seen++ & 1) || kept >= F.limit) p.live = false;
+        else kept++;
+      }
+      F.used = kept;
+    } else if (F.level === 2) {
+      fwResize(F);
+    } else if (F.level === 3) {
+      F.ctx.shadowBlur = 0;
+    }
   }
 
   // Collect launch points: centroids of visible building footprints, spread across the view.
@@ -834,8 +863,9 @@
     var night = F.night, i, p, a, sp;
     var n, type = R.type;
     var base = R.scale * (fwReduce ? 0.8 : 1);
+    var half = F.level >= 1;
     if (type === 'ring') {
-      n = 46;
+      n = half ? 23 : 46;
       var tilt = 0.55 + Math.random() * 0.25, rot = Math.random() * 3.14;
       for (i = 0; i < n; i++) {
         p = fwAlloc(F); if (!p) break;
@@ -847,7 +877,7 @@
         fwInit(p, x, y, 1.9 + Math.random() * 1.1, 1.5, 26, i % 5 === 0 ? R.col2 : R.col, 0);
       }
     } else if (type === 'willow') {
-      n = 64;
+      n = half ? 32 : 64;
       for (i = 0; i < n; i++) {
         p = fwAlloc(F); if (!p) break;
         a = Math.random() * 6.2832;
@@ -857,7 +887,7 @@
         p.size = 1.5;
       }
     } else if (type === 'crackle') {
-      n = 40;
+      n = half ? 20 : 40;
       for (i = 0; i < n; i++) {
         p = fwAlloc(F); if (!p) break;
         a = Math.random() * 6.2832;
@@ -867,7 +897,7 @@
       }
     } else {
       // Peony, sometimes with a second colour core.
-      n = 70;
+      n = half ? 35 : 70;
       for (i = 0; i < n; i++) {
         p = fwAlloc(F); if (!p) break;
         a = Math.random() * 6.2832;
@@ -876,7 +906,7 @@
         fwInit(p, x, y, 1.8 + Math.random() * 0.9, 1.35, 30, R.col, 0);
       }
       if (R.col2 !== R.col) {
-        for (i = 0; i < 26; i++) {
+        for (i = 0; i < (half ? 13 : 26); i++) {
           p = fwAlloc(F); if (!p) break;
           a = Math.random() * 6.2832;
           sp = Math.random() * 52 * base;
@@ -923,8 +953,10 @@
   function fwResize(F) {
     var W = window.innerWidth, H = window.innerHeight;
     var dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (F.level >= 2) dpr = Math.min(1, dpr);
     F.W = W; F.H = H; F.dpr = dpr;
-    F.canvas.width = Math.round(W * dpr); F.canvas.height = Math.round(H * dpr);
+    F.canvas.width = Math.round(W * Math.min(2, dpr)); F.canvas.height = Math.round(H * Math.min(2, dpr));
+    F.dirty = false; // resizing clears the canvas
     F.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
@@ -972,7 +1004,8 @@
       map: m, canvas: cv, ctx: cv.getContext('2d'), pool: [], rockets: [], sites: [], seen: new Set(),
       raf: 0, t: 0, last: 0, dead: false, next: 0.6, launched: 0, night: fwNight(), sound: fwSoundOn(),
       lastX: -999, flash: 0, flashX: 0, flashY: 0, flashCol: '#fff', ac: null, noise: null, timer: 0,
-      duration: opts.duration || 18, finale: opts.finale || false, paused: 0
+      duration: opts.duration || 18, finale: opts.finale || false, paused: 0,
+      level: 0, ema: 16.7, slow: 0, limit: FW_CAP, used: 0, dirty: false
     };
     for (var i = 0; i < FW_CAP; i++) F.pool.push(fwMakeParticle());
     for (i = 0; i < FW_ROCK; i++) F.rockets.push({ live: false, lng: 0, lat: 0, t: 0, dur: 1, rise: 100, drift: 0, type: 'peony', col: '#fff', col2: '#fff', tx: new Float32Array(FW_TRAIL), ty: new Float32Array(FW_TRAIL), tn: 0, flash: 0, delay: 0, scale: 1 });
@@ -989,7 +1022,7 @@
     F.onVis = function () {
       if (FW !== F) return;
       if (document.hidden) { if (F.raf) cancelAnimationFrame(F.raf); F.raf = 0; F.paused = 1; }
-      else if (F.paused) { F.paused = 0; F.last = performance.now(); F.raf = requestAnimationFrame(F.tick); }
+      else if (F.paused) { F.paused = 0; F.ema = 16.7; F.slow = 0; F.last = performance.now(); F.raf = requestAnimationFrame(F.tick); }
     };
     document.addEventListener('visibilitychange', F.onVis);
     requestAnimationFrame(function () { if (FW === F) cv.style.opacity = '1'; });
@@ -997,7 +1030,15 @@
     F.tick = function (now) {
       if (FW !== F || F.dead) return;
       var dt = F.last ? Math.min(0.05, (now - F.last) / 1000) : 0.016;
+      if (F.last) fwGuard(F, now - F.last);
       F.last = now;
+      if (F.level >= 4) {
+        // Still slow: fade out the current frame without drawing anything more.
+        F.raf = 0;
+        cv.style.opacity = '0';
+        F.timer = setTimeout(function () { if (FW === F) fwStop(); }, 1300);
+        return;
+      }
       if (!fwReduce || true) F.t += dt;
       fwFrame(F, dt);
       var alive = false;
@@ -1006,7 +1047,7 @@
       if (F.t > F.duration + 4.5 || (F.t > F.duration && !alive)) {
         cv.style.opacity = '0';
         F.timer = setTimeout(function () { if (FW === F) fwStop(); }, 1300);
-        F.ctx.clearRect(0, 0, F.W, F.H);
+        if (F.dirty) { F.ctx.clearRect(0, 0, F.W, F.H); F.dirty = false; }
         return;
       }
       F.raf = requestAnimationFrame(F.tick);
@@ -1017,24 +1058,26 @@
 
   function fwFrame(F, dt) {
     var ctx = F.ctx, W = F.W, H = F.H, m = F.map, i, t = F.t;
-    ctx.clearRect(0, 0, W, H);
+    if (F.dirty) { ctx.clearRect(0, 0, W, H); F.dirty = false; }
     F.night = fwNight();
     var night = F.night;
+    var cheap = F.level >= 3;
+    var slowRate = F.level >= 1 ? 2 : 1;
 
     // Launch schedule: gentle staggered opening, denser finale in the last ~4.5 s.
     if (t < F.duration - 0.8) {
       if (fwReduce) {
-        if (F.launched < 4 && t >= F.next) { fwLaunch(F, { scale: 0.8 }); F.launched++; F.next = t + F.duration / 4.2; }
+        if (F.launched < 4 && t >= F.next) { fwLaunch(F, { scale: 0.8 }); F.launched++; F.next = t + F.duration / 4.2 * slowRate; }
       } else {
         var finaleStart = F.duration - 4.5;
         if (t >= F.next) {
           if (t < finaleStart) {
             fwLaunch(F);
-            F.next = t + 0.75 + Math.random() * 0.55;
+            F.next = t + (0.75 + Math.random() * 0.55) * slowRate;
           } else {
             var k = F.finale ? 3 : 2 + ((Math.random() * 2) | 0);
             for (i = 0; i < k; i++) fwLaunch(F, { scale: 1.05 });
-            F.next = t + 0.38 + Math.random() * 0.22;
+            F.next = t + (0.38 + Math.random() * 0.22) * slowRate;
           }
           F.launched++;
         }
@@ -1048,6 +1091,7 @@
       var R = F.rockets[i];
       if (!R.live) continue;
       R.t += dt;
+      F.dirty = true;
       var base = m.project([R.lng, R.lat]);
       var q = Math.min(1, R.t / R.dur);
       var e = 1 - Math.pow(1 - q, 2.2);
@@ -1059,7 +1103,7 @@
       if (R.tn < FW_TRAIL) R.tn++;
       if (R.flash > 0) {
         R.flash -= dt * 1.4;
-        var lg = F.sprites && F.sprites[night ? '#FFD98A' : '#C2541A'];
+        var lg = !cheap && F.sprites && F.sprites[night ? '#FFD98A' : '#C2541A'];
         ctx.globalAlpha = Math.max(0, R.flash) * (night ? 0.75 : 0.5);
         if (lg) ctx.drawImage(lg, base.x - 4, base.y - 4, 8, 8);
         ctx.fillStyle = night ? '#FFF1CC' : '#B8741E';
@@ -1082,14 +1126,17 @@
       }
       for (k = 0; k < R.tn - 1; k++) {
         var a1 = (1 - k / FW_TRAIL);
-        ctx.globalAlpha = a1 * (night ? 0.22 : 0.12);
-        ctx.strokeStyle = trailCol; ctx.lineWidth = 3.2 * a1 + 0.6; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(R.tx[k], R.ty[k]); ctx.lineTo(R.tx[k + 1], R.ty[k + 1]); ctx.stroke();
+        ctx.strokeStyle = trailCol; ctx.lineCap = 'round';
+        if (!cheap) {
+          ctx.globalAlpha = a1 * (night ? 0.22 : 0.12);
+          ctx.lineWidth = 3.2 * a1 + 0.6;
+          ctx.beginPath(); ctx.moveTo(R.tx[k], R.ty[k]); ctx.lineTo(R.tx[k + 1], R.ty[k + 1]); ctx.stroke();
+        }
         ctx.globalAlpha = a1 * (night ? 0.9 : 0.7);
         ctx.lineWidth = 1.1 * a1 + 0.3;
         ctx.beginPath(); ctx.moveTo(R.tx[k], R.ty[k]); ctx.lineTo(R.tx[k + 1], R.ty[k + 1]); ctx.stroke();
       }
-      var hs = F.sprites && F.sprites[night ? '#FFE2A6' : '#FFF6E0'];
+      var hs = !cheap && F.sprites && F.sprites[night ? '#FFE2A6' : '#FFF6E0'];
       if (hs) { var hr = night ? 5 : 4; ctx.globalAlpha = night ? 0.55 : 0.35; ctx.drawImage(hs, x - hr, y - hr, hr * 2, hr * 2); }
       ctx.globalAlpha = night ? 1 : 0.9;
       ctx.fillStyle = night ? '#FFF6E0' : '#A86E1E';
@@ -1104,7 +1151,7 @@
     if (F.flash > 0) {
       F.flash -= dt * 3.2;
       var fa = Math.max(0, F.flash);
-      var fs = F.sprites && F.sprites[F.flashCol];
+      var fs = !cheap && F.sprites && F.sprites[F.flashCol];
       if (fs) {
         var fr = 22 + (1 - fa) * 26;
         ctx.globalAlpha = fa * (night ? 0.45 : 0.22);
@@ -1117,7 +1164,7 @@
       var p = F.pool[i];
       if (!p.live) continue;
       p.life += dt;
-      if (p.life >= p.max) { p.live = false; continue; }
+      if (p.life >= p.max) { p.live = false; F.used--; continue; }
       var dr = Math.max(0, 1 - p.drag * dt);
       p.vx *= dr; p.vy *= dr;
       p.vy += p.grav * dt;
@@ -1133,6 +1180,14 @@
         al *= 0.75 + 0.25 * Math.sin(p.ph);
       }
       var fadeOut = night ? 1 : 1;
+      if (cheap) {
+        // Cheap dots (additive at night through the 'lighter' composite mode).
+        var dot = p.size * (night ? 2 : 3.4) * (1 - lq * 0.45);
+        ctx.globalAlpha = al;
+        ctx.fillStyle = p.col;
+        ctx.fillRect(p.x - dot * 0.5, p.y - dot * 0.5, dot, dot);
+        continue;
+      }
       // soft glow
       var spr = F.sprites && F.sprites[p.col];
       if (spr) {
@@ -1151,6 +1206,10 @@
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
+F.dirty = F.dirty || F.used > 0 || F.flash > 0;
+    if (!F.dirty) {
+      for (i = 0; i < FW_ROCK; i++) if (F.rockets[i].live) { F.dirty = true; break; }
+    }
   }
 
   // ---- scheduling
