@@ -3794,7 +3794,15 @@ body.draw-mode:not(.draw-connect) #map .maplibregl-marker.hcm-standalone { displ
   #map .maplibregl-marker.hcm-home > .hcm-art { transition:none !important; }
 }
 /* introfix: keep the intro to one opaque painting; don't composite hidden map layers behind it. */
-body:has(> #splashScreen:not(.hide)) > #map,
+/* The map itself stays laid out and visible to the compositor, but fully transparent,
+   so its first real draw can happen before the splash fade. */
+body:has(> #splashScreen:not(.hide)) > #map {
+ opacity:0.01!important;
+ visibility:visible!important;
+ }
+body:has(> #splashScreen:not(.hide)) > #map * {
+ visibility:visible!important;
+}
 body:has(> #splashScreen:not(.hide)) > #parchmentOverlay,
 body:has(> #splashScreen:not(.hide)) > #mapWeatherCanvas,
 body:has(> #splashScreen:not(.hide)) > #drawCanvas,
@@ -9288,6 +9296,7 @@ else CastleSplash.play();
           if (layer.id === '3d-buildings') {
             // The cockpit paints its own building color; don't fight it (it caused a set every frame).
             if (document.body.classList.contains('driver-view')) return;
+            if (window.CastleBuildingDropActive) return;
             var _bt = (typeof getColorTheme === 'function') ? getColorTheme() : 'castle';
             var _bd = (typeof getMapDetails === 'function') ? getMapDetails() : 'both';
             var _bp = (typeof getActivePalette === 'function') ? getActivePalette() : null;
@@ -9329,6 +9338,7 @@ else CastleSplash.play();
     }
     function apply3DBuildingTheme() {
       if (!map.getLayer('3d-buildings')) return;
+      if (window.CastleBuildingDropActive) return;
       var isNight = document.body.classList.contains('night');
       var isNav = document.body.classList.contains('navigating');
       var fxBase3d = isNight ? '#211C18' : '#DFD8CC';
@@ -14748,11 +14758,38 @@ else CastleSplash.play();
           m.setPaintProperty('3d-buildings', 'fill-extrusion-height', ['+', H, lift]);
         } catch (e) {}
       }
+      var bOpacitySaved = null, bOpacityHeld = false, bColorSaved = null;
+      function showBuildingsForDrop() {
+        if (!m.getLayer('3d-buildings')) return;
+        try {
+          if (!bOpacityHeld) {
+            bOpacitySaved = m.getPaintProperty('3d-buildings', 'fill-extrusion-opacity');
+            bOpacityHeld = true;
+          }
+          // At zoom 14 the night buildings are fully transparent, so the drop cannot be seen.
+          // Show them while they fall, then restore the normal opacity.
+          window.CastleBuildingDropActive = true;
+          m.setPaintProperty('3d-buildings', 'fill-extrusion-opacity', 0.78);
+          if (bColorSaved === null) {
+            try { bColorSaved = m.getPaintProperty('3d-buildings', 'fill-extrusion-color'); } catch (e) { bColorSaved = undefined; }
+          }
+          m.setPaintProperty('3d-buildings', 'fill-extrusion-color', '#C4B49A');
+        } catch (e) {}
+      }
       function restoreBuildings() {
         if (!bSaved || !m.getLayer('3d-buildings')) return;
         try {
           m.setPaintProperty('3d-buildings', 'fill-extrusion-height', bSaved.h);
           m.setPaintProperty('3d-buildings', 'fill-extrusion-base', bSaved.b === undefined ? null : bSaved.b);
+          if (bOpacityHeld) {
+            m.setPaintProperty('3d-buildings', 'fill-extrusion-opacity', bOpacitySaved === undefined ? null : bOpacitySaved);
+            bOpacityHeld = false;
+          }
+          if (bColorSaved !== null) {
+            m.setPaintProperty('3d-buildings', 'fill-extrusion-color', bColorSaved === undefined ? null : bColorSaved);
+            bColorSaved = null;
+          }
+          window.CastleBuildingDropActive = false;
         } catch (e) {}
       }
       hideGround();
@@ -14773,7 +14810,7 @@ else CastleSplash.play();
         var el = now - started;
         var u = Math.min(1, el / FADE);
         setGround(reduced ? 1 : 1 - Math.pow(1 - u, 2));
-        if (!reduced && bSaved) setDrop(Math.min(1, el / DROP));
+        if (!reduced && bSaved) { showBuildingsForDrop(); setDrop(Math.min(1, el / DROP)); }
         if (el < (reduced ? FADE : DROP)) requestAnimationFrame(frame);
         else finish();
       }
@@ -14797,6 +14834,42 @@ else CastleSplash.play();
         prepare();
         begin();
         setTimeout(finish, 7000);
+      };
+      // introfix: draw the finished map once while it is invisible, during the held camp frame,
+      // so the reveal's first real draw is not paid during the splash fade.
+      window.CastleWarmRevealDraw = function (done) {
+        var finishedWarm = false;
+        var finishWarm = function () {
+          if (finishedWarm) return;
+          finishedWarm = true;
+          try { done(); } catch (e) {}
+        };
+        if (finished || started || !m || !m.getStyle) { finishWarm(); return; }
+        // Run the reveal once while the camp poster is held and the map is covered,
+        // then put the hidden start state back so the visible reveal can play at the fade.
+        var watch = function () {
+          if (!window.CastleMapRevealDone) { setTimeout(watch, 40); return; }
+          started = 0;
+          finished = false;
+          window.CastleMapRevealStarted = false;
+          window.CastleMapRevealDone = false;
+          hideGround();
+          if (bSaved) setDrop(0);
+          restoreBuildings();
+          if (bSaved) setDrop(0);
+          var resetDrawn = false;
+          var afterReset = function () {
+            if (resetDrawn) return;
+            resetDrawn = true;
+            finishWarm();
+          };
+          m.once('idle', afterReset);
+          m.triggerRepaint();
+          setTimeout(afterReset, 1500);
+        };
+        begin();
+        setTimeout(watch, 40);
+        setTimeout(finishWarm, 6000);
       };
       var splashEl = document.getElementById('splashScreen');
       if (!splashEl || splashEl.classList.contains('hide')) castleRevealStart();
@@ -14829,9 +14902,20 @@ else CastleSplash.play();
           window.CastleIntroGate.release('map loaded');
         };
         // introfix: start the intro animation once the hidden map has finished loading.
+        var warming = false;
         var onLoaded = function () {
-          if (!window.CastleIntroGate || window.CastleIntroGate.released()) return;
-          releaseWhenLoaded();
+          if (!window.CastleIntroGate || window.CastleIntroGate.released() || warming) return;
+          var ready = false;
+          try { ready = !!(real.loaded && real.loaded()); } catch (e) {}
+          if (!ready) {
+            // Style failed to load: start the intro without waiting for a draw.
+            if (!real.isStyleLoaded || !real.isStyleLoaded()) { warming = true; releaseWhenLoaded(); }
+            return;
+          }
+          warming = true;
+          var release = function () { releaseWhenLoaded(); };
+          if (typeof window.CastleWarmRevealDraw === 'function') window.CastleWarmRevealDraw(release);
+          else release();
         };
         real.once('idle', onLoaded);
         real.once('load', function () { setTimeout(function () { if (real.loaded()) onLoaded(); }, 0); });
