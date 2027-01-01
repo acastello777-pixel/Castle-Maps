@@ -711,15 +711,25 @@
   // cyl/stroke set the firing rate (rpm/60*cyl/2 for 4-stroke, rpm/60 for a 2-stroke single).
   // pattern = per-cylinder firing interval multipliers (cross-plane V8 is uneven); lope = idle lope depth.
   var ENGINE_PROFILES = {
-    sports:  { cyl: 6, stroke: 4, pattern: [1.0, 0.92, 1.08, 1.0, 0.92, 1.08], idle: 850, red: 7800, decay: 0.011, body: 88, r1: 165, r2: 390, bright: 0.85, drive: 2.4, lope: 0.10, noise: 0.14, crackle: 0.4, whine: 0, lvl: 0.85, tone: 0.32, h1: 0.55, h2: 0.35, h3: 0.30, half: 0.55, quarter: 0.10, gears: [3.9, 2.5, 1.8, 1.4, 1.12, 0.92] }, // flat-6 wail, slightly throaty boxer beat
-    monster: { cyl: 8, stroke: 4, pattern: [1.0, 0.86, 1.14, 1.0, 0.86, 1.14, 1.0, 1.0], idle: 600, red: 5200, decay: 0.030, body: 42, r1: 68, r2: 150, bright: 0.35, drive: 3.0, lope: 0.35, noise: 0.12, crackle: 0.3, whine: 0.16, lvl: 1.0, tone: 0.34, h1: 0.75, h2: 0.25, h3: 0.10, half: 0.70, quarter: 0.55, gears: [3.4, 2.1, 1.4, 1.0, 0.8] },
+    sports:  { cyl: 6, stroke: 4, pattern: [1.0, 0.92, 1.08, 1.0, 0.92, 1.08], idle: 850, red: 7800, decay: 0.011, body: 88, r1: 165, r2: 390, bright: 0.85, drive: 2.4, lope: 0.10, noise: 0.14, crackle: 0.4, whine: 0, lvl: 0.85, tone: 0.32, h1: 0.55, h2: 0.35, h3: 0.30, half: 0.55, quarter: 0.10, gears: [4.666, 3.208, 2.387, 1.901, 1.555, 1.299, 1] }, // flat-6 wail, slightly throaty boxer beat
+    monster: { cyl: 8, stroke: 4, pattern: [1.0, 0.86, 1.14, 1.0, 0.86, 1.14, 1.0, 1.0], idle: 600, red: 5200, decay: 0.030, body: 42, r1: 68, r2: 150, bright: 0.35, drive: 3.0, lope: 0.35, noise: 0.12, crackle: 0.3, whine: 0.16, lvl: 1.0, tone: 0.34, h1: 0.75, h2: 0.25, h3: 0.10, half: 0.70, quarter: 0.55, gears: [5.319, 2.731, 1.657, 1] },
     kart:    { cyl: 1, stroke: 2, pattern: [1], idle: 1800, red: 12500, decay: 0.006, body: 160, r1: 420, r2: 1150, bright: 1.0, drive: 2.6, lope: 0.0, noise: 0.18, crackle: 0.15, whine: 0, lvl: 0.8, tone: 0.42, h1: 0.75, h2: 0.15, h3: 0.55, half: 0.0, quarter: 0.20, gears: [1] },
-    race:    { cyl: 12, stroke: 4, pattern: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], idle: 1100, red: 9000, decay: 0.006, body: 150, r1: 330, r2: 820, bright: 1.0, drive: 2.1, lope: 0.0, noise: 0.13, crackle: 0.9, whine: 0, lvl: 0.9, tone: 0.40, h1: 0.80, h2: 0.48, h3: 0.22, half: 0.10, quarter: 0.0, gears: [3.4, 2.5, 1.95, 1.6, 1.35, 1.15, 1.0] }, // naturally aspirated V12 shriek, sharp lift-off crackle
-    classic: { cyl: 8, stroke: 4, pattern: [1.0, 0.94, 1.06, 1.0, 0.94, 1.06, 1.0, 1.0], idle: 650, red: 6000, decay: 0.018, body: 60, r1: 105, r2: 240, bright: 0.5, drive: 1.7, lope: 0.14, noise: 0.06, crackle: 0.15, whine: 0, lvl: 0.8, tone: 0.28, h1: 0.65, h2: 0.20, h3: 0.05, half: 0.45, quarter: 0.25, gears: [3.6, 2.2, 1.5, 1.1, 0.85] },
-    muscle:  { cyl: 8, stroke: 4, pattern: [1.0, 0.76, 1.24, 1.0, 0.76, 1.24, 1.0, 1.0], idle: 720, red: 6500, decay: 0.022, body: 55, r1: 88, r2: 230, bright: 0.7, drive: 3.8, lope: 0.6, noise: 0.12, crackle: 1.0, whine: 0, lvl: 1.05, tone: 0.34, h1: 0.65, h2: 0.40, h3: 0.22, half: 0.80, quarter: 0.60, gears: [2.9, 2.0, 1.45, 1.1] }
+    race:    { cyl: 12, stroke: 4, pattern: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], idle: 1100, red: 9000, decay: 0.006, body: 150, r1: 330, r2: 820, bright: 1.0, drive: 2.1, lope: 0.0, noise: 0.13, crackle: 0.9, whine: 0, lvl: 0.9, tone: 0.40, h1: 0.80, h2: 0.48, h3: 0.22, half: 0.10, quarter: 0.0, gears: [4.51, 3.143, 2.357, 1.886, 1.548, 1.297, 1] }, // naturally aspirated V12 shriek, sharp lift-off crackle
+    classic: { cyl: 8, stroke: 4, pattern: [1.0, 0.94, 1.06, 1.0, 0.94, 1.06, 1.0, 1.0], idle: 650, red: 6000, decay: 0.018, body: 60, r1: 105, r2: 240, bright: 0.5, drive: 1.7, lope: 0.14, noise: 0.06, crackle: 0.15, whine: 0, lvl: 0.8, tone: 0.28, h1: 0.65, h2: 0.20, h3: 0.05, half: 0.45, quarter: 0.25, gears: [4.762, 2.857, 1.923, 1.389, 1] },
+    muscle:  { cyl: 8, stroke: 4, pattern: [1.0, 0.76, 1.24, 1.0, 0.76, 1.24, 1.0, 1.0], idle: 720, red: 6500, decay: 0.022, body: 55, r1: 88, r2: 230, bright: 0.7, drive: 3.8, lope: 0.6, noise: 0.12, crackle: 1.0, whine: 0, lvl: 1.05, tone: 0.34, h1: 0.65, h2: 0.40, h3: 0.22, half: 0.80, quarter: 0.60, gears: [4.085, 2.321, 1.524, 1] }
   };
   // v65 ids: coupe (Sports coupe), convertible (Classic convertible), muscle; suv/pickup borrow the nearest voice.
   var ENGINE_CAR_MAP = { sports: 'sports', coupe: 'sports', monster: 'monster', suv: 'monster', pickup: 'monster', kart: 'kart', race: 'race', classic: 'classic', convertible: 'classic', muscle: 'muscle' };
+  // Gearbox character. Cut times are in seconds; only sporty cars pop on lift-off.
+  var ENGINE_GEARBOXES = {
+    sports:  { light: 0.49, full: 0.965, cut: 0.075, dip: 0.55, drop: 38, track: 20, gap: 0.18, blip: 0.065, fx: 'chirp', fxAmt: 0.16, pops: true },
+    race:    { light: 0.52, full: 0.975, cut: 0.060, dip: 0.65, drop: 55, track: 25, gap: 0.13, blip: 0.085, fx: 'crack', fxAmt: 0.30, pops: true },
+    classic: { light: 0.36, full: 0.940, cut: 0.110, dip: 0.18, drop: 13, track: 10, gap: 0.38, blip: 0.025, fx: 'thunk', fxAmt: 0.035, pops: false },
+    muscle:  { light: 0.45, full: 0.960, cut: 0.150, dip: 0.48, drop: 6.5, track: 14, gap: 0.48, blip: 0.070, fx: 'burble', fxAmt: 0.22, pops: true },
+    monster: { light: 0.40, full: 0.950, cut: 0.135, dip: 0.42, drop: 11, track: 10, gap: 0.40, blip: 0.035, fx: 'thunk', fxAmt: 0.27, pops: false },
+    kart:    { light: 0.50, full: 0.970, cut: 0.060, dip: 0, drop: 20, track: 16, gap: 0.20, blip: 0, fx: 'none', fxAmt: 0, pops: false }
+  };
+  for (var eb in ENGINE_GEARBOXES) ENGINE_PROFILES[eb].box = ENGINE_GEARBOXES[eb];
   var ENGINE_WORKLET_SRC = [
     'class CastleEngine extends AudioWorkletProcessor {',
     ' static get parameterDescriptors() { return [',
@@ -727,24 +737,67 @@
     '  { name: "thr", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },',
     '  { name: "load", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },',
     '  { name: "lvl", defaultValue: 0, minValue: 0, maxValue: 2, automationRate: "k-rate" },',
-    '  { name: "crackle", defaultValue: 0, minValue: 0, maxValue: 2, automationRate: "k-rate" }',
+    '  { name: "crackle", defaultValue: 0, minValue: 0, maxValue: 2, automationRate: "k-rate" },',
+    '  { name: "shiftFx", defaultValue: 0, minValue: 0, maxValue: 100000, automationRate: "k-rate" }',
     ' ]; }',
     ' constructor() { super(); this.cyc = 0; this.p = null; this.rpm = 700; this.thr = 0; this.load = 0; this.lvl = 0; this.shift = 0;',
     '  this.until = 0; this.cyl = 0; this.env = 0; this.ph = 0; this.exc = 0; this.jit = 1; this.y1 = [0,0]; this.y2 = [0,0]; this.lp = 0;',
+    '  this.fxInit = true; this.fxLast = 0; this.fxT = 10; this.fxDir = 0; this.fxPh = 0; this.fxLp = 0; this.fxEnv = 0;',
     '  this.crack = 0; this.crackleAmt = 0; this.wph = 0; this.rnd = 12345; this.dc = 0; this.dcx = 0; this.out = 0;',
     '  this.port.onmessage = (e) => { const d = e.data; if (d.profile) this.p = d.profile; if (d.rpm !== undefined) this.rpm = d.rpm;',
     '   if (d.thr !== undefined) this.thr = d.thr; if (d.load !== undefined) this.load = d.load; if (d.lvl !== undefined) this.lvl = d.lvl;',
-    '   if (d.shift !== undefined) this.shift = d.shift; if (d.crackle !== undefined) this.crackleAmt = d.crackle; }; }',
+    '   if (d.shift !== undefined) this.shift = d.shift; if (d.shiftFx !== undefined) this.trigger(d.shiftFx); if (d.crackle !== undefined) this.crackleAmt = d.crackle; }; }',
+    ' trigger(v) { if (v !== this.fxLast) { this.fxLast = v; const dir = v % 4; if (dir) { this.fxDir = dir; this.fxT = 0; this.fxPh = 0; this.fxInit = true; } } }',
     ' rand() { this.rnd = (this.rnd * 16807) % 2147483647; return this.rnd / 2147483647; }',
+    ' applyShift(o, P, sr, startOut) {',
+    '  const cutA = P.box ? 1 - Math.exp(-6.283185 * (9000 - 3700 * P.box.dip) / sr) : 0;',
+    ' // Apply shift effects after synthesis, only during the short shift interval.',
+    ' const B = P.box;',
+    ' if (this.fxT < 0.30 && B) {',
+    '  let gain = startOut;',
+    '  const dur = B.fx === "burble" ? 0.26 : B.fx === "thunk" ? 0.14 : 0.09;',
+    '  for (let i = 0; i < o.length && this.fxT < 0.30; i++) {',
+    '   gain += 0.002 * (this.lvl - gain);',
+    '   const amp = gain * 0.36, ft = this.fxT;',
+    '   let y = amp > 0.0000001 ? o[i] / amp : 0;',
+    '   if (this.fxInit) { this.fxLp = y; this.fxInit = false; }',
+    '   if (this.fxDir === 1 && ft < B.cut) {',
+    '    const dip = B.dip * Math.sin(Math.PI * ft / B.cut);',
+    '    this.fxLp += cutA * (y - this.fxLp);',
+    '    y = this.fxLp * (1 - dip);',
+    '   }',
+    '   if (ft < dur) {',
+    '    const q = ft / dur, env = Math.min(1, ft / 0.004) * (1 - q) * (1 - q);',
+    '    let tr = 0;',
+    '    if (B.fx === "chirp") { this.fxPh += 6.283185 * (620 - 300 * q) / sr; tr = Math.sin(this.fxPh) + 0.25 * Math.sin(this.fxPh * 2); }',
+    '    else if (B.fx === "crack") { this.fxPh += 6.283185 * 115 / sr; tr = (this.rand() * 2 - 1) * 0.9 + 0.45 * Math.sin(this.fxPh); }',
+    '    else if (B.fx === "thunk") { this.fxPh += 6.283185 * (B.dip < 0.3 ? 90 : 72 - 25 * q) / sr; tr = Math.sin(this.fxPh) + 0.25 * (this.rand() * 2 - 1); }',
+    '    else if (B.fx === "burble") { this.fxPh += 6.283185 * 48 / sr; tr = (Math.sin(this.fxPh) + 0.5 * Math.sin(this.fxPh * 2)) * (0.6 + 0.4 * Math.sin(ft * 95)); }',
+    '    y += tr * env * B.fxAmt * (this.fxDir === 1 ? 1 : 0.35);',
+    '   }',
+    '   o[i] = Math.max(-1, Math.min(1, y)) * amp;',
+    '    if (ft + 1 / sr >= Math.max(B.cut, dur)) { this.fxT = 0.30; break; }',
+    '   this.fxT += 1 / sr;',
+    '  }',
+    ' }',
+    ' }',
     ' process(inputs, outputs, parameters) {',
     '  if (parameters && parameters.rpm) { this.rpm = parameters.rpm[0]; this.thr = parameters.thr[0]; this.load = parameters.load[0]; this.lvl = parameters.lvl[0]; this.crackleAmt = parameters.crackle[0]; }',
     '  const o = outputs[0][0]; if (!o) return true; const P = this.p; if (!P) { o.fill(0); return true; }',
     '  const sr = sampleRate;',
+    '  if (parameters && parameters.shiftFx) this.trigger(parameters.shiftFx[0]);',
     '  const w1 = 2 * Math.PI * P.r1 / sr, w2 = 2 * Math.PI * P.r2 / sr;',
     '  const dec = Math.exp(-1 / (P.decay * sr * (1.25 - 0.5 * this.load)));',
     '  const lpA = 1 - Math.exp(-2 * Math.PI * (700 + 5200 * P.bright * (0.35 + 0.65 * this.load)) / sr);',
     '  const drive = P.drive * (0.75 + 0.6 * this.load);',
     '  const norm = Math.tanh(drive);',
+    '  const startOut = this.out;',
+    '  const res1 = 2 * 0.992 * Math.cos(w1), res2 = 2 * 0.955 * Math.cos(w2);',
+    '  const intake = P.noise * (0.25 + 0.75 * this.thr);',
+    '  const cycStep = this.rpm / (P.stroke === 2 ? 60 : 120) / sr;',
+    '  const toneGain = P.tone * (0.45 + 0.55 * this.load);',
+    '  const blockFh = Math.max(1, this.rpm / 60 * P.cyl / (P.stroke === 2 ? 1 : 2));',
+    '  const pulseNorm = Math.min(1.15, Math.pow(P.idle / 60 * P.cyl / (P.stroke === 2 ? 1 : 2) / blockFh, 0.85));',
     '  for (let i = 0; i < o.length; i++) {',
     '   if (this.until <= 0) {',
     '    const fireHz = Math.max(1, this.rpm / 60 * P.cyl / (P.stroke === 2 ? 1 : 2));',
@@ -762,20 +815,19 @@
     '   const n = this.rand() * 2 - 1;',
     '   const ex = this.exc * (1 + 0.35 * n); this.exc *= 0.86;',
     '   // two exhaust resonances (damped resonators)',
-    '   const r1 = ex + 2 * 0.992 * Math.cos(w1) * this.y1[0] - 0.984064 * this.y1[1];',
+    '   const r1 = ex + res1 * this.y1[0] - 0.984064 * this.y1[1];',
     '   this.y1[1] = this.y1[0]; this.y1[0] = r1;',
-    '   const r2 = ex + 2 * 0.955 * Math.cos(w2) * this.y2[0] - 0.912025 * this.y2[1];',
+    '   const r2 = ex + res2 * this.y2[0] - 0.912025 * this.y2[1];',
     '   this.y2[1] = this.y2[0]; this.y2[0] = r2;',
     '   // body thump at half firing rate-ish, follows pulse envelope',
     '   this.env *= dec;',
     '   let s = (r1 * 0.020 + r2 * 0.012 * (0.4 + 0.6 * P.bright)) * this.jit;',
     '   s += Math.sin(this.ph) * this.env * 0.35 * this.jit; this.ph += 2 * Math.PI * P.body / sr; if (this.ph > 6.2832) this.ph -= 6.2832;',
     '   // normalize pulse density so high-rpm pulses do not pile up and saturate',
-    '   const fh = Math.max(1, this.rpm / 60 * P.cyl / (P.stroke === 2 ? 1 : 2));',
-    '   s *= Math.min(1.15, Math.pow(P.idle / 60 * P.cyl / (P.stroke === 2 ? 1 : 2) / fh, 0.85));',
+    '   s *= pulseNorm;',
     '   // intake / mechanical noise, louder on throttle',
     '   this.lp += lpA * (n - this.lp);',
-    '   s += this.lp * P.noise * (0.25 + 0.75 * this.thr) * (0.5 + this.env);',
+    '   s += this.lp * intake * (0.5 + this.env);',
     '   // overrun crackle and pops on lift-off',
     '   if (this.crackleAmt > 0.01) {',
     '    if (this.rand() < this.crackleAmt * 0.0016) this.crack = 0.6 + this.rand() * 0.9;',
@@ -783,10 +835,10 @@
     '   } else this.crack *= 0.99;',
     '   // supercharger whine (monster truck): tone that rises with rpm, louder on throttle\n   if (P.whine) { this.wph += 2 * Math.PI * (this.rpm / 60 * 9.5) / sr; if (this.wph > 6.2832) this.wph -= 6.2832; s += (Math.sin(this.wph) + 0.35 * Math.sin(2 * this.wph)) * P.whine * (0.25 + 0.75 * this.thr) * Math.min(1, this.rpm / 2500); }',
     '   // firing-order harmonics: pitch rises with rpm; each profile sets its own harmonic mix',
-    '   this.cyc += this.rpm / (P.stroke === 2 ? 60 : 120) / sr; if (this.cyc >= 1) this.cyc -= Math.floor(this.cyc);',
+    '   this.cyc += cycStep; if (this.cyc >= 1) this.cyc -= Math.floor(this.cyc);',
     '   const cp = 6.283185 * this.cyc, cf = cp * P.cyl;',
     '   const tone = P.h1 * Math.sin(cf) + P.h2 * Math.sin(cf * 2 + 0.4) + P.h3 * Math.sin(cf * 3) + P.half * Math.sin(cf * 0.5) + P.quarter * Math.sin(cp);',
-    '   s += tone * P.tone * (0.45 + 0.55 * this.load) * (1 - 0.35 * P.lope * (0.5 + 0.5 * Math.sin(cp)));',
+    '   s += tone * toneGain * (1 - 0.35 * P.lope * (0.5 + 0.5 * Math.sin(cp)));',
     '   // remove DC before distortion so overlapping pulses keep their rumble',
     '   const hp = s - (this.px || 0) + 0.996 * (this.py || 0); this.px = s; this.py = hp; s = hp * 1.35;',
     '   // waveshaper distortion for harmonics and growl',
@@ -796,6 +848,7 @@
     '   this.out += 0.002 * (this.lvl - this.out);',
     '   o[i] = y * this.out * 0.36;',
     '  }',
+    '  if (this.fxT < 0.30) this.applyShift(o, P, sr, startOut);',
     '  if (outputs[0][1]) outputs[0][1].set(o);',
     '  return true;',
     ' }',
@@ -803,14 +856,15 @@
     'registerProcessor("castle-engine", CastleEngine);'
   ].join('\n');
 
-  var eng = { node: null, kind: '', ready: false, loading: false, failed: false, gear: 0, rpm: 700, shiftT: 0, prevThr: 0, crackle: 0, liftT: 0, car: '' };
+  var eng = { node: null, kind: '', ready: false, loading: false, failed: false, gear: 0, rpm: 700, shiftT: 0, prevThr: 0, crackle: 0, liftT: 0, car: '',
+    shiftDir: 0, shiftAge: 10, cool: 0, thrSm: 0, slipHold: 0, fx: 0, fxSeq: 0, prevMph: 0, seed: 7919, popAt: 0, popT: 0, popsLeft: 0, downSpeed: 0 };
 
   function engineProfile() { return ENGINE_PROFILES[ENGINE_CAR_MAP[garage.car] || 'sports']; }
 
   function setupEngineNode(ctx) {
     if (eng.ready || eng.loading || eng.failed || !snd.eng) return;
     var attach = function(node, kind) {
-      eng.node = node; eng.kind = kind; eng.ready = true;
+      eng.node = node; eng.kind = kind; eng.ready = true; eng.sentFx = eng.fx;
       try { node.connect(snd.eng.gain); } catch (e) {}
       // Retire the old dull tones.
       try { snd.eng.o1.stop(); snd.eng.o2.stop(); } catch (e) {}
@@ -850,7 +904,7 @@
     var v = f(sr);
     return { set: function(d) { v.set(d); }, process: function(out) { v.process([], [[out]]); } };
   }
-  var engMsg = { rpm: 700, thr: 0, load: 0, lvl: 0, crackle: 0 };
+  var engMsg = { rpm: 700, thr: 0, load: 0, lvl: 0, crackle: 0, shiftFx: 0 };
   function postEngine(d) {
     if (!eng.node) return;
     try { eng.node.port.postMessage(d); } catch (e) {}
@@ -866,36 +920,126 @@
         ps.get('load').value = load;
         ps.get('lvl').value = lvl;
         ps.get('crackle').value = crackle;
+        if (eng.sentFx !== eng.fx) {
+          var fxParam = ps.get('shiftFx');
+          fxParam.value = eng.fx;
+          eng.sentFx = eng.fx;
+        }
       } else {
         engMsg.rpm = rpm; engMsg.thr = thr; engMsg.load = load; engMsg.lvl = lvl; engMsg.crackle = crackle;
+        engMsg.shiftFx = eng.fx;
         eng.node.port.postMessage(engMsg);
       }
     } catch (e) {}
   }
 
-  function gearBound(i, n) { return 160 * (i + 1) / n * (i < n - 1 ? 0.92 : 1.0) + (i === 0 ? 4 : 0); }
-  // Simulated gearbox: rpm climbs within a gear, drops with a short bark on each upshift.
-  function engineRpm(mph, thr, dt, P) {
-    var g = P.gears, n = g.length;
-    if (eng.car !== garage.car) { eng.car = garage.car; eng.gear = 0; eng.shiftT = 0; postEngine({ profile: P }); }
-    var gear = eng.gear;
-    while (gear < n - 1 && mph > gearBound(gear, n) + 1.5) gear++;
-    while (gear > 0 && mph < gearBound(gear - 1, n) - 3) gear--;
-    if (gear > eng.gear && mph > 3) { eng.shiftT = 0.22; }
-    eng.gear = gear;
-    var lo = gear === 0 ? 0 : gearBound(gear - 1, n);
-    var hi = gearBound(gear, n);
-    var frac = clamp((mph - lo) / Math.max(1, hi - lo), 0, 1);
-    var rpm;
-    if (mph < 1) rpm = P.idle + thr * (P.red - P.idle) * 0.62; // standing rev
-    else rpm = (gear === 0 ? P.idle + 300 : P.red * 0.36) + frac * (P.red * (thr > 0.05 ? 0.58 : 0.46) - (gear === 0 ? P.idle : P.red * 0.36));
-    if (eng.shiftT > 0) {
-      eng.shiftT -= dt;
-      var q = clamp(eng.shiftT / 0.22, 0, 1);
-      rpm *= 1 - 0.22 * Math.sin(q * Math.PI); // rpm dip during the shift
+  function engineRpm(mph, thr, dt, P, slipping, braking, top) {
+    var g = P.gears, n = g.length, B = P.box;
+    var scale = P.red * 0.94 / (top || 160);
+    eng.shiftAge += dt;
+    if (eng.shiftT > 0) eng.shiftT = Math.max(0, eng.shiftT - dt);
+    if (eng.cool > 0) eng.cool -= dt;
+    eng.thrSm += (thr - eng.thrSm) * Math.min(1, dt * (thr > eng.thrSm ? 7 : 2.2));
+    var up = P.red * (B.light + (B.full - B.light) * eng.thrSm);
+    var gear = eng.gear, old = gear;
+
+    if (eng.car !== garage.car) {
+      eng.car = garage.car;
+      gear = 0;
+      // Match the current road speed silently when changing cars or starting audio.
+      while (gear < n - 1 && mph * scale * g[gear] > P.red * 0.78) gear++;
+      eng.gear = gear; old = gear;
+      eng.shiftT = 0; eng.shiftDir = 0; eng.shiftAge = 10; eng.cool = 0; eng.downSpeed = 0;
+      eng.liftT = 0; eng.popsLeft = 0; eng.popT = 0;
+      postEngine({ profile: P });
     }
-    eng.rpm += (rpm - eng.rpm) * Math.min(1, dt * 9);
+
+    if (slipping) eng.slipHold = 0.18;
+    else if (eng.slipHold > 0) eng.slipHold = Math.max(0, eng.slipHold - dt);
+
+    if (n === 1) {
+      gear = 0;
+    } else if (mph < 2) {
+      gear = 0;
+    } else if (eng.cool <= 0) {
+      var coupled = mph * scale * g[gear];
+      var holding = eng.slipHold > 0;
+      // After a downshift, build some speed before changing back up.
+      var settled = !eng.downSpeed || mph >= eng.downSpeed * 1.12 + 2;
+      if (gear < n - 1 && (coupled >= P.red || (!holding && settled && thr > 0.08 && coupled >= up))) {
+        // During a drift or wheelspin, only shift to keep the engine below the limiter.
+        gear++;
+      } else if (gear > 0 && !holding) {
+        var lower = mph * scale * g[gear - 1];
+        // Braking downshifts happen sooner, so rev matching is spread over the slowdown.
+        var down = braking ? P.red * (n <= 4 ? 0.83 : 0.80) : (thr < 0.08 ? P.red * 0.48 : up * 0.62);
+        if (lower < down) gear--;
+      }
+      if (gear !== eng.gear) {
+        eng.shiftDir = gear > eng.gear ? 1 : -1;
+        eng.downSpeed = eng.shiftDir < 0 ? mph : 0;
+        eng.shiftAge = 0;
+        eng.shiftT = B.cut;
+        eng.cool = B.gap;
+        eng.fxSeq = eng.fxSeq >= 20000 ? 1 : eng.fxSeq + 1;
+        eng.fx = eng.fxSeq * 4 + (eng.shiftDir > 0 ? 1 : 2);
+      }
+    }
+    eng.gear = gear;
+
+    var rpm;
+    if (n === 1) {
+      rpm = mph < 1 ? P.idle + thr * (P.red - P.idle) * 0.35 : P.idle + (P.red - P.idle) * clamp(mph / (top || 160), 0, 1);
+    } else if (mph < 1) {
+      rpm = P.idle + thr * (P.red - P.idle) * 0.62; // standing rev
+    } else {
+      rpm = mph * scale * g[gear];
+      if (gear === 0) rpm = Math.max(rpm, P.idle + (P.red - P.idle) * (0.04 + 0.18 * thr));
+      rpm = clamp(rpm, P.idle, P.red * 1.02);
+    }
+    if (slipping && mph >= 1) rpm = Math.min(P.red, rpm + (P.red - P.idle) * 0.06 * thr);
+
+    var rate = B.track;
+    if (eng.shiftDir > 0 && eng.shiftAge < Math.max(B.cut, B.gap * 0.85) && rpm < eng.rpm) rate = B.drop;
+    else if (eng.shiftDir < 0 && eng.shiftAge < 0.18) rate = Math.max(rate, 28);
+    eng.rpm += (rpm - eng.rpm) * Math.min(1, dt * rate);
+
+    if (eng.shiftDir < 0 && eng.shiftAge < 0.22) {
+      // Quick rev-matching blip is layered over the tracked rpm.
+      return Math.min(P.red, eng.rpm + P.red * B.blip * Math.sin(Math.PI * eng.shiftAge / 0.22));
+    }
     return eng.rpm;
+  }
+
+  // Occasional, short exhaust pops after lifting off, on the sporty cars only.
+  function engineCrackle(thr, mph, dt, P) {
+    eng.seed = (eng.seed * 16807) % 2147483647;
+    if (eng.prevThr > 0.5 && thr < 0.1 && (mph > 25 || eng.rpm > P.idle * 1.8)) {
+      eng.seed = (eng.seed * 16807) % 2147483647;
+      var chance = eng.seed / 2147483647;
+      if (P.box.pops && chance < 0.72) {
+        eng.liftT = 1.2;
+        eng.popsLeft = chance < 0.30 ? 3 : 2;
+        eng.popAt = 0.08 + chance * 0.12;
+        eng.popT = 0;
+      }
+    }
+    eng.prevThr = thr;
+    if (!P.box.pops) { eng.liftT = 0; eng.popsLeft = 0; eng.popT = 0; return 0; }
+    if (thr >= 0.1) {
+      eng.liftT = 0; eng.popsLeft = 0; eng.popT = 0; return 0;
+    }
+    if (eng.liftT > 0) eng.liftT -= dt;
+    if (eng.popT > 0) eng.popT -= dt;
+    if (eng.popsLeft > 0) {
+      eng.popAt -= dt;
+      if (eng.popAt <= 0) {
+        eng.popT = 0.055;
+        eng.popsLeft--;
+        eng.popAt = 0.20 + (eng.seed / 2147483647) * 0.18;
+      }
+    }
+    return eng.popT > 0 && eng.liftT > 0 ? P.crackle : 0;
   }
 
   function ensureAudio() {
@@ -970,17 +1114,26 @@
         var thr = rState ? clamp(rState.throttle != null ? rState.throttle : (st.pedal && st.pedal.gas ? 1 : 0), 0, 1) : clamp(st.gasNow || 0, 0, 1);
         var dtS = snd.lastUpd ? Math.min(0.1, Math.max(0.005, (now - snd.lastUpd) / 1000)) : 0.016;
         snd.lastUpd = now;
-        var rpm = engineRpm(mph, thr, dtS, P);
+        var slip = Math.abs((st.vx || 0) * Math.cos(st.heading) - (st.vy || 0) * Math.sin(st.heading));
+        var slipping = !!(st.drifting || st.wheelspin) || (st.driftAmt || 0) > 0.25 || (mph > 11 && (slip > 3.2 || (st.keys && st.keys[' '])));
+        // Sporty cars can spin their wheels just as they launch at full throttle.
+        if (!slipping && P.box.pops && mph > 2 && mph < 12 && thr > 0.92 && eng.gear === 0) slipping = vehicle().grip < 0.8;
+        var top = vehicle().speed * 160;
+        var rpm = engineRpm(mph, thr, dtS, P, !!slipping, !!st.braking, top);
         // Load: throttle plus speed; off-throttle at speed is overrun.
         var load = clamp(thr * 0.8 + 0.2 * mph / 160, 0, 1);
-        if (eng.prevThr > 0.5 && thr < 0.1 && (mph > 25 || eng.rpm > P.idle * 1.8)) eng.liftT = 1.1;
-        eng.prevThr = thr;
-        if (eng.liftT > 0) eng.liftT -= dtS;
-        var crackle = eng.liftT > 0 && thr < 0.1 ? P.crackle * clamp(eng.liftT / 1.1, 0, 1) * clamp(eng.rpm / 2500, 0.3, 1) : 0;
-        var bark = eng.shiftT > 0 ? 1.15 : 1;
+        var soundThr = thr;
+        if (eng.shiftDir > 0 && eng.shiftAge < P.box.cut) {
+          var cut = 1 - P.box.dip * Math.sin(Math.PI * eng.shiftAge / P.box.cut);
+          load *= cut;
+        } else if (eng.shiftDir < 0 && eng.shiftAge < 0.18) {
+          soundThr = Math.max(soundThr, P.box.blip > 0.03 ? 0.65 : 0.25);
+          load = Math.max(load, soundThr * 0.65);
+        }
+        var crackle = engineCrackle(thr, mph, dtS, P);
         // Kept under the lo-fi radio: engine sits around the radio level, a bit louder on throttle.
-        var lvl = on ? P.lvl * (0.16 + 0.16 * load + 0.05 * mph / 160) * bark * (snd.radio ? 0.8 : 1) : 0;
-        sendEngine(rpm, thr, load, lvl, crackle);
+        var lvl = on ? P.lvl * (0.16 + 0.16 * load + 0.05 * mph / 160) * (snd.radio ? 0.8 : 1) : 0;
+        sendEngine(rpm, soundThr, load, lvl, crackle);
         ramp(snd.eng.gain.gain, eng.ready ? 1 : 0, 0.08);
       } else {
         // Fallback: original tones if neither engine synth could start.
