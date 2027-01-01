@@ -1302,10 +1302,13 @@
       JUMPS[j].slope = .27;
     }
     CRESTS[3].height = 1.5;
-    // Match the water handling zone to the visible creek.
-    for (var zwi = 0; zwi < ZONES.length; zwi++) if (ZONES[zwi].type === 'water') {
-      ZONES[zwi].start = .778 - 22 / tr.totalLen;
-      ZONES[zwi].end = .778 + 22 / tr.totalLen;
+    // Match the water handling zone to the visible creek for the active stage.
+    var stageCreekSN = typeof activeStage.creekSNorm === 'number' ? activeStage.creekSNorm : null;
+    if (stageCreekSN !== null) {
+      for (var zwi = 0; zwi < ZONES.length; zwi++) if (ZONES[zwi].type === 'water') {
+        ZONES[zwi].start = stageCreekSN - 22 / tr.totalLen;
+        ZONES[zwi].end = stageCreekSN + 22 / tr.totalLen;
+      }
     }
     for (var zsi = 0; zsi < tr.n; zsi++) tr.samples[zsi].surface = surfaceAtSNorm(tr.samples[zsi].sNorm);
 
@@ -1328,10 +1331,12 @@
       roadProfile[i] = h;
     }
     // Level the creek ford so the water covers the entire crossing.
-    var fordHeight = roadProfile[Math.round(.778 * PROFILE_N)];
-    for (var fi = 0; fi <= PROFILE_N; fi++) {
-      var fd = Math.abs(trackDelta(fi / PROFILE_N, .778)) * tr.totalLen;
-      if (fd < 100) roadProfile[fi] = lerp(fordHeight, roadProfile[fi], smooth3((fd - 32) / 68));
+    if (stageCreekSN !== null) {
+      var fordHeight = roadProfile[Math.round(stageCreekSN * PROFILE_N)];
+      for (var fi = 0; fi <= PROFILE_N; fi++) {
+        var fd = Math.abs(trackDelta(fi / PROFILE_N, stageCreekSN)) * tr.totalLen;
+        if (fd < 100) roadProfile[fi] = lerp(fordHeight, roadProfile[fi], smooth3((fd - 32) / 68));
+      }
     }
   }
 
@@ -2463,7 +2468,7 @@ var shadowBase=new Float32Array(shadowAttr.array);
         if(o.name==='tree')treeChunks.push({mesh:o,matrices:null,colors:null,total:o.count,hidden:0});
       }else if(o.name==='blob')blobScenery.push(o);
     });
-    bankMesh.receiveShadow=true;
+    if (bankMesh) bankMesh.receiveShadow=true;
     carRoot.traverse(function(o){if(o.isMesh&&o.material&&(o.material.isMeshLambertMaterial||o.name==='car-body')){o.castShadow=true;o.receiveShadow=true;}});
 
     R3={
