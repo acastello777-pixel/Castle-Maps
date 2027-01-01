@@ -13789,7 +13789,15 @@ else CastleSplash.play();
       // With bottom padding 0 the camera centre lands at (padTop + H) / 2.
       return Math.round(Math.max(0, Math.min(H * 0.8, 2 * targetY - H)));
     }
-    function speedAutoZoom(mph) { return mph >= 60 ? 14.1 : (mph >= 30 ? 15.8 : 17.2); }
+    // Opening / browsing view outside a route: several city blocks with a gentle tilt.
+    var BROWSE_ZOOM = 15.2, BROWSE_PITCH = 20;
+    function browseViewActive() {
+      return !activeRoute && !(typeof document !== 'undefined' && document.body && document.body.classList.contains('navigating'));
+    }
+    function speedAutoZoom(mph) {
+      if (browseViewActive()) return mph >= 60 ? 14.1 : BROWSE_ZOOM;
+      return mph >= 60 ? 14.1 : (mph >= 30 ? 15.8 : 17.2);
+    }
     var maneuverZoom = { paused: false, manual: null, speed: null, velocity: 0, route: null, target: null, distance: null, type: '' };
     function zoomClamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
     function zoomEase(v) { v = zoomClamp(v, 0, 1); return v * v * (3 - 2 * v); }
@@ -13908,7 +13916,10 @@ else CastleSplash.play();
       if (maneuverZoomActive()) return maneuverZoomTarget(mph);
       return Math.max(8, Math.min(20, speedAutoZoom(mph) + followZoomOffset));
     }
-    function speedAutoPitch(mph) { return mph >= 10 ? 60 : 42; }
+    function speedAutoPitch(mph) {
+      if (mph >= 10) return 60;
+      return browseViewActive() ? BROWSE_PITCH : 42;
+    }
     function syncDotMode() {
       if (freeDotMarker) freeDotMarker.getElement().style.display = 'flex';
       updateChevronRotation();
@@ -15765,6 +15776,8 @@ else CastleSplash.play();
       castleMapPending = null;
       var real = new maplibregl.Map(opts);
       castleMapReal = real;
+      // Reveal the same framing that the first location fix will use.
+      real.jumpTo({ center: opts.center, padding: { top: Math.round(window.innerHeight * 0.30), bottom: 0, left: 0, right: 0 } });
       var q = castleMapQueue;
       castleMapQueue = [];
       q.forEach(function (item) {
@@ -15822,7 +15835,8 @@ else CastleSplash.play();
     var castleMapPending = null, castleMapQueue = [], castleMapReal = null;
     var castleMapOptions = {
       container: 'map', style: 'https://tiles.openfreemap.org/styles/positron',
-      center: [initialCenter.lon, initialCenter.lat], zoom: 14, pitch: 60, bearing: -15,
+      center: [initialCenter.lon, initialCenter.lat],
+      zoom: Math.max(8, Math.min(20, BROWSE_ZOOM + followZoomOffset)), pitch: BROWSE_PITCH, bearing: -15,
       // Perf: very sharp phone screens (DPR 3-3.5) made the map draw ~2-3x more pixels than
       // needed. Cap at 2x: much lighter on the GPU, text still crisp.
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
@@ -15830,6 +15844,7 @@ else CastleSplash.play();
     };
     if (window.CastleSkipIntro || !window.CastleAfterSplash) {
       map = new maplibregl.Map(castleMapOptions);
+      map.jumpTo({ center: castleMapOptions.center, padding: { top: Math.round(window.innerHeight * 0.30), bottom: 0, left: 0, right: 0 } });
     } else {
       castleMapPending = castleMapOptions;
       map = castleMakeMapStandIn();
@@ -16817,7 +16832,15 @@ else CastleSplash.play();
 
         if (navMotion.flyBack) {
           var fb = navMotion.flyBack;
-          var u = fb.durationMs > 0 ? Math.min(1, Math.max(0, (now - fb.startMs) / fb.durationMs)) : 1;
+          var u;
+          if (fb.startup) {
+            // Start on the first rendered frame and cap long frames so a busy startup cannot skip the ease.
+            fb.elapsedMs = (fb.elapsedMs || 0) + (fb.frameSeen ? dtSec * 1000 : 0);
+            fb.frameSeen = true;
+            u = Math.min(1, fb.elapsedMs / fb.durationMs);
+          } else {
+            u = fb.durationMs > 0 ? Math.min(1, Math.max(0, (now - fb.startMs) / fb.durationMs)) : 1;
+          }
           var ease = 1 - Math.pow(1 - u, 3);
           var cLon = fb.fromCenter[0] + (navMotion.dispLon - fb.fromCenter[0]) * ease;
           var cLat = fb.fromCenter[1] + (navMotion.dispLat - fb.fromCenter[1]) * ease;
@@ -18528,8 +18551,18 @@ else CastleSplash.play();
       updateChevronRotation();
       if (wasFirstFix) {
         hasInitialFix = true;
-        if (isFollowing && !routeFitting) followCamera(400);
-        else { freeDotMarker.setLngLat(snapped); map.jumpTo({ center: snapped, zoom: 14, pitch: 60 }); updateChevronRotation(); }
+        if (isFollowing && !routeFitting) {
+          if (!activeRoute && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+            var startCenter = map.getCenter(), startPad = map.getPadding ? map.getPadding() : { top: 0 };
+            var startAlreadySet = Math.abs(map.getZoom() - getFollowZoom(currentMph)) < 0.002 &&
+              Math.abs(map.getPitch() - speedAutoPitch(currentMph)) < 0.05 &&
+              startPad && startPad.top === followPadding().top &&
+              Math.abs(startCenter.lng - snapped[0]) < 0.0000001 && Math.abs(startCenter.lat - snapped[1]) < 0.0000001;
+            followCamera(startAlreadySet ? 0 : 900);
+            if (!startAlreadySet && navMotion.flyBack) navMotion.flyBack.startup = true;
+          } else followCamera(400);
+        }
+        else { freeDotMarker.setLngLat(snapped); if (activeRoute) map.jumpTo({ center: snapped, zoom: 14, pitch: 60 }); else map.easeTo({ center: snapped, zoom: BROWSE_ZOOM, pitch: BROWSE_PITCH, duration: 900 }); updateChevronRotation(); }
         return;
       }
       if (!isFollowing) {
