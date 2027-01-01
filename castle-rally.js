@@ -408,8 +408,10 @@
     }
 
     // 2. Creek / river crossing the water splash zone (sNorm ~0.778)
-    var creekIdx = samples.findIndex(function(s) { return s.sNorm >= 0.778; }); if (creekIdx < 0) creekIdx = Math.floor(0.778 * samples.length);
+    var overviewCreek = typeof activeStage.creekSNorm === 'number' ? activeStage.creekSNorm : 0.778;
+    var creekIdx = samples.findIndex(function(s) { return s.sNorm >= overviewCreek; }); if (creekIdx < 0) creekIdx = Math.floor(overviewCreek * samples.length);
     var cs = samples[creekIdx];
+    if (activeStage.creekSNorm !== null) {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -430,6 +432,7 @@
     ctx.lineWidth = 14 * S;
     ctx.stroke();
     ctx.restore();
+    }
 
     // 3. Track outer dirt shoulder / berm
     ctx.save();
@@ -456,49 +459,49 @@
     traceLoopPath(ctx, samples, S, -3.2); ctx.stroke();
     traceLoopPath(ctx, samples, S, 3.2); ctx.stroke();
 
-    // 4. Special surface patches: Tarmac, Mud, Water ford
-    // Tarmac patch
-    var tz = ZONES[0];
-    traceRangePath(ctx, samples, tz.start, tz.end, S);
-    ctx.strokeStyle = night ? '#292B30' : '#65635E';
-    ctx.lineWidth = (TRACK_HALF_W * 2) * S;
-    ctx.stroke();
-    // Crisp white edge lines on tarmac
-    ctx.strokeStyle = night ? 'rgba(220, 210, 185, 0.32)' : 'rgba(248, 245, 238, 0.72)';
-    ctx.lineWidth = 0.85 * S;
-    ctx.setLineDash([8 * S, 6 * S]);
-    traceRangePath(ctx, samples, tz.start, tz.end, S);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    // 4. Special surface patches for the current stage
+    var tz = ZONES.find(function(z) { return z.type === 'tarmac'; });
+    if (tz) {
+        // Tarmac patch
+        traceRangePath(ctx, samples, tz.start, tz.end, S);
+        ctx.strokeStyle = night ? '#292B30' : '#65635E';
+        ctx.lineWidth = (TRACK_HALF_W * 2) * S;
+        ctx.stroke();
+        // Crisp white edge lines on tarmac
+        ctx.strokeStyle = night ? 'rgba(220, 210, 185, 0.32)' : 'rgba(248, 245, 238, 0.72)';
+        ctx.lineWidth = 0.85 * S;
+        ctx.setLineDash([8 * S, 6 * S]);
+        traceRangePath(ctx, samples, tz.start, tz.end, S);
+        ctx.stroke();
+        ctx.setLineDash([]);
+    }
 
-    // Mud bog patch
-    var mz = ZONES[1];
-    traceRangePath(ctx, samples, mz.start, mz.end, S);
-    ctx.strokeStyle = night ? '#2B2017' : '#735339';
-    ctx.lineWidth = (TRACK_HALF_W * 2.08) * S;
-    ctx.stroke();
-    // Muddy glossy puddles
-    traceRangePath(ctx, samples, mz.start + 0.01, mz.end - 0.01, S);
-    ctx.strokeStyle = night ? 'rgba(54, 42, 32, 0.6)' : 'rgba(92, 65, 43, 0.58)';
-    ctx.lineWidth = (TRACK_HALF_W * 0.95) * S;
-    ctx.stroke();
-
-    // Water splash crossing over track
-    var wz = ZONES[2];
-    traceRangePath(ctx, samples, wz.start, wz.end, S);
-    ctx.strokeStyle = night ? 'rgba(30, 56, 74, 0.84)' : 'rgba(104, 162, 180, 0.78)';
-    ctx.lineWidth = (TRACK_HALF_W * 2.15) * S;
-    ctx.stroke();
-    // White foam ripples across the ford
-    ctx.strokeStyle = night ? 'rgba(160, 210, 235, 0.24)' : 'rgba(245, 252, 255, 0.58)';
-    ctx.lineWidth = 1.4 * S;
-    for (var ri = -2; ri <= 2; ri++) {
-      var rIdx = (creekIdx + ri * 2 + samples.length) % samples.length;
-      var rs = samples[rIdx];
-      ctx.beginPath();
-      ctx.moveTo((rs.x - rs.nx * TRACK_HALF_W) * S, (rs.y - rs.ny * TRACK_HALF_W) * S);
-      ctx.lineTo((rs.x + rs.nx * TRACK_HALF_W) * S, (rs.y + rs.ny * TRACK_HALF_W) * S);
+    var gz = ZONES.find(function(z) { return z.type === 'gravel'; });
+    if (gz) {
+      traceRangePath(ctx, samples, gz.start, gz.end, S);
+      ctx.strokeStyle = night ? '#3B342B' : '#C5A272';
+      ctx.lineWidth = (TRACK_HALF_W * 2) * S;
       ctx.stroke();
+    }
+
+    var wz = ZONES.find(function(z) { return z.type === 'water'; });
+    if (wz) {
+        // Water splash crossing over track
+        traceRangePath(ctx, samples, wz.start, wz.end, S);
+        ctx.strokeStyle = night ? 'rgba(30, 56, 74, 0.84)' : 'rgba(104, 162, 180, 0.78)';
+        ctx.lineWidth = (TRACK_HALF_W * 2.15) * S;
+        ctx.stroke();
+        // White foam ripples across the ford
+        ctx.strokeStyle = night ? 'rgba(160, 210, 235, 0.24)' : 'rgba(245, 252, 255, 0.58)';
+        ctx.lineWidth = 1.4 * S;
+        for (var ri = -2; ri <= 2; ri++) {
+          var rIdx = (creekIdx + ri * 2 + samples.length) % samples.length;
+          var rs = samples[rIdx];
+          ctx.beginPath();
+          ctx.moveTo((rs.x - rs.nx * TRACK_HALF_W) * S, (rs.y - rs.ny * TRACK_HALF_W) * S);
+          ctx.lineTo((rs.x + rs.nx * TRACK_HALF_W) * S, (rs.y + rs.ny * TRACK_HALF_W) * S);
+          ctx.stroke();
+        }
     }
     ctx.restore();
 
