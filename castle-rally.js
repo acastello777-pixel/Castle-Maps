@@ -1047,6 +1047,7 @@
     st.camHeight = st.worldY;
     st.camX = st.x; st.camY = st.y; st.camAngle = st.heading;
     st.camAngleVel = 0; st.camSpeed = 0; st.camLift = 0;
+    st.shake = 0;
     st.prevVerticalSurface = st.sNorm;
     st.vertPrevS = st.sNorm;
     st.airTime = 0; st.coolLand = 0;
@@ -1163,29 +1164,25 @@
   }
 
   function updateCamera3(dt) {
-    // Keep the car centred; camera rotation and elevation are damped below.
     st.camX = st.x;
     st.camY = st.y;
-
     var target = st.heading;
     var fwd = st.vx * Math.sin(st.heading) - st.vy * Math.cos(st.heading);
     if (st.speed > 5 && fwd > 2) {
       var slip = wrapAngle(Math.atan2(st.vx, -st.vy) - st.heading);
-      if (Math.abs(slip) < 1.25) target += slip * .55;
+      if (Math.abs(slip) < 1.25) target += slip * .7;
     }
-    var diff = wrapAngle(target - st.camAngle), omega = 5.0;
-    var vel = st.camAngleVel || 0, c = vel - omega * diff;
-    var decay = Math.exp(-omega * dt);
-    st.camAngleVel = (vel - omega * c * dt) * decay;
-    st.camAngle = wrapAngle(target + (-diff + c * dt) * decay);
+    var diff = wrapAngle(target - st.camAngle);
+    st.camAngle = wrapAngle(st.camAngle + diff * (1 - Math.exp(-7.5 * dt)));
 
     var sp = clamp((st.speed - 5) / 47, 0, 1);
     st.camSpeed += (sp - st.camSpeed) * (1 - Math.exp(-2.5 * dt));
-    var heightTarget = st.ground + st.z * .35;
-    st.camHeight += (heightTarget - st.camHeight) * (1 - Math.exp(-5.5 * dt));
+    var lift = st.airborne ? clamp(.12 + st.z * .09, 0, .6) : 0;
+    st.camLift += (lift - st.camLift) * (1 - Math.exp(-6 * dt));
+    st.camHeight += (st.worldY - st.camHeight) * (1 - Math.exp(-14 * dt));
   }
 
-  // Geometry builder used only during scene creation.
+  // Geometry builder used only during scene creation.  // Geometry builder used only during scene creation.
   function makeBuilder(T) {
     var positions = [], colors = [];
     var color = new T.Color(), obj = new T.Object3D(), v = new T.Vector3();
@@ -1231,7 +1228,7 @@
     return B;
   }
 
-  function addChunked3D(T,scene,geometry,material,renderOrder) {
+  function addChunked3D(T,scene,geometry,material,renderOrder,kind) {
     var pos=geometry.attributes.position,col=geometry.attributes.color,idx=geometry.index;
     var count=idx?idx.count:pos.count;
     var chunks=[];
@@ -1255,7 +1252,7 @@
       g.setAttribute('position',new T.BufferAttribute(p,3));
       g.setAttribute('color',new T.BufferAttribute(colors,3));
       g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();
-      var mesh=new T.Mesh(g,material);mesh.renderOrder=renderOrder||0;scene.add(mesh);
+      var mesh=new T.Mesh(g,material);mesh.renderOrder=renderOrder||0;mesh.name=kind||'';scene.add(mesh);
     }
     geometry.dispose();
   }
@@ -1270,6 +1267,8 @@
     renderer.outputColorSpace=T.SRGBColorSpace;
     renderer.toneMapping=T.ACESFilmicToneMapping;
     renderer.toneMappingExposure=1.15;
+    renderer.shadowMap.enabled=true;
+    renderer.shadowMap.type=T.PCFSoftShadowMap;
     var dom=renderer.domElement;
     dom.id='cr3dCanvas';
     dom.setAttribute('aria-hidden','true');
@@ -1284,7 +1283,14 @@
     scene.add(hemi);
     var sun=new T.DirectionalLight('#fff3d8',2.9);
     sun.position.set(-80,140,60);
-    scene.add(sun);
+    scene.add(sun);scene.add(sun.target);
+    sun.castShadow=true;
+    sun.shadow.mapSize.set(1024,1024);
+    sun.shadow.camera.left=-36;sun.shadow.camera.right=36;
+    sun.shadow.camera.top=36;sun.shadow.camera.bottom=-36;
+    sun.shadow.camera.near=1;sun.shadow.camera.far=260;
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.bias=-.0006;sun.shadow.normalBias=.06;sun.shadow.radius=3;
     var mat=new T.MeshLambertMaterial({vertexColors:true,flatShading:true});
     var doubleMat=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide});
     var rng=seededRand(1983037);
@@ -1323,7 +1329,7 @@
     terrainGeo.setAttribute('color',new T.BufferAttribute(terrainCol,3));
     terrainGeo.setIndex(new T.BufferAttribute(terrainIdx,1));
     terrainGeo.computeVertexNormals();terrainGeo.computeBoundingSphere();
-    addChunked3D(T,scene,terrainGeo,mat,0);
+    addChunked3D(T,scene,terrainGeo,mat,0,'ground');
 
     function terrainMeshHeight(x,y) {
       var gx=clamp((x-x0)/step,0,nx-.0001),gy=clamp((y-y0)/step,0,ny-.0001);
@@ -1429,7 +1435,7 @@
       strip((j-1)*1.15/tr.totalLen,j*1.15/tr.totalLen,lStart,lStart+23/12,(i+j)%2?'#302e29':'#f2eddf',.04);
     }
     // Negative normalized distances wrap through floor in the lookup functions.
-    addChunked3D(T,scene,road.geometry(),doubleMat,0);
+    addChunked3D(T,scene,road.geometry(),doubleMat,0,'ground');
 
     // Creek and shallow ford.
     var water=makeBuilder(T),banks=makeBuilder(T);
@@ -1584,11 +1590,12 @@
         inst.instanceMatrix.needsUpdate=true;
         if(inst.instanceColor)inst.instanceColor.needsUpdate=true;
         inst.computeBoundingSphere();
+        inst.name=name;
         scene.add(inst);
       }
     }
     var shadowMat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.17,depthWrite:false,side:T.DoubleSide});
-    addChunked3D(T,scene,shadowBuilder.geometry(),shadowMat,1);
+    addChunked3D(T,scene,shadowBuilder.geometry(),shadowMat,1,'blob');
 
     // Start/finish gantry, merged into one mesh plus lamps.
     var gantry=makeBuilder(T),gantryLamps=makeBuilder(T);
@@ -1627,7 +1634,7 @@
         gantry.add(post,'#b65a43',px,ph+.90,py,1.08,.22,1.08);
       }
     }
-    addChunked3D(T,scene,gantry.geometry(),mat,0);
+    addChunked3D(T,scene,gantry.geometry(),mat,0,'scenery');
     var lampMat=new T.MeshBasicMaterial({vertexColors:true});
     var gantryLight=new T.Mesh(gantryLamps.geometry(),lampMat);scene.add(gantryLight);
 
@@ -1870,8 +1877,8 @@ var shadowBase=new Float32Array(shadowAttr.array);
     for(var key in attrs){attrs[key].setUsage(T.DynamicDrawUsage);pgeo.setAttribute(key,attrs[key]);}
     var pmat=new T.ShaderMaterial({
       transparent:true,depthWrite:false,
-      uniforms:{scale:{value:500},brightness:{value:1}},
-      vertexShader:'attribute float size; attribute float alpha; attribute vec3 color; varying vec3 vColor; varying float vAlpha; uniform float scale; void main(){vColor=color;vAlpha=alpha;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=clamp(size*scale/max(.5,-mv.z),0.0,96.0);gl_Position=projectionMatrix*mv;if(size<=0.0)gl_Position=vec4(2.0,2.0,2.0,1.0);}',
+      uniforms:{scale:{value:500},pr:{value:1},brightness:{value:1}},
+      vertexShader:'attribute float size; attribute float alpha; attribute vec3 color; varying vec3 vColor; varying float vAlpha; uniform float scale; uniform float pr; void main(){vColor=color;vAlpha=alpha;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=clamp(size*scale/max(.5,-mv.z),0.0,42.0*pr);gl_Position=projectionMatrix*mv;if(size<=0.0)gl_Position=vec4(2.0,2.0,2.0,1.0);}',
       fragmentShader:'varying vec3 vColor; varying float vAlpha; uniform float brightness; void main(){vec2 d=gl_PointCoord-vec2(.5);float r=length(d)*2.0;if(r>1.0)discard;float a=(1.0-smoothstep(.25,1.0,r))*vAlpha;gl_FragColor=vec4(vColor*brightness,a);}'
     });
     var points=new T.Points(pgeo,pmat);points.frustumCulled=false;points.renderOrder=5;scene.add(points);
@@ -1882,7 +1889,51 @@ var shadowBase=new Float32Array(shadowAttr.array);
     box.dispose();trunk.dispose();cone.dispose();dodeca.dispose();torus.dispose();
     post.dispose();exhaust.dispose();lens.dispose();wheelCylinder.dispose();hub.dispose();
 
+    // Sky dome: gradient and procedural stars in a single draw call.
+    var skyMat=new T.ShaderMaterial({
+      side:T.BackSide,depthWrite:false,depthTest:false,fog:false,toneMapped:false,
+      uniforms:{top:{value:new T.Vector3()},middle:{value:new T.Vector3()},horizon:{value:new T.Vector3()},stars:{value:0}},
+      vertexShader:'varying vec3 vSky; void main(){vSky=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+      fragmentShader:[
+        'uniform vec3 top; uniform vec3 middle; uniform vec3 horizon; uniform float stars; varying vec3 vSky;',
+        'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
+        'void main(){',
+        'vec3 d=normalize(vSky); float h=max(d.y,0.0);',
+        'vec3 c=mix(horizon,middle,smoothstep(0.0,0.22,h));',
+        'c=mix(c,top,smoothstep(0.08,0.48,h));',
+        'if(stars>0.001 && d.y>0.0){',
+        'vec2 uv=vec2(atan(d.z,d.x),asin(clamp(d.y,-1.0,1.0)));',
+        'vec2 g=uv*105.0; vec2 id=floor(g); float n=hash(id);',
+        'vec2 f=fract(g)-vec2(.2+.6*hash(id+3.1),.2+.6*hash(id+7.7));',
+        'f.x*=max(.3,cos(uv.y));',
+        'float star=(1.0-smoothstep(.06,.19,length(f)))*step(.965,n);',
+        'c+=vec3(.88,.92,1.0)*star*stars*smoothstep(.015,.16,d.y)*(.55+.45*hash(id+1.3));',
+        '}',
+        'gl_FragColor=vec4(c,1.0);',
+        '}'
+      ].join('\n')
+    });
+    var skyDome=new T.Mesh(new T.SphereGeometry(900,32,16),skyMat);
+    skyDome.frustumCulled=false;skyDome.renderOrder=-100;scene.add(skyDome);
+
+    var treeChunks=[],blobScenery=[];
+    scene.traverse(function(o){
+      if(!o.isMesh)return;
+      if(o.name==='ground'){o.receiveShadow=true;}
+      else if(o.name==='tree'||o.name==='scenery'||o.name==='rock'||o.name==='hay'||o.name==='tire'){
+        o.castShadow=true;o.receiveShadow=o.name!=='tree';
+        if(o.name==='tree')treeChunks.push({mesh:o,matrices:null,colors:null,total:o.count,hidden:0});
+      }else if(o.name==='blob')blobScenery.push(o);
+    });
+    bankMesh.receiveShadow=true;
+    carRoot.traverse(function(o){if(o.isMesh&&o.material&&o.material.isMeshLambertMaterial){o.castShadow=true;o.receiveShadow=true;}});
+
     R3={
+      skyDome:skyDome,skyMat:skyMat,treeChunks:treeChunks,blobScenery:blobScenery,
+      quality:0,resSteps:0,shadowsEnabled:true,treesThinned:false,
+      frameTimes:new Float32Array(40),frameIndex:0,frameSamples:0,avgFrameMs:0,qualityWait:2.0,
+      thinX:0,thinY:0,thinTime:0,sunDir:new T.Vector3(-65,125,-80).normalize(),
+      sunRight:new T.Vector3(),sunUp:new T.Vector3(),
       renderer:renderer,scene:scene,camera:camera,hemi:hemi,sun:sun,mat:mat,mountains:mountainMesh,mountainMat:mountainMat,
       carRoot:carRoot,carBody:carBody,wheels:wheels,shadowAttr:shadowAttr,shadowBase:shadowBase,dummy:dummy,carShadow:carShadow,carShadowMat:carShadowMat,
       spots:spots,headMat:headMat,redMat:redMat,shadowMat:shadowMat,
@@ -1929,23 +1980,40 @@ var shadowBase=new Float32Array(shadowAttr.array);
     return result;
   }
 
+  function skyColor3(v,hex) { v.set(((hex>>16)&255)/255,((hex>>8)&255)/255,(hex&255)/255); }
   function applyEnvironment3(night,weather) {
     var r=R3;
     if(r.night===night&&r.weather===weather)return;
     r.night=night;r.weather=weather;
     var foggy=weather==='fog',wet=weather==='rain'||weather==='storm';
-    var sky=night?(foggy?'#29313a':'#111b29'):(foggy?'#c6cbc4':wet?'#aeb9b8':weather==='snow'?'#d5dcda':'#bdd4d8');
-    r.scene.background.set(sky);r.scene.fog.color.set(sky);
-    r.scene.fog.near=foggy?18:wet?90:150;
-    r.scene.fog.far=foggy?145:wet?430:night?480:680;
-    r.hemi.color.set(night?'#829bbd':'#f6f3df');
+    var overcast=foggy||wet||weather==='snow';
+    var top,middle,horizon;
+    if(night){
+      top=foggy?0x202b3b:0x071632;
+      middle=foggy?0x293849:0x112b55;
+      horizon=foggy?0x394858:0x2b4770;
+    }else if(overcast){
+      top=foggy?0xaeb9bc:wet?0x899eaa:0xb8c6ce;
+      middle=foggy?0xc2c8c4:0xb0bec0;
+      horizon=weather==='snow'?0xdce0d8:wet?0xc7cbc1:0xc9ccc3;
+    }else{
+      top=0x4f94c8;middle=0xa9cedb;horizon=0xf4dcba;
+    }
+    var u=r.skyMat.uniforms;
+    skyColor3(u.top.value,top);skyColor3(u.middle.value,middle);skyColor3(u.horizon.value,horizon);
+    u.stars.value=night?(foggy?.08:wet?.15:weather==='snow'?.35:1):0;
+    r.scene.background.setHex(horizon);r.scene.fog.color.setHex(horizon);
+    r.scene.fog.near=foggy?18:wet?65:night?90:100;
+    r.scene.fog.far=foggy?145:wet?430:night?560:650;
+    r.hemi.color.set(night?'#829bbd':'#edf4ff');
     r.hemi.groundColor.set(night?'#252a32':'#82765d');
     r.hemi.intensity=night?.78:foggy?1.9:1.85;
     r.sun.color.set(night?'#8ca7d1':'#fff3d8');
     r.sun.intensity=night?.42:foggy?1.35:wet?1.6:2.55;
+    r.sun.shadow.intensity=night?.35:foggy?.35:wet?.5:1;
     r.renderer.toneMappingExposure=night?1.25:1.15;
     r.mountains.visible=!foggy;
-    r.mountainMat.color.set(night?'#71809a':wet?'#c5cccc':'#ffffff');
+    r.mountainMat.color.set(night?'#8291b0':wet?'#c5cccc':'#e9e5d6');
     for(var i=0;i<r.spots.length;i++){
       r.spots[i].visible=night;
       r.spots[i].intensity=night?(i<2?150:95):0;
@@ -1953,13 +2021,94 @@ var shadowBase=new Float32Array(shadowAttr.array);
     r.headMat.color.set(night?'#ffffff':'#c8c5b8');
     r.shadowMat.opacity=night?.10:.17;
     r.pmat.uniforms.brightness.value=night?.38:1;
+    syncShadows3(r);
+  }
+
+  function syncShadows3(r) {
+    var cast=r.shadowsEnabled;
+    r.sun.castShadow=cast;
+    for(var i=0;i<r.blobScenery.length;i++)r.blobScenery[i].visible=!cast;
+  }
+
+  function pixelRatio3(r) {
+    var base=Math.min(window.devicePixelRatio||1,2);
+    if(!r)return base;
+    if(r.resSteps===1)return Math.max(Math.min(base,.75),base*.75);
+    if(r.resSteps>=2)return Math.max(Math.min(base,.6),base*.5);
+    return base;
+  }
+
+  function updateTrees3(r,force) {
+    if(!r.treesThinned)return;
+    var dx=st.x-r.thinX,dy=st.y-r.thinY;
+    if(!force&&dx*dx+dy*dy<144&&r.time-r.thinTime<2)return;
+    if(!force&&r.time-r.thinTime<.35)return;
+    r.thinX=st.x;r.thinY=st.y;r.thinTime=r.time;
+    for(var c=0;c<r.treeChunks.length;c++){
+      var ch=r.treeChunks[c],m=ch.mesh;
+      if(!ch.matrices){
+        ch.matrices=new Float32Array(m.instanceMatrix.array);
+        ch.colors=m.instanceColor?new Float32Array(m.instanceColor.array):null;
+      }
+      var dst=m.instanceMatrix.array,src=ch.matrices;
+      var dc=m.instanceColor?m.instanceColor.array:null,sc=ch.colors;
+      var n=0;
+      for(var i=0;i<ch.total;i++){
+        var o=i*16,x=src[o+12]-st.x,z=src[o+14]-st.y,d2=x*x+z*z;
+        if(d2>9604){
+          if(d2>78400){if(i%4!==0)continue;}
+          else if(d2>28900){if(i%3!==0)continue;}
+          else if(i%2!==0)continue;
+        }
+        for(var k=0;k<16;k++)dst[n*16+k]=src[o+k];
+        if(dc&&sc){dc[n*3]=sc[i*3];dc[n*3+1]=sc[i*3+1];dc[n*3+2]=sc[i*3+2];}
+        n++;
+      }
+      m.count=n;ch.hidden=ch.total-n;
+      m.instanceMatrix.needsUpdate=true;
+      if(m.instanceColor)m.instanceColor.needsUpdate=true;
+    }
+  }
+
+  function lowerQuality3(r) {
+    if(r.resSteps<2){r.resSteps++;}
+    else if(r.shadowsEnabled){
+      r.shadowsEnabled=false;
+      r.renderer.shadowMap.enabled=false;
+      syncShadows3(r);
+      r.sun.shadow.dispose();
+      r.sun.shadow.map=null;
+      r.scene.traverse(function(o){
+        if(o.material){
+          if(Array.isArray(o.material)){for(var i=0;i<o.material.length;i++)o.material[i].needsUpdate=true;}
+          else o.material.needsUpdate=true;
+        }
+      });
+    }
+    else if(!r.treesThinned){r.treesThinned=true;updateTrees3(r,true);}
+    else return;
+    r.quality++;
+    r.frameIndex=0;r.frameSamples=0;r.avgFrameMs=0;r.qualityWait=1.5;
+  }
+
+  function sampleQuality3(rawDt) {
+    var r=R3;
+    if(!r||!rawDt||rawDt<=0||rawDt>5||st.transMode!=='none')return;
+    if(r.qualityWait>0){r.qualityWait-=rawDt;return;}
+    r.frameTimes[r.frameIndex]=rawDt*1000;
+    r.frameIndex=(r.frameIndex+1)%r.frameTimes.length;
+    if(r.frameSamples<r.frameTimes.length)r.frameSamples++;
+    var sum=0;
+    for(var i=0;i<r.frameSamples;i++)sum+=r.frameTimes[i];
+    r.avgFrameMs=sum/r.frameSamples;
+    if(r.frameSamples>=20&&r.avgFrameMs>20)lowerQuality3(r);
   }
 
   var skidCorners=[0,1,2,0,2,3];
   function render3D(ctx,w,h,now) {
     var r=R3,T=THREE;
     if(!r)return;
-    var dpr=Math.min(window.devicePixelRatio||1,2);
+    var dpr=pixelRatio3(r);
     if(r.w!==w||r.h!==h||r.dpr!==dpr){
       r.w=w;r.h=h;r.dpr=dpr;
       r.renderer.setPixelRatio(dpr);r.renderer.setSize(w,h,false);
@@ -1997,40 +2146,48 @@ var shadowBase=new Float32Array(shadowAttr.array);
       sh[shi]=swx;sh[shi+1]=elevation(swx,swy,st.trackIdx,true)+.22;sh[shi+2]=swy;
     }
     r.shadowAttr.needsUpdate=true;
-    r.carShadowMat.opacity=clamp(.95-st.z*.035,.7,.95);
+    r.carShadowMat.opacity=r.shadowsEnabled?clamp(.85-st.z*.02,.65,.75+st.z*.04):clamp(.95-st.z*.035,.7,.95);
 
-    // Camera behind and above the car, using a shifted projection to frame it low.
+    // Low chase camera just above the roof, close behind the car.
     var portrait=h>=w;
-    var vfov=portrait?78:58;
+    var vfov=portrait?84:54;
     var aspect=w/h;
     var focal=(h*.5)/Math.tan(vfov*Math.PI/360);
-    var unit=portrait?Math.min(w,h*.56):Math.min(w,h*.72);
-    var desiredWidth=unit*.123;
-    var distance=focal*2.09/desiredWidth;
-    distance*=1+(st.camSpeed||0)*.16;
-    var pitch=53-(st.camSpeed||0)*1.5;
-    var alpha=(90-pitch)*Math.PI/180;
+    var desiredWidth=portrait?w*.525:Math.min(w*.52,h*.78);
+    var horizontal=focal*2.12/desiredWidth+1.65;
+    horizontal*=1+(st.camSpeed||0)*.045;
     var fx=Math.sin(st.camAngle),fy=-Math.cos(st.camAngle);
-    var tx=st.camX,tz=st.camY,ty=st.camHeight+.65;
     var cam=r.camera;
-    cam.position.set(tx-fx*distance*Math.cos(alpha),ty+distance*Math.sin(alpha),tz-fy*distance*Math.cos(alpha));
-    var terrainAtCam=r.terrainMeshHeight(cam.position.x,cam.position.z);
-    if(cam.position.y<terrainAtCam+2)cam.position.y=terrainAtCam+2;
+    var tilt=14*Math.PI/180;
+    cam.position.set(st.camX-fx*horizontal,st.camHeight+2.85+(st.camLift||0),st.camY-fy*horizontal);
+    var shakeX=0,shakeY=0;
     if(st.shake>.05){
-      cam.position.y+=Math.sin(now*.09)*st.shake*.018;
-      cam.position.x+=Math.cos(now*.11)*st.shake*.018;
+      var shakeAmp=Math.min(st.shake,3.5);
+      shakeY=Math.sin(now*.071)*shakeAmp*.018;
+      shakeX=Math.sin(now*.053+1.2)*shakeAmp*.012;
+      cam.position.y+=shakeY;
+      cam.position.x+=Math.cos(st.camAngle)*shakeX;
+      cam.position.z+=Math.sin(st.camAngle)*shakeX;
     }
-    r.target.set(tx,ty,tz);cam.lookAt(r.target);
+    // Cover the camera's near plane as well as its centre, including ramps.
+    var floorC=Math.max(r.terrainMeshHeight(cam.position.x,cam.position.z),elevation(cam.position.x,cam.position.z,st.trackIdx,true)+.10);
+    var aheadX=cam.position.x+fx*.65,aheadY=cam.position.z+fy*.65;
+    var floorA=Math.max(r.terrainMeshHeight(aheadX,aheadY),elevation(aheadX,aheadY,st.trackIdx,true)+.10);
+    var minCamY=Math.max(floorC,floorA)+.7;
+    if(cam.position.y<minCamY)cam.position.y=minCamY;
+    var viewTilt=tilt-shakeY*.12;
+    r.target.set(cam.position.x+fx*Math.cos(viewTilt),cam.position.y-Math.sin(viewTilt),cam.position.z+fy*Math.cos(viewTilt));
+    cam.lookAt(r.target);
     cam.fov=vfov;cam.aspect=aspect;
     cam.updateProjectionMatrix();
-    // Move the projected target into the lower third without changing camera pitch.
-    var anchor=portrait?.725:.72;
-    var shift=(anchor-.5)*2;
-    cam.projectionMatrix.elements[9]+=shift;
+    // Place the horizon near the bottom of the upper portion of the screen.
+    var naturalHorizon=.5-focal*Math.tan(tilt)/h;
+    var horizonTarget=portrait?.485:.44;
+    cam.projectionMatrix.elements[9]+=(horizonTarget-naturalHorizon)*2;
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     cam.updateMatrixWorld();
 
-    // Tire marks
+    // Tire marks    // Tire marks
     var sp=r.skidPos,sa=r.skidAlpha;
     for(var si=0;si<MAX_SKIDS;si++){
       var sk=skids[si],base=si*6;
@@ -2062,8 +2219,10 @@ var shadowBase=new Float32Array(shadowAttr.array);
       r.pp[p3]=p.x;r.pp[p3+1]=(p.height===undefined?st.ground:p.height)+.25+Math.max(0,rise);r.pp[p3+2]=p.y;
       var pc=PARTICLE_COLORS[p.kind]||PARTICLE_COLORS.dust;
       r.pcol[p3]=pc[0];r.pcol[p3+1]=pc[1];r.pcol[p3+2]=pc[2];
-      r.psize[pi]=p.size*(water?(pi%3===0?.50:.30):.72);
-      r.palpha[pi]=(1-t)*(water?.98:(st.airborne?.28:.48))*Math.min(1,life*18+.25);
+      r.psize[pi]=p.size*(water?(pi%3===0?.30:.19):.48);
+      var pdx=r.pp[p3]-r.camera.position.x,pdz=r.pp[p3+2]-r.camera.position.z;
+      var pcam=Math.sqrt(pdx*pdx+pdz*pdz);
+      r.palpha[pi]=(1-t)*(water?.98:(st.airborne?.28:.38))*Math.min(1,life*18+.25)*clamp((pcam-1.0)/2.5,0,1);
     }
     for(var q=0;q<140;q++){
       var id=MAX_PARTICLES+q,j3=id*3;
@@ -2084,9 +2243,25 @@ var shadowBase=new Float32Array(shadowAttr.array);
     }
     r.attrs.position.needsUpdate=true;r.attrs.color.needsUpdate=true;
     r.attrs.size.needsUpdate=true;r.attrs.alpha.needsUpdate=true;
-    r.pmat.uniforms.scale.value=focal*dpr;
+    r.pmat.uniforms.scale.value=focal*dpr;r.pmat.uniforms.pr.value=dpr;
 
     r.mountains.position.set(cam.position.x,0,cam.position.z);
+    r.skyDome.position.copy(cam.position);
+    if(r.shadowsEnabled){
+      // Centre the tight shadow frustum slightly ahead of the car; snap to texels.
+      var sd=r.sunDir;
+      r.sunRight.set(sd.z,0,-sd.x).normalize();
+      r.sunUp.crossVectors(sd,r.sunRight).normalize();
+      r.probe.set(st.x+fx*16,st.ground,st.y+fy*16);
+      var texel=72/1024;
+      var aR=r.probe.dot(r.sunRight),aU=r.probe.dot(r.sunUp);
+      r.probe.addScaledVector(r.sunRight,Math.round(aR/texel)*texel-aR);
+      r.probe.addScaledVector(r.sunUp,Math.round(aU/texel)*texel-aU);
+      r.sun.target.position.copy(r.probe);
+      r.sun.position.copy(r.probe).addScaledVector(sd,120);
+      r.sun.target.updateMatrixWorld();
+    }
+    updateTrees3(r,false);
     r.renderer.render(r.scene,cam);
     r.frames++;
     ctx.clearRect(0,0,w,h);
@@ -2103,7 +2278,7 @@ var shadowBase=new Float32Array(shadowAttr.array);
         if(Array.isArray(obj.material)){for(var i=0;i<obj.material.length;i++)materials.add(obj.material[i]);}
         else materials.add(obj.material);
       }
-      if(obj.isLight&&obj.shadow&&obj.shadow.map)obj.shadow.map.dispose();
+      if(obj.isLight&&obj.shadow)obj.shadow.dispose();
     });
     materials.forEach(function(m){
       if(m.map)textures.add(m.map);
@@ -2271,7 +2446,7 @@ var shadowBase=new Float32Array(shadowAttr.array);
         st.vy -= ny * sgn * vn * 1.25;
         st.vx *= 0.86;
         st.vy *= 0.86;
-        if (vn > 4) st.shake = Math.max(st.shake, clamp(vn * 0.3, 1, 3.5));
+        if (vn > 7) st.shake = Math.max(st.shake, clamp((vn - 5) * 0.22, .7, 3.5));
       }
     }
 
@@ -2655,6 +2830,7 @@ var shadowBase=new Float32Array(shadowAttr.array);
     if (!active || !host || !host.ctx || !host.canvas) return;
 
     var dt = clamp(rawDt || 0.016, 0, 0.1);
+    if (!paused) sampleQuality3(rawDt);
 
     // Advance teleport transition
     if (st.transMode !== 'none') {
@@ -2682,7 +2858,7 @@ var shadowBase=new Float32Array(shadowAttr.array);
     syncHudDom();
 
     // Resize & render onto the shared drive canvas
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var dpr = pixelRatio3(R3);
     var w = window.innerWidth, h = window.innerHeight;
     if (host.canvas.width !== Math.round(w * dpr) || host.canvas.height !== Math.round(h * dpr)) {
       host.canvas.width = Math.round(w * dpr);
@@ -2846,7 +3022,13 @@ var shadowBase=new Float32Array(shadowAttr.array);
         fog:{near:r.scene.fog.near,far:r.scene.fog.far},
         spotlights:r.spots.map(function(l){return {visible:l.visible,intensity:l.intensity,color:l.color.getHexString()};}),
         carWidth:width, carWidthFraction:width/r.w, carY:(1-r.probe.y)*.5,
-        camera:{x:c.position.x,y:c.position.y,z:c.position.z}
+        camera:{x:c.position.x,y:c.position.y,z:c.position.z},
+        cameraTilt:Math.asin(clamp(-c.getWorldDirection(r.probe2).y,-1,1))*180/Math.PI,
+        cameraClearance:c.position.y-Math.max(r.terrainMeshHeight(c.position.x,c.position.z),elevation(c.position.x,c.position.z,st.trackIdx,true)+.10),
+        quality:r.quality,avgFrameMs:r.avgFrameMs,shadows:r.shadowsEnabled,shadowMap:r.sun.shadow.mapSize.x,
+        stars:r.skyMat.uniforms.stars.value,treesThinned:r.treesThinned,
+        hiddenTrees:r.treeChunks.reduce(function(n,ch){return n+ch.hidden;},0),
+        fallbackSceneryShadows:r.blobScenery.length>0&&r.blobScenery[0].visible
       };
     },
     state: function() {
