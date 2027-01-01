@@ -15525,6 +15525,7 @@ else CastleSplash.play();
         try { real[item[0]].apply(real, item[1]); } catch (e) { console.warn('map replay', item[0], e); }
       });
       map = real;
+      try { if (typeof window.CastleMountHudAttribution === 'function') window.CastleMountHudAttribution(); } catch (e) { console.warn('map attribution', e); }
       try { if (typeof bindMapTouchAndLongPress === 'function') bindMapTouchAndLongPress(); } catch (e) { console.warn('map touch bind', e); }
       try { window.dispatchEvent(new Event('resize')); } catch (e) {}
       try { castlePrepareReveal(); } catch (e) { console.warn('map reveal', e); }
@@ -26101,19 +26102,28 @@ else CastleSplash.play();
     var hudAttribution = document.createElement('div');
     hudAttribution.id = 'hudAttribution';
     hudBottom.appendChild(hudAttribution);
-    var hudAttr = document.querySelector('#map .maplibregl-ctrl-attrib');
-    if (hudAttr) {
-      hudAttribution.appendChild(hudAttr);
-      var hudAttrOpened = false;
-      hudAttr.addEventListener('click', function() { hudAttrOpened = true; }, true);
-      var collapseHudAttribution = function() {
-        if (!hudAttrOpened && hudAttr.classList.contains('maplibregl-compact-show')) {
-          hudAttr.classList.remove('maplibregl-compact-show');
-        }
-      };
-      new MutationObserver(collapseHudAttribution).observe(hudAttr, { attributes: true, attributeFilter: ['class'] });
-      collapseHudAttribution();
+    var hudAttr = null;
+    var onHudAttributionMounted = null;
+    function mountHudAttribution() {
+      if (hudAttr) return;
+      hudAttr = document.querySelector('#map .maplibregl-ctrl-attrib');
+      if (hudAttr) {
+        hudAttribution.appendChild(hudAttr);
+        var hudAttrOpened = false;
+        hudAttr.addEventListener('click', function() { hudAttrOpened = true; }, true);
+        var collapseHudAttribution = function() {
+          if (!hudAttrOpened && hudAttr.classList.contains('maplibregl-compact-show')) {
+            hudAttr.classList.remove('maplibregl-compact-show');
+          }
+        };
+        new MutationObserver(collapseHudAttribution).observe(hudAttr, { attributes: true, attributeFilter: ['class'] });
+        collapseHudAttribution();
+        if (onHudAttributionMounted) onHudAttributionMounted();
+      }
     }
+    mountHudAttribution();
+    // The intro may defer map creation until after this HUD has been set up.
+    window.CastleMountHudAttribution = mountHudAttribution;
 
     // Position attribution from the controls' actual bounds, including expanded credits.
     window.CastleSearchPositionLayout = function() {
@@ -26228,18 +26238,21 @@ else CastleSplash.play();
       }).observe(hudBottom, { attributes: true, subtree: true, childList: true, characterData: true,
         attributeFilter: ['class', 'style', 'hidden', 'open', 'data-state'] });
       new MutationObserver(scheduleAttribution).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      var attrResize = null;
       if (window.ResizeObserver) {
-        var attrResize = new ResizeObserver(scheduleAttribution);
+        attrResize = new ResizeObserver(scheduleAttribution);
         ['bottomHud', 'bottomLeft', 'bottomRight', 'tripStrip', 'speedBox', 'scaleBox', 'drawDock', 'drawNoteEditor', 'cxHudTools', 'hudAttribution'].forEach(function(id) {
           var el = document.getElementById(id); if (el) attrResize.observe(el);
         });
-        if (hudAttr) attrResize.observe(hudAttr);
       }
-      if (hudAttr) {
+      onHudAttributionMounted = function() {
+        if (!hudAttr) return;
+        if (attrResize) attrResize.observe(hudAttr);
         new MutationObserver(layoutHudAttribution).observe(hudAttr, {
           attributes: true, attributeFilter: ['class', 'open'], childList: true, subtree: true
         });
-      }
+      };
+      onHudAttributionMounted();
       hudBottom.addEventListener('transitionend', scheduleAttribution);
       window.addEventListener('resize', scheduleAttribution);
       if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleAttribution);
