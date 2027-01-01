@@ -316,6 +316,11 @@
 
   function getMap() { return window.map; }
 
+  function copyPadding(p) {
+    p = p || {};
+    return { top: p.top || 0, bottom: p.bottom || 0, left: p.left || 0, right: p.right || 0 };
+  }
+
   function saveMapState(m) {
     var c = m.getCenter();
     st.savedCamera = {
@@ -323,7 +328,7 @@
       zoom: m.getZoom(),
       pitch: m.getPitch(),
       bearing: m.getBearing(),
-      padding: m.getPadding ? m.getPadding() : { top: 0, bottom: 0, left: 0, right: 0 }
+      padding: copyPadding(m.getPadding ? m.getPadding() : null)
     };
     st.savedHandlers = {};
     for (var i = 0; i < HANDLERS.length; i++) {
@@ -821,7 +826,7 @@
           zoom: st.savedCamera.zoom,
           pitch: st.savedCamera.pitch,
           bearing: st.savedCamera.bearing,
-          padding: st.savedCamera.padding
+          padding: copyPadding(st.savedCamera.padding)
         });
       } catch (e) {}
     }
@@ -939,6 +944,7 @@
       st.lat = clamp(c.lat, -82, 82);
       st.speed = 0; st.vx = 0; st.vy = 0;
       st.skids = [];
+      if (window.CastleGameTheme && window.CastleGameTheme.resetEffects) window.CastleGameTheme.resetEffects();
       st.coins = [];
       st.coinSpawnAt = 0;
       st.headlightBlink = 0.6;
@@ -1716,7 +1722,9 @@
 
     // Lateral slip for subtle tire marks
     var slip = Math.abs(st.vx * Math.cos(st.heading) - st.vy * Math.sin(st.heading));
-    if (slip > 3.2 && Math.abs(st.speed) > 7) {
+    var themedFx = window.CastleGameTheme && window.CastleGameTheme.isActive();
+    if (themedFx) window.CastleGameTheme.drift(st, dt, (slip > 3.2 || (handbrake && Math.abs(steer) > .15)) && Math.abs(st.speed) > 7, now);
+    if (!themedFx && slip > 3.2 && Math.abs(st.speed) > 7) {
       st.skids.push({ lng: st.lng, lat: st.lat, heading: st.heading, alpha: 0.42 });
       if (st.skids.length > 65) st.skids.shift();
     }
@@ -1779,6 +1787,7 @@
         var mvx = p1[0] - p0[0], mvy = p1[1] - p0[1];
         var mvl = Math.hypot(mvx, mvy) || 1;
         var into = 1 - keep;
+        if (window.CastleGameTheme && window.CastleGameTheme.collision) window.CastleGameTheme.collision(st.speed, into, now);
         var factor = 1;
         if (keep < 0.35) factor = 0.12; // head-on into a curb stops the car
         else if (keep < 0.85 && into > 0.15) factor = 0.985; // angled push
@@ -1868,6 +1877,10 @@
   }
 
   function cameraTargets() {
+    var base = baseCameraTargets();
+    return window.CastleGameTheme && window.CastleGameTheme.cameraTargets ? window.CastleGameTheme.cameraTargets(base) : base;
+  }
+  function baseCameraTargets() {
     var chase = st.cameraMode === 'car';
     var speedPart = clamp(Math.abs(st.speed) / 71.53, 0, 1);
     // Zoom-out kick while accelerating hard, like a widening FOV.
@@ -1885,7 +1898,7 @@
     var target = cameraTargets();
     // Critically damped follow: shortest turn, continuous angular velocity.
     var diff = ((target.bearing - st.camBearing + 540) % 360) - 180;
-    var omega = 9.5;
+    var omega = window.CastleGameTheme && window.CastleGameTheme.isActive() ? 7.5 : 9.5;
     var c = st.bearingVelocity - omega * diff;
     var decay = Math.exp(-omega * dt);
     var nextDiff = (diff + c * dt) * decay;
@@ -1939,13 +1952,14 @@
       var height = st.containerH || (m.getContainer ? m.getContainer().clientHeight : window.innerHeight);
       st.gameJump = true;
       st.inGameJump = true;
-      m.jumpTo({
+      var cameraOptions = {
         center: [st.lng, st.lat],
         zoom: st.camZoom,
         pitch: st.camPitch,
         bearing: st.camBearing,
         padding: { top: height * 0.40 * st.camOffset, bottom: 0, left: 0, right: 0 }
-      });
+      };
+      m.jumpTo(window.CastleGameTheme && window.CastleGameTheme.collisionCamera ? window.CastleGameTheme.collisionCamera(cameraOptions) : cameraOptions);
     } catch (e) {}
     st.gameJump = false;
     st.inGameJump = false;
@@ -2084,6 +2098,7 @@
     var len = night ? 78 : 34;
     var t = clamp(st.camPitch / 57, 0, 1);
     var flat = 1 - .43 * t, lift = .88 * t;
+    if (st.camPitch > 57 && window.CastleGameTheme && window.CastleGameTheme.isActive()) { flat = .57 - .29 * clamp((st.camPitch - 57) / 24, 0, 1); lift += .16 * clamp((st.camPitch - 57) / 24, 0, 1); }
     var c = Math.cos(angle), sn = Math.sin(angle);
     function spritePoint(x, y, z) {
       var perspective = 1 + (y / v.h) * .23 * t;
@@ -2135,7 +2150,9 @@
     var t = clamp(pitch / 57, 0, 1);
     var w = v.w, h = v.h;
     var flat = 1 - .43 * t;
+    if (!preview && pitch > 57) flat = .57 - .29 * clamp((pitch - 57) / 24, 0, 1);
     var lift = .88 * t;
+    if (!preview && pitch > 57) lift += .16 * clamp((pitch - 57) / 24, 0, 1);
     function P(x,y,z) {
       var perspective = 1 + (y / h) * .23 * t;
       return [x * perspective, y * flat - (z || 0) * lift];
@@ -2181,6 +2198,9 @@
     ctx.scale(scale,scale);
 
     // Soft elliptical ground shadow.
+    if (!preview && window.CastleGameTheme && window.CastleGameTheme.isActive()) {
+      window.CastleGameTheme.drawContactShadow(ctx, w, h, t);
+    } else {
     ctx.save();
     ctx.translate(2 + 3*t, 2 + 3*t);
     ctx.scale(w*.78, (h*.57)*flat + 3*t);
@@ -2191,6 +2211,7 @@
     ctx.fillStyle=shadow;
     ctx.beginPath();ctx.arc(0,0,1,0,Math.PI*2);ctx.fill();
     ctx.restore();
+    }
 
     for (var side=-1;side<=1;side+=2) {
       [-h*.29,h*.29].forEach(function(y) {
@@ -2351,7 +2372,7 @@
     var renderScale = baseScale;
     if (chase && window.CastleGameTheme && window.CastleGameTheme.isActive()) {
       var vw = st.viewW || window.innerWidth || 412;
-      var targetW = clamp(vw * 0.135, 48, 72);
+      var targetW = clamp(vw * 0.26, 80, 180);
       var speedShrink = 1 - 0.08 * clamp(Math.abs(st.speed) / 71.53, 0, 1);
       var chaseScale = Math.max(baseScale, (targetW / v.w) * speedShrink);
       renderScale = baseScale + (chaseScale - baseScale) * t;
@@ -2422,7 +2443,8 @@
     }
 
     // Tire drift marks
-    if (st.skids.length > 0) {
+    var themeOverlay = !!(window.CastleGameTheme && window.CastleGameTheme.drawBehind && window.CastleGameTheme.drawBehind(ctx, m, st, now));
+    if (!themeOverlay && st.skids.length > 0) {
       for (var s = 0; s < st.skids.length; s++) {
         var sk = st.skids[s];
         var pt = m.project([sk.lng, sk.lat]);
@@ -2442,6 +2464,7 @@
       var c = st.coins[i];
       var cp = m.project([c.lng, c.lat]);
       if (cp.x < -30 || cp.x > w + 30 || cp.y < -30 || cp.y > h + 30) continue;
+      if (themeOverlay && window.CastleGameTheme.groundObjectVisible && !window.CastleGameTheme.groundObjectVisible(m, c.lng, c.lat, cp)) continue;
       var r = 8.5 + Math.sin(now * 0.005 + c.phase) * 1.1;
       ctx.save();
       ctx.translate(cp.x, cp.y);
@@ -2533,6 +2556,7 @@
       drawCar(ctx, cx, cy, carScreenAngle, 0, blinkPower);
     }
 
+    if (themeOverlay) window.CastleGameTheme.drawFront(ctx, m, st, now);
     drawGoldenWash(ctx, w, h);
     // Suppress unused warning
     void pulse;
@@ -2701,7 +2725,8 @@
     st.camPitch = 0;
     st.camZoom = opts.skipIntro ? (st.cameraMode === 'car' ? 17.5 : 17.85) : 18.45;
     st.camOffset = opts.skipIntro && st.cameraMode === 'car' ? 1 : 0;
-    st.camPitch = st.camOffset ? 57 : 0;
+    st.camPitch = st.camOffset ? (window.CastleGameTheme && window.CastleGameTheme.isActive() ? window.CastleGameTheme.chasePitch : 57) : 0;
+    if (st.camOffset && window.CastleGameTheme && window.CastleGameTheme.isActive()) { st.camZoom = 20.15; st.camOffset = .90; }
     st.bearingVelocity = 0;
     st.introT = 0;
     st.introStartTs = 0;

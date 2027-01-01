@@ -70,11 +70,11 @@
 
   // ---- Curated Low-Poly Palettes (inspired by flat-shaded minimalist driving ref) ----
   var PAL_DAY = {
-    grass: '#82A35C',
-    grassAlt: '#8CAC66',
-    residential: '#8BA968',
-    park: '#668E48',
-    wood: '#567E3E',
+    grass: '#8DB36B',
+    grassAlt: '#93B870',
+    residential: '#8DB36B',
+    park: '#78A65E',
+    wood: '#70A058',
     water: '#6EA8C4',
     waterLine: '#5B95B2',
     asphaltMinor: '#625F6E',
@@ -86,30 +86,22 @@
     dash: [242, 238, 228, 0.86],
     lane: [242, 238, 228, 0.46],
     dashMoto: [246, 214, 126, 0.88],
-    bldgShadow: '#6A844B',
+    bldgShadow: '#789C5B',
     label: [255, 252, 245, 0.48],
     labelHalo: [44, 42, 52, 0.55],
-    lightColor: '#FFF7E8',
-    lightIntensity: 0.42,
-    lightPos: [1.3, 145, 55],
+    lightColor: '#FFFFFF',
+    lightIntensity: 0.23,
+    lightPos: [1.1, 145, 35],
     // 7 curated muted pastel/terracotta low-poly building colors
-    buildings: [
-      '#C9953B', // warm ochre / industrial orange-gold
-      '#C67B5C', // muted terracotta coral
-      '#D4C4A4', // warm sand cream
-      '#849F82', // dusty sage green
-      '#7C94A8', // soft slate blue
-      '#A68C9B', // muted dusty mauve
-      '#C4AE8E'  // warm limestone putty
-    ]
+    buildings: ["#D8D9CD","#C5AFA5","#C8CBC5","#ADBEA0","#A7BBC0","#B9C2B3","#D0D1C3"],
   };
 
   var PAL_DUSK = {
-    grass: '#758A4D',
-    grassAlt: '#7E9154',
-    residential: '#7D8E56',
-    park: '#58723E',
-    wood: '#496334',
+    grass: '#718E56',
+    grassAlt: '#76925A',
+    residential: '#718E56',
+    park: '#5F8050',
+    wood: '#56764A',
     water: '#5A7D98',
     waterLine: '#4C6E88',
     asphaltMinor: '#554E5E',
@@ -124,18 +116,10 @@
     bldgShadow: '#58683C',
     label: [255, 240, 218, 0.45],
     labelHalo: [38, 32, 42, 0.6],
-    lightColor: '#FFD099',
-    lightIntensity: 0.50,
-    lightPos: [1.5, 205, 32],
-    buildings: [
-      '#C28238',
-      '#BC6E54',
-      '#C7B191',
-      '#748B73',
-      '#6E8298',
-      '#9A7C8E',
-      '#B69C7D'
-    ]
+    lightColor: '#F1DDC9',
+    lightIntensity: 0.23,
+    lightPos: [1.1, 180, 37],
+    buildings: ["#AAA99A","#A28F87","#9C9F9D","#8C9D83","#88989F","#929C8D","#A4A498"],
   };
 
   var PAL_NIGHT = {
@@ -180,10 +164,20 @@
     var d = duskT * (1 - nightT);
     var n = nightT;
 
+    var twilight = Math.sin(Math.PI * n);
+    var roadKeys = { asphaltMinor: 1, asphaltMajor: 1, asphaltMoto: 1, curb: 1, curbMinor: 1, curbMoto: 1 };
+    function softBlend(day, dusk, night, keepRoad) {
+      var c = day;
+      if (d > 0.001) c = mixHex(c, dusk, d);
+      if (n > 0.001) c = mixHex(c, night, n);
+      if (!keepRoad && n > 0 && n < 1 && d < 1) {
+        var mid = n < 0.5 ? dusk : mixHex(dusk, night, (n - 0.5) * 1.35);
+        c = mixHex(c, mid, twilight * 0.48 * (1 - d));
+      }
+      return c;
+    }
     function blendColor(key) {
-      var c = PAL_DAY[key];
-      if (d > 0.001) c = mixHex(c, PAL_DUSK[key], d);
-      if (n > 0.001) c = mixHex(c, PAL_NIGHT[key], n);
+      var c = softBlend(PAL_DAY[key], PAL_DUSK[key], PAL_NIGHT[key], !!roadKeys[key]);
       if (rainT > 0.001) {
         var rt = mixHex(RAIN_TINT_DAY, RAIN_TINT_NIGHT, n);
         c = mixHex(c, rt, rainT * 0.24);
@@ -204,9 +198,7 @@
 
     var bldgs = [];
     for (var i = 0; i < PAL_DAY.buildings.length; i++) {
-      var bc = PAL_DAY.buildings[i];
-      if (d > 0.001) bc = mixHex(bc, PAL_DUSK.buildings[i], d);
-      if (n > 0.001) bc = mixHex(bc, PAL_NIGHT.buildings[i], n);
+      var bc = softBlend(PAL_DAY.buildings[i], PAL_DUSK.buildings[i], PAL_NIGHT.buildings[i], false);
       if (rainT > 0.001) {
         var rtb = mixHex(RAIN_TINT_DAY, RAIN_TINT_NIGHT, n);
         bc = mixHex(bc, rtb, rainT * 0.22);
@@ -288,6 +280,7 @@
     mode = normalizeTimeMode(mode);
     try { localStorage.setItem(TIME_KEY, mode); } catch (e) {}
     refreshTimeButtons();
+    st.targets = null;
     if (st.active && st.map) {
       if (opts && opts.instant) {
         var t = readLightTargets();
@@ -389,7 +382,7 @@
     var weather = readWeatherKind();
     var rain = (weather === 'rain' || weather === 'storm') ? 1 : (weather === 'cloudy' ? 0.45 : 0);
 
-    return { night: night ? 1 : 0, dusk: dusk ? 1 : 0, rain: rain };
+    return { night: night ? 1 : 0, dusk: dusk ? 1 : 0, rain: rain, rainKind: weather };
   }
 
   // ---- Pre-generated Low-Poly Tree Icons, Park Pattern & Night Window Pattern ----
@@ -620,6 +613,14 @@
     m.__gtOrigLight = origLight;
     m.setPaintProperty = function (id, prop, val) {
       if (st.active && !ownWrite) return m;
+      if (ownWrite) {
+        try {
+          if (m.getLayer(id)) {
+            var cur = m.getPaintProperty(id, prop);
+            if (cur === val || JSON.stringify(cur) === JSON.stringify(val)) return m;
+          }
+        } catch (e) {}
+      }
       return origPaint.apply(this, arguments);
     };
     m.setLayoutProperty = function (id, prop, val) {
@@ -729,6 +730,1135 @@
     expr.push(cols[cols.length - 1]);
     return expr;
   }
+
+  // ---- Nearby instanced low-poly scenery ----
+  var GROVE_SRC = GT_PREFIX + 'groves-src';
+  var ORIG_H = ['coalesce', ['get', 'render_height'], ['get', 'height'], 9];
+  var ORIG_B = ['coalesce', ['get', 'render_min_height'], ['get', 'min_height'], 0];
+  // OSM building identifiers commonly end in zero; divide first so thinning is varied.
+  var BUILDING_ID = ['floor', ['/', ['abs', ['to-number', ['coalesce', ['id'], ORIG_H], 0]], 10]];
+  var BUCKET = ['%', ['+', BUILDING_ID, ['floor', ['/', BUILDING_ID, 7]]], 5];
+  var THIN_BUILDING = ['case',
+    ['<', ORIG_H, 10], ['<=', BUCKET, 1],
+    ['<', ORIG_H, 18], ['==', BUCKET, 0],
+    false];
+  function buildingThinned(f) {
+    var p = f.properties || {};
+    var h = p.render_height != null ? p.render_height : (p.height != null ? p.height : 9);
+    var raw = f.id != null ? Number(f.id) : Number(h);
+    var id = Math.floor(Math.abs(raw || 0) / 10);
+    var b = (id + Math.floor(id / 7)) % 5;
+    return h < 10 ? b <= 1 : h < 18 ? b === 0 : false;
+  }
+  function dayBuildingHeight() {
+    return ['case', THIN_BUILDING, 0, ['min', 9, ['max', 3.5, ['*', 0.85, ORIG_H]]]];
+  }
+  var lastBuildingKey = '';
+  function applyBuildingScale(m, initial) {
+    if (!m.getLayer(GAME_BUILDINGS_ID)) return;
+    // Quantize geometry changes during blending; endpoints remain exact.
+    var n = st.nightT <= 0 ? 0 : st.nightT >= 1 ? 1 : Math.round(st.nightT * 8) / 8;
+    var key = String(n);
+    if (!initial && key === lastBuildingKey) return;
+    lastBuildingKey = key;
+    var height, base;
+    if (n >= 1) {
+      height = ORIG_H;
+      base = ORIG_B;
+    } else if (n <= 0) {
+      height = dayBuildingHeight();
+      base = ['min', ORIG_B, height];
+    } else {
+      height = ['+', ['*', dayBuildingHeight(), 1 - n], ['*', ORIG_H, n]];
+      base = ['min', ORIG_B, height];
+    }
+    m.setPaintProperty(GAME_BUILDINGS_ID, 'fill-extrusion-height',
+      ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15.1, height]);
+    m.setPaintProperty(GAME_BUILDINGS_ID, 'fill-extrusion-base', base);
+    m.setPaintProperty(GAME_BUILDINGS_ID, 'fill-extrusion-vertical-gradient', n > 0.5);
+    setPaint(m, 'building', 'fill-opacity', +(0.08 + 0.34 * n).toFixed(3));
+    var wantThin = n <= 0;
+    if (initial || st.thinned !== wantThin) {
+      st.thinned = wantThin;
+      m.setFilter(GAME_BUILDINGS_ID, wantThin ? ['all', ['!=', THIN_BUILDING, true]] : null);
+      if (m.getLayer(GT_PREFIX + 'building-shadows')) {
+        m.setFilter(GT_PREFIX + 'building-shadows', wantThin ? ['all', ['!=', THIN_BUILDING, true]] : null);
+      }
+    }
+    if (m.getLayer(GT_PREFIX + 'night-windows')) {
+      m.setPaintProperty(GT_PREFIX + 'night-windows', 'fill-extrusion-height', ['+', height, 0.12]);
+      m.setPaintProperty(GT_PREFIX + 'night-windows', 'fill-extrusion-base', base);
+    }
+  }
+
+  var SKY = {
+    day: { top: '#A9C9D8', horizon: '#E5E9DC', fog: '#D8E0D0' },
+    dusk: { top: '#8E96B2', horizon: '#E7CDB8', fog: '#C9BDB0' },
+    night: { top: '#101A2D', horizon: '#303D50', fog: '#273342' },
+    rain: { top: '#8E9A9F', horizon: '#BCC3C0', fog: '#B0B9B5' }
+  };
+  function skyColor(k) {
+    var n = st.nightT, d = st.duskT * (1 - n);
+    var c = mixHex(SKY.day[k], SKY.dusk[k], Math.max(d, Math.sin(Math.PI * n) * 0.48));
+    if (st.rainT > 0) {
+      var rc = mixHex(SKY.rain[k], SKY.night[k], n * 0.85);
+      c = mixHex(c, rc, st.rainT * 0.72 * (1 - n * 0.35));
+    }
+    if (n > 0) c = mixHex(c, SKY.night[k], n);
+    return c;
+  }
+
+  function applyGrovePalette(m) {
+    var n = st.nightT;
+    var d = st.duskT * (1 - n);
+    st.sky = { top: skyColor('top'), horizon: skyColor('horizon'), fog: skyColor('fog') };
+    var sky = {
+      'sky-color': st.sky.top,
+      'horizon-color': st.sky.horizon,
+      'fog-color': st.sky.fog,
+      'fog-ground-blend': 0.65,
+      'horizon-fog-blend': 0.85,
+      'sky-horizon-blend': 0.8,
+      'atmosphere-blend': 0
+    };
+    var sk = st.sky.top + st.sky.horizon + st.sky.fog;
+    if (typeof m.setSky === 'function' && sk !== st.skyKey) {
+      st.skyKey = sk;
+      try { m.setSky(sky); } catch (e) { st.groveError = String(e.message || e); }
+    }
+    // Original park patterns remain at night; instanced trees replace them by day.
+    ['park-trees', 'wood-trees'].forEach(function (name) {
+      var id = GT_PREFIX + name;
+      if (m.getLayer(id)) {
+        var max = name === 'park-trees' ? 0.92 : 0.95;
+        m.setPaintProperty(id, 'fill-opacity', ['interpolate', ['linear'], ['zoom'], 14, 0, 15, +(max * n).toFixed(3)]);
+      }
+    });
+    if (m.getLayer(GT_PREFIX + 'trees-upright')) {
+      m.setPaintProperty(GT_PREFIX + 'trees-upright', 'icon-opacity',
+        ['interpolate', ['linear'], ['zoom'], 15.5, 0, 16.2, +(0.96 * n).toFixed(3)]);
+    }
+
+    // Long, low shadows at dusk; shorter shadows during the day.
+    var len = 2.2 + 4.8 * d;
+    var dx = 0.72 + 0.27 * d, dy = 0.69 - 0.48 * d;
+    var norm = Math.hypot(dx, dy);
+    dx /= norm; dy /= norm;
+    if (n > 0) { dx = dx * (1 - n) + 0.45 * n; dy = dy * (1 - n) + 0.55 * n; len = len * (1 - n) + 1.5 * n; }
+    st.shadow = { x: dx * len, y: dy * len };
+    var sid = GT_PREFIX + 'building-shadows';
+    if (m.getLayer(sid)) {
+      var px = 1 / metersPerPixel(CHASE_ZOOM, (m.getCenter ? m.getCenter().lat : 25.7));
+      // fill-translate is measured in screen pixels; scale it across the chase zoom range.
+      var tx = dx * len * px, ty = -dy * len * px;
+      function tr(z) { var f = Math.pow(2, z - CHASE_ZOOM); return ['literal', [+(tx * f).toFixed(2), +(ty * f).toFixed(2)]]; }
+      m.setPaintProperty(sid, 'fill-translate', ['interpolate', ['exponential', 2], ['zoom'], 15, tr(15), 18, tr(18), 20.15, tr(20.15), 22, tr(22)]);
+      m.setPaintProperty(sid, 'fill-opacity', +(0.18 * (1 - n) + 0.20 * n).toFixed(3));
+    }
+    ['minor', 'major', 'moto'].forEach(function (kind) {
+      var id = GT_PREFIX + 'wet-' + kind;
+      if (m.getLayer(id)) {
+        var wet = st.wet || 0;
+        m.setPaintProperty(id, 'line-opacity', +(wet * (0.13 + 0.05 * n)).toFixed(3));
+      }
+    });
+  }
+  function metersPerPixel(z, lat) {
+    return 40075016.686 * Math.cos(lat * Math.PI / 180) / (512 * Math.pow(2, z));
+  }
+
+  // ---- Shared geometry and WebGL helpers ----
+  function groveHash(x, y, salt) {
+    var h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(salt | 0, 1442695041);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+  function mercX(lon) { return (lon + 180) / 360; }
+  function mercY(lat) { return (1 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / Math.PI) / 2; }
+  function mercScale(lat) { return 1 / (40075016.686 * Math.cos(lat * Math.PI / 180)); }
+
+  function localMatrix(m, origin, out) {
+    var M = m.transform && m.transform.mercatorMatrix;
+    if (!M) return false;
+    var s = origin.scale;
+    for (var r = 0; r < 4; r++) {
+      out[r] = M[r] * s;
+      out[4 + r] = -M[4 + r] * s;
+      out[8 + r] = M[8 + r] * s;
+      out[12 + r] = M[r] * origin.mx + M[4 + r] * origin.my + M[12 + r];
+    }
+    return true;
+  }
+  function makeOrigin(lon, lat) {
+    return { lng: lon, lat: lat, mx: mercX(lon), my: mercY(lat), scale: mercScale(lat) };
+  }
+
+  function meshBuilder() {
+    var v = [];
+    function face(a, b, c, part) {
+      var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+      var vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      var l = Math.hypot(nx, ny, nz) || 1;
+      nx /= l; ny /= l; nz /= l;
+      var light = 0.77 + 0.23 * Math.max(-0.6, -0.45 * nx - 0.35 * ny + 0.65 * nz);
+      light = Math.min(1.05, light);
+      [a, b, c].forEach(function (p) { v.push(p[0], p[1], p[2], light, part); });
+    }
+    function loft(rings, sides, part, cx, cy) {
+      cx = cx || 0; cy = cy || 0;
+      for (var j = 0; j < rings.length - 1; j++) {
+        var A = rings[j], B = rings[j + 1];
+        for (var i = 0; i < sides; i++) {
+          var t0 = i / sides * Math.PI * 2, t1 = (i + 1) / sides * Math.PI * 2;
+          var a = [cx + Math.cos(t0) * A[1], cy + Math.sin(t0) * A[1], A[0]];
+          var b = [cx + Math.cos(t1) * A[1], cy + Math.sin(t1) * A[1], A[0]];
+          var c = [cx + Math.cos(t1) * B[1], cy + Math.sin(t1) * B[1], B[0]];
+          var d = [cx + Math.cos(t0) * B[1], cy + Math.sin(t0) * B[1], B[0]];
+          if (B[1] === 0) face(a, b, d, part);
+          else if (A[1] === 0) face(a, c, d, part);
+          else { face(a, b, c, part); face(a, c, d, part); }
+        }
+      }
+    }
+    function box(x0, y0, z0, x1, y1, z1, part) {
+      var p = [[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
+      [[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]].forEach(function (f) {
+        face(p[f[0]], p[f[1]], p[f[2]], part);
+        face(p[f[0]], p[f[2]], p[f[3]], part);
+      });
+    }
+    return { v: v, loft: loft, box: box };
+  }
+  function sceneryMeshes() {
+    var pine = meshBuilder(), round = meshBuilder(), lamp = meshBuilder();
+    pine.loft([[0, .32], [3.2, .24]], 5, 0);
+    pine.loft([[1.8, 2.5], [6.4, 0]], 7, 1);
+    pine.loft([[4.0, 1.9], [8.5, 0]], 7, 1);
+    round.loft([[0, .32], [3.6, .24]], 5, 0);
+    round.loft([[2.3, 0], [3.2, 1.9], [5.0, 2.65], [6.8, 1.9], [7.8, 0]], 7, 1);
+    lamp.loft([[0, .24], [7.2, .17]], 5, 2);
+    // The arm points along local +x, toward the road.
+    lamp.box(-.1, -.1, 7.0, 1.65, .1, 7.18, 2);
+    lamp.box(1.05, -.32, 6.85, 2.05, .32, 7.10, 3);
+    return [pine.v, round.v, lamp.v];
+  }
+
+  function compileProgram(gl, vs, fs, attrs) {
+    function sh(type, source) {
+      var s = gl.createShader(type);
+      gl.shaderSource(s, source); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        var msg = gl.getShaderInfoLog(s); gl.deleteShader(s); throw new Error(msg || 'Shader compilation failed');
+      }
+      return s;
+    }
+    var a = sh(gl.VERTEX_SHADER, vs), b = sh(gl.FRAGMENT_SHADER, fs);
+    var p = gl.createProgram();
+    gl.attachShader(p, a); gl.attachShader(p, b);
+    attrs.forEach(function (name, i) { gl.bindAttribLocation(p, i, name); });
+    gl.linkProgram(p);
+    gl.deleteShader(a); gl.deleteShader(b);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'Shader link failed');
+    return p;
+  }
+  var glMatrix = new Float64Array(16);
+  var glMatrix32 = new Float32Array(16);
+
+  function beginGL(gl) {
+    var webgl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+    var vao = webgl2 ? gl.getParameter(gl.VERTEX_ARRAY_BINDING) : null;
+    if (webgl2) gl.bindVertexArray(null);
+    return { webgl2: webgl2, vao: vao };
+  }
+  function endGL(gl, saved, count, ext) {
+    for (var i = 0; i < count; i++) {
+      if (ext) ext.vertexAttribDivisorANGLE(i, 0);
+      gl.disableVertexAttribArray(i);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    if (saved.webgl2) gl.bindVertexArray(saved.vao);
+    gl.depthMask(true);
+  }
+
+  function makeSceneryLayer() {
+    var gl0 = null, prog = null, meshes = [], u = {}, ext = null, uploaded = -1;
+    var failed = false;
+    return {
+      id: GT_PREFIX + 'scenery-3d',
+      type: 'custom',
+      renderingMode: '3d',
+      onAdd: function (m, gl) {
+        gl0 = gl;
+        try {
+          ext = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext
+            ? { vertexAttribDivisorANGLE: function (i, d) { gl.vertexAttribDivisor(i, d); }, drawElementsInstancedANGLE: null }
+            : gl.getExtension('ANGLE_instanced_arrays');
+          if (!ext) throw new Error('Instancing unavailable');
+          var webgl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+          ext.draw = webgl2
+            ? function (mode, first, count, n) { gl.drawArraysInstanced(mode, first, count, n); }
+            : function (mode, first, count, n) { ext.drawArraysInstancedANGLE(mode, first, count, n); };
+          prog = compileProgram(gl,
+            'attribute vec3 a_pos;attribute vec2 a_info;attribute vec4 a_inst;attribute vec2 a_more;' +
+            'uniform mat4 u_matrix;uniform vec3 u_car;varying float v_light;varying float v_part;varying float v_var;varying float v_dist;' +
+            'void main(){float c=cos(a_more.x),s=sin(a_more.x);vec3 p=a_pos*a_inst.z;' +
+            'vec3 w=vec3(a_inst.x+p.x*c-p.y*s,a_inst.y+p.x*s+p.y*c,p.z*a_inst.w);' +
+            'v_light=a_info.x;v_part=a_info.y;v_var=a_more.y;v_dist=distance(w.xy,u_car.xy);gl_Position=u_matrix*vec4(w,1.0);float iw=(u_matrix*vec4(a_inst.xy,0.0,1.0)).w;float cw=(u_matrix*vec4(u_car.xy,0.0,1.0)).w;if(u_car.z>.5&&iw<cw*.92){gl_Position=vec4(2.0,2.0,2.0,1.0);}}',
+            'precision mediump float;uniform vec3 u_fog;uniform vec3 u_time;varying float v_light;varying float v_part;varying float v_var;varying float v_dist;' +
+            'void main(){vec3 leaf=v_var<.34?vec3(.43,.61,.34):(v_var<.67?vec3(.55,.66,.36):vec3(.38,.56,.43));' +
+            'vec3 c=leaf;if(v_part<.5)c=vec3(.52,.45,.34);else if(v_part>2.5)c=vec3(.91,.88,.76);else if(v_part>1.5)c=vec3(.40,.43,.43);' +
+            'float n=u_time.x,d=u_time.y;vec3 dusk=c*vec3(.79,.73,.75);c=mix(c,dusk,d*.8);c=mix(c,c*vec3(.30,.36,.43),n);' +
+            'if(v_part>2.5)c=mix(c,vec3(1.0,.84,.55),clamp(n+d*.55,0.0,1.0));else c*=v_light;' +
+            'c=mix(c,vec3(dot(c,vec3(.333))),u_time.z*.18);' +
+            'float f=smoothstep(110.0,225.0,v_dist);gl_FragColor=vec4(mix(c,u_fog,f*.72),1.0);}',
+            ['a_pos', 'a_info', 'a_inst', 'a_more']);
+          ['u_matrix', 'u_car', 'u_fog', 'u_time'].forEach(function (k) { u[k] = gl.getUniformLocation(prog, k); });
+          meshes = sceneryMeshes().map(function (data) {
+            var b = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, b);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+            return { mesh: b, count: data.length / 5, inst: gl.createBuffer(), n: 0 };
+          });
+          gl.bindBuffer(gl.ARRAY_BUFFER, null);
+        } catch (e) {
+          failed = true;
+          st.groveError = String(e.message || e);
+        }
+      },
+      render: function (gl, matrix) {
+        if (failed || !prog || !st.active || !st.scene) return;
+        var sc = st.scene;
+        if (!localMatrix(st.map, sc.origin, glMatrix)) return;
+        glMatrix32.set(glMatrix);
+        var saved = beginGL(gl);
+        try {
+          gl.useProgram(prog);
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthFunc(gl.LEQUAL);
+          gl.depthMask(true);
+          gl.disable(gl.BLEND);
+          gl.disable(gl.CULL_FACE);
+          gl.uniformMatrix4fv(u.u_matrix, false, glMatrix32);
+          var c = st.map.getCenter();
+          toScene(sc, c.lng, c.lat);
+          gl.uniform3f(u.u_car, carX, carY, st.map.getPitch() > 65 ? 1 : 0);
+          var f = hexToRgb(st.sky ? st.sky.fog : SKY.day.fog);
+          gl.uniform3f(u.u_fog, f[0] / 255, f[1] / 255, f[2] / 255);
+          gl.uniform3f(u.u_time, st.nightT, st.duskT * (1 - st.nightT), st.rainT);
+          for (var k = 0; k < meshes.length; k++) {
+            var mesh = meshes[k];
+            if (uploaded !== sc.version) {
+              gl.bindBuffer(gl.ARRAY_BUFFER, mesh.inst);
+              var arr = sc.instances[k];
+              gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.DYNAMIC_DRAW);
+              mesh.n = arr.length / 6;
+            }
+            if (!mesh.n) continue;
+            gl.bindBuffer(gl.ARRAY_BUFFER, mesh.mesh);
+            gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+            gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+            ext.vertexAttribDivisorANGLE(0, 0); ext.vertexAttribDivisorANGLE(1, 0);
+            gl.bindBuffer(gl.ARRAY_BUFFER, mesh.inst);
+            gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 24, 0);
+            gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 24, 16);
+            ext.vertexAttribDivisorANGLE(2, 1); ext.vertexAttribDivisorANGLE(3, 1);
+            ext.draw(gl.TRIANGLES, 0, mesh.count, mesh.n);
+          }
+          uploaded = sc.version;
+        } finally {
+          endGL(gl, saved, 4, ext);
+        }
+      },
+      onRemove: function (m, gl) {
+        gl = gl || gl0;
+        if (!gl) return;
+        meshes.forEach(function (x) { gl.deleteBuffer(x.mesh); gl.deleteBuffer(x.inst); });
+        if (prog) gl.deleteProgram(prog);
+        meshes = []; prog = null; gl0 = null;
+      }
+    };
+  }
+  var carX = 0, carY = 0;
+  function toScene(sc, lon, lat) {
+    var dx = lon - sc.origin.lng;
+    if (dx > 180) dx -= 360; else if (dx < -180) dx += 360;
+    carX = dx / 360 / sc.origin.scale;
+    carY = -(mercY(lat) - sc.origin.my) / sc.origin.scale;
+  }
+
+  // Ground shadows and warm light pools share one small transparent draw call.
+  function makeGroundLayer() {
+    var prog = null, buf = null, u = {}, uploaded = -1, count = 0, failed = false;
+    return {
+      id: GT_PREFIX + 'scenery-ground',
+      type: 'custom',
+      renderingMode: '2d',
+      onAdd: function (m, gl) {
+        try {
+          prog = compileProgram(gl,
+            'uniform mediump vec4 u_light;attribute vec2 a_pos;attribute vec2 a_uv;attribute vec2 a_kind;uniform mat4 u_matrix;uniform vec2 u_shadow;uniform vec2 u_car;' +
+            'varying vec2 v_uv;varying float v_kind;varying float v_dist;varying float v_near;' +
+            'void main(){vec2 p=a_pos;if(a_kind.x<.5)p+=u_shadow*a_kind.y;v_uv=a_uv;v_kind=a_kind.x;v_dist=distance(p,u_car);gl_Position=u_matrix*vec4(p,.03,1.0);v_near=u_light.w>.5?smoothstep(.65,.98,gl_Position.w/max(.001,(u_matrix*vec4(u_car,0.0,1.0)).w)):1.0;}',
+            'precision mediump float;uniform vec4 u_light;varying vec2 v_uv;varying float v_kind;varying float v_dist;varying float v_near;' +
+            'void main(){float r=length(v_uv);float g=max(0.0,1.0-r);g=g*g*(3.0-2.0*g);float fade=1.0-smoothstep(100.0,205.0,v_dist);' +
+            'vec3 c=vec3(.12,.18,.10);float a=g*.19;' +
+            'if(v_kind>.5&&v_kind<1.5){c=vec3(1.0,.77,.43);a=g*u_light.x*.48;}' +
+            'else if(v_kind>1.5){c=vec3(1.0,.82,.56);a=g*u_light.x*u_light.z*.42;}' +
+            'a*=fade*v_near;gl_FragColor=vec4(c*a,a);}',
+            ['a_pos', 'a_uv', 'a_kind']);
+          ['u_matrix', 'u_shadow', 'u_car', 'u_light'].forEach(function (k) { u[k] = gl.getUniformLocation(prog, k); });
+          buf = gl.createBuffer();
+        } catch (e) { failed = true; st.groveError = String(e.message || e); }
+      },
+      render: function (gl) {
+        if (failed || !prog || !st.active || !st.scene) return;
+        var sc = st.scene, m = st.map;
+        if (!localMatrix(m, sc.origin, glMatrix)) return;
+        glMatrix32.set(glMatrix);
+        var saved = beginGL(gl);
+        try {
+          gl.useProgram(prog);
+          gl.enable(gl.BLEND);
+          gl.blendEquation(gl.FUNC_ADD);
+          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          gl.disable(gl.CULL_FACE);
+          gl.depthMask(false);
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          if (uploaded !== sc.version) {
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(sc.ground), gl.DYNAMIC_DRAW);
+            count = sc.ground.length / 6;
+            uploaded = sc.version;
+          }
+          gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 24, 0);
+          gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 8);
+          gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 24, 16);
+          gl.uniformMatrix4fv(u.u_matrix, false, glMatrix32);
+          var sh = st.shadow || { x: 1.5, y: 1.5 };
+          gl.uniform2f(u.u_shadow, sh.x, sh.y);
+          var c = m.getCenter(); toScene(sc, c.lng, c.lat);
+          gl.uniform2f(u.u_car, carX, carY);
+          var light = Math.max(st.nightT, st.duskT * .55);
+          gl.uniform4f(u.u_light, light, st.nightT, st.wet || 0, m.getPitch() > 65 ? 1 : 0);
+          if (count) gl.drawArrays(gl.TRIANGLES, 0, count);
+        } finally { endGL(gl, saved, 3, null); }
+      },
+      onRemove: function (m, gl) {
+        if (buf) gl.deleteBuffer(buf);
+        if (prog) gl.deleteProgram(prog);
+        buf = null; prog = null;
+      }
+    };
+  }
+  function groundQuad(out, x, y, ux, uy, rx, ry, kind, follow) {
+    var corners = [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]];
+    for (var i = 0; i < 6; i++) {
+      var a = corners[i][0], b = corners[i][1];
+      out.push(x + ux * a * rx - uy * b * ry, y + uy * a * rx + ux * b * ry, a, b, kind, follow ? 1 : 0);
+    }
+  }
+
+  function addGroveLayers(m, firstLabel, beforeBldg) {
+    var shadowBefore = m.getLayer(GT_PREFIX + 'road-curb-minor') ? GT_PREFIX + 'road-curb-minor' : firstLabel;
+    addGtLayer(m, {
+      id: GT_PREFIX + 'building-shadows', type: 'fill', source: st.srcId, 'source-layer': 'building',
+      minzoom: 16.5,
+      paint: { 'fill-color': '#26382B', 'fill-opacity': .18, 'fill-translate': [0, 0], 'fill-translate-anchor': 'map' }
+    }, shadowBefore);
+    addGtLayer(m, makeGroundLayer(), m.getLayer(GAME_BUILDINGS_ID) ? GAME_BUILDINGS_ID : firstLabel);
+    addGtLayer(m, makeSceneryLayer(), firstLabel);
+  }
+
+  // Half-width in CSS pixels of the existing road casing.
+  function roadHalfWidth(cls, z) {
+    var stops, base;
+    if (cls === 'motorway') { stops = [9, 58, 122, 188]; base = 1.4; }
+    else if (cls === 'primary' || cls === 'secondary' || cls === 'tertiary' || cls === 'trunk') { stops = [13, 46, 98, 152]; base = 1.4; }
+    else { stops = [9, 32, 68, 110]; base = 1.45; }
+    var zs = [14, 17, 18.6, 20];
+    if (z <= 14) return stops[0] / 2;
+    if (z >= 20) return stops[3] / 2;
+    var i = z < 17 ? 0 : z < 18.6 ? 1 : 2;
+    var t = (Math.pow(base, z - zs[i]) - 1) / (Math.pow(base, zs[i + 1] - zs[i]) - 1);
+    return (stops[i] + (stops[i + 1] - stops[i]) * t) / 2;
+  }
+
+  var sceneVersion = 0;
+  var groveWorker = null;
+  var groveWork = 0, groveMax = 0, groveRebuilt = false, groveChunkAt = 0;
+  function updateGroves(m, now, force) {
+    if (!st.active || !m) return;
+    if (!groveWorker) {
+      if (!force && now - (st.groveCheck || 0) < 900) return;
+      groveWorker = groveJob(m, now, force);
+    }
+    var begin = performance.now(), budget = st.scene ? 3 : 8;
+    groveChunkAt = begin;
+    try {
+      do {
+        if (groveWorker.next().done) { groveWorker = null; return; }
+      } while (force || performance.now() - begin < budget);
+    } catch (e) { groveWorker = null; st.groveError = String(e && e.message || e); }
+    finally {
+      var used = performance.now() - begin;
+      groveWork += used;
+      groveMax = Math.max(groveMax, used);
+      if (!groveWorker) {
+        if (groveRebuilt) {
+          st.groveMs = +groveWork.toFixed(2);
+          st.groveMaxMs = +groveMax.toFixed(2);
+        }
+        groveWork = 0; groveMax = 0; groveRebuilt = false;
+      }
+    }
+  }
+  function* groveJob(m, now, force) {
+    if (!st.active || !m || !m.getLayer(GT_PREFIX + 'scenery-3d')) return;
+    if (!force && now - (st.groveCheck || 0) < 900) return;
+    st.groveCheck = now;
+    try {
+      var c = m.getCenter();
+      var kx = 111320 * Math.cos(c.lat * Math.PI / 180), ky = 111320;
+      var bearing = m.getBearing() * Math.PI / 180;
+      var prev = st.groveAt;
+      var cache = m.style && m.style.sourceCaches && m.style.sourceCaches[st.srcId];
+      var tilesLoaded = cache && typeof cache.loaded === 'function' ? cache.loaded() : true;
+      if (prev && !force) {
+        var moved = Math.hypot((c.lng - prev.lng) * kx, (c.lat - prev.lat) * ky);
+        var turned = Math.abs(((bearing - prev.bearing + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+        var needsLoad = !prev.tilesLoaded && tilesLoaded;
+        if (moved < 60 && turned < 1.15 && !needsLoad) return;
+        if (now - prev.time < 1500) return;
+      }
+      var started = performance.now();
+      var fx = Math.sin(bearing), fy = Math.cos(bearing);
+      var centerX = fx * 55, centerY = fy * 55;
+      var CELL = 32, LIMIT = 245;
+      var roads = new Map(), buildings = new Map(), waters = new Map(), parks = new Map();
+      function key(x, y) { return (x + 64) * 256 + (y + 64); }
+      function insert(index, item, minX, minY, maxX, maxY, pad) {
+        if (maxX < -LIMIT || minX > LIMIT || maxY < -LIMIT || minY > LIMIT) return;
+        var x0 = Math.floor(Math.max(-LIMIT, minX - pad) / CELL), x1 = Math.floor(Math.min(LIMIT, maxX + pad) / CELL);
+        var y0 = Math.floor(Math.max(-LIMIT, minY - pad) / CELL), y1 = Math.floor(Math.min(LIMIT, maxY + pad) / CELL);
+        for (var x = x0; x <= x1; x++) for (var y = y0; y <= y1; y++) {
+          var k = key(x, y), list = index.get(k);
+          if (list) list.push(item); else index.set(k, [item]);
+        }
+      }
+      var EMPTY = [];
+      function nearby(index, x, y) { return index.get(key(Math.floor(x / CELL), Math.floor(y / CELL))) || EMPTY; }
+      var tileSignature = [];
+      if (cache && cache._tiles) { Object.keys(cache._tiles).forEach(function (k) { var tt = cache._tiles[k]; tileSignature.push(k + ':' + (tt && tt.state || '')); }); }
+      var signature = tileSignature.join('|');
+      if (!st.featureCache || st.featureCache.signature !== signature || !signature || now - st.featureCache.at > 10000) st.featureCache = { signature: signature, layers: {}, at: now };
+      var fc = st.featureCache;
+      function features(layer) {
+        try { if (!fc.layers[layer]) fc.layers[layer] = m.querySourceFeatures(st.srcId, { sourceLayer: layer }); return fc.layers[layer]; } catch (e) { return []; }
+      }
+      function segDistance(x, y, s) {
+        var dx = s.bx - s.ax, dy = s.by - s.ay, l = dx * dx + dy * dy;
+        var t = l ? ((x - s.ax) * dx + (y - s.ay) * dy) / l : 0;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        var ex = x - s.ax - dx * t, ey = y - s.ay - dy * t;
+        return Math.sqrt(ex * ex + ey * ey);
+      }
+      // Use the settled chase zoom, so roadside objects stay fixed while accelerating.
+      var zoom = Math.max(18.6, Math.min(20.5, CHASE_ZOOM));
+      var mpp = metersPerPixel(zoom, c.lat);
+      var segs = [], seen = new Set();
+      var roadFeatures = features('transportation');
+      yield;
+      for (var rf = 0; rf < roadFeatures.length; rf++) {
+        if ((rf & 15) === 15 || (rf > 0 && (rf & 3) === 0 && performance.now() - groveChunkAt > 3)) yield;
+        var f = roadFeatures[rf];
+        var p = f.properties || {}, cls = p['class'] || '';
+        if (p.brunnel === 'tunnel' || cls === 'path' || cls === 'ferry' || cls === 'rail' || cls === 'transit') continue;
+        var g = f.geometry;
+        if (!g) continue;
+        var clearance = roadHalfWidth(cls, zoom) * mpp + 1.6;
+        var major = /^(primary|secondary|tertiary|trunk|motorway)$/.test(cls);
+        var lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+        for (var li = 0; li < lines.length; li++) {
+          var line = lines[li];
+          for (var i = 1; i < line.length; i++) {
+            var ax = (line[i - 1][0] - c.lng) * kx, ay = (line[i - 1][1] - c.lat) * ky;
+            var bx = (line[i][0] - c.lng) * kx, by = (line[i][1] - c.lat) * ky;
+            if (Math.max(ax, bx) < -LIMIT || Math.min(ax, bx) > LIMIT || Math.max(ay, by) < -LIMIT || Math.min(ay, by) > LIMIT) continue;
+            var len = Math.hypot(bx - ax, by - ay);
+            if (len < .1) continue;
+            var count = Math.ceil(len / 48);
+            for (var j = 0; j < count; j++) {
+              var x1 = ax + (bx - ax) * j / count, y1 = ay + (by - ay) * j / count;
+              var x2 = ax + (bx - ax) * (j + 1) / count, y2 = ay + (by - ay) * (j + 1) / count;
+              if (Math.max(x1,x2) < -LIMIT || Math.min(x1,x2) > LIMIT || Math.max(y1,y2) < -LIMIT || Math.min(y1,y2) > LIMIT) continue;
+              var s = { ax:x1, ay:y1, bx:x2, by:y2, clearance:clearance, major:major };
+              insert(roads, s, Math.min(x1,x2), Math.min(y1,y2), Math.max(x1,x2), Math.max(y1,y2), clearance + 12);
+              segs.push(s);
+            }
+          }
+        }
+      }
+      yield;
+      function* addPolygons(index, list, hide) {
+        for (var fi = 0; fi < list.length; fi++) {
+          if ((fi & 15) === 15 && performance.now() - groveChunkAt > 3) yield;
+          var f = list[fi], g = f.geometry;
+          if (!g || (hide && buildingThinned(f))) continue;
+          var polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+          for (var pi = 0; pi < polys.length; pi++) {
+            var poly = polys[pi];
+            if (!poly.length || !poly[0].length) continue;
+            var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            var outer = poly[0];
+            for (var oi = 0; oi < outer.length; oi++) {
+              var px = (outer[oi][0] - c.lng) * kx, py = (outer[oi][1] - c.lat) * ky;
+              if (px < minX) minX = px; if (px > maxX) maxX = px;
+              if (py < minY) minY = py; if (py > maxY) maxY = py;
+            }
+            if (maxX < -LIMIT || minX > LIMIT || maxY < -LIMIT || minY > LIMIT) continue;
+            var rings = index === buildings ? [] : poly.map(function (r) { return r.map(function (p) { return [(p[0] - c.lng) * kx, (p[1] - c.lat) * ky]; }); });
+            insert(index, { rings:rings, minX:minX, minY:minY, maxX:maxX, maxY:maxY }, minX, minY, maxX, maxY, 2);
+          }
+        }
+      }
+      function inPoly(p, x, y, pad) {
+        if (x < p.minX-pad || x > p.maxX+pad || y < p.minY-pad || y > p.maxY+pad) return false;
+        if (pad) return true; // Conservative bounds keep trees out of building walls.
+        var inside = false;
+        for (var r = 0; r < p.rings.length; r++) {
+          var ring = p.rings[r];
+          for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            var a = ring[i], b = ring[j];
+            if ((a[1] > y) !== (b[1] > y) && x < (b[0]-a[0]) * (y-a[1]) / (b[1]-a[1]) + a[0]) inside = !inside;
+          }
+        }
+        return inside;
+      }
+      function anyPoly(index, x, y, pad) {
+        var list = nearby(index, x, y);
+        for (var i = 0; i < list.length; i++) if (inPoly(list[i], x, y, pad || 0)) return true;
+        return false;
+      }
+      var blds = features('building');
+      yield;
+      yield* addPolygons(buildings, blds, true);
+      yield;
+      yield* addPolygons(waters, features('water'), false);
+      yield;
+      yield* addPolygons(parks, features('park'), false);
+      yield* addPolygons(parks, features('landcover').filter(function (f) {
+        return /^(wood|grass|scrub)$/.test((f.properties || {})['class'] || '');
+      }), false);
+
+      yield;
+      var trees = [], lamps = [];
+      function roadInfo(x, y, extra) {
+        var list = nearby(roads, x, y), roadside = false;
+        for (var i = 0; i < list.length; i++) {
+          var s = list[i], d = segDistance(x, y, s);
+          if (d < s.clearance + extra) return -1;
+          if (d < s.clearance + 12) roadside = true;
+        }
+        return roadside ? 1 : 0;
+      }
+      var band = Math.round(c.lat / 5) * 5;
+      var spacing = 11;
+      var cellLat = spacing / 111320;
+      var cellLon = spacing / (111320 * Math.max(.15, Math.cos(band * Math.PI / 180)));
+      var cx = c.lng + centerX / kx, cy = c.lat + centerY / ky;
+      var radius = 140;
+      var gx0 = Math.floor((cx - radius / kx) / cellLon), gx1 = Math.ceil((cx + radius / kx) / cellLon);
+      var gy0 = Math.floor((cy - radius / ky) / cellLat), gy1 = Math.ceil((cy + radius / ky) / cellLat);
+      for (var gy = gy0; gy <= gy1; gy++) {
+      if (performance.now() - groveChunkAt > 3) yield;
+      for (var gx = gx0; gx <= gx1; gx++) {
+        var cluster = groveHash(Math.floor(gx / 3), Math.floor(gy / 3), 7);
+        var r = groveHash(gx, gy, 3);
+        if (r > .80 || (cluster < .25 && r > .16)) continue;
+        var lon = (gx + .12 + groveHash(gx, gy, 1) * .76) * cellLon;
+        var lat = (gy + .12 + groveHash(gx, gy, 2) * .76) * cellLat;
+        var x = (lon - c.lng) * kx, y = (lat - c.lat) * ky;
+        var dist = Math.hypot(x - centerX, y - centerY);
+        if (dist > radius) continue;
+        // Omit objects well behind the camera.
+        if (x * fx + y * fy < -85) continue;
+        var ri = roadInfo(x, y, 1.8);
+        if (ri < 0) continue;
+        var park = anyPoly(parks, x, y, 0);
+        var chance = park ? .80 : ri === 1 ? .68 : .40;
+        if (r > chance || anyPoly(waters, x, y, 0) || anyPoly(buildings, x, y, 1.5)) continue;
+        var v = groveHash(gx, gy, 4);
+        trees.push({ x:x, y:y, lon:lon, lat:lat, kind:v < .48 ? 0 : 1,
+          size:.72 + groveHash(gx, gy, 6) * .48, rot:groveHash(gx, gy, 8) * 6.283,
+          v:groveHash(gx, gy, 9), priority:groveHash(gx, gy, 5) * .65 + dist / radius });
+      }
+
+      }
+      yield;
+      // Lamps are spaced along major roads at stable world-aligned intervals.
+      for (var si = 0; si < segs.length; si++) {
+        if ((si & 7) === 7 && performance.now() - groveChunkAt > 3) yield;
+        var ss = segs[si];
+        if (!ss.major) continue;
+        var sl = Math.hypot(ss.bx - ss.ax, ss.by - ss.ay);
+        var ux = (ss.bx - ss.ax) / sl, uy = (ss.by - ss.ay) / sl;
+        if (ux < -.00001 || (Math.abs(ux) <= .00001 && uy < 0)) { ux = -ux; uy = -uy; }
+        var originProj = (c.lng * kx) * ux + (c.lat * ky) * uy;
+        var pa = ss.ax * ux + ss.ay * uy, pb = ss.bx * ux + ss.by * uy;
+        var lo = Math.min(pa, pb), hi = Math.max(pa, pb);
+        for (var q = Math.ceil((lo + originProj) / 34); q <= Math.floor((hi + originProj) / 34); q++) {
+          var proj = q * 34 - originProj;
+          var tt = pb !== pa ? (proj - pa) / (pb - pa) : 0;
+          var side = (q & 1) ? 1 : -1;
+          var nx = -uy * side, ny = ux * side;
+          var lx = ss.ax + (ss.bx - ss.ax) * tt + nx * (ss.clearance - .5);
+          var ly = ss.ay + (ss.by - ss.ay) * tt + ny * (ss.clearance - .5);
+          var ld = Math.hypot(lx - centerX, ly - centerY);
+          if (ld > 150 || lx * fx + ly * fy < -80) continue;
+          if (roadInfo(lx, ly, -1.1) < 0 || anyPoly(waters, lx, ly, 0) || anyPoly(buildings, lx, ly, .5)) continue;
+          var lk = Math.round((c.lng * kx + lx) / 8) + ',' + Math.round((c.lat * ky + ly) / 8);
+          if (seen.has(lk)) continue;
+          seen.add(lk);
+          lamps.push({ x:lx, y:ly, kind:2, size:1, rot:Math.atan2(-ny, -nx), v:.5,
+            priority:ld / 150 + (groveHash(q, si % 7, 11) * .02) });
+        }
+      }
+      function limitList(list, max) {
+        list.sort(function (a, b) { return a.priority - b.priority; });
+        if (list.length > max) list.length = max;
+      }
+      limitList(trees, 110);
+      limitList(lamps, 28);
+      var instances = [[], [], []], ground = [];
+      trees.forEach(function (t) {
+        instances[t.kind].push(t.x, t.y, t.size, t.size, t.rot, t.v);
+        groundQuad(ground, t.x, t.y, .8, .6, 4.0 * t.size, 2.6 * t.size, 0, true);
+      });
+      lamps.forEach(function (l) {
+        instances[2].push(l.x, l.y, 1, 1, l.rot, .5);
+        var dx = Math.cos(l.rot), dy = Math.sin(l.rot);
+        groundQuad(ground, l.x + dx * 3.0, l.y + dy * 3.0, dx, dy, 6.5, 6.5, 1, false);
+        groundQuad(ground, l.x + dx * 3.0, l.y + dy * 3.0, dy, -dx, 1.25, 5.2, 2, false);
+      });
+      st.scene = { origin:makeOrigin(c.lng, c.lat), instances:instances, ground:ground, version:++sceneVersion };
+      st.groveCount = trees.length;
+      st.lampCount = lamps.length;
+      groveRebuilt = true;
+      st.groveAt = { lng:c.lng, lat:c.lat, bearing:bearing, tilesLoaded:!!tilesLoaded, time:now };
+    } catch (e) {
+      st.groveError = String(e && e.message || e);
+    }
+  }
+
+  // ---- Low chase camera, tile budget and pooled driving effects ----
+  var CHASE_PITCH = 80;
+  var CHASE_ZOOM = 20.15;
+  var TILE_CAP = 12;
+
+  function installLowCamera(m) {
+    try {
+      st.savedSky = typeof m.getSky === 'function' ? m.getSky() : undefined;
+      if (st.savedSky) st.savedSky = JSON.parse(JSON.stringify(st.savedSky));
+    } catch (e) { st.savedSky = undefined; }
+    st.skyKey = '';
+    if (typeof m.setSky === 'function') {
+      st.origSetSky = m.setSky;
+      st.ownSky = Object.prototype.hasOwnProperty.call(m, 'setSky');
+      m.setSky = function () {
+        if (st.active && !ownWrite) { st.pendingSky = arguments[0]; st.hasPendingSky = true; return m; }
+        return st.origSetSky.apply(m, arguments);
+      };
+    }
+    if (typeof m.getMaxPitch === 'function' && typeof m.setMaxPitch === 'function') {
+      st.savedMaxPitch = m.getMaxPitch();
+      try { m.setMaxPitch(Math.max(85, st.savedMaxPitch)); } catch (e) {}
+    }
+    var tr = m.transform;
+    if (!tr) return;
+    st.cameraTransform = tr;
+    st.hadHorizon = Object.prototype.hasOwnProperty.call(tr, 'getHorizon');
+    st.origHorizon = tr.getHorizon;
+    if (typeof tr.getHorizon === 'function') {
+      var originalHorizon = tr.getHorizon;
+      // MapLibre 4 measures its sky from the canvas middle; correct for the driver's padding.
+      tr.getHorizon = function () {
+        var base = originalHorizon.call(this);
+        var pitch = this._pitch * 180 / Math.PI;
+        var w = Math.max(0, Math.min(1, (pitch - 58) / 12));
+        if (!w || !this.centerPoint) return base;
+        return base - (this.centerPoint.y - this.height / 2) * w;
+      };
+    }
+    if (typeof tr.coveringTiles === 'function') {
+      st.hadCovering = Object.prototype.hasOwnProperty.call(tr, 'coveringTiles');
+      var originalCovering = tr.coveringTiles;
+      st.origCovering = originalCovering;
+      tr.coveringTiles = function (options) {
+        var list = originalCovering.call(this, options);
+        // The background draws flat colored tiles and must extend to the horizon.
+        if (!st.active || this.pitch < 68 || !list || !options || options.terrain || options.maxzoom === undefined) return list;
+        // Retain the closest tiles (MapLibre returns them sorted by distance).
+        var center = this.center;
+        var mx = mercX(center.lng), my = mercY(center.lat);
+        var maxMerc = 750 / (40075016.686 * Math.cos(center.lat * Math.PI / 180));
+        var out = [];
+        for (var i = 0; i < list.length && out.length < TILE_CAP; i++) {
+          var t = list[i], can = t.canonical || t;
+          var n = Math.pow(2, can.z);
+          var x0 = (can.x + (t.wrap || 0) * n) / n, y0 = can.y / n;
+          var dx = Math.max(x0 - mx, 0, mx - (x0 + 1 / n));
+          var dy = Math.max(y0 - my, 0, my - (y0 + 1 / n));
+          if (dx * dx + dy * dy <= maxMerc * maxMerc) out.push(t);
+        }
+        if (options.tileSize === 512) st.tileCount = out.length;
+        return out;
+      };
+    }
+    tr._unmodified = true;
+  }
+
+  function restoreDescriptor(obj, key, hadOwn, original) {
+    if (hadOwn) obj[key] = original;
+    else delete obj[key];
+  }
+
+  function restoreLowCamera(m) {
+    var tr = st.cameraTransform;
+    if (tr) {
+      if (st.origHorizon) restoreDescriptor(tr, 'getHorizon', st.hadHorizon, st.origHorizon);
+      if (st.origCovering) restoreDescriptor(tr, 'coveringTiles', st.hadCovering, st.origCovering);
+      tr._unmodified = true;
+    }
+    st.cameraTransform = null; st.origHorizon = null; st.origCovering = null;
+    if (st.origSetSky) {
+      restoreDescriptor(m, 'setSky', st.ownSky, st.origSetSky);
+      st.origSetSky = null;
+    }
+    try {
+      if (typeof m.setSky === 'function') m.setSky(st.hasPendingSky ? st.pendingSky : st.savedSky);
+    } catch (e) {}
+    st.hasPendingSky = false; st.pendingSky = undefined;
+    if (st.savedMaxPitch != null && typeof m.setMaxPitch === 'function') {
+      try { m.setMaxPitch(st.savedMaxPitch); } catch (e) {}
+    }
+    st.savedMaxPitch = null;
+  }
+
+  function cameraTargets(target) {
+    if (!st.active) return target;
+    if (target.offset) {
+      target.pitch = CHASE_PITCH;
+      target.zoom = CHASE_ZOOM + (target.zoom - 18.85) * .65;
+      target.offset = .90;
+    }
+    return target;
+  }
+
+  var effects = null;
+  function resetEffects() {
+    var skids = [], smoke = [];
+    for (var i = 0; i < 96; i++) skids.push({ life:0, x1:0, y1:0, x2:0, y2:0, ux:0, uy:0 });
+    for (var j = 0; j < 24; j++) smoke.push({ life:0, max:1, x:0, y:0, vx:0, vy:0, size:1, dust:false });
+    effects = { skids:skids, smoke:smoke, si:0, pi:0, last:0, markAt:0, smokeAt:0,
+      connected:false, lastX:0, lastY:0, shake:0, shakeAt:-1000, shakePower:0, seed:17,
+      bg:null, key:'', carKey:'' };
+  }
+  function rnd() {
+    effects.seed = (Math.imul(effects.seed, 1664525) + 1013904223) >>> 0;
+    return effects.seed / 4294967296;
+  }
+  function collision(speed, intensity, now) {
+    if (!st.active || !effects || Math.abs(speed) < 3 || intensity < .18) return;
+    now = now || performance.now();
+    if (now - effects.shakeAt < 420) return;
+    effects.shakeAt = now;
+    effects.shakePower = Math.min(1, Math.abs(speed) / 22) * Math.min(1, .35 + intensity);
+  }
+  function shake(now) {
+    if (!effects || !st.active) return 0;
+    var age = (now - effects.shakeAt) / 1000;
+    if (age < 0 || age > .32) return 0;
+    var fade = 1 - age / .32;
+    return Math.sin(age * 72) * fade * fade * effects.shakePower;
+  }
+  function collisionCamera(options) {
+    if (!effects || !st.active) return options;
+    var s = shake(performance.now());
+    if (s) {
+      options.pitch = options.pitch + s * 1.1;
+      options.bearing = options.bearing + s * .65;
+    }
+    return options;
+  }
+
+  // Physics reports drift state; rendering only reads these fixed pools.
+  function drift(car, dt, drifting, now) {
+    if (!st.active || !effects) return;
+    if (!drifting) {
+      effects.connected = false;
+      return;
+    }
+    var kx = 111320 * Math.cos(car.lat * Math.PI / 180);
+    var back = 1.6;
+    var lon = car.lng - Math.sin(car.heading) * back / kx;
+    var lat = car.lat - Math.cos(car.heading) * back / 111320;
+    var moved = Math.hypot((lon - effects.lastX) * kx, (lat - effects.lastY) * 111320);
+    if (!effects.connected || moved > 15) {
+      effects.connected = true; effects.lastX = lon; effects.lastY = lat;
+    } else if (moved >= .8) {
+      var sk = effects.skids[effects.si];
+      effects.si = (effects.si + 1) % effects.skids.length;
+      sk.x1 = effects.lastX; sk.y1 = effects.lastY; sk.x2 = lon; sk.y2 = lat;
+      sk.ux = Math.cos(car.heading); sk.uy = -Math.sin(car.heading);
+      sk.life = 1;
+      effects.lastX = lon; effects.lastY = lat;
+    }
+    if (now - effects.smokeAt > 85) {
+      effects.smokeAt = now;
+      var p = effects.smoke[effects.pi];
+      effects.pi = (effects.pi + 1) % effects.smoke.length;
+      var side = (rnd() < .5 ? -1 : 1) * 1.25;
+      p.x = lon + Math.cos(car.heading) * side / kx;
+      p.y = lat - Math.sin(car.heading) * side / 111320;
+      p.vx = (rnd() - .5) * 1.2;
+      p.vy = (rnd() - .5) * 1.2;
+      p.life = p.max = .85 + rnd() * .5;
+      p.size = .8 + rnd() * .5;
+      p.dust = !car.onRoad;
+    }
+  }
+
+  var sprites = null;
+  function makeSprite(stops) {
+    var c = makeCanvas(64, 64), x = c.getContext('2d');
+    var g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    stops.forEach(function (s) { g.addColorStop(s[0], s[1]); });
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    return c;
+  }
+  function ensureSprites() {
+    if (sprites) return;
+    sprites = {
+      shadow: makeSprite([[0,'rgba(10,12,12,.58)'],[.48,'rgba(10,12,12,.36)'],[1,'rgba(10,12,12,0)']]),
+      smoke: makeSprite([[0,'rgba(235,233,224,.65)'],[.45,'rgba(235,233,224,.34)'],[1,'rgba(235,233,224,0)']]),
+      dust: makeSprite([[0,'rgba(177,157,124,.62)'],[.45,'rgba(177,157,124,.30)'],[1,'rgba(177,157,124,0)']]),
+      light: makeSprite([[0,'rgba(255,225,166,.85)'],[.3,'rgba(255,218,150,.40)'],[1,'rgba(255,218,150,0)']])
+    };
+  }
+
+  var overlayMatrix = new Float64Array(16);
+  var overlayOrigin = { lng:0, lat:0, mx:0, my:0, scale:1 };
+  var outPoint = { x:0, y:0, ok:false };
+  function projectRelative(east, north) {
+    var M = overlayMatrix;
+    var x = M[0]*east + M[4]*north + M[12];
+    var y = M[1]*east + M[5]*north + M[13];
+    var w = M[3]*east + M[7]*north + M[15];
+    if (w <= .001) { outPoint.ok = false; return outPoint; }
+    outPoint.x = (x / w + 1) * .5 * overlayW;
+    outPoint.y = (1 - y / w) * .5 * overlayH;
+    outPoint.ok = isFinite(outPoint.x) && isFinite(outPoint.y);
+    return outPoint;
+  }
+  var overlayW = 412, overlayH = 915;
+  function projectLL(lon, lat) {
+    var dx = lon - overlayOrigin.lng;
+    if (dx > 180) dx -= 360; else if (dx < -180) dx += 360;
+    return projectRelative(dx / 360 / overlayOrigin.scale, -(mercY(lat) - overlayOrigin.my) / overlayOrigin.scale);
+  }
+  function horizonY(m) {
+    var tr = m.transform;
+    if (!tr || !tr.getHorizon) return 0;
+    return tr.height / 2 - tr.getHorizon();
+  }
+  function rgba(hex, a) {
+    var c = hexToRgb(hex);
+    return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
+  }
+
+  function drawBehind(ctx, m, car, now) {
+    if (!st.active || !effects) return false;
+    ensureSprites();
+    var tr = m.transform;
+    overlayW = tr && tr.width || window.innerWidth;
+    overlayH = tr && tr.height || window.innerHeight;
+    overlayOrigin.lng = car.lng; overlayOrigin.lat = car.lat;
+    overlayOrigin.mx = mercX(car.lng); overlayOrigin.my = mercY(car.lat);
+    overlayOrigin.scale = mercScale(car.lat);
+    var projected = localMatrix(m, overlayOrigin, overlayMatrix);
+
+    var dt = effects.last ? Math.min(.1, Math.max(0, (now - effects.last) / 1000)) : 0;
+    effects.last = now;
+    var hy = horizonY(m);
+    var tilt = Math.max(0, Math.min(1, (m.getPitch() - 60) / 15));
+    var wet = st.wet || 0;
+    var key = (st.skyKey || '') + '|' + Math.round(hy) + '|' + overlayW + '|' + overlayH + '|' + wet.toFixed(2);
+    if (tilt > 0 && st.sky) {
+      if (key !== effects.key || !effects.bg) {
+        effects.key = key;
+        var top = Math.max(0, Math.min(overlayH, hy));
+        var depth = Math.max(100, overlayH * .17);
+        var g = ctx.createLinearGradient(0, top - 8, 0, top + depth);
+        g.addColorStop(0, rgba(st.sky.fog, 1));
+        g.addColorStop(.08, rgba(st.sky.fog, .97));
+        g.addColorStop(.28, rgba(st.sky.fog, .43));
+        g.addColorStop(.62, rgba(st.sky.fog, .13));
+        g.addColorStop(1, rgba(st.sky.fog, 0));
+        effects.bg = g;
+        effects.depth = depth;
+        var rg = ctx.createLinearGradient(0, top, 0, overlayH);
+        rg.addColorStop(0, 'rgba(190,207,215,0)');
+        rg.addColorStop(.18, 'rgba(190,207,215,' + (.15*wet).toFixed(3) + ')');
+        rg.addColorStop(.55, 'rgba(190,207,215,' + (.055*wet).toFixed(3) + ')');
+        rg.addColorStop(1, 'rgba(190,207,215,0)');
+        effects.rain = rg;
+        if (hy > 0) {
+          var skySpan = overlayH * .4;
+          var sg = ctx.createLinearGradient(0, top, 0, top - skySpan);
+          for (var skI = 0; skI <= 12; skI++) {
+            var skT = skI / 12;
+            sg.addColorStop(skT, mixHex(st.sky.top, st.sky.horizon, (1 - skT) * (1 - skT)));
+          }
+          effects.upperSky = sg;
+        } else effects.upperSky = null;
+      }
+      ctx.save();
+      ctx.globalAlpha = tilt;
+      var start = Math.max(0, hy - 8);
+      var end = Math.min(overlayH, Math.max(0, hy) + effects.depth);
+      if (end > start) {
+        ctx.fillStyle = effects.bg;
+        ctx.fillRect(0, start, overlayW, end - start);
+      }
+      // Hide distant tile and building fragments that MapLibre leaves above its sky line.
+      if (effects.upperSky && hy > 0) {
+        ctx.fillStyle = effects.upperSky;
+        ctx.fillRect(0, 0, overlayW, Math.min(overlayH, hy));
+      }
+      if (wet > .01) {
+        ctx.fillStyle = effects.rain;
+        ctx.fillRect(0, start, overlayW, overlayH - start);
+      }
+      ctx.restore();
+    }
+
+    var night = st.nightT > .5;
+    if (projected) {
+      var kx = 111320 * Math.cos(car.lat * Math.PI / 180);
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = night ? 'rgb(5,7,10)' : 'rgb(35,34,32)';
+      // Group fading skid segments into four batches.
+      for (var bucket = 0; bucket < 4; bucket++) {
+        ctx.beginPath();
+        var any = false;
+        for (var i = 0; i < effects.skids.length; i++) {
+          var sk = effects.skids[i];
+          if (sk.life <= 0) continue;
+          var b = Math.min(3, Math.floor(sk.life * 4));
+          if (b !== bucket) continue;
+          for (var side = -1; side <= 1; side += 2) {
+            var ox = sk.ux * side * 1.35 / kx, oy = sk.uy * side * 1.35 / 111320;
+            var a1 = projectLL(sk.x1 + ox, sk.y1 + oy);
+            if (!a1.ok) continue;
+            var ax = a1.x, ay = a1.y;
+            var a2 = projectLL(sk.x2 + ox, sk.y2 + oy);
+            if (!a2.ok) continue;
+            if ((ay < hy && a2.y < hy) || (ay > overlayH + 50 && a2.y > overlayH + 50)) continue;
+            ctx.moveTo(ax, ay); ctx.lineTo(a2.x, a2.y); any = true;
+          }
+        }
+        if (any) {
+          ctx.globalAlpha = (.16 + bucket * .12) * (night ? 1.1 : 1);
+          ctx.lineWidth = Math.max(2, overlayW / 110);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      for (var k = 0; k < effects.skids.length; k++) {
+        var s = effects.skids[k];
+        if (s.life > 0) s.life = Math.max(0, s.life - dt / 4.5);
+      }
+
+      // Fake wet reflections: stretched pre-rendered gradients, no additional render pass.
+      if (wet > .01) {
+        var fh = Math.sin(car.heading), fn = Math.cos(car.heading);
+        var beam = night ? 1 : (.30 + .40 * st.duskT);
+        ctx.save();
+        for (var wi = 0; wi < 2; wi++) {
+          var sideW = wi ? 1 : -1;
+          var forward = 13;
+          var p = projectRelative(fh * forward + fn * sideW * 1.6, fn * forward - fh * sideW * 1.6);
+          if (!p.ok) continue;
+          var px = p.x, py = p.y;
+          var near = projectRelative(fh * 3 + fn * sideW * 1.3, fn * 3 - fh * sideW * 1.3);
+          if (!near.ok) continue;
+          var length = Math.abs(near.y - py);
+          ctx.globalAlpha = wet * beam * .48;
+          ctx.drawImage(sprites.light, (px + near.x) / 2 - overlayW * .035, Math.min(py, near.y),
+            overlayW * .07, Math.max(12, length));
+        }
+        ctx.restore();
+      }
+    }
+    return true;
+  }
+
+  function groundObjectVisible(m, lon, lat, point) {
+    if (!st.active || !m || m.getPitch() <= 65) return true;
+    var hy = horizonY(m);
+    if (point.y < hy + 2) return false;
+    var q = projectLL(lon, lat);
+    if (!q.ok) return false;
+    var east = (lon - overlayOrigin.lng) * 111320 * Math.cos(overlayOrigin.lat * Math.PI / 180);
+    var north = (lat - overlayOrigin.lat) * 111320;
+    return east * east + north * north < 180 * 180;
+  }
+
+  function drawContactShadow(ctx, w, h, t) {
+    ensureSprites();
+    var rx = w * .72, ry = (h * (.57 - .34 * Math.max(0, Math.min(1, t))));
+    ctx.drawImage(sprites.shadow, -rx + 1, -ry + 2, rx * 2, ry * 2);
+  }
+
+  function drawFront(ctx, m, car, now, dtIgnored) {
+    if (!st.active || !effects || !sprites) return;
+    var kx = 111320 * Math.cos(car.lat * Math.PI / 180);
+    var dt = Math.min(.1, Math.max(0, car.cameraDt || .016));
+    var ppm = car.pxPerM || 8;
+    ctx.save();
+    for (var i = 0; i < effects.smoke.length; i++) {
+      var p = effects.smoke[i];
+      if (p.life <= 0) continue;
+      p.life -= Math.min(dt, .05);
+      if (p.life <= 0) { p.life = 0; continue; }
+      p.x += p.vx * dt / kx;
+      p.y += p.vy * dt / 111320;
+      var age = 1 - p.life / p.max;
+      var q = projectLL(p.x, p.y);
+      if (!q.ok || q.x < -80 || q.x > overlayW + 80 || q.y < -80 || q.y > overlayH + 80) continue;
+      // Perspective scale relative to the car, using clip-space w.
+      var dx = (p.x - overlayOrigin.lng) / 360 / overlayOrigin.scale;
+      var dy = -(mercY(p.y) - overlayOrigin.my) / overlayOrigin.scale;
+      var M = overlayMatrix;
+      var wc = M[3] * dx + M[7] * dy + M[15];
+      var ratio = wc > 0 ? M[15] / wc : 1;
+      var size = Math.min(150, (1.1 + age * 2.1) * p.size * Math.max(3, ppm) * ratio);
+      ctx.globalAlpha = Math.sin(Math.PI * Math.min(1, age * .85 + .08)) * .42 * (1 - st.nightT * .45);
+      ctx.drawImage(p.dust ? sprites.dust : sprites.smoke, q.x - size / 2, q.y - size * .65 - age * 12, size, size);
+    }
+    ctx.restore();
+  }
+
+  function clearEffects() {
+    if (groveWorker) { try { groveWorker.return(); } catch (e) {} groveWorker = null; }
+    groveWork = 0;
+    st.featureCache = null;
+    effects = null;
+    st.scene = null;
+    st.groveAt = null;
+  }
+
 
   // ---- Add Game Theme Layers ----
   function addGtLayer(m, def, beforeId) {
@@ -910,6 +2040,14 @@
       paint: { 'line-color': pal.dashMoto, 'line-width': W.dashW, 'line-dasharray': [3.4, 2.8] }
     }, firstLabel);
 
+    [['minor', minorFilter, W.minorFill], ['major', majorFilter, W.majorFill], ['moto', motoFilter, W.motoFill]].forEach(function (road) {
+      addGtLayer(m, {
+        id: GT_PREFIX + 'wet-' + road[0], type: 'line', source: src, 'source-layer': 'transportation', minzoom: 14,
+        filter: road[1], layout: roundLayout,
+        paint: { 'line-color': '#C4D5DC', 'line-width': road[2], 'line-blur': 2, 'line-opacity': 0 }
+      }, firstLabel);
+    });
+
     // 4. Chunky Flat-Shaded Low-Poly 3D Buildings (reuses 'castle-drive-buildings' ID for test compatibility)
     if (!m.getLayer(GAME_BUILDINGS_ID)) {
       var orig3d = m.getLayer('3d-buildings');
@@ -974,6 +2112,7 @@
         'icon-opacity': ['interpolate', ['linear'], ['zoom'], 15.5, 0, 16.2, 0.96]
       }
     }, firstLabel);
+    addGroveLayers(m, firstLabel, beforeBldg);
   }
 
   // ---- Apply Current Palette to All Game Layers ----
@@ -1036,10 +2175,12 @@
 
     // Night lit-windows layer
     if (m.getLayer(GT_PREFIX + 'night-windows')) {
-      var showWin = st.nightT > 0.25;
+      var showWin = st.nightT > 0.25 || st.duskT > 0.08;
       m.setLayoutProperty(GT_PREFIX + 'night-windows', 'visibility', showWin ? 'visible' : 'none');
       if (showWin) {
-        m.setPaintProperty(GT_PREFIX + 'night-windows', 'fill-extrusion-opacity', Math.max(0, Math.min(0.82, (st.nightT - 0.25) * 1.1)));
+        var nightWin = Math.max(0, Math.min(0.82, (st.nightT - 0.25) * 1.1));
+        var duskWin = 0.20 * st.duskT * (1 - st.nightT);
+        m.setPaintProperty(GT_PREFIX + 'night-windows', 'fill-extrusion-opacity', +Math.max(nightWin, duskWin).toFixed(3));
       }
     }
 
@@ -1057,6 +2198,9 @@
         );
       }
     }
+
+    applyBuildingScale(m, false);
+    applyGrovePalette(m);
 
     // Directional low-poly shading light
     try {
@@ -1097,6 +2241,9 @@
     st.srcId = findVectorSource(m);
     if (!st.srcId) return false;
 
+    st.targets = null;
+    lastBuildingKey = '';
+    st.groveAt = null; st.groveCheck = 0; st.groveCount = 0; st.groveError = null;
     st.savedVis = {};
     st.savedPaint = {};
     st.addedLayers = [];
@@ -1107,6 +2254,8 @@
     try { st.savedFog = typeof m.getFog === 'function' ? m.getFog() : undefined; } catch (e) { st.savedFog = undefined; }
 
     var targets = readLightTargets();
+    st.targets = targets;
+    st.wet = (targets.rainKind === 'rain' || targets.rainKind === 'storm') ? 1 : 0;
     st.nightT = targets.night;
     st.duskT = targets.dusk;
     st.rainT = targets.rain;
@@ -1116,12 +2265,15 @@
     pulseVeil(st.nightT > 0.5, true);
 
     installGuard(m);
+    installLowCamera(m);
+    resetEffects();
     withOwnWrite(function () {
       ensureImages(m);
       hideClutterLayers(m);
       var pal = computePalette(st.nightT, st.duskT, st.rainT);
       buildGameLayers(m, pal);
       applyPalette(m, pal);
+      applyBuildingScale(m, true);
     });
     st.lastKey = [st.nightT.toFixed(2), st.duskT.toFixed(2), st.rainT.toFixed(2)].join('|');
     st.active = true;
@@ -1130,9 +2282,9 @@
     if (!st.bodyObserver && typeof MutationObserver === 'function') {
       st.bodyObserver = new MutationObserver(function () {
         if (st.active && st.map) {
-          // Re-assert game theme if applyMapTheme() repainted base layers
+          // Automatic day/night changes must blend smoothly too.
+          st.targets = null;
           st.lastCheckAt = 0;
-          tick(st.map, performance.now(), true);
         }
       });
       try {
@@ -1149,9 +2301,21 @@
     var dt = Math.min(0.25, Math.max(0.001, (now - (st.lastTickAt || now)) / 1000));
     st.lastTickAt = now;
 
-    // Throttle polling to ~250 ms unless forced or actively blending
-    var targets = readLightTargets();
-    var blending = Math.abs(targets.night - st.nightT) > 0.005 ||
+    updateGroves(m, now, false);
+
+    // Cache preference and weather reads so normal frames do no storage work.
+    if (force || !st.targets || now - (st.targetAt || 0) >= 300 || now < (st.targetAt || 0)) {
+      st.targets = readLightTargets();
+      st.targetAt = now;
+    }
+    var targets = st.targets;
+    var wetTarget = (targets.rainKind === 'rain' || targets.rainKind === 'storm') ? 1 : 0;
+    var wetChanged = Math.abs((st.wet || 0) - wetTarget) > .005;
+    if (wetChanged) {
+      st.wet = force ? wetTarget : (st.wet || 0) + (wetTarget - (st.wet || 0)) * (1 - Math.exp(-dt * 2.6));
+      if (Math.abs(st.wet - wetTarget) < .01) st.wet = wetTarget;
+    }
+    var blending = wetChanged || Math.abs(targets.night - st.nightT) > 0.005 ||
                    Math.abs(targets.dusk - st.duskT) > 0.005 ||
                    Math.abs(targets.rain - st.rainT) > 0.005;
 
@@ -1182,7 +2346,7 @@
     if (Math.abs(targets.dusk - st.duskT) < 0.01) st.duskT = targets.dusk;
     if (Math.abs(targets.rain - st.rainT) < 0.01) st.rainT = targets.rain;
 
-    var key = [st.nightT.toFixed(2), st.duskT.toFixed(2), st.rainT.toFixed(2)].join('|');
+    var key = [st.nightT.toFixed(2), st.duskT.toFixed(2), st.rainT.toFixed(2), (st.wet || 0).toFixed(2)].join('|');
     if (key !== st.lastKey || force) {
       st.lastKey = key;
       var pal = computePalette(st.nightT, st.duskT, st.rainT);
@@ -1218,6 +2382,11 @@
       try {
         if (m.getLayer(GAME_BUILDINGS_ID)) m.removeLayer(GAME_BUILDINGS_ID);
       } catch (e) {}
+
+      try { if (m.getSource(GROVE_SRC)) m.removeSource(GROVE_SRC); } catch (e) {}
+      restoreLowCamera(m);
+      clearEffects();
+      st.groveAt = null; st.groveCount = 0;
 
       // 2. Restore exact saved paint properties
       var savedPaint = st.savedPaint || {};
@@ -1273,6 +2442,7 @@
 
   function setLightOverride(mode, opts) {
     st.lightOverride = mode || null;
+    st.targets = null;
     if (st.active && st.map) {
       if (opts && opts.instant) {
         var t = readLightTargets();
@@ -1291,6 +2461,16 @@
     enter: enter,
     exit: exit,
     tick: tick,
+    cameraTargets: cameraTargets,
+    chasePitch: CHASE_PITCH,
+    collisionCamera: collisionCamera,
+    collision: collision,
+    drift: drift,
+    drawBehind: drawBehind,
+    drawFront: drawFront,
+    drawContactShadow: drawContactShadow,
+    groundObjectVisible: groundObjectVisible,
+    resetEffects: function () { if (st.active) resetEffects(); },
     isActive: function () { return st.active; },
     getTimeMode: getTimeMode,
     setTimeMode: setTimeMode,
@@ -1306,7 +2486,16 @@
         duskT: +st.duskT.toFixed(3),
         rainT: +st.rainT.toFixed(3),
         addedLayers: st.addedLayers.slice(),
-        lightOverride: st.lightOverride
+        lightOverride: st.lightOverride,
+        groves: st.groveCount || 0,
+        groveMs: st.groveMs || 0,
+        groveMaxMs: st.groveMaxMs || 0,
+        groveError: st.groveError || null,
+        lamps: st.lampCount || 0,
+        wet: +(st.wet || 0).toFixed(3),
+        skids: effects ? effects.skids.filter(function (x) { return x.life > 0; }).length : 0,
+        smoke: effects ? effects.smoke.filter(function (x) { return x.life > 0; }).length : 0,
+        shake: +shake(performance.now()).toFixed(4)
       };
     }
   };
