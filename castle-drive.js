@@ -1804,12 +1804,21 @@
       }, failed);
     }
     if (window.CastleRally && typeof window.CastleRally.enter === 'function') { ready(); return; }
-    var s = document.createElement('script');
-    s.src = './castle-rally.js';
-    s.async = true;
-    s.onload = ready;
-    s.onerror = failed;
-    document.head.appendChild(s);
+    function loadRallyScript() {
+      var s = document.createElement('script');
+      s.src = './castle-rally.js';
+      s.async = true;
+      s.onload = ready;
+      s.onerror = failed;
+      document.head.appendChild(s);
+    }
+    if (window.CastleCarPhysics) { loadRallyScript(); return; }
+    var p = document.createElement('script');
+    p.src = './castle-carphysics.js';
+    p.async = true;
+    p.onload = loadRallyScript;
+    p.onerror = loadRallyScript;
+    document.head.appendChild(p);
   }
   function enterRally(opts) {
     if (!st.open) return false;
@@ -1827,6 +1836,7 @@
         canvas: st.canvas,
         ctx: st.ctx,
         isNightMode: isNightMode,
+        isSoundOn: function() { return !!(snd && snd.engine); },
         getWeather: grReadWeather,
         getCameraMode: function() { return st.cameraMode; },
         readInput: readRallyInput,

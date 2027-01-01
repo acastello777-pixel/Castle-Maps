@@ -15,6 +15,7 @@ var APP_SHELL = [
   appUrl('./castle-cars.js'),
   appUrl('./castle-gametheme.js'),
   appUrl('./castle-radio.js'),
+  appUrl('./castle-carphysics.js'),
   appUrl('./castle-rally.js'),
   appUrl('./castle-builder.js'),
   appUrl('./castle-vehicle.js'),
@@ -307,7 +308,7 @@ self.addEventListener('fetch', function(event) {
 
   if (request.mode === 'navigate' && !isIndex) return;
 
-  if (isIndex || cleanUrl === appUrl('./manifest.json') || cleanUrl === appUrl('./sw.js') || cleanUrl === appUrl('./castle-drive.js') || cleanUrl === appUrl('./castle-rally.js')) {
+  if (isIndex || cleanUrl === appUrl('./manifest.json') || cleanUrl === appUrl('./sw.js') || cleanUrl === appUrl('./castle-drive.js') || cleanUrl === appUrl('./castle-carphysics.js') || cleanUrl === appUrl('./castle-rally.js')) {
     networkFirst(event, isIndex ? appUrl('./index.html') : cleanUrl, isIndex);
     return;
   }

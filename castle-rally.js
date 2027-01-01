@@ -28,48 +28,140 @@
     soundProfile: 'rally'
   };
 
-  // Closed-loop rally stage control points (clockwise, non-intersecting, ~1,350 m)
-  var CTRL_PTS = [
-    [540, 960],  // Start/Finish straight (heading East)
-    [780, 960],
-    [1040, 945],
-    [1255, 865], // Fast sweeper onto East straight
-    [1365, 705],
-    [1370, 505], // Jump #1 ("Crest Jump") heading North
-    [1315, 310],
-    [1165, 200], // Tarmac switchback entry
-    [980, 215],
-    [855, 355],  // Tarmac hairpin apex
-    [720, 235],
-    [540, 195],  // Back onto gravel -> Mud chicane
-    [350, 235],
-    [235, 375],  // Mud bog bend
-    [295, 535],
-    [220, 685],  // Water splash / creek ford
-    [235, 845],
-    [345, 945]   // Jump #2 ("Tabletop Crest") into final straight
+  // Multi-stage rally courses (no mud; water splashes slow only ~10-15% briefly)
+  var STAGES = [
+    {
+      id: 'finland',
+      name: 'Finland Gravel',
+      shortName: 'Finland',
+      subtitle: 'Fast gravel · 4 crests & water ford',
+      defaultSurface: 'gravel',
+      creekSNorm: 0.825,
+      roadBase: '#be9d70',
+      rutColor: '#ad8d62',
+      seed: 1337,
+      ctrlPts: [
+        [480, 960],  // Start/Finish straight East
+        [760, 960],
+        [1050, 945], // Jump #1 ("Crest Jump")
+        [1290, 865], // Fast sweeper
+        [1410, 690],
+        [1390, 470], // Jump #2 ("Ouninpohja Crest")
+        [1280, 260],
+        [1070, 175], // Fast left into S-curve
+        [880, 250],
+        [740, 390],  // Technical hairpin
+        [590, 250],
+        [420, 185],  // Jump #3 ("Ridge Jump")
+        [235, 275],
+        [195, 455],  // Sweeping S-bend
+        [325, 595],
+        [210, 745],  // Creek water splash
+        [230, 895],
+        [340, 955]   // Jump #4 ("Finish Tabletop")
+      ],
+      zones: [
+        { start: 0.36, end: 0.48, type: 'tarmac' },
+        { start: 0.815, end: 0.835, type: 'water' }
+      ],
+      jumps: [
+        { name: 'Crest Jump', sStart: 0.095, sCrest: 0.122, sEnd: 0.148, slope: 0.30, rampH: 1.7 },
+        { name: 'Ouninpohja Crest', sStart: 0.255, sCrest: 0.285, sEnd: 0.312, slope: 0.32, rampH: 1.9 },
+        { name: 'Ridge Jump', sStart: 0.610, sCrest: 0.638, sEnd: 0.665, slope: 0.28, rampH: 1.5 },
+        { name: 'Finish Tabletop', sStart: 0.905, sCrest: 0.932, sEnd: 0.960, slope: 0.27, rampH: 1.4 }
+      ]
+    },
+    {
+      id: 'montecarlo',
+      name: 'Monte Carlo Hairpins',
+      shortName: 'Monte Carlo',
+      subtitle: 'Mountain tarmac · Hairpins & 3 crests',
+      defaultSurface: 'tarmac',
+      creekSNorm: null,
+      roadBase: '#63635d',
+      rutColor: '#575751',
+      seed: 2027,
+      ctrlPts: [
+        [520, 980],  // Start/Finish tarmac straight
+        [820, 980],
+        [1120, 960], // Fast entry
+        [1360, 875], // Hairpin 1 entry
+        [1415, 725], // Hairpin 1 apex
+        [1170, 680], // Switchback West
+        [985, 600],  // Hairpin 2 apex
+        [1185, 500], // Switchback East + Jump #1
+        [1380, 385], // Hairpin 3 entry
+        [1325, 215], // Hairpin 3 apex
+        [1060, 185], // High mountain ridge + Jump #2
+        [780, 210],
+        [540, 290],  // Alpine S-curves
+        [350, 215],
+        [200, 335],  // West descent
+        [255, 525],
+        [195, 725],  // Sweeping left + Jump #3
+        [295, 920]
+      ],
+      zones: [
+        { start: 0.60, end: 0.70, type: 'gravel' }
+      ],
+      jumps: [
+        { name: 'Col Crest', sStart: 0.365, sCrest: 0.390, sEnd: 0.415, slope: 0.27, rampH: 1.4 },
+        { name: 'Alpine Ridge', sStart: 0.560, sCrest: 0.588, sEnd: 0.615, slope: 0.30, rampH: 1.65 },
+        { name: 'Descent Leap', sStart: 0.875, sCrest: 0.902, sEnd: 0.928, slope: 0.28, rampH: 1.5 }
+      ]
+    },
+    {
+      id: 'welsh',
+      name: 'Welsh Forest',
+      shortName: 'Welsh Forest',
+      subtitle: 'Forest gravel · S-curves & creek ford',
+      defaultSurface: 'gravel',
+      creekSNorm: 0.825,
+      roadBase: '#ad8e64',
+      rutColor: '#9b7d55',
+      seed: 4219,
+      ctrlPts: [
+        [500, 955],  // Forest start straight
+        [770, 955],
+        [1020, 925], // Flowing S-curve 1
+        [1190, 815],
+        [1355, 735], // East forest sweeper + Jump #1
+        [1390, 540],
+        [1265, 395], // S-curve 2
+        [1310, 235],
+        [1110, 175], // North crest + Jump #2
+        [880, 230],
+        [760, 375],  // Forest hairpin
+        [615, 235],
+        [415, 200],  // Timber chicane
+        [245, 305],
+        [335, 480],  // Winding forest esses
+        [200, 635],  // Forest creek ford (water splash!)
+        [230, 825],  // Jump #3 into finish
+        [350, 935]
+      ],
+      zones: [
+        { start: 0.40, end: 0.49, type: 'tarmac' },
+        { start: 0.815, end: 0.838, type: 'water' }
+      ],
+      jumps: [
+        { name: 'Pine Crest', sStart: 0.205, sCrest: 0.232, sEnd: 0.258, slope: 0.29, rampH: 1.6 },
+        { name: 'Timber Ridge', sStart: 0.445, sCrest: 0.472, sEnd: 0.498, slope: 0.31, rampH: 1.75 },
+        { name: 'Forest Tabletop', sStart: 0.885, sCrest: 0.912, sEnd: 0.938, slope: 0.27, rampH: 1.45 }
+      ]
+    }
   ];
 
-  // Surface zones by normalized track progress sNorm in [0, 1)
-  // Default surface is 'gravel'.
-  var ZONES = [
-    { start: 0.34, end: 0.51, type: 'tarmac' },
-    { start: 0.59, end: 0.70, type: 'mud' },
-    { start: 0.768, end: 0.788, type: 'water' }
-  ];
+  var activeStage = STAGES[0];
+  var CTRL_PTS = activeStage.ctrlPts;
+  var ZONES = activeStage.zones;
+  var JUMPS = activeStage.jumps;
 
-  // Jump ramps along the spline
-  var JUMPS = [
-    { name: 'Crest Jump', sStart: 0.205, sCrest: 0.238, sEnd: 0.268, slope: 0.29, rampH: 1.5 },
-    { name: 'Tabletop Crest', sStart: 0.875, sCrest: 0.905, sEnd: 0.935, slope: 0.26, rampH: 1.3 }
-  ];
-
-  var SURFACES = {
-    gravel:   { grip: 5.4,  driftGrip: 2.35, drag: 0.23, maxSpeed: 54, label: 'GRAVEL' },
-    tarmac:   { grip: 10.2, driftGrip: 4.4,  drag: 0.16, maxSpeed: 62, label: 'TARMAC' },
-    mud:      { grip: 2.5,  driftGrip: 1.55, drag: 0.88, maxSpeed: 31, label: 'MUD' },
-    water:    { grip: 3.6,  driftGrip: 2.2,  drag: 1.65, maxSpeed: 27, label: 'WATER' },
-    offtrack: { grip: 3.4,  driftGrip: 2.0,  drag: 0.95, maxSpeed: 29, label: 'ROUGH' }
+  var SURFACES = (window.CastleCarPhysics && window.CastleCarPhysics.SURFACES) ? window.CastleCarPhysics.SURFACES : {
+    gravel:   { grip: 6.2,  driftGrip: 2.35, drag: 0.19, maxSpeed: 58, label: 'GRAVEL' },
+    tarmac:   { grip: 10.6, driftGrip: 3.60, drag: 0.14, maxSpeed: 64, label: 'TARMAC' },
+    water:    { grip: 4.8,  driftGrip: 2.25, drag: 0.24, maxSpeed: 54, splashDrag: 0.28, label: 'WATER' },
+    offtrack: { grip: 3.8,  driftGrip: 1.95, drag: 0.62, maxSpeed: 36, label: 'ROUGH' }
   };
 
   // ---- Track geometry & pre-rendered offscreen layers ----
@@ -97,7 +189,7 @@
     for (var i = 0; i < ZONES.length; i++) {
       if (sNorm >= ZONES[i].start && sNorm <= ZONES[i].end) return ZONES[i].type;
     }
-    return 'gravel';
+    return activeStage.defaultSurface || 'gravel';
   }
 
   function jumpAtSNorm(sNorm) {
@@ -161,7 +253,7 @@
     }
 
     // Generate deterministic scenery (trees, rocks, hay bales, tire walls) safely outside track
-    var rng = seededRand(1983037);
+    var rng = seededRand(activeStage.seed || 1983037);
     var props = [];
 
     function minDistToTrack(px, py) {
@@ -641,6 +733,8 @@
   var timerEl = null;
   var bestEl = null;
   var surfEl = null;
+  var stageBtnEl = null, stageMenuEl = null, stageMenuOpen = false;
+  var carPhys = null;
 
   var st = {
     x: 540, y: 960,
@@ -672,10 +766,13 @@
     lastLapTime: null,
     sectors: [false, false, false],
     lapsCompleted: 0,
-    // Camera
+    // Camera & feel
     camX: 540, camY: 960,
     camAngle: Math.PI / 2,
     camZoom: 5.6, // px per meter
+    camAccelLag: 0,
+    accelLong: 0, accelLat: 0,
+    drifting: false, driftDir: 0, counterSteer: 0, driftAngleDeg: 0,
     // Transition
     transMode: 'none', // 'in' | 'out' | 'none'
     transT: 0,
@@ -692,16 +789,38 @@
     return st.rngSeed / 4294967296;
   }
 
-  function loadBestLap() {
+  function loadBestMap() {
     try {
       var raw = localStorage.getItem(BEST_KEY);
-      var num = raw ? parseFloat(raw) : NaN;
-      return (isFinite(num) && num > 1) ? num : null;
-    } catch (e) { return null; }
+      if (!raw) return {};
+      if (raw.charAt(0) === '{') {
+        var parsed = JSON.parse(raw);
+        return (parsed && typeof parsed === 'object') ? parsed : {};
+      }
+      var num = parseFloat(raw);
+      if (isFinite(num) && num > 1) {
+        var migrated = { finland: +num.toFixed(3) };
+        try { localStorage.setItem(BEST_KEY, JSON.stringify(migrated)); } catch (e2) {}
+        return migrated;
+      }
+    } catch (e) {}
+    return {};
   }
 
-  function saveBestLap(sec) {
-    try { localStorage.setItem(BEST_KEY, String(sec.toFixed(3))); } catch (e) {}
+  function loadBestLap(stageId) {
+    var map = loadBestMap();
+    var id = stageId || activeStage.id;
+    var val = parseFloat(map[id]);
+    return (isFinite(val) && val > 1) ? val : null;
+  }
+
+  function saveBestLap(sec, stageId) {
+    try {
+      var map = loadBestMap();
+      var id = stageId || activeStage.id;
+      map[id] = +sec.toFixed(3);
+      localStorage.setItem(BEST_KEY, JSON.stringify(map));
+    } catch (e) {}
   }
 
   function fmtTime(sec) {
@@ -742,7 +861,14 @@
     st.camX = s0.x; st.camY = s0.y;
     st.camAngle = s0.heading;
     st.camZoom = 5.6;
+    st.camAccelLag = 0;
+    st.accelLong = 0; st.accelLat = 0;
+    st.drifting = false; st.driftDir = 0; st.counterSteer = 0; st.driftAngleDeg = 0;
     st.accum = 0;
+    if (window.CastleCarPhysics) {
+      if (!carPhys) carPhys = window.CastleCarPhysics.create();
+      carPhys.reset({ x: s0.x, y: s0.y, vx: 0, vy: 0, heading: s0.heading, surface: s0.surface, airborne: false });
+    }
     st.skidAccum = 0;
     st.dustAccum = 0;
     for (var i = 0; i < MAX_PARTICLES; i++) particles[i].active = false;
@@ -796,7 +922,17 @@
     p.size=.30+smokeRand()*.12;
     p.rot=smokeRand()*Math.PI*2;
     p.spin=(smokeRand()-.5)*1.8;
-    p.kind=st.surface==='tarmac'?2:st.surface==='mud'?1:0;
+    var isWater = st.surface === 'water';
+    if (isWater) {
+      p.vy = 1.65 + smokeRand() * 1.35;
+      p.vx = st.vx * .55 + rx * side * (2.6 + smokeRand() * 2.4);
+      p.vz = st.vy * .55 + ry * side * (2.6 + smokeRand() * 2.4);
+      p.maxLife = 0.65 + smokeRand() * 0.28;
+      p.size = 0.36 + smokeRand() * 0.16;
+      p.kind = 3;
+    } else {
+      p.kind = st.surface === 'tarmac' ? 2 : 0;
+    }
   }
   function stepDrift3(dt){
     for(var i=0;i<MAX_SMOKE;i++){
@@ -817,15 +953,17 @@
     var angle=Math.atan2(Math.abs(lateral),Math.abs(forward))*180/Math.PI;
     var ground=!st.airborne&&forward>6;
     var sliding=ground&&angle<75&&angle>(drift.active&&drift.fadeTime<=.4?5.5:8);
-    var smokeSlide=ground&&(sliding||(st.handbrake&&speed>7));
-    if(smokeSlide&&st.surface!=='water'){
-      smokeAccum+=dt*27*(smokeLimit()/MAX_SMOKE);
-      while(smokeAccum>=1){
-        smokeAccum-=1;
-        spawnSmoke3(smokeSide,fx,fy,rx,ry);
-        smokeSide=-smokeSide;
+    var waterSplash = !st.airborne && st.surface === 'water' && speed > 6;
+    var smokeSlide = ground && (sliding || (st.handbrake && speed > 7));
+    if (smokeSlide || waterSplash) {
+      var rate = waterSplash ? 34 : 27;
+      smokeAccum += dt * rate * (smokeLimit() / MAX_SMOKE);
+      while (smokeAccum >= 1) {
+        smokeAccum -= 1;
+        spawnSmoke3(smokeSide, fx, fy, rx, ry);
+        smokeSide = -smokeSide;
       }
-    }else smokeAccum=0;
+    } else smokeAccum = 0;
 
     if(sliding){
       if(!drift.active){
@@ -956,6 +1094,16 @@
       '  letter-spacing: 0.02em; cursor: pointer; pointer-events: auto;',
       '}',
       '.cr-city-btn:active { transform: scale(0.96); }',
+      '.cr-stage-btn { height: 38px; padding: 0 12px; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px; background: var(--cd-bg); color: var(--cd-gold); border: 1px solid var(--cd-border); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: var(--cd-shadow); font: 500 12px/1 "Inter", -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: 0.02em; cursor: pointer; pointer-events: auto; }',
+      '.cr-stage-btn:active { transform: scale(0.96); }',
+      '.cr-stage-menu { position: absolute; top: calc(max(14px, env(safe-area-inset-top, 14px)) + 48px); right: 14px; min-width: 224px; padding: 6px; border-radius: 16px; background: var(--cd-bg); color: var(--cd-ink); border: 1px solid var(--cd-border); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: var(--cd-shadow); z-index: 20; display: none; flex-direction: column; gap: 4px; pointer-events: auto; }',
+      '.cr-stage-menu.open { display: flex; }',
+      '.cr-stage-item { width: 100%; border: 0; border-radius: 11px; padding: 9px 11px; background: transparent; color: var(--cd-ink); text-align: left; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif; }',
+      '.cr-stage-item.active { background: rgba(201,168,106,0.18); }',
+      '.cr-stage-item:active { transform: scale(0.98); }',
+      '.cr-stage-item-name { font-size: 13px; font-weight: 500; line-height: 1.2; }',
+      '.cr-stage-item-sub { font-size: 10px; color: var(--cd-muted); margin-top: 2px; }',
+      '.cr-stage-item-best { font-size: 11px; color: var(--cd-gold); font-variant-numeric: tabular-nums; white-space: nowrap; }',
       '.cr-drift-hud { position:absolute; top:calc(max(14px, env(safe-area-inset-top, 14px)) + 102px); left:20px; display:flex; align-items:baseline; gap:8px; color:#fffaf0; font:300 24px/1 "Inter", -apple-system, BlinkMacSystemFont, sans-serif; font-variant-numeric:tabular-nums; text-shadow:0 1px 4px rgba(25,30,30,.55); opacity:0; pointer-events:none; z-index:6; white-space:nowrap; }',
       '.cr-drift-label { font-size:10px; font-weight:300; letter-spacing:.12em; }',
       '.cr-drift-angle { font-size:16px; font-weight:300; }',
@@ -1010,15 +1158,75 @@
       });
       actions.insertBefore(cityBtnEl, actions.firstChild);
     }
+    if (actions && !stageBtnEl) {
+      stageBtnEl = document.createElement('button');
+      stageBtnEl.type = 'button';
+      stageBtnEl.id = 'crStageBtn';
+      stageBtnEl.className = 'cr-stage-btn';
+      stageBtnEl.title = 'Choose rally stage';
+      stageBtnEl.setAttribute('aria-label', 'Choose rally stage');
+      stageBtnEl.textContent = activeStage.shortName + ' ▾';
+      stageBtnEl.addEventListener('click', function(e) {
+        e.stopPropagation();
+        toggleStageMenu();
+      });
+      actions.insertBefore(stageBtnEl, cityBtnEl);
+    }
+    if (!stageMenuEl) {
+      stageMenuEl = document.createElement('div');
+      stageMenuEl.id = 'crStageMenu';
+      stageMenuEl.className = 'cr-stage-menu';
+      stageMenuEl.setAttribute('role', 'menu');
+      renderStageMenu();
+      host.overlay.appendChild(stageMenuEl);
+    }
     mountDriftHud3();
     syncHudDom();
+  }
+
+  function renderStageMenu() {
+    if (!stageMenuEl) return;
+    var bestMap = loadBestMap();
+    stageMenuEl.innerHTML = '';
+    for (var i = 0; i < STAGES.length; i++) {
+      (function(sg) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cr-stage-item' + (sg.id === activeStage.id ? ' active' : '');
+        btn.setAttribute('data-stage', sg.id);
+        var bVal = parseFloat(bestMap[sg.id]);
+        var bText = (isFinite(bVal) && bVal > 1) ? fmtTime(bVal) : '--:--.--';
+        btn.innerHTML = '<div><div class="cr-stage-item-name">' + sg.name + '</div><div class="cr-stage-item-sub">' + sg.subtitle + '</div></div><div class="cr-stage-item-best">' + bText + '</div>';
+        btn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          closeStageMenu();
+          setStage(sg.id);
+        });
+        stageMenuEl.appendChild(btn);
+      })(STAGES[i]);
+    }
+  }
+
+  function toggleStageMenu() {
+    stageMenuOpen = !stageMenuOpen;
+    if (stageMenuEl) {
+      if (stageMenuOpen) renderStageMenu();
+      stageMenuEl.classList.toggle('open', stageMenuOpen);
+    }
+  }
+
+  function closeStageMenu() {
+    stageMenuOpen = false;
+    if (stageMenuEl) stageMenuEl.classList.remove('open');
   }
 
   function unmountHud() {
     document.body.classList.remove('castle-rally-active');
     if (hudEl && hudEl.parentNode) hudEl.parentNode.removeChild(hudEl);
     if (cityBtnEl && cityBtnEl.parentNode) cityBtnEl.parentNode.removeChild(cityBtnEl);
-    hudEl = null; cityBtnEl = null;
+    if (stageBtnEl && stageBtnEl.parentNode) stageBtnEl.parentNode.removeChild(stageBtnEl);
+    if (stageMenuEl && stageMenuEl.parentNode) stageMenuEl.parentNode.removeChild(stageMenuEl);
+    hudEl = null; cityBtnEl = null; stageBtnEl = null; stageMenuEl = null; stageMenuOpen = false;
     unmountDriftHud3();
     lapEl = null; timerEl = null; bestEl = null; surfEl = null;
   }
@@ -1353,8 +1561,10 @@
     var diff = wrapAngle(target - st.camAngle);
     st.camAngle = wrapAngle(st.camAngle + diff * (1 - Math.exp(-7.5 * dt)));
 
-    var sp = clamp((st.speed - 5) / 47, 0, 1);
-    st.camSpeed += (sp - st.camSpeed) * (1 - Math.exp(-2.5 * dt));
+    var sp = clamp((st.speed - 5) / 49, 0, 1);
+    st.camSpeed += (sp - st.camSpeed) * (1 - Math.exp(-3.2 * dt));
+    var targetLag = clamp((st.accelLong || 0) * 0.036, -0.35, 0.95);
+    st.camAccelLag += (targetLag - (st.camAccelLag || 0)) * (1 - Math.exp(-4.5 * dt));
     var lift = st.airborne ? clamp(.12 + st.z * .09, 0, .6) : 0;
     st.camLift += (lift - st.camLift) * (1 - Math.exp(-6 * dt));
     st.camHeight += (st.worldY - st.camHeight) * (1 - Math.exp(-14 * dt));
@@ -1544,7 +1754,7 @@
     sun.shadow.bias=-.0006;sun.shadow.normalBias=.06;sun.shadow.radius=3;
     var mat=new T.MeshLambertMaterial({vertexColors:true,flatShading:true});
     var doubleMat=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide});
-    var rng=seededRand(1983037);
+    var rng=seededRand((activeStage.seed || 1983037) + 42);
     var cA=new T.Color(),cB=new T.Color();
     var i,j,k;
 
@@ -1627,17 +1837,19 @@
     for(i=0;i<cuts.length-1;i++){
       var s0=cuts[i],s1=cuts[i+1],sm=(s0+s1)*.5;
       var surf=surfaceAtSNorm(sm);
-      var base=surf==='tarmac'?'#696861':surf==='mud'?'#76583e':surf==='water'?'#527f83':'#be9d70';
+      var stageGravel = activeStage.roadBase || '#be9d70';
+      var stageRut = activeStage.rutColor || '#ad8d62';
+      var base = surf==='tarmac' ? '#63635d' : surf==='water' ? '#527f83' : stageGravel;
       cA.set(base);cA.offsetHSL(0,0,(rng()-.5)*.018);
       var mainColor='#'+cA.getHexString();
       strip(s0,s1,-17.5,-11.5,'#cbb99a',-.02,.7);
       strip(s0,s1,11.5,17.5,'#cbb99a',-.02,.7);
       for(k=0;k<roadBands.length-1;k++){
-        var rut=(k===1||k===3)&&(surf==='gravel'||surf==='mud');
+        var rut=(k===1||k===3)&&(surf==='gravel');
         var col=mainColor;
-        if(rut)col=surf==='mud'?'#654832':'#ad8d62';
+        if(rut)col=stageRut;
         else if(surf==='gravel'&&k===2)col=i%3===0?'#c5a578':'#c2a274';
-        strip(s0,s1,roadBands[k],roadBands[k+1],col,0,surf==='gravel'?1:surf==='mud'?.55:surf==='tarmac'?.25:0);
+        strip(s0,s1,roadBands[k],roadBands[k+1],col,0,surf==='gravel'?1:surf==='tarmac'?.25:0);
       }
       // Skirts hide the gap between road and terrain, and form the sides of ramps.
       pointOnTrack(s0,A);pointOnTrack(s1,B0);
@@ -1705,9 +1917,12 @@
     roadMat.customProgramCacheKey=function(){return 'rally-gravel-v1';};
     addChunked3D(T,scene,roadGeometry,roadMat,0,'ground');
 
-    // Creek and shallow ford.
+    // Creek and shallow ford (when stage has a water zone).
     var water=makeBuilder(T),banks=makeBuilder(T);
-    var cp=pointOnTrack(.778,{x:0,y:0,nx:0,ny:0,tx:0,ty:0});
+    var hasCreek = typeof activeStage.creekSNorm === 'number';
+    var creekSN = hasCreek ? activeStage.creekSNorm : 0.825;
+    var cp = hasCreek ? pointOnTrack(creekSN,{x:0,y:0,nx:0,ny:0,tx:0,ty:0}) : {x:-9999,y:-9999,nx:1,ny:0,tx:0,ty:1};
+    if (hasCreek) {
     var creek=[];
     for(i=0;i<=80;i++){
       var off=-230+i*460/80;
@@ -1716,7 +1931,7 @@
       var yy=cp.y+cp.ny*off+cp.ty*bend;
       creek.push([xx,yy]);
     }
-    var waterLevel=baseRoad(.778)+.24;
+    var waterLevel=baseRoad(creekSN)+.24;
     for(i=0;i<creek.length-1;i++){
       var pA=creek[i],pB=creek[i+1];
       var dx=pB[0]-pA[0],dy=pB[1]-pA[1],dl=Math.hypot(dx,dy)||1;
@@ -1747,7 +1962,7 @@
     // Water overlay following the curved road through the ford.
     var fordA={x:0,y:0,nx:0,ny:0,tx:0,ty:0},fordB={x:0,y:0,nx:0,ny:0,tx:0,ty:0};
     for(i=0;i<22;i++){
-      var fa=.778+(-22+i*2)/tr.totalLen,fb=.778+(-20+i*2)/tr.totalLen;
+      var fa=creekSN+(-22+i*2)/tr.totalLen,fb=creekSN+(-20+i*2)/tr.totalLen;
       pointOnTrack(fa,fordA);pointOnTrack(fb,fordB);
       var ha=baseRoad(fa)+.23,hb=baseRoad(fb)+.23;
       water.quad([fordA.x-fordA.nx*11.5,ha,fordA.y-fordA.ny*11.5],
@@ -1758,6 +1973,7 @@
     var bankMesh=new T.Mesh(banks.geometry(),doubleMat);scene.add(bankMesh);
     var waterMat=new T.MeshLambertMaterial({vertexColors:true,transparent:true,opacity:.9,depthWrite:false,side:T.DoubleSide,flatShading:true});
     var waterMesh=new T.Mesh(water.geometry(),waterMat);waterMesh.renderOrder=2;scene.add(waterMesh);
+    }
 
     // Low-poly instanced scenery.
     var box=new T.BoxGeometry(1,1,1);
@@ -1782,10 +1998,14 @@
       tires.add(torus,k===1?'#eee5d2':'#353532',tx,.28,0,1,1,1,Math.PI/2,0,0);
       tires.add(torus,k===1?'#bd4b3e':'#ded6c4',tx,.80,0,1,1,1,Math.PI/2,0,0);
     }
-    var placements={tree:[],rock:[],hay:[],tire:[]};
+    // Close roadside rally marker posts for strong sense of speed
+    var postBld=makeBuilder(T);
+    postBld.add(box,activeStage.id==='montecarlo'?'#e8e3d5':'#8c6b48',0,.72,0,.22,1.44,.22);
+    postBld.add(box,activeStage.id==='montecarlo'?'#cf4436':'#efe6d2',0,1.22,0,.26,.30,.26);
+    var placements={tree:[],rock:[],hay:[],tire:[],post:[]};
     function place(kind,x,y,scale,rot,hint) {
       var hh=locateHeight(x,y,hint).dist;
-      if(hh<17.4)return false;
+      if(hh<(kind==='post'?13.2:17.4))return false;
       var creekSide=(x-cp.x)*cp.nx+(y-cp.y)*cp.ny;
       var creekAlong=(x-cp.x)*cp.tx+(y-cp.y)*cp.ty-Math.sin(creekSide*.018)*9;
       if(Math.abs(creekSide)<235&&Math.abs(creekAlong)<27)return false;
@@ -1813,12 +2033,16 @@
         place(kk,smp.x+smp.nx*side*distance,smp.y+smp.ny*side*distance,
           kk==='tree'?1.0+rng()*1.05:kk==='rock'?.65+rng()*1.25:1,
           kk==='hay'||kk==='tire'?-Math.atan2(smp.ty,smp.tx):rng()*Math.PI*2,i);
+        if (i % 3 === 0 && smp.surface !== 'water') {
+          var postDist = 13.8 + (side > 0 ? 0.3 : 0);
+          place('post', smp.x + smp.nx * side * postDist, smp.y + smp.ny * side * postDist, 1, -Math.atan2(smp.ty, smp.tx), i);
+        }
       }
     }
     var dummy=new T.Object3D();
     bakeBaseAO3(pine,4.2,.60);
     bakeBaseAO3(rock,1.0,.62);
-    var geometries={tree:pine.geometry(),rock:rock.geometry(),hay:hay.geometry(),tire:tires.geometry()};
+    var geometries={tree:pine.geometry(),rock:rock.geometry(),hay:hay.geometry(),tire:tires.geometry(),post:postBld.geometry()};
     var shadowBuilder=makeBuilder(T);
     function addShadow(x,y,z,rx,rz) {
       var seg=7;
@@ -1831,7 +2055,7 @@
       }
     }
     // Spatial chunks let the camera cull scenery behind and beside the car.
-    var names=['tree','rock','hay','tire'];
+    var names=['tree','rock','hay','tire','post'];
     for(j=0;j<names.length;j++){
       var name=names[j],all=placements[name];
       var chunks=[[],[],[],[],[],[]];
@@ -1854,8 +2078,10 @@
           var shade=.86+it.shade*.14;
           cB.setRGB(shade,shade+(name==='tree'?.03:0),shade);
           inst.setColorAt(i,cB);
-          var sr=name==='tree'?2.5*it.s:name==='rock'?1.25*it.s:2.2;
-          addShadow(it.x+sr*.35,it.y,it.z+sr*.22,sr,sr*.65);
+          if (name !== 'post') {
+            var sr=name==='tree'?2.5*it.s:name==='rock'?1.25*it.s:2.2;
+            addShadow(it.x+sr*.35,it.y,it.z+sr*.22,sr,sr*.65);
+          }
         }
         inst.instanceMatrix.needsUpdate=true;
         if(inst.instanceColor)inst.instanceColor.needsUpdate=true;
@@ -2223,7 +2449,7 @@ var shadowBase=new Float32Array(shadowAttr.array);
     var smokeMesh=new T.InstancedMesh(smokeGeometry,smokeMaterial,MAX_SMOKE);
     smokeMesh.name='smoke';smokeMesh.frustumCulled=false;smokeMesh.renderOrder=4;
     smokeMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    var smokeColors=[new T.Color('#f1d5ad'),new T.Color('#a88d70'),new T.Color('#e5e3dc')];
+    var smokeColors=[new T.Color('#f1d5ad'),new T.Color('#a88d70'),new T.Color('#e5e3dc'),new T.Color('#d8f1f6')];
     for(i=0;i<MAX_SMOKE;i++)smokeMesh.setColorAt(i,smokeColors[0]);
     smokeMesh.instanceColor.setUsage(T.DynamicDrawUsage);
     smokeMesh.count=0;smokeMesh.visible=false;scene.add(smokeMesh);
@@ -2479,23 +2705,28 @@ var shadowBase=new Float32Array(shadowAttr.array);
     r.shadowAttr.needsUpdate=true;
     r.carShadowMat.opacity=r.shadowsEnabled?clamp(.85-st.z*.02,.65,.75+st.z*.04):clamp(.95-st.z*.035,.7,.95);
 
-    // Low chase camera just above the roof, close behind the car.
+    // Low chase camera with speed-widening FOV (60->78 landscape, 84->100 portrait), accel lag & road vibration
     var portrait=h>=w;
-    var vfov=portrait?84:54;
+    var baseVfov=portrait?84:60;
+    var speedFovT=clamp((st.speed-8)/48,0,1);
+    var vfov=baseVfov+speedFovT*(portrait?16:18);
     var aspect=w/h;
+    var baseFocal=(h*.5)/Math.tan(baseVfov*Math.PI/360);
     var focal=(h*.5)/Math.tan(vfov*Math.PI/360);
     var desiredWidth=portrait?w*.525:Math.min(w*.52,h*.78);
-    var horizontal=focal*2.12/desiredWidth+1.65;
-    horizontal*=1+(st.camSpeed||0)*.045;
+    var horizontal=baseFocal*2.12/desiredWidth+1.65;
+    horizontal*=1+(st.camSpeed||0)*.065;
+    horizontal+=(st.camAccelLag||0);
     var fx=Math.sin(st.camAngle),fy=-Math.cos(st.camAngle);
     var cam=r.camera;
     var tilt=14*Math.PI/180;
     cam.position.set(st.camX-fx*horizontal,st.camHeight+2.85+(st.camLift||0),st.camY-fy*horizontal);
     var shakeX=0,shakeY=0;
-    if(st.shake>.05){
-      var shakeAmp=Math.min(st.shake,3.5);
-      shakeY=Math.sin(now*.071)*shakeAmp*.018;
-      shakeX=Math.sin(now*.053+1.2)*shakeAmp*.012;
+    var roadVib = (!st.airborne && st.speed > 10) ? clamp((st.speed - 10) / 46, 0, 1) * (st.surface === 'tarmac' ? 0.14 : st.surface === 'water' ? 0.42 : st.surface === 'offtrack' ? 0.55 : 0.28) : 0;
+    var totalShake = Math.min(3.5, Math.max(st.shake || 0, roadVib));
+    if(totalShake>.03){
+      shakeY=(Math.sin(now*.071)+Math.sin(now*.137)*.45)*totalShake*.016;
+      shakeX=(Math.sin(now*.053+1.2)+Math.cos(now*.119)*.4)*totalShake*.011;
       cam.position.y+=shakeY;
       cam.position.x+=Math.cos(st.camAngle)*shakeX;
       cam.position.z+=Math.sin(st.camAngle)*shakeX;
@@ -2618,6 +2849,29 @@ var shadowBase=new Float32Array(shadowAttr.array);
     r.renderer.render(r.scene,cam);
     r.frames++;
     ctx.clearRect(0,0,w,h);
+    // High-speed peripheral radial motion streaks (zero per-frame allocations)
+    var streakT = clamp((st.speed - 25) / 29, 0, 1);
+    if (streakT > 0.02) {
+      var cx = w * 0.5, cy = h * 0.46;
+      var maxR = Math.hypot(cx, cy);
+      var phase = (r.time || 0) * (2.6 + streakT * 2.2);
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = night ? 'rgba(230,236,248,' + (streakT * 0.22).toFixed(3) + ')' : 'rgba(255,250,238,' + (streakT * 0.26).toFixed(3) + ')';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      for (var sl = 0; sl < 16; sl++) {
+        var ang = (sl / 16) * Math.PI * 2 + (sl % 2) * 0.09;
+        var prog = (phase + sl * 0.37) % 1;
+        var r0 = maxR * (0.62 + prog * 0.24);
+        var r1 = r0 + maxR * (0.08 + streakT * 0.14);
+        var ca = Math.cos(ang), sa = Math.sin(ang);
+        ctx.moveTo(cx + ca * r0, cy + sa * r0);
+        ctx.lineTo(cx + ca * r1, cy + sa * r1);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function dispose3D() {
@@ -2652,6 +2906,61 @@ var shadowBase=new Float32Array(shadowAttr.array);
     if(offNight){offNight.width=0;offNight.height=0;offNight=null;}
   }
 
+  // ---- Lightweight Wind & Road-Noise Audio (rises with speed & surface) ----
+  var windAudio = null;
+  function ensureWindAudio() {
+    if (windAudio) return windAudio;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try {
+      var ctx = new AC();
+      var len = ctx.sampleRate * 2;
+      var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      var data = buf.getChannelData(0);
+      var last = 0;
+      for (var i = 0; i < len; i++) {
+        var white = Math.random() * 2 - 1;
+        last = (last + 0.06 * white) / 1.06;
+        data[i] = last * 3.0;
+      }
+      var src = ctx.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      var bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 320; bp.Q.value = 0.9;
+      var gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(bp); bp.connect(gain); gain.connect(ctx.destination);
+      src.start();
+      windAudio = { ctx: ctx, bp: bp, gain: gain };
+    } catch (e) { windAudio = null; }
+    return windAudio;
+  }
+  function updateWindAudio() {
+    var on = active && host && host.isSoundOn && host.isSoundOn();
+    if (!on) {
+      if (windAudio && windAudio.gain) {
+        try { windAudio.gain.gain.setTargetAtTime(0, windAudio.ctx.currentTime, 0.08); } catch (e) {}
+      }
+      return;
+    }
+    var wa = ensureWindAudio();
+    if (!wa) return;
+    if (wa.ctx.state === 'suspended') { try { wa.ctx.resume(); } catch (e) {} }
+    var spT = clamp((st.speed - 6) / 50, 0, 1);
+    var isWater = !st.airborne && st.surface === 'water';
+    var isGravel = !st.airborne && st.surface === 'gravel';
+    var freq = isWater ? (780 + spT * 900) : isGravel ? (260 + spT * 780) : (220 + spT * 920);
+    var lvl = spT * spT * (isWater ? 0.11 : isGravel ? 0.075 : 0.055) + (st.drifting ? 0.022 : 0);
+    try {
+      wa.bp.frequency.setTargetAtTime(freq, wa.ctx.currentTime, 0.06);
+      wa.gain.gain.setTargetAtTime(clamp(lvl, 0, 0.13), wa.ctx.currentTime, 0.06);
+    } catch (e) {}
+  }
+  function stopWindAudio() {
+    if (!windAudio) return;
+    try { windAudio.gain.gain.setTargetAtTime(0, windAudio.ctx.currentTime, 0.05); } catch (e) {}
+  }
+
   // ---- Fixed-Timestep Rally Physics ----
   function stepPhysics(dt, inp) {
     var tr = buildTrack();
@@ -2662,95 +2971,36 @@ var shadowBase=new Float32Array(shadowAttr.array);
     st.surface = q.surface;
 
     var surf = SURFACES[st.surface] || SURFACES.gravel;
-    var steerInput = clamp(inp.steer || 0, -1, 1);
-    var gas = clamp(inp.gas || 0, 0, 1);
-    var brake = clamp(inp.brake || 0, 0, 1);
-    var handbrake = !!inp.handbrake;
-    st.braking = brake > 0.05 || handbrake;
-    st.handbrake = handbrake;
+    if (!carPhys && window.CastleCarPhysics) {
+      carPhys = window.CastleCarPhysics.create();
+      carPhys.reset({ x: st.x, y: st.y, vx: st.vx, vy: st.vy, heading: st.heading, surface: st.surface, airborne: st.airborne });
+    }
+    var ps;
+    if (carPhys) {
+      ps = carPhys.state;
+      ps.x = st.x; ps.y = st.y; ps.vx = st.vx; ps.vy = st.vy;
+      ps.heading = st.heading; ps.yawRate = st.yawRate; ps.airborne = st.airborne;
+      carPhys.step(dt, inp, st.surface);
+      st.x = ps.x; st.y = ps.y; st.vx = ps.vx; st.vy = ps.vy;
+      st.heading = ps.heading; st.yawRate = ps.yawRate; st.speed = ps.speed;
+      st.steer = ps.steer; st.braking = ps.braking; st.handbrake = ps.handbrake;
+      st.accelLong = ps.accelLong; st.accelLat = ps.accelLat;
+      st.drifting = ps.drifting; st.driftDir = ps.driftDir;
+      st.counterSteer = ps.counterSteer; st.driftAngleDeg = ps.driftAngleDeg;
+    } else {
+      st.x += st.vx * dt; st.y += st.vy * dt; st.speed = Math.hypot(st.vx, st.vy);
+    }
 
-    // Smooth visual steering angle
-    st.steer += (steerInput - st.steer) * Math.min(1, dt * 14);
-
-    // Forward & right unit vectors (heading 0 = North (0,-1), PI/2 = East (1,0))
     var fx = Math.sin(st.heading);
     var fy = -Math.cos(st.heading);
     var rx = Math.cos(st.heading);
     var ry = Math.sin(st.heading);
-
-    var vFwd = st.vx * fx + st.vy * fy;
     var vLat = st.vx * rx + st.vy * ry;
 
-    if (st.airborne) {
-      // Airborne: zero tire grip. Vertical motion is integrated after moving.
-      st.vx *= (1 - 0.06 * dt);
-      st.vy *= (1 - 0.06 * dt);
-      st.yawRate *= (1 - 1.8 * dt);
-      st.heading = wrapAngle(st.heading + st.yawRate * dt);
-    } else {
-      // Grounded loose-surface rally physics
-      var accel = 24.5; // crisp Group B turbo/supercharged launch
-      var reverseAccel = 12.0;
-      var brakeDecel = 32.0;
-
-      if (gas > 0) {
-        var speedRatio = clamp(vFwd / surf.maxSpeed, 0, 1.2);
-        var torque = accel * (1 - 0.58 * speedRatio);
-        vFwd += gas * Math.max(2.5, torque) * dt;
-      }
-      if (brake > 0) {
-        if (vFwd > 1.2) {
-          vFwd = Math.max(0, vFwd - brake * brakeDecel * dt);
-        } else {
-          vFwd = Math.max(-14, vFwd - brake * reverseAccel * dt);
-        }
-      }
-      if (handbrake && vFwd > 2) {
-        vFwd = Math.max(0, vFwd - 14 * dt);
-      }
-
-      // Rolling & surface drag (water/mud slow you down clearly)
-      vFwd -= vFwd * surf.drag * dt;
-      if (Math.abs(vFwd) > surf.maxSpeed) {
-        vFwd += (Math.sign(vFwd) * surf.maxSpeed - vFwd) * Math.min(1, dt * 3.5);
-      }
-
-      // Steering & controllable rally drift
-      var speedFactor = clamp(Math.abs(vFwd) / 7.5, 0, 1);
-      var dirSign = vFwd >= -0.4 ? 1 : -1;
-      var slipRatio = Math.abs(vLat) / (Math.abs(vFwd) + 4.5);
-      var sliding = handbrake || slipRatio > 0.22 || (Math.abs(steerInput) > 0.55 && Math.abs(vFwd) > 16 && st.surface !== 'tarmac');
-
-      var targetYawRate = steerInput * dirSign * speedFactor * (handbrake ? 3.2 : (sliding ? 2.55 : 2.25));
-      st.yawRate += (targetYawRate - st.yawRate) * Math.min(1, dt * 11);
-      var momentumX = fx * vFwd + rx * vLat;
-      var momentumY = fy * vFwd + ry * vLat;
-      st.heading = wrapAngle(st.heading + st.yawRate * dt);
-
-      // Re-project velocity onto new heading (gives natural tail-out slip angle!)
-      fx = Math.sin(st.heading);
-      fy = -Math.cos(st.heading);
-      rx = Math.cos(st.heading);
-      ry = Math.sin(st.heading);
-      vFwd = lerp(vFwd,momentumX * fx + momentumY * fy,.78);
-      vLat = lerp(vLat,momentumX * rx + momentumY * ry,.78);
-
-      // Lateral grip kills side-slip slower on gravel/mud -> smooth, catchable drifts
-      var latGrip = handbrake ? surf.driftGrip * 0.55 : (sliding ? surf.driftGrip : surf.grip);
-      vLat *= Math.exp(-latGrip * dt);
-
-      // Slight rally throttle-out kick when sliding on loose surfaces
-      if (gas > 0.4 && Math.abs(steerInput) > 0.35 && Math.abs(vFwd) > 14 && st.surface !== 'tarmac') {
-        vLat -= steerInput * 3.2 * dt;
-      }
-
-      st.vx = fx * vFwd + rx * vLat;
-      st.vy = fy * vFwd + ry * vLat;
-
-      // Tire marks & surface particles
+    if (!st.airborne) {
       var absLat = Math.abs(vLat);
-      var speedNow = Math.hypot(st.vx, st.vy);
-      if ((absLat > 2.4 || handbrake || (st.surface === 'mud' && speedNow > 6)) && speedNow > 4) {
+      var speedNow = st.speed;
+      if ((absLat > 2.4 || st.handbrake) && speedNow > 4) {
         st.skidAccum += dt;
         if (st.skidAccum >= 0.025) {
           st.skidAccum = 0;
@@ -2760,18 +3010,17 @@ var shadowBase=new Float32Array(shadowAttr.array);
           spawnSkid(rearX + rx * 0.72, rearY + ry * 0.72, st.heading, st.surface, absLat / 10 + 0.25);
         }
       }
-
       if (speedNow > 5) {
-        st.dustAccum += dt * (1 + absLat * 0.22 + (st.surface === 'water' ? 1.8 : 0));
-        var interval = st.surface === 'water' ? 0.018 : (st.surface === 'tarmac' ? 0.06 : 0.026);
+        st.dustAccum += dt * (1 + absLat * 0.22 + (st.surface === 'water' ? 2.2 : 0));
+        var interval = st.surface === 'water' ? 0.015 : (st.surface === 'tarmac' ? 0.06 : 0.026);
         if (st.dustAccum >= interval) {
           st.dustAccum = 0;
-          var pKind = st.surface === 'water' ? 'water' : (st.surface === 'mud' ? 'mud' : (st.surface === 'tarmac' ? (absLat > 3.5 ? 'smoke' : null) : 'dust'));
+          var pKind = st.surface === 'water' ? 'water' : (st.surface === 'tarmac' ? (absLat > 3.2 ? 'smoke' : null) : 'dust');
           if (pKind) {
             var rwx = st.x - fx * 1.75;
             var rwy = st.y - fy * 1.75;
             for (var side = -1; side <= 1; side += 2) {
-              var spread = st.surface === 'water' ? 7.5 : 3.2;
+              var spread = st.surface === 'water' ? 8.0 : 3.2;
               spawnParticle(
                 rwx + rx * side * 0.78,
                 rwy + ry * side * 0.78,
@@ -2787,11 +3036,6 @@ var shadowBase=new Float32Array(shadowAttr.array);
         }
       }
     }
-
-    // Integrate position
-    st.x += st.vx * dt;
-    st.y += st.vy * dt;
-    st.speed = Math.hypot(st.vx, st.vy);
 
     // Outer barrier containment (smooth wall slide along hay bales / tire walls)
     var qAfter = nearestTrackSample(st.x, st.y, st.trackIdx, queryAfter);
@@ -2809,9 +3053,14 @@ var shadowBase=new Float32Array(shadowAttr.array);
         st.vy *= 0.86;
         if (vn > 7) st.shake = Math.max(st.shake, clamp((vn - 5) * 0.22, .7, 3.5));
       }
+      if (carPhys) {
+        carPhys.state.x = st.x; carPhys.state.y = st.y;
+        carPhys.state.vx = st.vx; carPhys.state.vy = st.vy;
+      }
     }
 
     stepVertical3(dt);
+    if (carPhys) carPhys.state.airborne = st.airborne;
 
     // Suspension squash spring & camera shake decay
     var springK = 140, dampC = 14;
@@ -3229,6 +3478,7 @@ var shadowBase=new Float32Array(shadowAttr.array);
     host.ctx.save();
     host.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     renderTo(host.ctx, w, h, now || performance.now());
+    updateWindAudio();
     host.ctx.restore();
   }
 
@@ -3272,6 +3522,7 @@ var shadowBase=new Float32Array(shadowAttr.array);
   }
 
   function finishExit() {
+    stopWindAudio();
     var cb = host && host.onExit;
     active = false;
     st.transMode = 'none';
@@ -3308,6 +3559,42 @@ var shadowBase=new Float32Array(shadowAttr.array);
     ctx.restore();
   }
 
+  function setStage(stageId) {
+    var next = null;
+    for (var i = 0; i < STAGES.length; i++) {
+      if (STAGES[i].id === stageId) { next = STAGES[i]; break; }
+    }
+    if (!next) return false;
+    var changed = next.id !== activeStage.id;
+    activeStage = next;
+    CTRL_PTS = activeStage.ctrlPts;
+    ZONES = activeStage.zones;
+    JUMPS = activeStage.jumps;
+    if (window.CastleRally) {
+      window.CastleRally.JUMPS = JUMPS;
+      window.CastleRally.ZONES = ZONES;
+    }
+    if (changed) {
+      track = null;
+      offDay = null;
+      offNight = null;
+      elev = null;
+      buildTrack();
+      initElevation();
+      if (active) {
+        dispose3D();
+        unmountDriftHud3();
+        init3D();
+        mountDriftHud3();
+      }
+    }
+    resetCarAtStart();
+    if (stageBtnEl) stageBtnEl.textContent = activeStage.shortName + ' ▾';
+    if (stageMenuEl) renderStageMenu();
+    syncHudDom();
+    return true;
+  }
+
   function teleportTo(sNorm, speedMps) {
     var tr = buildTrack();
     var targetS = clamp(sNorm, 0, 0.999) * tr.totalLen;
@@ -3326,6 +3613,10 @@ var shadowBase=new Float32Array(shadowAttr.array);
     st.prevSNorm = st.sNorm;
     st.z = 0; st.vz = 0; st.airborne = false;
     st.camX = s.x; st.camY = s.y; st.camAngle = s.heading;
+    st.surface = s.surface;
+    if (carPhys) {
+      carPhys.reset({ x: st.x, y: st.y, vx: st.vx, vy: st.vy, heading: st.heading, surface: st.surface, airborne: false });
+    }
     resetVertical();
   }
 
@@ -3343,6 +3634,9 @@ var shadowBase=new Float32Array(shadowAttr.array);
     CAR_DEF: CAR_DEF,
     JUMPS: JUMPS,
     ZONES: ZONES,
+    stages: function() { return STAGES.map(function(s) { return { id: s.id, name: s.name, shortName: s.shortName, subtitle: s.subtitle, defaultSurface: s.defaultSurface, jumps: s.jumps.length }; }); },
+    getStage: function() { return activeStage.id; },
+    setStage: setStage,
     enter: enter,
     exit: exit,
     forceExit: forceExit,
@@ -3426,7 +3720,12 @@ var shadowBase=new Float32Array(shadowAttr.array);
         bodyPitch: st.bodyPitch,
         bodyRoll: st.bodyRoll,
         squash: st.squash,
-        airTime: st.airTime
+        airTime: st.airTime,
+        stage: activeStage.id,
+        drifting: st.drifting,
+        driftDir: st.driftDir,
+        counterSteer: st.counterSteer,
+        driftAngleDeg: st.driftAngleDeg
       };
     }
   };
