@@ -32658,14 +32658,15 @@ var driverView = (function() {
     }
     var dash = Math.round(floor - dashH);
     if (wide) dashH = floor - dash;
-    var carY = dash + 4;
+    // Lift the camera centre just above the lowered dash so the near route stays visible.
+    var carY = dash - (short ? 0 : 8);
     var pad = clamp(Math.round(2 * carY - H), 0, Math.round(H * 0.8));
     var centerY = (pad + H) / 2;
-    var fov = short ? 42 : 50;
+    var fov = short ? 40 : 48;
     var focal = (H / 2) / Math.tan((fov / 2) * Math.PI / 180);
-    // Raise the horizon to about one-third of the screen so the route reads clearly above the dash.
+    // With the cockpit horizon correction, 74 degrees limits the far plane to about v71's range.
     var wantH = clamp(H * 0.34, roof + (dash - roof) * (short ? 0.24 : 0.30), dash - (short ? 68 : 118));
-    var pitch = clamp(90 - Math.atan((centerY - wantH) / focal) * 180 / Math.PI, 69, 76);
+    var pitch = clamp(90 - Math.atan((centerY - wantH) / focal) * 180 / Math.PI, short ? 69 : 74, 76);
     var horizon = centerY - focal * Math.tan((90 - pitch) * Math.PI / 180);
     return { wide: wide, W: W, H: H, s: s, top: top, floor: floor, roof: roof, dash: dash, dashH: dashH, pad: pad, pitch: f1(pitch), fov: fov, horizon: horizon, short: short };
   }
