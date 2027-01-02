@@ -32,7 +32,7 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <title>Castle Maps</title>
-  <meta name="castle-maps-version" content="v71" />
+  <meta name="castle-maps-version" content="v72" />
   <script id="castleWhatsNewEarly">
   (function () {
     // Capture prior use before the app saves its own default settings.
@@ -7327,7 +7327,7 @@ else CastleSplash.play();
       </section>
               <!-- Castle Maps tour replay -->
               <button type="button" id="castleTourReplay"><span>Take the tour</span><span aria-hidden="true">›</span></button>
-              <div id="castleAppVersion">Castle Maps · v71</div>
+              <div id="castleAppVersion">Castle Maps · v72</div>
               <div id="castleCopyright">© 2026 Alex Castello Jr</div>
     </div>
   </div>
@@ -31940,7 +31940,7 @@ else CastleSplash.play();
   <script>
     /* Automatic app updates. Keep CASTLE_APP_VERSION in sync with sw.js CACHE_VERSION. */
     (function () {
-      var VERSION = 'castle-maps-v71';
+      var VERSION = 'castle-maps-v72';
       var GUARD_KEY = 'castle_maps_update_reloads_v1';
       var pending = null;
       var reloading = false;
@@ -35468,7 +35468,13 @@ var CastleOdometer = (function() {
     { icon: '<path d="M4 17c2-5.5 5-9.5 8-9.5s6 4 8 9.5"/><path d="M5 17h14M9 13h6"/>', text: 'New rally drift handling: tap BRK while steering or flick to full lock to slide, counter-steer to hold it, plus a Rally button in free roam' },
     { icon: '<path d="M4 17c2-5.5 5-9.5 8-9.5s6 4 8 9.5"/><path d="M5 17h14M9 13h6"/>', text: 'Handbrake button for rally drifts, and smoother 3D buildings that drop in and settle' },
     { icon: '<path d="M4 17c2-5.5 5-9.5 8-9.5s6 4 8 9.5"/><path d="M5 17h14M9 13h6"/>', text: 'Rally glow-up: swinging chase camera, real suspension and jumps, narrower banked roads with tree shadows, dust clouds and clear water' },
-    { icon: '<path d="M4 17c2-5.5 5-9.5 8-9.5s6 4 8 9.5"/><path d="M5 17h14M9 13h6"/>', text: 'Map stays fully loaded while you drive — no more blank patches' }
+    { icon: '<path d="M4 17c2-5.5 5-9.5 8-9.5s6 4 8 9.5"/><path d="M5 17h14M9 13h6"/>', text: 'Map stays fully loaded while you drive — no more blank patches' },
+    { icon: '<path d="M5 21V4m0 1h14l-3 4 3 4H5"/>', text: 'The driving game now opens straight to rally' },
+    { icon: '<path d="M4 17c2-5.5 5-9.5 8-9.5s6 4 8 9.5"/><path d="M5 17h14M9 13h6"/>', text: 'Rally handling reworked: calmer steering, a more natural build-up of speed, easier drifts you can hold, plus a Reset button' },
+    { icon: '<path d="M12 21v-5M12 3l-6 8h3l-4 6h14l-4-6h3z"/>', text: 'Clearer rally camera: trees no longer block your view' },
+    { icon: '<circle cx="9" cy="8" r="3"/><path d="M3.5 20v-2a5.5 5.5 0 0 1 11 0v2"/><circle cx="17" cy="10" r="2.4"/><path d="M17 15a4 4 0 0 1 4 4v1"/>', text: 'Crew builder: male and female options, with beards, makeup, clothing and accessories' },
+    { icon: '<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14m6-12v14"/>', text: 'A wider, more natural map view when the app opens' },
+    { icon: '<path d="M3 17 5 6h14l2 11z"/><path d="M10 17l1-5m2 0 1 5M8 6h8"/>', text: 'Cockpit view shows more road ahead' }
   ];
 
   var KEY = 'castle_maps_whatsnew_seen_v1';
