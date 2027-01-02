@@ -13789,15 +13789,23 @@ else CastleSplash.play();
       // With bottom padding 0 the camera centre lands at (padTop + H) / 2.
       return Math.round(Math.max(0, Math.min(H * 0.8, 2 * targetY - H)));
     }
-    // Opening / browsing view outside a route: several city blocks with a gentle tilt.
-    var BROWSE_ZOOM = 15.2, BROWSE_PITCH = 20;
-    function browseViewActive() {
-      return !activeRoute && !(typeof document !== 'undefined' && document.body && document.body.classList.contains('navigating'));
+    // Opening view only: launch and the first location fix while parked there.
+    // Driving, starting a route, recentering or changing the zoom ends it for this launch.
+    var START_ZOOM = 15.2, START_PITCH = 20;
+    var openingView = null;
+    function openingViewHeld() {
+      if (!openingView) return false;
+      var cockpit = typeof driverView !== 'undefined' && driverView && driverView.isOn();
+      var moved = userCoords && haversineMeters(openingView.lon, openingView.lat, userCoords.lon, userCoords.lat) > openingView.radius;
+      if (activeRoute || routeFitting || !isFollowing || cockpit || currentMph >= 10 || moved ||
+          document.body.classList.contains('navigating')) {
+        openingView = null;
+        return false;
+      }
+      return true;
     }
-    function speedAutoZoom(mph) {
-      if (browseViewActive()) return mph >= 60 ? 14.1 : BROWSE_ZOOM;
-      return mph >= 60 ? 14.1 : (mph >= 30 ? 15.8 : 17.2);
-    }
+    function openingZoom() { return Math.max(8, Math.min(20, START_ZOOM + followZoomOffset)); }
+    function speedAutoZoom(mph) { return mph >= 60 ? 14.1 : (mph >= 30 ? 15.8 : 17.2); }
     var maneuverZoom = { paused: false, manual: null, speed: null, velocity: 0, route: null, target: null, distance: null, type: '' };
     function zoomClamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
     function zoomEase(v) { v = zoomClamp(v, 0, 1); return v * v * (3 - 2 * v); }
@@ -13916,10 +13924,7 @@ else CastleSplash.play();
       if (maneuverZoomActive()) return maneuverZoomTarget(mph);
       return Math.max(8, Math.min(20, speedAutoZoom(mph) + followZoomOffset));
     }
-    function speedAutoPitch(mph) {
-      if (mph >= 10) return 60;
-      return browseViewActive() ? BROWSE_PITCH : 42;
-    }
+    function speedAutoPitch(mph) { return mph >= 10 ? 60 : 42; }
     function syncDotMode() {
       if (freeDotMarker) freeDotMarker.getElement().style.display = 'flex';
       updateChevronRotation();
@@ -15836,7 +15841,7 @@ else CastleSplash.play();
     var castleMapOptions = {
       container: 'map', style: 'https://tiles.openfreemap.org/styles/positron',
       center: [initialCenter.lon, initialCenter.lat],
-      zoom: Math.max(8, Math.min(20, BROWSE_ZOOM + followZoomOffset)), pitch: BROWSE_PITCH, bearing: -15,
+      zoom: Math.max(8, Math.min(20, START_ZOOM + followZoomOffset)), pitch: START_PITCH, bearing: -15,
       // Perf: very sharp phone screens (DPR 3-3.5) made the map draw ~2-3x more pixels than
       // needed. Cap at 2x: much lighter on the GPU, text still crisp.
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
@@ -15898,7 +15903,7 @@ else CastleSplash.play();
       var wasZooming = isUserZooming;
       var wasGesture = isUserZooming || isUserGestureActive || hadMultiTouchInGesture;
       if (wasZooming && isFollowing) {
-        saveFollowZoomOffset(map.getZoom() - speedAutoZoom(currentMph));
+        saveFollowZoomOffset(map.getZoom() - (openingViewHeld() ? START_ZOOM : speedAutoZoom(currentMph)));
         if (typeof navMotion !== 'undefined') navMotion.dispZoom = map.getZoom();
       }
       if (wasGesture) lastGestureEndTime = Date.now();
@@ -15931,14 +15936,14 @@ else CastleSplash.play();
       var wasZooming = isUserZooming;
       var wasGesture = isUserZooming || isUserGestureActive || hadMultiTouchInGesture;
       if (wasZooming && isFollowing) {
-        saveFollowZoomOffset(map.getZoom() - speedAutoZoom(currentMph));
+        saveFollowZoomOffset(map.getZoom() - (openingViewHeld() ? START_ZOOM : speedAutoZoom(currentMph)));
       }
       if (wasGesture) lastGestureEndTime = Date.now();
       activeMapTouches = 0;
       isUserZooming = false;
       isUserGestureActive = false;
       hadMultiTouchInGesture = false;
-      if (isFollowing && userCoords && !routeFitting) followCamera(250);
+      if (isFollowing && userCoords && !routeFitting) followCamera(250, !wasGesture && openingViewHeld());
     }
 
     var castleTouchBound = false;
@@ -16728,6 +16733,7 @@ else CastleSplash.play();
       setTimeout(syncLocationButton, 0);
     })();
     function suspendOrientationForUser() {
+      openingView = null;
       if (!isFollowing) return;
       isFollowing = false;
       wasFollowingBeforePan = true;
@@ -16825,8 +16831,9 @@ else CastleSplash.play();
       var canControlCamera = isFollowing && !routeFitting && !isUserZooming && !isUserGestureActive && !hadMultiTouchInGesture && activeMapTouches === 0;
       if (canControlCamera && mapReady) {
         updateManeuverZoom(dtSec);
-        var targetZoom = getFollowZoom(currentMph);
-        var targetPitch = speedAutoPitch(currentMph);
+        var holdOpening = openingViewHeld();
+        var targetZoom = holdOpening ? openingZoom() : getFollowZoom(currentMph);
+        var targetPitch = holdOpening ? START_PITCH : speedAutoPitch(currentMph);
         var targetPadTop = followPadding().top;
         var targetB = orientationStep(dtSec);
 
@@ -16937,7 +16944,8 @@ else CastleSplash.play();
       startMotionLoop();
     }
 
-    function followCamera(duration) {
+    function followCamera(duration, keepOpening) {
+      if (openingView && !keepOpening) openingView = null;
       if (!isFollowing || !userCoords || isUserZooming || isUserGestureActive || hadMultiTouchInGesture || activeMapTouches > 0) return;
       var snapped = (navMotion.dispLon !== null && navMotion.dispLat !== null) ? [navMotion.dispLon, navMotion.dispLat] : snapToRouteIfClose(userCoords.lon, userCoords.lat);
       if (navMotion.toLon === null) {
@@ -16952,8 +16960,9 @@ else CastleSplash.play();
       }
       if (!duration || duration <= 0 || !mapReady) {
         navMotion.flyBack = null;
-        navMotion.dispZoom = getFollowZoom(currentMph);
-        navMotion.dispPitch = speedAutoPitch(currentMph);
+        var holdOpening = openingViewHeld();
+        navMotion.dispZoom = holdOpening ? openingZoom() : getFollowZoom(currentMph);
+        navMotion.dispPitch = holdOpening ? START_PITCH : speedAutoPitch(currentMph);
         orientationResume(true);
         var b = mapReady && orientFinite(mapOrientation.camera) ? mapOrientation.camera : (navMotion.dispBearing !== null ? navMotion.dispBearing : (mapReady ? map.getBearing() : 0));
         applyMarkerAndCameraFrame(snapped[0], snapped[1], navMotion.dispZoom, navMotion.dispPitch, b, followPadding().top);
@@ -18552,17 +18561,21 @@ else CastleSplash.play();
       if (wasFirstFix) {
         hasInitialFix = true;
         if (isFollowing && !routeFitting) {
+          if (!activeRoute) {
+            openingView = { lon: lon, lat: lat, radius: Math.max(50, Math.min(100, routeTrimAccuracy || 0)) };
+          }
           if (!activeRoute && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
             var startCenter = map.getCenter(), startPad = map.getPadding ? map.getPadding() : { top: 0 };
-            var startAlreadySet = Math.abs(map.getZoom() - getFollowZoom(currentMph)) < 0.002 &&
-              Math.abs(map.getPitch() - speedAutoPitch(currentMph)) < 0.05 &&
+            var startHeld = openingViewHeld();
+            var startAlreadySet = Math.abs(map.getZoom() - (startHeld ? openingZoom() : getFollowZoom(currentMph))) < 0.002 &&
+              Math.abs(map.getPitch() - (startHeld ? START_PITCH : speedAutoPitch(currentMph))) < 0.05 &&
               startPad && startPad.top === followPadding().top &&
               Math.abs(startCenter.lng - snapped[0]) < 0.0000001 && Math.abs(startCenter.lat - snapped[1]) < 0.0000001;
-            followCamera(startAlreadySet ? 0 : 900);
+            followCamera(startAlreadySet ? 0 : 900, true);
             if (!startAlreadySet && navMotion.flyBack) navMotion.flyBack.startup = true;
-          } else followCamera(400);
+          } else followCamera(400, true);
         }
-        else { freeDotMarker.setLngLat(snapped); if (activeRoute) map.jumpTo({ center: snapped, zoom: 14, pitch: 60 }); else map.easeTo({ center: snapped, zoom: BROWSE_ZOOM, pitch: BROWSE_PITCH, duration: 900 }); updateChevronRotation(); }
+        else { freeDotMarker.setLngLat(snapped); if (activeRoute) map.jumpTo({ center: snapped, zoom: 14, pitch: 60 }); else map.easeTo({ center: snapped, zoom: START_ZOOM, pitch: START_PITCH, duration: 900 }); updateChevronRotation(); }
         return;
       }
       if (!isFollowing) {
@@ -25173,7 +25186,7 @@ else CastleSplash.play();
     }
     map.on('zoomend', function() {
       if (activeMapTouches === 0 && (isUserZooming || isUserGestureActive)) {
-        if (isUserZooming && isFollowing) saveFollowZoomOffset(map.getZoom() - speedAutoZoom(currentMph));
+        if (isUserZooming && isFollowing) saveFollowZoomOffset(map.getZoom() - (openingViewHeld() ? START_ZOOM : speedAutoZoom(currentMph)));
         scheduleGestureCommit(120);
       } else if (!isFollowing && activeMapTouches === 0) {
         isUserZooming = false;
