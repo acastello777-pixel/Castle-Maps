@@ -3,6 +3,9 @@
   'use strict';
   if (window.CastleDrive) return;
 
+  // Free roam is paused: the game opens straight into rally. Set to true to restore free roam.
+  var FREE_ROAM_ENABLED = false;
+
   var STYLE_ID = 'castleDriveStyles';
   var OVERLAY_ID = 'castleDriveOverlay';
 
@@ -236,6 +239,23 @@
     s.textContent += "\n#castleDriveOverlay .cd-wx-seg { display:flex; gap:4px; margin:8px 0 6px; padding:3px; border-radius:12px; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-wx-seg button, #castleDriveOverlay .cd-wx-kinds button { border:0; background:transparent; color:var(--cd-muted); font:300 13px Inter,sans-serif; cursor:pointer; border-radius:9px; padding:7px 4px; transition:background-color .3s ease, color .3s ease; }\n#castleDriveOverlay .cd-wx-seg button { flex:1; }\n#castleDriveOverlay .cd-wx-kinds { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 2px; }\n#castleDriveOverlay .cd-wx-kinds[hidden] { display:none; }\n#castleDriveOverlay .cd-wx-kinds button { flex:1 1 28%; border:1px solid var(--cd-border); }\n#castleDriveOverlay .cd-wx-seg button[aria-checked=true], #castleDriveOverlay .cd-wx-kinds button[aria-checked=true] { background:var(--cd-gold-soft); color:var(--cd-ink); box-shadow:inset 0 0 0 1px var(--cd-gold); }\n#castleDriveOverlay .cd-wx-note { min-height:14px; margin-top:6px; font-size:11px; color:var(--cd-muted); }\n";
     s.textContent += "\n#castleDriveOverlay .cd-rally-wrap { margin-top:14px; border-top:1px solid var(--cd-border); padding-top:12px; }\n#castleDriveOverlay .cd-rally-btn { width:100%; display:flex; justify-content:space-between; align-items:center; padding:11px 13px; border-radius:13px; border:1px solid var(--cd-border); background:var(--cd-gold-soft); color:var(--cd-ink); font:400 13px/1.2 Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-rally-btn:active { transform:scale(0.985); }\n#castleDriveOverlay .cd-rally-sub { font-size:11px; color:var(--cd-muted); font-weight:300; }\n#castleDriveOverlay .cd-time-wrap { margin-top:14px; border-top:1px solid var(--cd-border); padding-top:10px; }\n#castleDriveOverlay .cd-time-label { font-size:12px; color:var(--cd-muted); margin-bottom:8px; }\n#castleDriveOverlay .cd-time-seg { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }\n#castleDriveOverlay .cd-time-opt { padding:8px 6px; border-radius:10px; border:1px solid var(--cd-border); background:transparent; color:var(--cd-ink); font:300 12px/1 Inter,sans-serif; cursor:pointer; }\n#castleDriveOverlay .cd-time-opt[aria-checked=true] { border-color:var(--cd-gold); background:var(--cd-gold-soft); font-weight:400; }\n";
         s.textContent += "\n/* v68: Rally button directly under the mph pill in free roam */\n#castleDriveOverlay .cd-rally-hud { position:absolute; top:calc(max(14px, env(safe-area-inset-top, 14px)) + 50px); left:14px; height:44px; min-width:76px; padding:0 18px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; background:var(--cd-bg); color:var(--cd-ink); border:1px solid var(--cd-border); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); box-shadow:var(--cd-shadow); font:400 13px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing:0.04em; cursor:pointer; pointer-events:none; -webkit-tap-highlight-color:transparent; opacity:0; transform:translateY(-6px); transition:opacity 0.28s ease, transform 0.28s ease; z-index:3; }\n#castleDriveOverlay .cd-rally-hud:active { transform:scale(0.96); }\n#castleDriveOverlay.cd-controls-on:not(.cd-picking) .cd-rally-hud { opacity:1; transform:translateY(0); pointer-events:auto; }\nbody.castle-rally-active #castleDriveOverlay .cd-rally-hud, #castleDriveOverlay.cd-garage-open .cd-rally-hud { opacity:0 !important; pointer-events:none !important; }\nbody:not(.castle-rally-active) #castleDriveOverlay #cdRadioPill { top:calc(max(14px, env(safe-area-inset-top, 14px)) + 102px); }\n/* Handbrake button: sits left of the GAS/BRK stack, bottom-aligned with BRK */\n#castleDriveOverlay .cd-pedals { flex-direction:row; align-items:flex-end; gap:12px; }\n#castleDriveOverlay .cd-pedal-col { display:flex; flex-direction:column; gap:10px; }\n#castleDriveOverlay .cd-hb { width:60px; height:60px; border-radius:50%; font-weight:400; letter-spacing:0.1em; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }\n#castleDriveOverlay .cd-hb-icon { display:block; width:18px; height:18px; line-height:0; }\n#castleDriveOverlay .cd-hb-icon svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }\n#castleDriveOverlay .cd-hb-icon svg circle { fill:currentColor; stroke:none; }\n#castleDriveOverlay .cd-hb.pressed { background:var(--cd-bg-strong); border-color:var(--cd-gold); color:var(--cd-gold); box-shadow:var(--cd-shadow), inset 0 0 0 1.5px var(--cd-gold); }\n";
+    if (!FREE_ROAM_ENABLED) {
+      s.textContent += '\n' + [
+        '#castleDriveOverlay.cd-rally-only #cdRallyHudBtn, #castleDriveOverlay.cd-rally-only #crCityBtn, #castleDriveOverlay.cd-rally-only .cd-rally-wrap, #castleDriveOverlay.cd-rally-only #cdTeleBtn, #castleDriveOverlay.cd-rally-only .cd-intro-skip { display:none !important; }',
+        '#castleDriveOverlay.cd-rally-loading { background:#F8F4EC; pointer-events:auto; }',
+        'body.night #castleDriveOverlay.cd-rally-loading:not(.cd-force-day), #castleDriveOverlay.cd-rally-loading.cd-force-night { background:#14110E; }',
+        '#castleDriveOverlay.cd-rally-loading > :not(#cdRallyLoading), #castleDriveOverlay.cd-rally-loading > :not(#cdRallyLoading) * { visibility:hidden !important; pointer-events:none !important; }',
+        'body.cd-rally-only-active #map { visibility:hidden !important; }',
+        '#cdRallyLoading { position:absolute; inset:0; z-index:40; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; color:var(--cd-ink); background:#F8F4EC; font-weight:300; font-size:15px; letter-spacing:.02em; pointer-events:auto; }',
+        'body.night #castleDriveOverlay:not(.cd-force-day) #cdRallyLoading, #castleDriveOverlay.cd-force-night #cdRallyLoading { background:#14110E; }',
+        '#cdRallyLoading .cd-rally-loading-actions { display:flex; gap:10px; }',
+        '#cdRallyLoading .cd-rally-loading-close { position:absolute; top:max(14px, env(safe-area-inset-top, 14px)); right:14px; }',
+        '#cdRallyLoading button { width:44px; height:44px; padding:0; border:1px solid var(--cd-border); border-radius:999px; background:transparent; color:var(--cd-ink); font:300 14px "Inter",-apple-system,sans-serif; cursor:pointer; }',
+        '#cdRallyLoading .cd-rally-loading-close { font-size:20px; }',
+        '#cdRallyLoading[hidden] { display:none !important; }',
+        '#cdRallyLoading .cd-rally-retry { width:auto; padding:0 20px; }'
+      ].join('\n');
+    }
     document.head.appendChild(s);
   }
 
@@ -272,7 +292,7 @@
     applyTimeClass();
     refreshTimeControl();
     var m = getMap();
-    if (m && st.open && !st.rallyActive) {
+    if (FREE_ROAM_ENABLED && m && st.open && !st.rallyActive) {
       ensureGameBuildings(m, performance.now(), true);
       updateGameRoads(m, performance.now(), true);
     }
@@ -1477,6 +1497,12 @@
       [helpIcon('<path d="M4 20V9l5-4 5 4v11z"/><path d="M17 20v-6m0 0c-2-1-2-4 0-5 2 1 2 4 0 5z"/><path d="M3 20h18"/>'), 'Drive anywhere outside, but buildings and parks are walls'],
       [helpIcon('<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>'), 'Sound and cars are in the ••• menu']
     ];
+    if (!FREE_ROAM_ENABLED) {
+      rows[3][1] = 'Tap HB while steering to start a drift';
+      rows[4][1] = 'Choose your rally stage from the top menu';
+      rows[2][1] = 'Steer to start a drift, then steer back to catch it';
+      rows.splice(2, 1);
+    }
     var html = '<div class="cd-help" role="dialog" aria-modal="true" aria-label="How to play"><div class="cd-help-title">How to play</div><div class="cd-help-rows">';
     rows.forEach(function(r) { html += '<div class="cd-help-row">' + r[0] + '<span>' + r[1] + '</span></div>'; });
     html += '</div><button type="button" class="cd-help-go" id="cdHelpGo">Let\'s drive</button></div>';
@@ -1546,6 +1572,22 @@
       '  </div>',
       '</div>'
     ].join('');
+    if (!FREE_ROAM_ENABLED) {
+      el.classList.add('cd-rally-only', 'cd-rally-loading');
+      var loadingEl = document.createElement('div');
+      loadingEl.id = 'cdRallyLoading';
+      loadingEl.setAttribute('role', 'status');
+      loadingEl.innerHTML = '<div class="cd-rally-loading-text">Loading rally…</div>' +
+        '<button type="button" class="cd-rally-retry" hidden>Try again</button>' +
+        '<button type="button" class="cd-rally-loading-close" aria-label="Exit driving game" title="Exit game">&times;</button>';
+      loadingEl.querySelector('.cd-rally-loading-close').addEventListener('click', function(e) { e.stopPropagation(); close(false); });
+      loadingEl.querySelector('.cd-rally-retry').addEventListener('click', function(e) {
+        e.stopPropagation();
+        showRallyLoading('Loading rally…', false);
+        enterRally();
+      });
+      el.appendChild(loadingEl);
+    }
     document.body.appendChild(el);
 
     st.overlay = el;
@@ -1601,7 +1643,7 @@
 
   function enterPickMode() {
     var m = getMap();
-    if (!m || !st.open) return;
+    if (!m || !st.open || !FREE_ROAM_ENABLED) return;
     st.phase = 'pick';
     st.speed = 0; st.vx = 0; st.vy = 0;
     st.stick.active = false; st.stick.dx = 0; st.stick.dy = 0;
@@ -1932,6 +1974,7 @@
       st.rallyLoading = false;
       var sub = document.getElementById('cdRallyBtnSub');
       if (sub) sub.textContent = 'Could not load · try again';
+      if (!FREE_ROAM_ENABLED && st.open) showRallyLoading('Could not load rally', true);
     }
     function ready() {
       if (!window.CastleRally) { failed(); return; }
@@ -1957,8 +2000,23 @@
     p.onerror = loadRallyScript;
     document.head.appendChild(p);
   }
+  function showRallyLoading(text, retry) {
+    var loadingEl = st.overlay && st.overlay.querySelector('#cdRallyLoading');
+    if (!loadingEl) return;
+    loadingEl.hidden = false;
+    loadingEl.querySelector('.cd-rally-loading-text').textContent = text;
+    loadingEl.querySelector('.cd-rally-retry').hidden = !retry;
+    st.overlay.classList.add('cd-rally-loading');
+  }
+  function revealRally() {
+    if (!st.overlay || !st.overlay.classList.contains('cd-rally-loading')) return;
+    st.overlay.classList.remove('cd-rally-loading');
+    var loadingEl = st.overlay.querySelector('#cdRallyLoading');
+    if (loadingEl) loadingEl.hidden = true;
+  }
   function enterRally(opts) {
     if (!st.open) return false;
+    if (!FREE_ROAM_ENABLED && st.rallyActive) return true;
     if (st.phase === 'intro') finishIntro();
     if (st.phase === 'pick') exitPickMode(false);
     setGarageOpen(false);
@@ -1982,6 +2040,7 @@
           st.rallyActive = false;
           resetInputs();
           refreshRallyRow();
+          if (!FREE_ROAM_ENABLED && st.open && !st.directClosing) close(false);
         }
       }, opts || {});
       } catch (err) {
@@ -1989,6 +2048,7 @@
         st.rallyActive = false;
         var sub = document.getElementById('cdRallyBtnSub');
         if (sub) sub.textContent = '3D unavailable on this device';
+        if (!FREE_ROAM_ENABLED && st.open) showRallyLoading('3D unavailable on this device', true);
       }
       refreshRallyRow();
     });
@@ -2203,7 +2263,23 @@
     st.keys[e.key.toLowerCase()] = false;
   }
 
+  var historyBackPending = false;
+  // history.back() is asynchronous. If the game is reopened before it finishes,
+  // give the reopened game its own history entry instead of closing it.
+  function onDeferredHistoryBack(e) {
+    if (!historyBackPending) return;
+    historyBackPending = false;
+    window.removeEventListener('popstate', onDeferredHistoryBack, true);
+    e.stopImmediatePropagation();
+    if (st.open) {
+      try {
+        history.pushState({ castleDriveGame: true }, '');
+        st.historyPushed = true;
+      } catch (err) { st.historyPushed = false; }
+    }
+  }
   function onPopState() {
+    if (historyBackPending) return;
     if (!st.open) return;
     st.historyPushed = false;
     close(true);
@@ -5199,6 +5275,7 @@
   }
 
   function render(m, now) {
+    if (!FREE_ROAM_ENABLED) return;
     var ctx = st.ctx;
     if (!ctx || !st.canvas) return;
     resizeCanvas();
@@ -5412,17 +5489,26 @@
     var rawDt = st.lastTs ? Math.max(0.001, (now - st.lastTs) / 1000) : 0.016;
     var dt = Math.min(rawDt, 0.1);
     st.cameraDt = Math.min(rawDt, 0.25);
-    if (window.CastleGameTheme) {
+    if (!FREE_ROAM_ENABLED) {
+      // Rally renders its own world; leave the free-roam map unbuilt.
+      if (!st.directWeatherAt || now - st.directWeatherAt >= 900) {
+        st.directWeatherAt = now;
+        var directWeather = grReadWeather();
+        soundWeather(directWeather === 'rain' || directWeather === 'storm');
+      }
+    } else if (window.CastleGameTheme) {
       window.CastleGameTheme.tick(m, now, false);
       if (window.CastleGameTheme.qualityFrame) window.CastleGameTheme.qualityFrame(now, st.phase !== 'drive' || !!st.pausedForSafety || !!st.garageOpen);
     }
-    ensureGameBuildings(m, now, false);
-    updateGameRoads(m, now, false);
+    if (FREE_ROAM_ENABLED) {
+      ensureGameBuildings(m, now, false);
+      updateGameRoads(m, now, false);
+    }
     if (snd.ctx) {
       if (snd.ctx.state !== 'running' && !document.hidden && soundAny() && now - (snd.retryAt || 0) > 1000) { snd.retryAt = now; resumeAudio(); }
       updateSound(now);
     }
-    if(st.alignStart){
+    if(FREE_ROAM_ENABLED && st.alignStart){
       var input=st.pedal.gas||st.pedal.brake||st.stick.active||Object.keys(st.keys).some(function(k){return st.keys[k];})||st.extInput;
       if(st.phase==='pick'||(st.phase==='drive'&&input)||Math.abs(st.speed)>.1)st.alignStart=false;
       else if(now-st.alignCheckAt>350){st.alignCheckAt=now;alignToNearbyRoad(m);}
@@ -5440,6 +5526,11 @@
 
     if (st.rallyActive && window.CastleRally && window.CastleRally.isActive()) {
       window.CastleRally.frame(rawDt, now, st.garageOpen || st.pausedForSafety);
+      if (!FREE_ROAM_ENABLED && st.open && st.rallyActive) revealRally();
+      if (st.open) st.raf = requestAnimationFrame(loop);
+      return;
+    }
+    if (!FREE_ROAM_ENABLED) {
       if (st.open) st.raf = requestAnimationFrame(loop);
       return;
     }
@@ -5532,6 +5623,7 @@
     }
 
     st.open = true;
+    st.directWeatherAt = 0;
     st.lng = wrapLng(startLng);
     st.lat = clamp(startLat, -82, 82);
     st.heading = typeof opts.heading === 'number' ? opts.heading : 0;
@@ -5576,9 +5668,13 @@
 
     document.body.classList.add('castle-drive-active');
     st.savedBuildings = null;
-    if (window.CastleGameTheme) try { window.CastleGameTheme.enter(m); } catch (e) {}
-    ensureGameBuildings(m, performance.now(), true);
-    updateGameRoads(m, performance.now(), true);
+    if (!FREE_ROAM_ENABLED) {
+      document.body.classList.add('cd-rally-only-active');
+    } else {
+      if (window.CastleGameTheme) try { window.CastleGameTheme.enter(m); } catch (e) {}
+      ensureGameBuildings(m, performance.now(), true);
+      updateGameRoads(m, performance.now(), true);
+    }
     if (soundAny()) { ensureAudio(); updateSound(performance.now()); }
     hookAudioGestures();
     buildDom();
@@ -5586,9 +5682,9 @@
 
 
     setMapInteraction(m, false);
-    syncCamera(m);
+    if (FREE_ROAM_ENABLED) syncCamera(m);
 
-    if (opts.skipIntro) {
+    if (opts.skipIntro || !FREE_ROAM_ENABLED) {
       st.phase = 'drive';
       st.overlay.classList.add('cd-controls-on');
     } else {
@@ -5603,21 +5699,24 @@
 
     try {
       if (!helpSeen() || opts.howToPlay) setHelpOpen(true);
-      history.pushState({ castleDriveGame: true }, '');
+      if (!historyBackPending) history.pushState({ castleDriveGame: true }, '');
       st.historyPushed = true;
     } catch (e) {
       st.historyPushed = false;
     }
 
+    if (!FREE_ROAM_ENABLED) enterRally(opts.rallyInstant ? { instant: true } : {});
     st.raf = requestAnimationFrame(loop);
     return true;
   }
 
   function close(fromPopstate) {
     if (!st.open) return;
+    st.directClosing = true;
     if (st.rallyActive && window.CastleRally && typeof window.CastleRally.forceExit === 'function') {
       window.CastleRally.forceExit();
     }
+    st.directClosing = false;
     st.rallyActive = false;
     st.open = false;
     st.phase = 'idle';
@@ -5639,7 +5738,7 @@
     gw.fogDepth = null; gw.fogEdge = null; gw.fogCtx = null; gw.sprites = {}; gw.night = null; gwCache.dirty = true;
     st.overlay = null; st.canvas = null; st.ctx = null; st.garageEl = null; st.garageOpen = false;
     st.keys = {}; st.extInput = null;
-    document.body.classList.remove('castle-drive-active');
+    document.body.classList.remove('castle-drive-active', 'cd-rally-only-active');
 
     var m = getMap();
     unguardMapJumps(m);
@@ -5647,7 +5746,18 @@
 
     if (!fromPopstate && st.historyPushed) {
       st.historyPushed = false;
-      try { history.back(); } catch (e) {}
+      if (!FREE_ROAM_ENABLED && historyBackPending) return;
+      if (!FREE_ROAM_ENABLED) {
+        historyBackPending = true;
+        window.addEventListener('popstate', onDeferredHistoryBack, true);
+        try { history.back(); }
+        catch (e) {
+          historyBackPending = false;
+          window.removeEventListener('popstate', onDeferredHistoryBack, true);
+        }
+      } else {
+        try { history.back(); } catch (e) {}
+      }
     }
   }
 
@@ -5719,6 +5829,13 @@
     stepManual: function(dt, skipRender) {
       var m = getMap();
       if (!m || !st.open) return;
+      if (!FREE_ROAM_ENABLED) {
+        if (st.rallyActive && window.CastleRally && window.CastleRally.isActive() && !skipRender) {
+          window.CastleRally.frame(dt, performance.now(), st.garageOpen || st.pausedForSafety);
+          if (st.open && st.rallyActive) revealRally();
+        }
+        return;
+      }
       var now = performance.now();
       if (st.phase === 'drive' && !st.helpOpen && !st.garageOpen) {
         var n = Math.max(1, Math.round(dt * 120));
